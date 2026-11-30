@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { MiniAppRegistry } from '@main/apps/registry';
 import { validateManifest } from '@shared/app-pack/validate';
 import { DEFAULT_CONFIG, type AppConfig } from '@shared/config/AppConfig';
+import { resetLocaleForTests, setLocale } from '@shared/i18n';
 
 const sample: Record<string, unknown> = JSON.parse(
   readFileSync(join(__dirname, 'fixtures', 'sample-manifest.json'), 'utf8')
@@ -64,6 +65,34 @@ describe('MiniAppRegistry — install lifecycle', () => {
     expect(result.view.configFields.map((field) => field.name)).toEqual(['freshDays', 'mode', 'dryRun', 'exceptions']);
     expect(read().packs).toHaveLength(1);
     expect(read().packs[0].digest).toBe(createHash('sha256').update(JSON.stringify(sample)).digest('hex'));
+  });
+
+  it('resolves pack titles/descriptions in the active UI locale (plan 73)', async () => {
+    const localized = variant((pack) => {
+      const i18n = pack.i18n as {
+        defaultLocale: string;
+        locales: Record<string, Record<string, string>>;
+      };
+      i18n.locales.de = {
+        ...i18n.locales[i18n.defaultLocale],
+        title: 'Beispielprüfung',
+        description: 'Lokalisierte Beschreibung',
+      };
+    });
+    const { registry } = createRegistry();
+    const result = await registry.importProjectedManifest(JSON.stringify(localized), { kind: 'imported', path: '/tmp/localized.json' });
+    expect(result.ok).toBe(true);
+    const before = registry.getState().packs[0];
+    expect(before.title).toBe('Sample review');
+
+    try {
+      await setLocale('de');
+      const after = registry.getState().packs[0];
+      expect(after.title).toBe('Beispielprüfung');
+      expect(after.description).toBe('Lokalisierte Beschreibung');
+    } finally {
+      resetLocaleForTests();
+    }
   });
 
   it('rejects invalid content with the shared validator issues and installs nothing', async () => {

@@ -1,5 +1,20 @@
 ## [Unreleased]
 
+### Interface language switching (plan 73 P7, partial)
+
+- The English dictionary is now generated from `TEXT` by a static
+  TypeScript-AST extractor (`2,529` keys; `npm run i18n` fails when stale).
+- A runtime resolver (`setLocale`/`t`/`pluralize`) makes every `TEXT.KEY`
+  read locale-aware with English fallback; `app.language` persists through
+  configuration and General → Appearance switches it. Main rebuilds the tray
+  and speech HUD menus after the switch and reloads every renderer.
+- Mini-app pack titles, descriptions and config/rule/live labels resolve in
+  the active locale over the pack's declared default.
+- `de` is complete; `el`, `es`, `fr` and `zh-Hans` stay empty pending the
+  provider-quota rerun (the offline estimate is $0.36 for all five). The
+  `check:zh-hans` gate and its self-test are in place and pass on an empty
+  dictionary.
+
 ## [0.13.1-rc.1] - 2026-11-24
 
 ### Model choice keeps its provider

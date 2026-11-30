@@ -26,7 +26,7 @@ import { mkdirSync } from 'node:fs';
 import { SandboxService, type SandboxRunRow, type SandboxStore } from './sandbox/SandboxService';
 import type { SandboxStateStore } from './sandbox/capabilities';
 import { electronSandboxSpawn } from './sandbox/spawn-electron';
-import { MiniAppRegistry } from './registry';
+import { MiniAppRegistry, packStrings } from './registry';
 import { ALL_BUNDLED_PACKS } from '@packs';
 import { capabilitiesFor, PackCapabilityError, type PackCapabilityDeps } from './capabilities';
 import { nodePackFsDeps } from './capabilities/node-fs';
@@ -899,7 +899,7 @@ export function createMiniAppStack(deps: MiniAppStackDeps): MiniAppStack {
     ];
     if (manifest && manifest.kind === 'assessment' && manifest.report) {
       reportNodes = manifest.report.nodes;
-      const locale = manifest.i18n.locales[manifest.i18n.defaultLocale] ?? {};
+      const locale = packStrings(manifest);
       for (const [key, value] of Object.entries(locale)) {
         if (key.startsWith('report.') || key.startsWith('rule.')) {
           labels[key] = value;
@@ -1002,7 +1002,7 @@ export function createMiniAppStack(deps: MiniAppStackDeps): MiniAppStack {
       return null;
     }
     const schema = manifest.liveCard ?? DEFAULT_LIVE_CARD;
-    const locale = manifest.i18n.locales[manifest.i18n.defaultLocale] ?? {};
+    const locale = packStrings(manifest);
     const labels: Record<string, string> = {};
     for (const [key, value] of Object.entries(locale)) {
       if (key.startsWith('live.')) {

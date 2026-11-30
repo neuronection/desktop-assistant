@@ -4,7 +4,9 @@
 // stays mechanical.
 // =============================================================================
 
-export const TEXT = {
+import { t } from '@shared/i18n';
+
+const TEXT_EN = {
   DB_SCHEMA_UNSUPPORTED:
     'This database predates the current schema (version {version}, expected {head}) and cannot be upgraded by this build. A copy taken before the upgrade attempt is beside it as conversations.db.v{version}.bak.',
   DB_SCHEMA_TOO_NEW:
@@ -2753,27 +2755,24 @@ export const TEXT = {
 } as const;
 
 // =============================================================================
-// TEXT UTILITIES
+// LOCALE RESOLUTION
 // =============================================================================
 
 /**
- * Replace placeholders in text with values
+ * Every read resolves through the active dictionary (English fallback). The
+ * English source object stays the single extraction target; the exported
+ * value is the same shape, so call sites need no change.
  */
-export function interpolate(text: string, values: Record<string, string | number>): string {
-  return text.replace(/\{(\w+)\}/g, (match, key) => {
-    return values[key]?.toString() || match;
-  });
-}
+export const TEXT: typeof TEXT_EN = new Proxy(TEXT_EN, {
+  get(target, property, receiver) {
+    if (typeof property === 'string' && Object.prototype.hasOwnProperty.call(target, property)) {
+      return t(property);
+    }
+    return Reflect.get(target, property, receiver);
+  },
+});
 
-/**
- * Get pluralized text based on count
- */
-export function pluralize(count: number, singular: string, plural?: string): string {
-  if (count === 1) {
-    return singular;
-  }
-  return plural || `${singular}s`;
-}
+export { interpolate, pluralize } from '@shared/i18n';
 
 // Default export
 export default TEXT;

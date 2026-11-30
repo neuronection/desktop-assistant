@@ -9,23 +9,31 @@ import {
 import { CAPTURE_STYLES, type CaptureStyle } from '@shared/capture';
 import { TEXT } from '@shared/constants/text';
 
-export const SPEECH_HUD_STYLE_LABELS: Record<SpeechHudStyle, string> = {
-  card: TEXT.VOICE_SPEECH_HUD_STYLE_CARD,
-  edge: TEXT.VOICE_SPEECH_HUD_STYLE_EDGE,
-  dot: TEXT.VOICE_SPEECH_HUD_STYLE_DOT,
-};
+// Built on demand: module-scope maps would freeze the English strings at
+// import time, before `setLocale()` can run (plan 73 §8.6).
+export function speechHudStyleLabels(): Record<SpeechHudStyle, string> {
+  return {
+    card: TEXT.VOICE_SPEECH_HUD_STYLE_CARD,
+    edge: TEXT.VOICE_SPEECH_HUD_STYLE_EDGE,
+    dot: TEXT.VOICE_SPEECH_HUD_STYLE_DOT,
+  };
+}
 
-export const CAPTURE_STYLE_LABELS: Record<CaptureStyle, string> = {
-  window: TEXT.HUD_CAPTURE_WINDOW,
-  region: TEXT.HUD_CAPTURE_REGION,
-  display: TEXT.HUD_CAPTURE_DISPLAY,
-};
+export function captureStyleLabels(): Record<CaptureStyle, string> {
+  return {
+    window: TEXT.HUD_CAPTURE_WINDOW,
+    region: TEXT.HUD_CAPTURE_REGION,
+    display: TEXT.HUD_CAPTURE_DISPLAY,
+  };
+}
 
-export const SPEECH_HUD_SIZE_LABELS: Record<HudSizePreset, string> = {
-  compact: TEXT.HUB_SIZE_COMPACT,
-  comfort: TEXT.HUB_SIZE_COMFORT,
-  large: TEXT.HUB_SIZE_LARGE,
-};
+export function speechHudSizeLabels(): Record<HudSizePreset, string> {
+  return {
+    compact: TEXT.HUB_SIZE_COMPACT,
+    comfort: TEXT.HUB_SIZE_COMFORT,
+    large: TEXT.HUB_SIZE_LARGE,
+  };
+}
 
 export interface SpeechHudMenuActions {
   togglePause(): void;
@@ -59,6 +67,9 @@ export function buildSpeechHudMenuTemplate(input: {
   liveActive?: boolean;
   actions: SpeechHudMenuActions;
 }): MenuItemConstructorOptions[] {
+  const styleLabels = speechHudStyleLabels();
+  const captureLabels = captureStyleLabels();
+  const sizeLabels = speechHudSizeLabels();
   return [
     ...(input.speechActive
       ? [
@@ -105,7 +116,7 @@ export function buildSpeechHudMenuTemplate(input: {
       label: TEXT.HUD_MENU_CAPTURE,
       submenu: CAPTURE_STYLES.map((mode) => ({
         id: `hud-capture-${mode}`,
-        label: CAPTURE_STYLE_LABELS[mode],
+        label: captureLabels[mode],
         type: 'radio' as const,
         checked: mode === (input.captureStyle ?? 'window'),
         click: () => input.actions.selectCaptureStyle(mode),
@@ -116,7 +127,7 @@ export function buildSpeechHudMenuTemplate(input: {
       label: TEXT.VOICE_SPEECH_HUD_STYLE,
       submenu: SPEECH_HUD_STYLES.map((style) => ({
         id: `hud-style-${style}`,
-        label: SPEECH_HUD_STYLE_LABELS[style],
+        label: styleLabels[style],
         type: 'radio' as const,
         checked: style === input.style,
         click: () => input.actions.selectStyle(style),
@@ -130,7 +141,7 @@ export function buildSpeechHudMenuTemplate(input: {
             submenu: [
               ...HUD_SIZE_PRESETS.map((preset) => ({
                 id: `hud-size-${preset}`,
-                label: SPEECH_HUD_SIZE_LABELS[preset],
+                label: sizeLabels[preset],
                 type: 'radio' as const,
                 checked: preset === (input.sizePreset ?? 'comfort'),
                 click: () => input.actions.selectSize(preset),

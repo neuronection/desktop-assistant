@@ -58,6 +58,20 @@ describe('tray speech items (plan 58 S3b)', () => {
     expect(activeStop?.enabled).toBe(true);
   });
 
+  it('rebuilds tray labels in the active locale (plan 73)', async () => {
+    const { resetLocaleForTests, setLocale } = await import('@shared/i18n');
+    const de = (await import('@shared/i18n/dictionaries/de.json')).default;
+    try {
+      await setLocale('de');
+      const { manager } = managerWithTray();
+      manager.setSpeechState(SPEECH_INITIAL);
+      expect(labels()).toContain(de.TRAY_SETTINGS);
+      expect(labels()).toContain(de.TRAY_QUIT);
+    } finally {
+      resetLocaleForTests();
+    }
+  });
+
   it('flips the pause item to resume while paused', () => {
     const { manager } = managerWithTray();
     manager.setSpeechState(speaking({ state: 'paused' }));

@@ -8,7 +8,7 @@ same commit as any behavior change (see `AGENTS.md`).
 **v0.9.0** — v0.10.0 was tagged locally and never published, so the public
 upgrade path is **v0.9.0 → v0.11.0 → 0.12.0**. Plans 26–81 and 83 landed
 (47 W1+ gated on D-39; 48 is design-gated; 64 is proposed/gated). The
-automated gate is green with **3,877 tests** across 391 files (`npm run
+automated gate is green with **3,945 tests** across 401 files (`npm run
 verify`: prisma generate, lint, typecheck, contract gates incl.
 `verify:capabilities`, **coverage floors**, vitest,
 `verify:extension-conformance`, build, preload sandbox) plus the strict
@@ -67,6 +67,7 @@ verified 2026-11-15); the per-OS update-wizard smoke is still owed.
 | 71 | Desktop window controls + beta feature tags | done |
 | 72 | Palette launch pad: suggestions + fresh recents | done |
 | 73 | One View switcher (compact / expanded / desktop) | done |
+| 73 (family) | Six interface locales (`en`, `el`, `es`, `de`, `fr`, `zh-Hans`); static `en.json` extraction, runtime resolver, `app.language`, pack manifests, zh-Hans gate | partial: extractor + engine + `de` complete; `el`/`es`/`fr`/`zh-Hans` pending the provider-quota rerun |
 | 74 | Clear conversation moves to the rail footer | done |
 | 75 | Conversation actions, rail polish, desktop niceties | done |
 | 77 | Palette: syntax, argument help, safe Enter | done |
