@@ -6,11 +6,13 @@ import { ExternalLink, FolderOpen, RotateCcw } from 'lucide-react';
 import { interpolate, TEXT } from '@shared/constants/text';
 import type { MiniAppRunItemView, PackOverrideAction } from '@shared/app-pack';
 
-const OVERRIDE_LABELS = {
-  keep: TEXT.MINIAPPS_REVIEW_KEEP,
-  candidate: TEXT.MINIAPPS_REVIEW_CANDIDATE,
-  exclude: TEXT.MINIAPPS_REVIEW_EXCLUDE,
-} as const;
+function overrideLabels() {
+  return {
+    keep: TEXT.MINIAPPS_REVIEW_KEEP,
+    candidate: TEXT.MINIAPPS_REVIEW_CANDIDATE,
+    exclude: TEXT.MINIAPPS_REVIEW_EXCLUDE,
+  } as const;
+}
 
 export function humanBytes(size: number): string {
   if (size < 1024) {
@@ -70,14 +72,16 @@ function ConfidenceBar({ value }: { value: number }): ReactElement {
   );
 }
 
-const DECIDED_HUMAN: Record<string, string> = {
-  rule: TEXT.MINIAPPS_DECIDED_RULES,
-  engine: TEXT.MINIAPPS_DECIDED_MODEL,
-  cache: TEXT.MINIAPPS_DECIDED_CACHE,
-  override: TEXT.MINIAPPS_DECIDED_OVERRIDE,
-  fallback: TEXT.MINIAPPS_DECIDED_FALLBACK,
-  arm: TEXT.MINIAPPS_DECIDED_ARM,
-};
+function decidedHumanLabels(): Record<string, string> {
+  return {
+    rule: TEXT.MINIAPPS_DECIDED_RULES,
+    engine: TEXT.MINIAPPS_DECIDED_MODEL,
+    cache: TEXT.MINIAPPS_DECIDED_CACHE,
+    override: TEXT.MINIAPPS_DECIDED_OVERRIDE,
+    fallback: TEXT.MINIAPPS_DECIDED_FALLBACK,
+    arm: TEXT.MINIAPPS_DECIDED_ARM,
+  };
+}
 
 function FactRow({ id, label, children }: { id: string; label: string; children: ReactNode }): ReactElement {
   return (
@@ -169,7 +173,7 @@ export function PackItemDrawer({
   const directorySegment = item.relPath.includes('/') ? item.relPath.slice(0, item.relPath.lastIndexOf('/')) : null;
   const baseName = item.relPath.slice(item.relPath.lastIndexOf('/') + 1);
   const decidedKind = item.decidedBy.split(':')[0] ?? item.decidedBy;
-  const decidedHuman = labels[`status.${decidedKind}`] ?? DECIDED_HUMAN[decidedKind] ?? decidedKind;
+  const decidedHuman = labels[`status.${decidedKind}`] ?? decidedHumanLabels()[decidedKind] ?? decidedKind;
 
   const positionClass = variant === 'sheet' ? 'inset-x-0 bottom-0 max-h-[75%]' : 'inset-y-0 right-0 w-full max-w-md';
   const panelClasses = `absolute z-20 flex flex-col rounded-[var(--as-radius-lg)] border border-[var(--as-border)] bg-[var(--as-surface-raised)] text-[var(--as-fg)] shadow-[var(--as-shadow-3)] ${positionClass}`;
@@ -269,13 +273,13 @@ export function PackItemDrawer({
         </Button>
         <span className="ml-auto flex items-center gap-1">
           <Button size="sm" variant="outline" onClick={() => void onOverride(item.relPath, 'keep')}>
-            {OVERRIDE_LABELS.keep}
+            {overrideLabels().keep}
           </Button>
           <Button size="sm" variant="outline" onClick={() => void onOverride(item.relPath, 'candidate')}>
-            {OVERRIDE_LABELS.candidate}
+            {overrideLabels().candidate}
           </Button>
           <Button size="sm" variant="outline" onClick={() => void onOverride(item.relPath, 'exclude')}>
-            {OVERRIDE_LABELS.exclude}
+            {overrideLabels().exclude}
           </Button>
           {item.decidedBy === 'quarantined' && (
             <Button size="sm" variant="ghost" onClick={() => void onRestore(item.relPath)}>

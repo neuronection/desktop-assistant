@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { NativeToolDefinition } from '../types';
 import { getMemoryService } from '@main/services/MemoryService';
+import { TEXT, interpolate, pluralize } from '@shared/constants/text';
 
 const schema = z.object({
   limit: z.number().int().min(1).max(50).optional().describe('Maximum memories to list (default 20).'),
@@ -14,13 +15,14 @@ export const memoryListTool: NativeToolDefinition<{ limit?: number }> = {
   category: 'memory',
   timeoutMs: 5_000,
   resultCharCap: 4_000,
-  summarize: () => 'List memories',
+  summarize: () => TEXT.MEMORY_LIST_SUMMARY,
   async exec(args) {
     const rows = await getMemoryService().list(args.limit ?? 20);
     if (rows.length === 0) {
-      return 'No memories stored yet.';
+      return TEXT.MEMORY_LIST_EMPTY;
     }
-    return `${rows.length} ${rows.length === 1 ? 'memory' : 'memories'} stored:\n${rows
+    const word = pluralize(rows.length, TEXT.MEMORY_ONE, TEXT.MEMORY_MANY);
+    return `${interpolate(TEXT.MEMORY_LIST_RESULT, { count: rows.length, word })}:\n${rows
       .map((row) => `- [${row.id}] ${row.content}`)
       .join('\n')}`;
   },

@@ -175,14 +175,16 @@ const categoryRank = (category: CommandCategory): number => {
   return index === -1 ? CATEGORY_ORDER.length : index;
 };
 
-const CATEGORY_LABELS: Record<CommandCategory, string> = {
-  apps: TEXT.COMMAND_CATEGORY_APPS,
-  tools: TEXT.COMMAND_CATEGORY_TOOLS,
-  web: TEXT.COMMAND_CATEGORY_WEB,
-  navigation: TEXT.COMMAND_CATEGORY_NAVIGATION,
-  custom: TEXT.COMMAND_CATEGORY_CUSTOM,
-  integrations: TEXT.COMMAND_CATEGORY_INTEGRATIONS,
-};
+function categoryLabels(): Record<CommandCategory, string> {
+  return {
+    apps: TEXT.COMMAND_CATEGORY_APPS,
+    tools: TEXT.COMMAND_CATEGORY_TOOLS,
+    web: TEXT.COMMAND_CATEGORY_WEB,
+    navigation: TEXT.COMMAND_CATEGORY_NAVIGATION,
+    custom: TEXT.COMMAND_CATEGORY_CUSTOM,
+    integrations: TEXT.COMMAND_CATEGORY_INTEGRATIONS,
+  };
+}
 
 const SUGGESTED_IDS = ['tool:screen_capture', 'calc:evaluate', 'files:search', 'nav:open-settings', 'nav:new-conversation'];
 
@@ -248,7 +250,7 @@ export function buildPaletteModel(
         query,
         argv,
         alias: null,
-        sections: rows.length > 0 ? [{ key: 'prefix', label: CATEGORY_LABELS[rows[0]!.entry.category], items: rows }] : [],
+        sections: rows.length > 0 ? [{ key: 'prefix', label: categoryLabels()[rows[0]!.entry.category], items: rows }] : [],
         total: rows.length,
       };
     }
@@ -289,7 +291,7 @@ export function buildPaletteModel(
           query,
           argv,
           alias,
-          sections: [{ key: exact.category, label: CATEGORY_LABELS[exact.category], items: [unranked(exact)] }],
+          sections: [{ key: exact.category, label: categoryLabels()[exact.category], items: [unranked(exact)] }],
           total: 1,
         };
       }
@@ -362,7 +364,7 @@ export function buildPaletteModel(
         hiddenBrowse += Math.max(0, sorted.length - PALETTE_BROWSE_PER_CATEGORY);
         return {
           key: `browse:${category}`,
-          label: CATEGORY_LABELS[category],
+          label: categoryLabels()[category],
           items: sorted.slice(0, PALETTE_BROWSE_PER_CATEGORY).map(unranked),
         };
       });

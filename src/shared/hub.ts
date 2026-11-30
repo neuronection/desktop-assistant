@@ -19,43 +19,46 @@ export interface HubActionDef {
   hint: string;
 }
 
-export const HUB_ACTIONS: Record<HubActionId, HubActionDef> = {
-  'live-toggle': {
-    id: 'live-toggle',
-    label: TEXT.HUB_ACTION_LIVE,
-    hint: TEXT.HUB_ACTION_LIVE_HINT,
-  },
-  'translate-selection': {
-    id: 'translate-selection',
-    label: TEXT.HUB_ACTION_TRANSLATE,
-    hint: TEXT.HUB_ACTION_TRANSLATE_HINT,
-  },
-  'speak-selection': {
-    id: 'speak-selection',
-    label: TEXT.HUB_ACTION_SPEAK,
-    hint: TEXT.HUB_ACTION_SPEAK_HINT,
-  },
-  dictate: {
-    id: 'dictate',
-    label: TEXT.HUB_ACTION_DICTATE,
-    hint: TEXT.HUB_ACTION_DICTATE_HINT,
-  },
-  'open-assistant': {
-    id: 'open-assistant',
-    label: TEXT.HUB_ACTION_ASSISTANT,
-    hint: TEXT.HUB_ACTION_ASSISTANT_HINT,
-  },
-  'hide-hub': {
-    id: 'hide-hub',
-    label: TEXT.HUB_ACTION_HIDE,
-    hint: TEXT.HUB_ACTION_HIDE_HINT,
-  },
-  'capture-screen': {
-    id: 'capture-screen',
-    label: TEXT.HUB_ACTION_CAPTURE,
-    hint: TEXT.HUB_ACTION_CAPTURE_HINT,
-  },
-};
+/** Built per call so the HUD follows `setLocale` without a restart. */
+export function hubActions(): Record<HubActionId, HubActionDef> {
+  return {
+    'live-toggle': {
+      id: 'live-toggle',
+      label: TEXT.HUB_ACTION_LIVE,
+      hint: TEXT.HUB_ACTION_LIVE_HINT,
+    },
+    'translate-selection': {
+      id: 'translate-selection',
+      label: TEXT.HUB_ACTION_TRANSLATE,
+      hint: TEXT.HUB_ACTION_TRANSLATE_HINT,
+    },
+    'speak-selection': {
+      id: 'speak-selection',
+      label: TEXT.HUB_ACTION_SPEAK,
+      hint: TEXT.HUB_ACTION_SPEAK_HINT,
+    },
+    dictate: {
+      id: 'dictate',
+      label: TEXT.HUB_ACTION_DICTATE,
+      hint: TEXT.HUB_ACTION_DICTATE_HINT,
+    },
+    'open-assistant': {
+      id: 'open-assistant',
+      label: TEXT.HUB_ACTION_ASSISTANT,
+      hint: TEXT.HUB_ACTION_ASSISTANT_HINT,
+    },
+    'hide-hub': {
+      id: 'hide-hub',
+      label: TEXT.HUB_ACTION_HIDE,
+      hint: TEXT.HUB_ACTION_HIDE_HINT,
+    },
+    'capture-screen': {
+      id: 'capture-screen',
+      label: TEXT.HUB_ACTION_CAPTURE,
+      hint: TEXT.HUB_ACTION_CAPTURE_HINT,
+    },
+  };
+}
 
 export const DEFAULT_HUB_QUICK_ACTIONS: readonly HubActionId[] = [
   'live-toggle',

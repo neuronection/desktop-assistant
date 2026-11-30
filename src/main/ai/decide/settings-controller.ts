@@ -3,7 +3,7 @@ import type { LLMProvider } from '@shared/types';
 import {
   DECISION_SLOTS,
   decisionSlotCapability,
-  DECISION_TRANSPORT_NAMES,
+  decisionTransportNames,
   type DecisionSettingsState,
   type DecisionSlotStatus,
   type DecisionStatusLite,
@@ -81,7 +81,7 @@ export class DecisionSettingsController {
         slot,
         capability,
         transport: 'systemone',
-        transportName: DECISION_TRANSPORT_NAMES.systemone,
+        transportName: decisionTransportNames().systemone,
         assignedModelId: config.taskAssignments?.[slot] ?? null,
         fallbackModelId: config.taskFallbackAssignments?.[slot] ?? null,
         readiness: engineReadiness(resolution),

@@ -3,7 +3,7 @@ import { Button } from '@neuronection/assistant-ui/button';
 import { HotkeyAction, HotkeyConfig, HotkeyRegistrationStatus, HotkeySettings } from '@shared/types';
 import type { CommandHotkeyBinding } from '@shared/config/AppConfig';
 import { TEXT, interpolate } from '@shared/constants/text';
-import { FIXED_IN_WINDOW_SHORTCUTS, detectMacPlatform, displayAccelerator } from '@shared/shortcuts';
+import { fixedInWindowShortcuts, detectMacPlatform, displayAccelerator } from '@shared/shortcuts';
 
 export interface HotkeysTabProps {
   hotkeys: HotkeySettings;
@@ -265,7 +265,7 @@ export function HotkeysTab(props: HotkeysTabProps): JSX.Element {
         <h4 className="text-sm font-semibold">{TEXT.HOTKEYS_FIXED}</h4>
         {renderList(fixed, false)}
         <ul className="space-y-2">
-          {FIXED_IN_WINDOW_SHORTCUTS.map((shortcut) => (
+          {fixedInWindowShortcuts().map((shortcut) => (
             <li
               key={shortcut.label}
               className="flex items-center justify-between rounded-md border border-[var(--as-border)] px-3 py-2"

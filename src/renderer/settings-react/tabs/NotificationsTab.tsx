@@ -9,12 +9,14 @@ import type { NotificationSeverity } from '@shared/schema/vocab';
 
 type Filter = 'all' | 'unread';
 
-const SEVERITY_LABEL: Record<NotificationSeverity, string> = {
-  info: TEXT.NOTIFICATIONS_SEVERITY_INFO,
-  success: TEXT.NOTIFICATIONS_SEVERITY_SUCCESS,
-  warn: TEXT.NOTIFICATIONS_SEVERITY_WARN,
-  error: TEXT.NOTIFICATIONS_SEVERITY_ERROR,
-};
+function severityLabels(): Record<NotificationSeverity, string> {
+  return {
+    info: TEXT.NOTIFICATIONS_SEVERITY_INFO,
+    success: TEXT.NOTIFICATIONS_SEVERITY_SUCCESS,
+    warn: TEXT.NOTIFICATIONS_SEVERITY_WARN,
+    error: TEXT.NOTIFICATIONS_SEVERITY_ERROR,
+  };
+}
 
 const SEVERITY_CLASS: Record<NotificationSeverity, string> = {
   info: 'bg-[var(--as-muted)] text-[var(--as-muted-fg)]',
@@ -23,13 +25,15 @@ const SEVERITY_CLASS: Record<NotificationSeverity, string> = {
   error: 'bg-[var(--as-danger-soft,var(--as-muted))] text-[var(--as-danger-fg,var(--as-fg))]',
 };
 
-const ACTION_LABEL: Record<NotificationListItem['clickAction'], string | null> = {
-  none: null,
-  'open-conversation': TEXT.NOTIFICATIONS_ACTION_OPEN_CONVERSATION,
-  'open-settings': TEXT.NOTIFICATIONS_ACTION_OPEN_SETTINGS,
-  'open-pack-report': TEXT.NOTIFICATIONS_ACTION_OPEN_PACK_REPORT,
-  'open-path': TEXT.NOTIFICATIONS_ACTION_OPEN_PATH,
-};
+function actionLabels(): Record<NotificationListItem['clickAction'], string | null> {
+  return {
+    none: null,
+    'open-conversation': TEXT.NOTIFICATIONS_ACTION_OPEN_CONVERSATION,
+    'open-settings': TEXT.NOTIFICATIONS_ACTION_OPEN_SETTINGS,
+    'open-pack-report': TEXT.NOTIFICATIONS_ACTION_OPEN_PACK_REPORT,
+    'open-path': TEXT.NOTIFICATIONS_ACTION_OPEN_PATH,
+  };
+}
 
 function formatWhen(createdAt: number): string {
   return new Date(createdAt).toLocaleString();
@@ -114,7 +118,7 @@ export function NotificationsTab(): JSX.Element {
       ) : (
         <ul role="list" aria-label={TEXT.NOTIFICATIONS_TITLE} className="space-y-2">
           {visible.map((item) => {
-            const actionLabel = ACTION_LABEL[item.clickAction];
+            const actionLabel = actionLabels()[item.clickAction];
             return (
               <li
                 key={item.id}
@@ -124,7 +128,7 @@ export function NotificationsTab(): JSX.Element {
                   <div className="min-w-0 space-y-1">
                     <div className="flex items-center gap-2">
                       <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${SEVERITY_CLASS[item.severity]}`}>
-                        {SEVERITY_LABEL[item.severity]}
+                        {severityLabels()[item.severity]}
                       </span>
                       <span className="truncate text-sm font-semibold">{item.title}</span>
                       {item.count > 1 && (

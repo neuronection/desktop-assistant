@@ -35,13 +35,16 @@ import { PackPageShell } from '../apps/PackPageShell';
  * modal, edit = a detail page. All persistence rides the translation
  * IPC; keys stay in the keyring. */
 
-const MODE_OPTIONS: { value: TranslationMode; label: string }[] = [
-  { value: 'auto', label: TEXT.TRANSLATION_MODE_AUTO },
-  { value: 'service', label: TEXT.TRANSLATION_MODE_SERVICE },
-  { value: 'llm', label: TEXT.TRANSLATION_MODE_LLM },
-];
+function modeOptions(): { value: TranslationMode; label: string }[] {
+  return [
+    { value: 'auto', label: TEXT.TRANSLATION_MODE_AUTO },
+    { value: 'service', label: TEXT.TRANSLATION_MODE_SERVICE },
+    { value: 'llm', label: TEXT.TRANSLATION_MODE_LLM },
+  ];
+}
 
-const wizardLabels = {
+export function wizardLabels() {
+  return {
   chooseStepLabel: TEXT.TRANSLATION_STEP_CHOOSE,
   configureStepLabel: TEXT.TRANSLATION_STEP_CONFIGURE,
   stepsLabel: TEXT.TRANSLATION_STEPS_ARIA,
@@ -62,9 +65,11 @@ const wizardLabels = {
   getKeyLabel: TEXT.TRANSLATION_GET_KEY,
   saveLabel: TEXT.TRANSLATION_SAVE,
   cancelLabel: TEXT.CANCEL_BUTTON,
-};
+  };
+}
 
-const listLabels = {
+export function listLabels() {
+  return {
   emptyLabel: TEXT.TRANSLATION_NO_PROVIDERS,
   orderLabel: (position: number): string => interpolate(TEXT.TRANSLATION_ORDER_LABEL, { position }),
   disabledBadge: TEXT.TRANSLATION_DISABLED_BADGE,
@@ -81,7 +86,8 @@ const listLabels = {
   okLabel: TEXT.TRANSLATION_PROBE_OK,
   failLabel: TEXT.TRANSLATION_TEST_FAILED,
   actionsLabel: (name: string): string => interpolate(TEXT.TRANSLATION_ACTIONS_ARIA, { name }),
-};
+  };
+}
 
 const toCardView = (view: TranslationProviderView): CardView => ({
   id: view.config.id,
@@ -329,7 +335,7 @@ export function TranslationSection(): JSX.Element {
             storedKeyHint={editingView?.config.keyHint ?? null}
             error={editError}
             extraFields={TRANSLATION_EXTRA_FIELDS}
-            labels={{ ...wizardLabels, cancelLabel: TEXT.CANCEL_BUTTON }}
+            labels={{ ...wizardLabels(), cancelLabel: TEXT.CANCEL_BUTTON }}
             onOpenKeyUrl={(url) => void window.electronAPI.openExternal(url)}
           />
           {editingView?.hasKey && (
@@ -362,7 +368,7 @@ export function TranslationSection(): JSX.Element {
           id="translation-mode"
           label={TEXT.TRANSLATION_MODE_LABEL}
           ariaLabel={TEXT.TRANSLATION_MODE_ARIA}
-          options={MODE_OPTIONS}
+          options={modeOptions()}
           value={settings.mode}
           onChange={(value) => persist({ ...settings, mode: value as TranslationMode })}
         />
@@ -443,7 +449,7 @@ export function TranslationSection(): JSX.Element {
         catalog={TRANSLATION_CATALOG}
         probes={Object.fromEntries(Object.entries(testResults).map(([id, result]) => [id, toProbe(result)]))}
         testingId={testing}
-        labels={listLabels}
+        labels={listLabels()}
         onToggle={(id, enabled) => {
           void window.electronAPI.setTranslationProviderEnabled(id, enabled);
           setProviders((prev) =>
@@ -489,7 +495,7 @@ export function TranslationSection(): JSX.Element {
                 defaultName={generateDefaultName}
                 extraFields={TRANSLATION_EXTRA_FIELDS}
                 error={wizardError}
-                labels={wizardLabels}
+                labels={wizardLabels()}
                 onCancel={() => setAdding(false)}
                 onSave={(input) => void saveWizard(input)}
               />

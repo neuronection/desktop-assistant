@@ -4,6 +4,7 @@ import { detectFullDuplexOutput } from '@renderer/shared/detectFullDuplex';
 import { splitSpeechChunks } from '@shared/text/speech-chunks';
 import { LIVE_SPOKEN_MAX_CHARS, type LiveState } from '@shared/live';
 import { TEXT } from '@shared/constants/text';
+import { applyRendererLocale } from '@renderer/shared/i18nBootstrap';
 
 interface StartPayload {
   bargeInOnSpeakers: boolean;
@@ -261,6 +262,8 @@ window.electronAPI.onLiveHostSpeak((payload) => {
     void speak(payload);
   }
 });
+
+void applyRendererLocale();
 
 subscribeRecorder();
 watchDevices();

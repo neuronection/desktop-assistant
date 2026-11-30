@@ -1,5 +1,27 @@
 ## [Unreleased]
 
+### Interface language switching (plan 73 P7)
+
+- The English dictionary is now generated from `TEXT` by a static
+  TypeScript-AST extractor (`2,529` keys; `npm run i18n` fails when stale).
+- A runtime resolver (`setLocale`/`t`/`pluralize`) makes every `TEXT.KEY`
+  read locale-aware with English fallback; `app.language` persists through
+  configuration and General → Appearance switches it. Main rebuilds the tray
+  and speech HUD menus after the switch and reloads every renderer.
+- Mini-app pack titles, descriptions and config/rule/live labels resolve in
+  the active locale over the pack's declared default.
+- All six dictionaries are complete at 2,570 keys: `el`, `es`, `de`, `fr`
+  and `zh-Hans` were drafted with `gpt-6-luna`; `zh-Hans` also passed the
+  luna `--review --apply` second pass. The `check:zh-hans` gate now rejects an
+  absent or empty catalogue and keeps its offline self-test.
+- I7 fixes: renderer and main module-scope label maps (settings navigation,
+  filters, Search/Translation wizard labels, HUD options, shortcuts, command
+  palette, HUD actions, decision transport) now build during render/call;
+  bundled pack manifests carry all six locales for every pack string; the
+  tray unread suffix, graph node labels, file dialogs and memory tool outputs
+  route through `TEXT`; hard-coded UI plurals use the CLDR helper. Remaining
+  English-only tool/funding literals are recorded in `docs/STATUS.md`.
+
 ## [0.13.1-rc.1] - 2026-11-24
 
 ### Model choice keeps its provider

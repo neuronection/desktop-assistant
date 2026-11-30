@@ -6,7 +6,7 @@ import type {
 } from '@shared/commands';
 import { manifestCommandArity } from '@shared/commands';
 import { interpolate, TEXT } from '@shared/constants/text';
-import { SURFACE_COMMAND_BINDINGS } from '@packs';
+import { surfaceCommandBindings } from '@packs';
 import type { CommandsSettings } from '@shared/config/AppConfig';
 import type { NativeToolDefinition } from '@main/ai/tools/types';
 import { TOOL_SLASH_ALIASES } from '@shared/commands/toolAliases';
@@ -358,7 +358,7 @@ export function miniAppEntries(deps: CommandServiceDeps): CommandEntry[] {
   const entries: CommandEntry[] = [];
   for (const pack of packs.filter((candidate) => candidate.kind === 'surface' && candidate.enabled)) {
     for (const commandId of pack.commands ?? []) {
-      const binding = SURFACE_COMMAND_BINDINGS[commandId];
+      const binding = surfaceCommandBindings()[commandId];
       if (binding) {
         entries.push({ ...binding, kind: 'builtin', source: 'system', scopes: { palette: true, agent: false } });
       } else if (pack.sandboxed) {

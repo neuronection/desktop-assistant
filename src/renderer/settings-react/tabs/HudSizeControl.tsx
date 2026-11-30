@@ -16,11 +16,13 @@ export interface HudSizeControlProps {
   onChange: (updates: Partial<AppConfig['voice']>) => void;
 }
 
-const PRESET_COPY: Record<HudSizePreset, { label: string; hint: string }> = {
-  compact: { label: TEXT.HUB_SIZE_COMPACT, hint: TEXT.HUB_SIZE_COMPACT_HINT },
-  comfort: { label: TEXT.HUB_SIZE_COMFORT, hint: TEXT.HUB_SIZE_COMFORT_HINT },
-  large: { label: TEXT.HUB_SIZE_LARGE, hint: TEXT.HUB_SIZE_LARGE_HINT },
-};
+function presetCopy(): Record<HudSizePreset, { label: string; hint: string }> {
+  return {
+    compact: { label: TEXT.HUB_SIZE_COMPACT, hint: TEXT.HUB_SIZE_COMPACT_HINT },
+    comfort: { label: TEXT.HUB_SIZE_COMFORT, hint: TEXT.HUB_SIZE_COMFORT_HINT },
+    large: { label: TEXT.HUB_SIZE_LARGE, hint: TEXT.HUB_SIZE_LARGE_HINT },
+  };
+}
 
 function metrics(size: { faceWidth: number; controlSize: number; textSize: number }): string {
   return interpolate(TEXT.HUB_SIZE_METRICS, {
@@ -118,7 +120,7 @@ export function HudSizeControl({ voice, onChange }: HudSizeControlProps): JSX.El
 
       <div className="grid gap-2 sm:grid-cols-3">
         {HUD_SIZE_PRESETS.map((preset) => {
-          const meta = PRESET_COPY[preset];
+          const meta = presetCopy()[preset];
           const active = selected === preset;
           return (
             <button

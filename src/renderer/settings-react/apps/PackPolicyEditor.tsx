@@ -3,13 +3,15 @@ import type { ReactElement } from 'react';
 import { Input } from '@neuronection/assistant-ui/input';
 import { TEXT } from '@shared/constants/text';
 
-const SECTIONS = [
-  { key: 'keep', header: 'ALWAYS KEEP' },
-  { key: 'review', header: 'ALWAYS REVIEW' },
-  { key: 'never', header: 'NEVER DELETE' },
-] as const;
+function sections() {
+  return [
+    { key: 'keep' as const, header: TEXT.MINIAPPS_POLICY_ALWAYS_KEEP },
+    { key: 'review' as const, header: TEXT.MINIAPPS_POLICY_ALWAYS_REVIEW },
+    { key: 'never' as const, header: TEXT.MINIAPPS_POLICY_NEVER_DELETE },
+  ];
+}
 
-type SectionKey = (typeof SECTIONS)[number]['key'];
+type SectionKey = ReturnType<typeof sections>[number]['key'];
 
 interface PolicyDraft {
   keep: string[];
@@ -23,7 +25,7 @@ const EMPTY_DRAFT: PolicyDraft = { keep: [], review: [], never: [], hintSafe: ''
 
 function compose(draft: PolicyDraft): string {
   const lines: string[] = [];
-  for (const section of SECTIONS) {
+  for (const section of sections()) {
     const items = draft[section.key];
     if (items.length === 0) {
       continue;
@@ -48,7 +50,7 @@ function parse(guidelines: string): PolicyDraft {
   let section: SectionKey | 'hints' | null = null;
   for (const rawLine of guidelines.split('\n')) {
     const line = rawLine.trim();
-    const matchSection = SECTIONS.find((entry) => entry.header === line.replace(/:$/, ''));
+    const matchSection = sections().find((entry) => entry.header === line.replace(/:$/, ''));
     if (matchSection) {
       section = matchSection.key;
       continue;
@@ -114,7 +116,7 @@ export function PackPolicyEditor({
       <legend className="px-1 text-sm font-medium">{TEXT.MINIAPPS_POLICY_TITLE}</legend>
       <p className="text-xs text-[var(--as-muted-foreground)]">{TEXT.MINIAPPS_POLICY_HINT}</p>
       <div className="grid gap-2 md:grid-cols-3">
-        {SECTIONS.map((section) => (
+        {sections().map((section) => (
           <label key={section.key} className="flex flex-col gap-1 text-xs">
             <span>{section.header}</span>
             <textarea

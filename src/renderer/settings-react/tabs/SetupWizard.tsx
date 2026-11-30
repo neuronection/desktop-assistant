@@ -58,18 +58,20 @@ function chipsForPreset(key: ProviderPresetKey): ProviderSetupTileChip[] {
  * are one mental unit (step 1), the review is step 2.
  */
 
-const ERROR_COPY: Record<string, string> = {
-  invalid_key: TEXT.SETUP_ERROR_INVALID_KEY,
-  insufficient_credit: TEXT.SETUP_ERROR_INSUFFICIENT_CREDIT,
-  new_user_quota: TEXT.SETUP_ERROR_NEW_USER_QUOTA,
-  region_unavailable: TEXT.SETUP_ERROR_REGION,
-  timeout: TEXT.SETUP_ERROR_TIMEOUT,
-  local_not_running: TEXT.SETUP_ERROR_LOCAL_NOT_RUNNING,
-};
+function errorCopy(): Record<string, string> {
+  return {
+    invalid_key: TEXT.SETUP_ERROR_INVALID_KEY,
+    insufficient_credit: TEXT.SETUP_ERROR_INSUFFICIENT_CREDIT,
+    new_user_quota: TEXT.SETUP_ERROR_NEW_USER_QUOTA,
+    region_unavailable: TEXT.SETUP_ERROR_REGION,
+    timeout: TEXT.SETUP_ERROR_TIMEOUT,
+    local_not_running: TEXT.SETUP_ERROR_LOCAL_NOT_RUNNING,
+  };
+}
 
 export function setupErrorText(code: string | undefined, vendorMessage: string | null | undefined): string {
-  if (code && code !== 'unknown' && ERROR_COPY[code]) {
-    return ERROR_COPY[code];
+  if (code && code !== 'unknown' && errorCopy()[code]) {
+    return errorCopy()[code];
   }
   return interpolate(TEXT.SETUP_ERROR_UNKNOWN, { message: vendorMessage ?? '' });
 }
@@ -622,7 +624,7 @@ export function SetupWizard({ open, onOpenChange, onSetupComplete, onOpenManualF
                 testing={checking}
                 error={formError ? { code: formError.errorCode ?? 'unknown', suspectedVendor: formError.suspectedVendor ? vendorLabel(formError.suspectedVendor) : null } : null}
                 errorLabels={{
-                  ...ERROR_COPY,
+                  ...errorCopy(),
                   unknown: interpolate(TEXT.SETUP_ERROR_UNKNOWN, { message: formError?.vendorMessage ?? '' }),
                 }}
                 suspectedVendorHint={TEXT.SETUP_SUSPECTED_PREFIX}

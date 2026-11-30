@@ -3,13 +3,15 @@ import { Volume2, X } from 'lucide-react';
 import type { SpeechHistoryEntry, SpeechSource } from '@shared/speech';
 import { TEXT, interpolate } from '@shared/constants/text';
 
-const SOURCE_LABELS: Record<SpeechSource, string> = {
-  selection: TEXT.SPEECH_SOURCE_SELECTION,
-  reply: TEXT.SPEECH_SOURCE_REPLY,
-  replay: TEXT.SPEECH_SOURCE_REPLAY,
-  clipboard: TEXT.SPEECH_SOURCE_CLIPBOARD,
-  preview: TEXT.SPEECH_SOURCE_PREVIEW,
-};
+function sourceLabels(): Record<SpeechSource, string> {
+  return {
+    selection: TEXT.SPEECH_SOURCE_SELECTION,
+    reply: TEXT.SPEECH_SOURCE_REPLY,
+    replay: TEXT.SPEECH_SOURCE_REPLAY,
+    clipboard: TEXT.SPEECH_SOURCE_CLIPBOARD,
+    preview: TEXT.SPEECH_SOURCE_PREVIEW,
+  };
+}
 
 function clockLabel(at: number): string {
   try {
@@ -84,7 +86,7 @@ export function RecentSpeechPanel({ onClose }: RecentSpeechPanelProps): JSX.Elem
                   {entry.preview}
                 </p>
                 <p className="truncate text-[10px] opacity-60">
-                  {SOURCE_LABELS[entry.source]} · {clockLabel(entry.at)} ·{' '}
+                  {sourceLabels()[entry.source]} · {clockLabel(entry.at)} ·{' '}
                   {interpolate(TEXT.SPEECH_HISTORY_CACHED, { cached: entry.cached, chunks: entry.chunks })} ·{' '}
                   {interpolate(TEXT.SPEECH_HISTORY_CALLS, { calls: entry.synthesisCalls })}
                 </p>

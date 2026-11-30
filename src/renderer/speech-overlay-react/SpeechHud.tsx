@@ -19,7 +19,7 @@ import {
   type SpeechHudTextContent,
   type SpeechHudVisual,
 } from '@shared/speechHud';
-import { HUB_ACTIONS, HUB_ACTION_IDS, type HubActionId } from '@shared/hub';
+import { hubActions, HUB_ACTION_IDS, type HubActionId } from '@shared/hub';
 import { dockRow } from '@shared/hubControls';
 import { plainTextFromMarkdown, speechTextFromMarkdown } from '@renderer/chat-react/speechText';
 import { resolveHubControls } from '@shared/hubControls';
@@ -206,7 +206,7 @@ function DockActionButton({
       ? active
         ? TEXT.HUB_LIVE_END
         : TEXT.HUB_LIVE_START
-      : HUB_ACTIONS[id].label;
+      : hubActions()[id].label;
   return (
     <button
       type="button"

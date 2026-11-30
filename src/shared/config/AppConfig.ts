@@ -50,6 +50,7 @@ import {
 } from '../ai/decisions';
 import { uniqueModelSelectionKey } from '../ai/tasks';
 import { normalizeCustomLanguageCode, resolveLanguage } from '../languages';
+import { DEFAULT_LOCALE, isShippedLocale, type ShippedLocale } from '../i18n';
 import type { CustomLanguageEntry } from '../languages';
 import { ThemeType } from '@shared/constants/themes';
 import { TEXT } from '@shared/constants/text';
@@ -214,6 +215,8 @@ export interface AppConfig {
   /** Config contract version (plan 36 D4); load upgrades, save writes head. */
   schemaVersion: number;
   theme: ThemeType;
+  /** UI locale (plan 73) — one of the shipped dictionaries. */
+  language: ShippedLocale;
   preferences: Preferences;
   window: WindowSettings;
   providers: LLMProvider[];
@@ -294,6 +297,7 @@ const SPEECH_VOICE_DEFAULTS = {
 export const DEFAULT_CONFIG: AppConfig = {
   schemaVersion: CONFIG_SCHEMA_VERSION,
   theme: ThemeType.CLASSIC,
+  language: DEFAULT_LOCALE,
   preferences: {
     autostart: false,
     showDockIcon: true,
@@ -926,6 +930,7 @@ const usageSettingsSchema = z
 const appConfigEnvelopeSchema = z.object({
   schemaVersion: z.unknown(),
   theme: z.unknown(),
+  language: z.unknown(),
   preferences: z.unknown(),
   window: z.unknown(),
   providers: z.unknown(),
@@ -982,6 +987,7 @@ export function sanitizeConfigForSave(config: AppConfig): AppConfig {
   const base = stripUnknownConfigKeys({ ...config, schemaVersion: CONFIG_SCHEMA_VERSION });
   const stripped = {
     ...base,
+    language: isShippedLocale(base.language) ? base.language : DEFAULT_LOCALE,
     voice: { ...DEFAULT_CONFIG.voice, ...base.voice, ...sanitizeSpeechSettings(base.voice) },
     ...(base.commands ? { commands: { ...base.commands, snippets: sanitizeSnippets(base.commands.snippets) } } : {}),
     schemaVersion: CONFIG_SCHEMA_VERSION,
@@ -1011,6 +1017,7 @@ export function mergeWithDefaults(rawConfig: Partial<AppConfig>): AppConfig {  /
     ...DEFAULT_CONFIG,
     ...config,
     schemaVersion: CONFIG_SCHEMA_VERSION,
+    language: isShippedLocale(config.language) ? config.language : DEFAULT_LOCALE,
     usage: usageSettingsSchema.parse(config.usage),
     egress: appConfigEnvelopeSchema.shape.egress.parse(config.egress),
     clipboard: appConfigEnvelopeSchema.shape.clipboard.parse(config.clipboard),

@@ -12,25 +12,29 @@ import { TEXT } from '@shared/constants/text';
 /** The uniform "Default models" rows (ADR-0036 §4 ruling + ADR-0037
  * single-slot defaults): five capability defaults + the decision default,
  * one picker each. */
-export const DEFAULT_ROW_TASKS = [
-  { id: AiTask.CHAT, label: TEXT.API_TASK_CHAT, description: TEXT.API_TASK_CHAT_DESCRIPTION, requires: 'text', icon: MessageSquare },
-  { id: AiTask.VISION, label: TEXT.API_TASK_VISION, description: TEXT.API_TASK_VISION_DESCRIPTION, requires: 'vision', icon: Eye },
-  { id: AiTask.OCR, label: TEXT.API_TASK_OCR, description: TEXT.API_TASK_OCR_DESCRIPTION, requires: 'vision', icon: ScanText },
-  { id: AiTask.STT, label: TEXT.API_TASK_STT, description: TEXT.API_TASK_STT_DESCRIPTION, requires: 'stt', icon: Mic },
-  { id: AiTask.TTS, label: TEXT.API_TASK_TTS, description: TEXT.API_TASK_TTS_DESCRIPTION, requires: 'tts', icon: Volume2 },
-  { id: AiTask.EMBED, label: TEXT.API_TASK_EMBED, description: TEXT.API_TASK_EMBED_DESCRIPTION, requires: 'embeddings', icon: Boxes },
-  { id: DECISION_DEFAULT_SLOT, label: TEXT.API_DECISION_DEFAULT_ROW_LABEL, description: TEXT.API_DECISION_DEFAULT_ROW_DESCRIPTION, requires: 'decision', icon: Sparkles },
-];
+export function defaultRowTasks() {
+  return [
+    { id: AiTask.CHAT, label: TEXT.API_TASK_CHAT, description: TEXT.API_TASK_CHAT_DESCRIPTION, requires: 'text', icon: MessageSquare },
+    { id: AiTask.VISION, label: TEXT.API_TASK_VISION, description: TEXT.API_TASK_VISION_DESCRIPTION, requires: 'vision', icon: Eye },
+    { id: AiTask.OCR, label: TEXT.API_TASK_OCR, description: TEXT.API_TASK_OCR_DESCRIPTION, requires: 'vision', icon: ScanText },
+    { id: AiTask.STT, label: TEXT.API_TASK_STT, description: TEXT.API_TASK_STT_DESCRIPTION, requires: 'stt', icon: Mic },
+    { id: AiTask.TTS, label: TEXT.API_TASK_TTS, description: TEXT.API_TASK_TTS_DESCRIPTION, requires: 'tts', icon: Volume2 },
+    { id: AiTask.EMBED, label: TEXT.API_TASK_EMBED, description: TEXT.API_TASK_EMBED_DESCRIPTION, requires: 'embeddings', icon: Boxes },
+    { id: DECISION_DEFAULT_SLOT, label: TEXT.API_DECISION_DEFAULT_ROW_LABEL, description: TEXT.API_DECISION_DEFAULT_ROW_DESCRIPTION, requires: 'decision', icon: Sparkles },
+  ];
+}
 
-export const CAP_DESCRIPTORS: CapabilityDescriptor[] = [
-  { value: 'text', label: TEXT.API_CAP_TEXT, icon: Type },
-  { value: 'vision', label: TEXT.API_CAP_VISION, icon: Eye },
-  { value: 'tools', label: TEXT.API_CAP_TOOLS, icon: Wrench },
-  { value: 'stt', label: TEXT.API_CAP_STT, icon: Mic },
-  { value: 'tts', label: TEXT.API_CAP_TTS, icon: Volume2 },
-  { value: 'embeddings', label: TEXT.API_CAP_EMBEDDINGS, icon: Boxes },
-  { value: 'decision', label: TEXT.API_CAP_DECISION, icon: Sparkles },
-];
+export function capDescriptors(): CapabilityDescriptor[] {
+  return [
+    { value: 'text', label: TEXT.API_CAP_TEXT, icon: Type },
+    { value: 'vision', label: TEXT.API_CAP_VISION, icon: Eye },
+    { value: 'tools', label: TEXT.API_CAP_TOOLS, icon: Wrench },
+    { value: 'stt', label: TEXT.API_CAP_STT, icon: Mic },
+    { value: 'tts', label: TEXT.API_CAP_TTS, icon: Volume2 },
+    { value: 'embeddings', label: TEXT.API_CAP_EMBEDDINGS, icon: Boxes },
+    { value: 'decision', label: TEXT.API_CAP_DECISION, icon: Sparkles },
+  ];
+}
 
 export const REASONING_EFFORT_OPTIONS = ['none', 'minimal', 'low', 'medium', 'high'];
 
@@ -52,12 +56,14 @@ export const PROVIDER_PRESETS: Record<LLMProviderType, string> = {
   [LLMProviderType.DECISION]: '',
 };
 
-export const PROVIDER_TYPE_LABELS: Partial<Record<LLMProviderType, string>> = {
-  [LLMProviderType.ANTHROPIC]: 'Anthropic',
-  [LLMProviderType.GOOGLE]: 'Google Gemini',
-  [LLMProviderType.OLLAMA]: 'Ollama (local)',
-  [LLMProviderType.DECISION]: TEXT.API_PROVIDER_TYPE_DECISION,
-};
+export function providerTypeLabels(): Partial<Record<LLMProviderType, string>> {
+  return {
+    [LLMProviderType.ANTHROPIC]: 'Anthropic',
+    [LLMProviderType.GOOGLE]: 'Google Gemini',
+    [LLMProviderType.OLLAMA]: 'Ollama (local)',
+    [LLMProviderType.DECISION]: TEXT.API_PROVIDER_TYPE_DECISION,
+  };
+}
 
 export const FIXED_BASE_URL_TYPES = new Set<LLMProviderType>([LLMProviderType.ANTHROPIC, LLMProviderType.GOOGLE]);
 
