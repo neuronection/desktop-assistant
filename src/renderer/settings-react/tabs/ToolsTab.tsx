@@ -17,7 +17,7 @@ import { MemoriesManager } from '../tools/MemoriesManager';
 import { UsageSection } from '../tools/UsageSection';
 import { FileChangesSection } from '../tools/FileChangesSection';
 import { ClipboardSection } from '../tools/ClipboardSection';
-import { CATEGORY_META, RISK_BADGE_CLASS, RISK_LABEL, Switch, verificationBadge } from '../tools/shared';
+import { categoryMeta, riskLabels, RISK_BADGE_CLASS, Switch, verificationBadge } from '../tools/shared';
 import { ToolDetailsPage, type DetailTool } from '../tools/ToolDetailsPage';
 
 type RiskFilter = 'all' | ToolRiskClass;
@@ -25,24 +25,28 @@ type StatusFilter = 'all' | 'enabled' | 'disabled' | 'approved' | 'custom';
 type CategoryFilter = 'all' | ToolCategory;
 export type ToolSection = 'tools' | 'folders' | 'files' | 'clipboard' | 'memories' | 'usage' | 'search' | 'translation' | 'decisions';
 
-const TOOL_SECTIONS: { id: ToolSection; label: string }[] = [
-  { id: 'tools', label: TEXT.SETTINGS_NAV_TOOLS },
-  { id: 'folders', label: TEXT.TOOLS_TAB_FOLDERS },
-  { id: 'files', label: TEXT.FILE_CHANGES_TITLE },
-  { id: 'clipboard', label: TEXT.CLIPBOARD_TITLE },
-  { id: 'memories', label: TEXT.MEMORIES_TITLE },
-  { id: 'usage', label: TEXT.USAGE_TITLE },
-  { id: 'search', label: TEXT.SEARCH_TITLE },
-  { id: 'translation', label: TEXT.TRANSLATION_TITLE },
-  { id: 'decisions', label: TEXT.TOOLS_TAB_DECISIONS },
-];
+function toolSections(): { id: ToolSection; label: string }[] {
+  return [
+    { id: 'tools', label: TEXT.SETTINGS_NAV_TOOLS },
+    { id: 'folders', label: TEXT.TOOLS_TAB_FOLDERS },
+    { id: 'files', label: TEXT.FILE_CHANGES_TITLE },
+    { id: 'clipboard', label: TEXT.CLIPBOARD_TITLE },
+    { id: 'memories', label: TEXT.MEMORIES_TITLE },
+    { id: 'usage', label: TEXT.USAGE_TITLE },
+    { id: 'search', label: TEXT.SEARCH_TITLE },
+    { id: 'translation', label: TEXT.TRANSLATION_TITLE },
+    { id: 'decisions', label: TEXT.TOOLS_TAB_DECISIONS },
+  ];
+}
 
-const RISK_FILTERS: { value: RiskFilter; label: string }[] = [
-  { value: 'all', label: TEXT.TOOLS_FILTER_ALL },
-  { value: 'read-only', label: TEXT.TOOLS_FILTER_READ_ONLY },
-  { value: 'state-changing', label: TEXT.TOOLS_FILTER_STATE_CHANGING },
-  { value: 'destructive', label: TEXT.TOOLS_FILTER_DESTRUCTIVE },
-];
+export function riskFilters(): { value: RiskFilter; label: string }[] {
+  return [
+    { value: 'all', label: TEXT.TOOLS_FILTER_ALL },
+    { value: 'read-only', label: TEXT.TOOLS_FILTER_READ_ONLY },
+    { value: 'state-changing', label: TEXT.TOOLS_FILTER_STATE_CHANGING },
+    { value: 'destructive', label: TEXT.TOOLS_FILTER_DESTRUCTIVE },
+  ];
+}
 
 const STATUS_FILTERS: { value: StatusFilter; countKey: 'total' | 'enabled' | 'disabled' | 'granted' | 'overridden' }[] = [
   { value: 'all', countKey: 'total' },
@@ -52,24 +56,28 @@ const STATUS_FILTERS: { value: StatusFilter; countKey: 'total' | 'enabled' | 'di
   { value: 'custom', countKey: 'overridden' },
 ];
 
-const STATUS_COUNT_KEYS: Record<StatusFilter, string> = {
-  all: TEXT.TOOLS_TOTAL_COUNT,
-  enabled: TEXT.TOOLS_ENABLED_COUNT,
-  disabled: TEXT.TOOLS_DISABLED_COUNT,
-  approved: TEXT.TOOLS_GRANTED_COUNT,
-  custom: TEXT.TOOLS_OVERRIDES_COUNT,
-};
+export function statusCountKeys(): Record<StatusFilter, string> {
+  return {
+    all: TEXT.TOOLS_TOTAL_COUNT,
+    enabled: TEXT.TOOLS_ENABLED_COUNT,
+    disabled: TEXT.TOOLS_DISABLED_COUNT,
+    approved: TEXT.TOOLS_GRANTED_COUNT,
+    custom: TEXT.TOOLS_OVERRIDES_COUNT,
+  };
+}
 
 const CATEGORY_FILTERS: (CategoryFilter | 'all')[] = ['all', 'files', 'system', 'desktop', 'network', 'power', 'memory'];
 
-const PRESETS: Record<string, { label: string; hint: string; defaults: ToolClassDefaults }> = {
-  cautious: { label: TEXT.TOOLS_PRESET_CAUTIOUS, hint: TEXT.TOOLS_PRESET_CAUTIOUS_HINT, defaults: {} },
-  trusted: { label: TEXT.TOOLS_PRESET_TRUSTED, hint: TEXT.TOOLS_PRESET_TRUSTED_HINT, defaults: { stateChanging: 'never' } },
-  manual: { label: TEXT.TOOLS_PRESET_MANUAL, hint: TEXT.TOOLS_PRESET_MANUAL_HINT, defaults: { readOnly: 'always_ask', stateChanging: 'always_ask' } },
-};
+export function toolPresets(): Record<string, { label: string; hint: string; defaults: ToolClassDefaults }> {
+  return {
+    cautious: { label: TEXT.TOOLS_PRESET_CAUTIOUS, hint: TEXT.TOOLS_PRESET_CAUTIOUS_HINT, defaults: {} },
+    trusted: { label: TEXT.TOOLS_PRESET_TRUSTED, hint: TEXT.TOOLS_PRESET_TRUSTED_HINT, defaults: { stateChanging: 'never' } },
+    manual: { label: TEXT.TOOLS_PRESET_MANUAL, hint: TEXT.TOOLS_PRESET_MANUAL_HINT, defaults: { readOnly: 'always_ask', stateChanging: 'always_ask' } },
+  };
+}
 
 function matchingPreset(defaults: ToolClassDefaults): string | null {
-  for (const [key, preset] of Object.entries(PRESETS)) {
+  for (const [key, preset] of Object.entries(toolPresets())) {
     if (JSON.stringify(preset.defaults) === JSON.stringify(defaults)) {
       return key;
     }
@@ -258,7 +266,7 @@ export function ToolsTab({ initialSection = 'tools', config, updateConfig }: Too
 
       <SegmentedTabs
         ariaLabel={TEXT.TOOLS_SECTIONS_ARIA}
-        items={TOOL_SECTIONS.map((entry) => ({ value: entry.id, label: entry.label }))}
+        items={toolSections().map((entry) => ({ value: entry.id, label: entry.label }))}
         value={section}
         onValueChange={(next) => setSection(next as ToolSection)}
       />
@@ -270,7 +278,7 @@ export function ToolsTab({ initialSection = 'tools', config, updateConfig }: Too
               <h4 className="text-sm font-semibold">{TEXT.TOOLS_DEFAULTS_TITLE}</h4>
               <div className="flex flex-wrap items-center gap-1.5">
                 <span className="text-xs opacity-60">{TEXT.TOOLS_PRESETS_LABEL}</span>
-                {Object.entries(PRESETS).map(([key, preset]) => (
+                {Object.entries(toolPresets()).map(([key, preset]) => (
                   <button
                     key={key}
                     type="button"
@@ -351,7 +359,7 @@ export function ToolsTab({ initialSection = 'tools', config, updateConfig }: Too
                     }`}
                     onClick={() => setStatusFilter((prev) => (prev === value ? 'all' : value))}
                   >
-                    {interpolate(STATUS_COUNT_KEYS[value], { count: stats[countKey] })}
+                    {interpolate(statusCountKeys()[value], { count: stats[countKey] })}
                   </button>
                 ))}
               </div>
@@ -368,7 +376,7 @@ export function ToolsTab({ initialSection = 'tools', config, updateConfig }: Too
               </div>
               <div role="group" aria-label={TEXT.TOOLS_CATEGORY_FILTER_ARIA} className="flex flex-wrap gap-1">
                 {CATEGORY_FILTERS.map((value) => {
-                  const meta = value === 'all' ? null : CATEGORY_META[value];
+                  const meta = value === 'all' ? null : categoryMeta()[value];
                   const Icon = meta?.icon;
                   return (
                     <button
@@ -392,7 +400,7 @@ export function ToolsTab({ initialSection = 'tools', config, updateConfig }: Too
                 hideLabel
                 label={TEXT.TOOLS_RISK_FILTER_ARIA}
                 className="w-auto min-w-32"
-                options={RISK_FILTERS.map((filter) => ({ value: filter.value, label: filter.label }))}
+                options={riskFilters().map((filter) => ({ value: filter.value, label: filter.label }))}
                 value={riskFilter}
                 onChange={(value) => setRiskFilter(value as RiskFilter)}
               />
@@ -403,7 +411,7 @@ export function ToolsTab({ initialSection = 'tools', config, updateConfig }: Too
             ) : (
               <ul className="divide-y divide-[var(--as-border)] overflow-hidden rounded-lg border border-[var(--as-border)]">
                 {visibleTools.map((row) => {
-                  const meta = CATEGORY_META[row.category];
+                  const meta = categoryMeta()[row.category];
                   const Icon = meta.icon;
                   const badge = verificationBadge(row.verification);
                   return (
@@ -425,7 +433,7 @@ export function ToolsTab({ initialSection = 'tools', config, updateConfig }: Too
                           <span className="flex items-center gap-1.5">
                             <span className="truncate font-mono text-sm font-medium">{row.name}</span>
                             <span className={`shrink-0 rounded px-1.5 py-0.5 text-[10px] uppercase tracking-wide ${RISK_BADGE_CLASS[row.risk]}`}>
-                              {RISK_LABEL[row.risk]}
+                              {riskLabels()[row.risk]}
                             </span>
                             {badge && (
                               <Badge variant="outline" className="shrink-0 text-[10px] font-normal">

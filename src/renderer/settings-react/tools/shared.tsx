@@ -3,7 +3,7 @@ import { Brain, Cpu, FolderOpen, Globe, Monitor, Plus, Power, X } from 'lucide-r
 import { Button } from '@neuronection/assistant-ui/button';
 import type { LucideIcon } from 'lucide-react';
 import type { ToolCategory, ToolRiskClass, ToolVerificationSettings } from '@shared/turns';
-import { TEXT } from '@shared/constants/text';
+import { TEXT, pluralize } from '@shared/constants/text';
 
 export const RISK_BADGE_CLASS: Record<ToolRiskClass, string> = {
   'read-only': 'bg-emerald-500/15 text-emerald-500',
@@ -11,21 +11,25 @@ export const RISK_BADGE_CLASS: Record<ToolRiskClass, string> = {
   destructive: 'bg-red-500/15 text-red-500',
 };
 
-export const RISK_LABEL: Record<ToolRiskClass, string> = {
-  'read-only': TEXT.TOOLS_FILTER_READ_ONLY,
-  'state-changing': TEXT.TOOLS_FILTER_STATE_CHANGING,
-  destructive: TEXT.TOOLS_FILTER_DESTRUCTIVE,
-};
+export function riskLabels(): Record<ToolRiskClass, string> {
+  return {
+    'read-only': TEXT.TOOLS_FILTER_READ_ONLY,
+    'state-changing': TEXT.TOOLS_FILTER_STATE_CHANGING,
+    destructive: TEXT.TOOLS_FILTER_DESTRUCTIVE,
+  };
+}
 
-export const CATEGORY_META: Record<ToolCategory, { icon: LucideIcon; label: string }> = {
-  files: { icon: FolderOpen, label: TEXT.TOOLS_CAT_FILES },
-  system: { icon: Cpu, label: TEXT.TOOLS_CAT_SYSTEM },
-  desktop: { icon: Monitor, label: TEXT.TOOLS_CAT_DESKTOP },
-  network: { icon: Globe, label: TEXT.TOOLS_CAT_NETWORK },
-  power: { icon: Power, label: TEXT.TOOLS_CAT_POWER },
-  memory: { icon: Brain, label: TEXT.TOOLS_CAT_MEMORY },
-  integrations: { icon: Brain, label: TEXT.TOOLS_CAT_INTEGRATIONS },
-};
+export function categoryMeta(): Record<ToolCategory, { icon: LucideIcon; label: string }> {
+  return {
+    files: { icon: FolderOpen, label: TEXT.TOOLS_CAT_FILES },
+    system: { icon: Cpu, label: TEXT.TOOLS_CAT_SYSTEM },
+    desktop: { icon: Monitor, label: TEXT.TOOLS_CAT_DESKTOP },
+    network: { icon: Globe, label: TEXT.TOOLS_CAT_NETWORK },
+    power: { icon: Power, label: TEXT.TOOLS_CAT_POWER },
+    memory: { icon: Brain, label: TEXT.TOOLS_CAT_MEMORY },
+    integrations: { icon: Brain, label: TEXT.TOOLS_CAT_INTEGRATIONS },
+  };
+}
 
 /** Short badge text for a non-standard verification mode; null = standard. */
 export function verificationBadge(settings: ToolVerificationSettings): string | null {
@@ -36,7 +40,7 @@ export function verificationBadge(settings: ToolVerificationSettings): string | 
       return TEXT.TOOLS_BADGE_AUTO_RUN;
     case 'conditions': {
       const count = settings.conditions?.length ?? 0;
-      return `${count} ${count === 1 ? TEXT.TOOLS_WORD_RULE : TEXT.TOOLS_WORD_RULES}`;
+      return `${count} ${pluralize(count, TEXT.TOOLS_WORD_RULE, TEXT.TOOLS_WORD_RULES)}`;
     }
     default:
       return null;

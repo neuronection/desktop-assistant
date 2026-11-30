@@ -4,7 +4,7 @@ import type { AppConfig } from '@shared/config/AppConfig';
 import { findModel } from '@shared/ai/tasks';
 import {
   DECISION_DEFAULT_SLOT,
-  DECISION_TRANSPORT_NAMES,
+  decisionTransportNames,
   SYSTEMONE_DECISION_CAPS,
   decisionSlot,
   type DecisionCapability,
@@ -57,7 +57,7 @@ export interface DecisionTransportRegistration {
 const systemoneRegistration: DecisionTransportRegistration = {
   transport: 'systemone',
   capabilities: new Set<DecisionCapability>(SYSTEMONE_DECISION_CAPS),
-  displayName: DECISION_TRANSPORT_NAMES.systemone,
+  displayName: decisionTransportNames().systemone,
   async resolveCandidate(provider, model, deps) {
     const baseUrl = resolveSystemOneBaseUrl(provider, model);
     if (!baseUrl) {

@@ -273,23 +273,27 @@ export function buildSystemPrompt(
   return base + extra + personaBlock + memoryBlock;
 }
 
-const NODE_LABELS: Record<string, string> = {
-  model_request: 'Thinking',
-  model: 'Thinking',
-  tools: 'Using tools',
-  'HumanInTheLoopMiddleware.after_model': 'Approval check',
-};
+function nodeLabels(): Record<string, string> {
+  return {
+    model_request: TEXT.GRAPH_NODE_THINKING,
+    model: TEXT.GRAPH_NODE_THINKING,
+    tools: TEXT.GRAPH_NODE_USING_TOOLS,
+    'HumanInTheLoopMiddleware.after_model': TEXT.GRAPH_NODE_APPROVAL_CHECK,
+  };
+}
 
-const NODE_SUMMARIES: Record<string, string> = {
-  'HumanInTheLoopMiddleware.after_model': 'Checks requested tool calls against the approval policy before they run.',
-};
+function nodeSummaries(): Record<string, string> {
+  return {
+    'HumanInTheLoopMiddleware.after_model': TEXT.GRAPH_NODE_APPROVAL_SUMMARY,
+  };
+}
 
 export function nodeLabel(node: string): string {
-  return NODE_LABELS[node] ?? node;
+  return nodeLabels()[node] ?? node;
 }
 
 export function nodeSummary(node: string): string | undefined {
-  return NODE_SUMMARIES[node];
+  return nodeSummaries()[node];
 }
 
 interface OpenNode {

@@ -14,12 +14,14 @@ import {
 } from '@shared/app-pack';
 import { classifyItemWithTrace, globToRegex, matchesGlob, type PolicyTrace } from '@shared/app-pack/policy';
 
-const RULE_LIST_PURPOSE: Record<string, string> = {
-  veto: TEXT.MINIAPPS_RULES_PURPOSE_VETO,
-  keep: TEXT.MINIAPPS_RULES_PURPOSE_KEEP,
-  ask: TEXT.MINIAPPS_RULES_PURPOSE_ASK,
-  candidate: TEXT.MINIAPPS_RULES_PURPOSE_CANDIDATE,
-};
+function ruleListPurpose(): Record<string, string> {
+  return {
+    veto: TEXT.MINIAPPS_RULES_PURPOSE_VETO,
+    keep: TEXT.MINIAPPS_RULES_PURPOSE_KEEP,
+    ask: TEXT.MINIAPPS_RULES_PURPOSE_ASK,
+    candidate: TEXT.MINIAPPS_RULES_PURPOSE_CANDIDATE,
+  };
+}
 
 const RULE_SNIPPETS: readonly string[] = [
   'node_modules/**',
@@ -36,18 +38,22 @@ const RULE_SNIPPETS: readonly string[] = [
 
 const AGE_SNIPPETS: readonly string[] = ['*.log:30', 'drafts/**:90'];
 
-const LIST_TITLES: Record<PackRuleListId, string> = {
-  veto: TEXT.MINIAPPS_RULES_LIST_VETO,
-  keep: TEXT.MINIAPPS_RULES_LIST_KEEP,
-  ask: TEXT.MINIAPPS_RULES_LIST_ASK,
-  candidate: TEXT.MINIAPPS_RULES_LIST_CANDIDATE,
-};
+function listTitles(): Record<PackRuleListId, string> {
+  return {
+    veto: TEXT.MINIAPPS_RULES_LIST_VETO,
+    keep: TEXT.MINIAPPS_RULES_LIST_KEEP,
+    ask: TEXT.MINIAPPS_RULES_LIST_ASK,
+    candidate: TEXT.MINIAPPS_RULES_LIST_CANDIDATE,
+  };
+}
 
-const IMPACT_DIRECTION_TEXT: Record<MiniAppRuleImpactList['direction'], string> = {
-  'to-keep': TEXT.MINIAPPS_RULES_IMPACT_TO_KEEP,
-  'to-ask': TEXT.MINIAPPS_RULES_IMPACT_TO_ASK,
-  'to-candidate-queue': TEXT.MINIAPPS_RULES_IMPACT_TO_QUEUE,
-};
+function impactDirectionText(): Record<MiniAppRuleImpactList['direction'], string> {
+  return {
+    'to-keep': TEXT.MINIAPPS_RULES_IMPACT_TO_KEEP,
+    'to-ask': TEXT.MINIAPPS_RULES_IMPACT_TO_ASK,
+    'to-candidate-queue': TEXT.MINIAPPS_RULES_IMPACT_TO_QUEUE,
+  };
+}
 
 const SENSITIVE_MATCHERS = PACK_HOST_SENSITIVE_BASELINE.map((glob) => ({
   glob,
@@ -118,7 +124,7 @@ function RuleChipList({
   return (
     <fieldset className="space-y-2 rounded-xl border border-[var(--as-border)] p-3">
       <legend className="px-1 text-sm font-medium">{binding.label}</legend>
-      <p className="-mt-0.5 text-[11px] text-[var(--as-muted-fg)]">{RULE_LIST_PURPOSE[binding.list]}</p>
+      <p className="-mt-0.5 text-[11px] text-[var(--as-muted-fg)]">{ruleListPurpose()[binding.list]}</p>
       {entries.length === 0 ? (
         <p className="text-xs text-[var(--as-muted-foreground)]">{TEXT.MINIAPPS_RULES_EMPTY}</p>
       ) : (
@@ -273,7 +279,7 @@ function Simulator({ view, values }: { view: MiniAppView; values: Record<string,
         <ul className="space-y-1 text-xs">
           {trace.steps.map((step) => (
             <li key={`${step.list}-${step.ruleId}`} className="flex flex-wrap items-center gap-1.5">
-              <Badge variant="outline">{LIST_TITLES[step.list]}</Badge>
+              <Badge variant="outline">{listTitles()[step.list]}</Badge>
               <span className="font-mono">{ruleLabelOf(view, step.ruleId)}</span>
               <span className="text-[var(--as-muted-foreground)]">
                 {step.matched
@@ -345,7 +351,7 @@ function ImpactPreview({
       {data.lists.map((list) =>
         list.count === 0 ? null : (
           <div key={list.configKey} className="text-xs">
-            <p>{interpolate(IMPACT_DIRECTION_TEXT[list.direction], { count: String(list.count) })}</p>
+            <p>{interpolate(impactDirectionText()[list.direction], { count: String(list.count) })}</p>
             {list.samples.length > 0 && (
               <p className="font-mono text-[11px] text-[var(--as-muted-foreground)]">
                 {interpolate(TEXT.MINIAPPS_RULES_IMPACT_SAMPLES, { samples: list.samples.join(', ') })}

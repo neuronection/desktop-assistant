@@ -31,7 +31,9 @@ interface PickerRow {
   custom?: boolean;
 }
 
-const AUTO_ROW: PickerRow = { value: 'auto', label: TEXT.LANGUAGE_PICKER_AUTO };
+export function autoRow(): PickerRow {
+  return { value: 'auto', label: TEXT.LANGUAGE_PICKER_AUTO };
+}
 
 function matches(row: PickerRow, query: string): boolean {
   if (query.length === 0) {
@@ -70,7 +72,7 @@ export function LanguagePicker(props: LanguagePickerProps): JSX.Element {
 
   const selected = useMemo((): PickerRow => {
     if (value === 'auto' || (value === '' && withAuto)) {
-      return AUTO_ROW;
+      return autoRow();
     }
     const entry = resolveLanguage(value, customLanguages);
     if (entry) {
@@ -92,7 +94,7 @@ export function LanguagePicker(props: LanguagePickerProps): JSX.Element {
     const custom: PickerRow[] = customLanguages
       .filter((entry) => entry.code !== 'auto' && !findLanguage(entry.code))
       .map((entry) => ({ value: entry.code, label: entry.name, nativeLabel: entry.nativeName, custom: true }));
-    const all: PickerRow[] = [...(withAuto ? [AUTO_ROW] : []), ...custom, ...catalog];
+    const all: PickerRow[] = [...(withAuto ? [autoRow()] : []), ...custom, ...catalog];
     const visible = all.filter((row) => matches(row, normalizedQuery));
     const currentKnown = visible.some((row) => row.value === value);
     return currentKnown || value.length === 0 ? visible : [selected, ...visible];

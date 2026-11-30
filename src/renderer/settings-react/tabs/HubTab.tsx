@@ -5,7 +5,7 @@ import { TEXT } from '@shared/constants/text';
 import {
   DEFAULT_HUB_QUICK_ACTIONS,
   HUB_ACTION_IDS,
-  HUB_ACTIONS,
+  hubActions,
   HUD_PRESETS,
   DEFAULT_HUB_DOT_ACTIONS,
   HUB_DOT_ACTION_IDS,
@@ -15,12 +15,12 @@ import {
 import { Field, SelectField } from './fields';
 import { HudSizeControl } from './HudSizeControl';
 import {
-  HUD_CORNERS,
   HUD_CORNER_MARKERS,
   HUD_DOCK_MARKERS,
-  HUD_DOCKS,
-  HUD_POSTURES,
-  HUD_STYLE_OPTIONS,
+  hudCorners,
+  hudDocks,
+  hudPostures,
+  hudStyleOptions,
   HudPositionGlyph,
   positionButtonClass,
 } from './hudOptions';
@@ -30,7 +30,8 @@ export interface HubTabProps {
   onChange: (updates: Partial<AppConfig>) => void;
 }
 
-const PRESET_LABELS: Record<HudPreset, { label: string; hint: string; swatch: string }> = {
+export function presetLabels(): Record<HudPreset, { label: string; hint: string; swatch: string }> {
+  return {
   pulse: {
     label: TEXT.HUB_PRESET_PULSE,
     hint: TEXT.HUB_PRESET_PULSE_HINT,
@@ -56,7 +57,8 @@ const PRESET_LABELS: Record<HudPreset, { label: string; hint: string; swatch: st
     hint: TEXT.HUB_PRESET_TERMINAL_HINT,
     swatch: 'bg-[#0b0f0b]',
   },
-};
+  };
+}
 
 function Toggle({
   checked,
@@ -135,7 +137,7 @@ export function HubTab({ config, onChange }: HubTabProps): JSX.Element {
         <fieldset className="space-y-1">
           <legend className="text-xs font-medium opacity-80">{TEXT.VOICE_SPEECH_HUD_STYLE}</legend>
           <div className="grid grid-cols-2 gap-2">
-            {HUD_STYLE_OPTIONS.map((option) => {
+            {hudStyleOptions().map((option) => {
               const selected = voice.speechHudStyle === option.value;
               return (
                 <button
@@ -165,7 +167,7 @@ export function HubTab({ config, onChange }: HubTabProps): JSX.Element {
           <span className="text-xs font-medium opacity-80">{TEXT.VOICE_SPEECH_HUD_POSITION}</span>
           {!isEdge && voice.speechHudStyle === 'card' && (
             <div className="grid grid-cols-2 gap-2" role="group" aria-label={TEXT.VOICE_SPEECH_HUD_POSITION}>
-              {HUD_CORNERS.map((option) => {
+              {hudCorners().map((option) => {
                 const selected = voice.speechHudCorner === option.value;
                 return (
                   <button
@@ -185,7 +187,7 @@ export function HubTab({ config, onChange }: HubTabProps): JSX.Element {
           {isEdge && (
             <div className="space-y-2">
               <div className="grid grid-cols-2 gap-2" role="group" aria-label={TEXT.VOICE_SPEECH_HUD_DOCK}>
-                {HUD_DOCKS.map((option) => {
+                {hudDocks().map((option) => {
                   const selected = voice.speechHudEdgeSide === option.value;
                   return (
                     <button
@@ -239,7 +241,7 @@ export function HubTab({ config, onChange }: HubTabProps): JSX.Element {
           label={TEXT.VOICE_SPEECH_HUD_POSTURE}
           value={voice.speechHudPosture}
           onChange={(value) => patch({ speechHudPosture: value as AppConfig['voice']['speechHudPosture'] })}
-          options={HUD_POSTURES}
+          options={hudPostures()}
         />
         <Toggle
           checked={voice.hudContentProtection}
@@ -273,7 +275,7 @@ export function HubTab({ config, onChange }: HubTabProps): JSX.Element {
         <Field label={TEXT.HUB_QUICK_ACTIONS} hint={TEXT.HUB_QUICK_ACTIONS_HINT} htmlFor="hub-quick-actions">
           <ol className="space-y-1">
             {quickOrdered.map((id) => {
-              const def = HUB_ACTIONS[id];
+              const def = hubActions()[id];
               const enabled = quick.includes(id);
               const index = quick.indexOf(id);
               return (
@@ -341,7 +343,7 @@ export function HubTab({ config, onChange }: HubTabProps): JSX.Element {
             <Field label={TEXT.HUB_DOT_ACTIONS} hint={TEXT.HUB_DOT_ACTIONS_HINT} htmlFor="hub-dot-actions">
               <ol className="space-y-1">
                 {HUB_DOT_ACTION_IDS.map((id) => {
-                  const def = HUB_ACTIONS[id];
+                  const def = hubActions()[id];
                   const enabled = dot.includes(id);
                   const index = dot.indexOf(id);
                   return (
@@ -407,7 +409,7 @@ export function HubTab({ config, onChange }: HubTabProps): JSX.Element {
         <h4 className="text-sm font-medium">{TEXT.HUB_SECTION_STUDIO}</h4>
         <div className="grid gap-2 sm:grid-cols-2">
           {HUD_PRESETS.map((preset) => {
-            const meta = PRESET_LABELS[preset];
+            const meta = presetLabels()[preset];
             const selected = voice.hudPreset === preset;
             return (
               <button

@@ -101,10 +101,7 @@ export function interpolate(text: string, values: Record<string, string | number
  * category and always takes the plural form; `es`/`fr` `many` maps to the
  * plural form; `en`/`de`/`el` keep the familiar one/other split.
  */
-export function pluralize(count: number, singular: string, plural?: string): string {
-  if (!plural) {
-    return count === 1 ? singular : `${singular}s`;
-  }
+export function pluralize(count: number, singular: string, plural: string): string {
   let rules = pluralRules.get(activeLocale);
   if (!rules) {
     rules = new Intl.PluralRules(activeLocale);

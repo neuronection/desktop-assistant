@@ -30,17 +30,21 @@ interface WizardState {
   rootPath: string;
 }
 
-const RHYTHM_KINDS: { kind: RhythmKind; label: string }[] = [
-  { kind: 'interval', label: TEXT.AUTOMATION_WIZARD_RHYTHM_INTERVAL },
-  { kind: 'daily', label: TEXT.AUTOMATION_WIZARD_RHYTHM_DAILY },
-  { kind: 'weekly', label: TEXT.AUTOMATION_WIZARD_RHYTHM_WEEKDAYS },
-  { kind: 'cron', label: TEXT.AUTOMATION_WIZARD_RHYTHM_CRON },
-];
+function rhythmKinds(): { kind: RhythmKind; label: string }[] {
+  return [
+    { kind: 'interval', label: TEXT.AUTOMATION_WIZARD_RHYTHM_INTERVAL },
+    { kind: 'daily', label: TEXT.AUTOMATION_WIZARD_RHYTHM_DAILY },
+    { kind: 'weekly', label: TEXT.AUTOMATION_WIZARD_RHYTHM_WEEKDAYS },
+    { kind: 'cron', label: TEXT.AUTOMATION_WIZARD_RHYTHM_CRON },
+  ];
+}
 
-const KIND_CHOICES: { kind: ScheduleKindChoice; label: string }[] = [
-  { kind: 'prompt', label: TEXT.AUTOMATION_WIZARD_KIND_PROMPT },
-  { kind: 'mini-app', label: TEXT.AUTOMATION_WIZARD_KIND_MINIAPP },
-];
+function kindChoices(): { kind: ScheduleKindChoice; label: string }[] {
+  return [
+    { kind: 'prompt', label: TEXT.AUTOMATION_WIZARD_KIND_PROMPT },
+    { kind: 'mini-app', label: TEXT.AUTOMATION_WIZARD_KIND_MINIAPP },
+  ];
+}
 
 function systemTimezone(): string {
   try {
@@ -408,7 +412,7 @@ export function AutomationTab(): JSX.Element {
               <fieldset className="flex flex-col gap-1.5">
                 <legend className="text-xs font-medium opacity-70">{TEXT.AUTOMATION_WIZARD_KIND}</legend>
                 <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label={TEXT.AUTOMATION_WIZARD_KIND}>
-                  {KIND_CHOICES.map((entry) => (
+                  {kindChoices().map((entry) => (
                     <button
                       key={entry.kind}
                       type="button"
@@ -486,7 +490,7 @@ export function AutomationTab(): JSX.Element {
               <fieldset className="flex flex-col gap-1.5">
                 <legend className="text-xs font-medium opacity-70">{TEXT.AUTOMATION_WIZARD_RHYTHM}</legend>
                 <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label={TEXT.AUTOMATION_WIZARD_RHYTHM}>
-                  {RHYTHM_KINDS.map((entry) => (
+                  {rhythmKinds().map((entry) => (
                     <button
                       key={entry.kind}
                       type="button"

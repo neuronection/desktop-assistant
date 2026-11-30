@@ -13,14 +13,16 @@ function formatSize(bytes: number): string {
   return interpolate(TEXT.FILE_CHANGES_UNIT_MB, { value: (bytes / (1024 * 1024)).toFixed(1) });
 }
 
-const ERROR_TEXT: Record<FileRevertError, string> = {
-  'not-found': TEXT.FILE_CHANGES_ERROR_NOT_FOUND,
-  'blob-missing': TEXT.FILE_CHANGES_ERROR_BLOB_MISSING,
-  'outside-granted-roots': TEXT.FILE_CHANGES_ERROR_OUTSIDE_GRANTED_ROOTS,
-  'not-a-file': TEXT.FILE_CHANGES_ERROR_NOT_A_FILE,
-  'write-failed': TEXT.FILE_CHANGES_ERROR_WRITE_FAILED,
-  'snapshot-failed': TEXT.FILE_CHANGES_ERROR_SNAPSHOT_FAILED,
-};
+function errorText(): Record<FileRevertError, string> {
+  return {
+    'not-found': TEXT.FILE_CHANGES_ERROR_NOT_FOUND,
+    'blob-missing': TEXT.FILE_CHANGES_ERROR_BLOB_MISSING,
+    'outside-granted-roots': TEXT.FILE_CHANGES_ERROR_OUTSIDE_GRANTED_ROOTS,
+    'not-a-file': TEXT.FILE_CHANGES_ERROR_NOT_A_FILE,
+    'write-failed': TEXT.FILE_CHANGES_ERROR_WRITE_FAILED,
+    'snapshot-failed': TEXT.FILE_CHANGES_ERROR_SNAPSHOT_FAILED,
+  };
+}
 
 export function FileChangesSection(): JSX.Element {
   const [rows, setRows] = useState<FileSnapshotListEntry[] | null>(null);
@@ -44,7 +46,7 @@ export function FileChangesSection(): JSX.Element {
     try {
       const result = await window.electronAPI.revertFileSnapshot(id);
       if (!result.ok) {
-        setError(interpolate(TEXT.FILE_CHANGES_ERROR, { error: ERROR_TEXT[result.error] }));
+        setError(interpolate(TEXT.FILE_CHANGES_ERROR, { error: errorText()[result.error] }));
       }
     } catch (cause) {
       setError(interpolate(TEXT.FILE_CHANGES_ERROR, { error: (cause as Error).message }));

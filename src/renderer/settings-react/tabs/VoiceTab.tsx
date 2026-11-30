@@ -39,12 +39,14 @@ const SPOKEN_OPTIONS = [0, 1000, 2000, 4000, 8000];
 
 export type VoiceSection = 'input' | 'replies' | 'live' | 'speech';
 
-const VOICE_SECTIONS: { id: VoiceSection; label: string }[] = [
-  { id: 'input', label: TEXT.VOICE_TAB_INPUT },
-  { id: 'replies', label: TEXT.VOICE_TAB_REPLIES },
-  { id: 'live', label: TEXT.VOICE_TAB_LIVE },
-  { id: 'speech', label: TEXT.VOICE_TAB_SPEECH },
-];
+function voiceSections(): { id: VoiceSection; label: string }[] {
+  return [
+    { id: 'input', label: TEXT.VOICE_TAB_INPUT },
+    { id: 'replies', label: TEXT.VOICE_TAB_REPLIES },
+    { id: 'live', label: TEXT.VOICE_TAB_LIVE },
+    { id: 'speech', label: TEXT.VOICE_TAB_SPEECH },
+  ];
+}
 
 function cacheSizeLabel(bytes: number): string {
   const mb = bytes / (1024 * 1024);
@@ -230,7 +232,7 @@ export function VoiceTab({ config, onChange, onOpenTasks, onOpenDecision, onOpen
 
       <SegmentedTabs
         ariaLabel={TEXT.VOICE_TABS_ARIA}
-        items={VOICE_SECTIONS.map((entry) => ({ value: entry.id, label: entry.label }))}
+        items={voiceSections().map((entry) => ({ value: entry.id, label: entry.label }))}
         value={section}
         onValueChange={(next) => setSection(next as VoiceSection)}
       />

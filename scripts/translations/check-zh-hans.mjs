@@ -55,6 +55,7 @@ const UNTRANSLATED_OK = new Set([
 ]);
 
 const PLACEHOLDER = /\{\{?[A-Za-z0-9_]+\}?\}/g;
+const PLACEHOLDER_TEST = /\{\{?[A-Za-z0-9_]+\}?\}/;
 const MARKUP = /<\/?[A-Za-z][^>]*>/g;
 
 const flatten = (value, prefix = []) => {
@@ -121,7 +122,7 @@ function checkZhHans(sourcePath, targetPath) {
     const rest = trimmed.replace(PLACEHOLDER, '').replace(/[\s\p{P}\p{S}]/gu, '');
     if (rest.length <= 1) return true;
     if (/^[A-Z]{1,3}$/.test(rest)) return true;
-    if (PLACEHOLDER.test(sourceValue) && /^[A-Za-z%×·#./-]{0,4}$/.test(rest)) return true;
+    if (PLACEHOLDER_TEST.test(sourceValue) && /^[A-Za-z%×·#./-]{0,4}$/.test(rest)) return true;
     return false;
   };
 

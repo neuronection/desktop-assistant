@@ -55,9 +55,11 @@ export type DecisionTransport = 'systemone';
 
 export const DECISION_TRANSPORTS: readonly DecisionTransport[] = ['systemone'];
 
-export const DECISION_TRANSPORT_NAMES: Record<DecisionTransport, string> = {
-  systemone: TEXT.DECISION_TRANSPORT_NAME_SYSTEMONE,
-};
+export function decisionTransportNames(): Record<DecisionTransport, string> {
+  return {
+    systemone: TEXT.DECISION_TRANSPORT_NAME_SYSTEMONE,
+  };
+}
 
 /**
  * The sparse decision-capability matrix lives on the transport (D2b):

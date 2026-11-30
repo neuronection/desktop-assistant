@@ -8,7 +8,7 @@ same commit as any behavior change (see `AGENTS.md`).
 **v0.9.0** — v0.10.0 was tagged locally and never published, so the public
 upgrade path is **v0.9.0 → v0.11.0 → 0.12.0**. Plans 26–81 and 83 landed
 (47 W1+ gated on D-39; 48 is design-gated; 64 is proposed/gated). The
-automated gate is green with **3,945 tests** across 401 files (`npm run
+automated gate is green with **3,949 tests** across 403 files (`npm run
 verify`: prisma generate, lint, typecheck, contract gates incl.
 `verify:capabilities`, **coverage floors**, vitest,
 `verify:extension-conformance`, build, preload sandbox) plus the strict
@@ -76,6 +76,18 @@ verified 2026-11-15); the per-OS update-wizard smoke is still owed.
 | 80 | Screen capture: one gesture, one glance (capture stack, modes, sources, temp hygiene) | done |
 | 81 | Crop and redact in the image viewer (+ freeform lasso mask) | done |
 | 83 | One dictation session (HUD ⇄ launcher ⇄ desktop), resumable dictation | done |
+
+### Known i18n gaps (plan 73 I7)
+
+- Native `datetime` tool output (relative spans, countdown units) stays
+  English: it is model-facing time arithmetic, not UI chrome. Memory tool
+  outputs now use `TEXT`/`pluralize`.
+- The funding-card sponsor descriptions (`renderer/shared/funding.tsx`) and
+  the Commands-tab source badges (`Native`, `MCP`, …) remain English
+  literals; they are user-visible but outside the `TEXT` surface this phase
+  claimed. Tracked for the next pass.
+- `HotkeyService` default labels that predate `TEXT` (e.g. "Toggle App
+  Window") also remain English; the plan-73 scope covered menus/tray.
 
 ## What exists
 

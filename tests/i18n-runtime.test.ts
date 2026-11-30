@@ -61,7 +61,7 @@ afterEach(() => {
 describe('i18n runtime (plan 73)', () => {
   it('ships exactly six complete dictionaries with the English key set', () => {
     expect(SHIPPED_LOCALES).toEqual(['en', 'el', 'es', 'de', 'fr', 'zh-Hans']);
-    expect(Object.keys(DICTIONARIES.en)).toHaveLength(2529);
+    expect(Object.keys(DICTIONARIES.en)).toHaveLength(2559);
     for (const locale of SHIPPED_LOCALES) {
       const dictionary = DICTIONARIES[locale];
       const missing = Object.keys(DICTIONARIES.en).filter((key) => !(key in dictionary));

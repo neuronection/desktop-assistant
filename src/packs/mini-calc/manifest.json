@@ -6,13 +6,25 @@
   "author": "Neuronection",
   "license": "Apache-2.0",
   "repository": "https://github.com/neuronection/desktop-assistant",
-  "categories": ["utilities"],
+  "categories": [
+    "utilities"
+  ],
   "docs": "docs/docs-tree.json",
   "description": "Takes over the launcher input as a live calculator for math and unit conversions (palette: calc).",
-  "capabilities": ["ui"],
+  "capabilities": [
+    "ui"
+  ],
   "contributions": {
-    "commands": [{ "id": "calc:evaluate" }],
-    "input-mode": [{ "id": "calc:evaluate" }]
+    "commands": [
+      {
+        "id": "calc:evaluate"
+      }
+    ],
+    "input-mode": [
+      {
+        "id": "calc:evaluate"
+      }
+    ]
   },
   "i18n": {
     "defaultLocale": "en",
@@ -20,6 +32,26 @@
       "en": {
         "title": "Calculator",
         "description": "Takes over the launcher input as a live calculator for math and unit conversions (palette: calc)."
+      },
+      "el": {
+        "title": "Αριθμομηχανή",
+        "description": "Μετατρέπει το πεδίο εισαγωγής του launcher σε ζωντανή αριθμομηχανή για πράξεις και μετατροπές μονάδων (palette: calc)."
+      },
+      "es": {
+        "title": "Calculadora",
+        "description": "Convierte la entrada del lanzador en una calculadora en tiempo real para operaciones matemáticas y conversiones de unidades (paleta: calc)."
+      },
+      "de": {
+        "title": "Taschenrechner",
+        "description": "Macht die Eingabe im Launcher zu einem Live-Taschenrechner für Berechnungen und Einheitenumrechnungen (Palette: calc)."
+      },
+      "fr": {
+        "title": "Calculatrice",
+        "description": "Transforme la saisie du lanceur en calculatrice interactive pour les calculs et les conversions d’unités (palette : calc)."
+      },
+      "zh-Hans": {
+        "title": "计算器",
+        "description": "接管启动器输入框，实时进行数学计算和单位换算（调色板：calc）。"
       }
     }
   }

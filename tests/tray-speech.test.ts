@@ -15,7 +15,7 @@ vi.mock('electron', () => ({
 }));
 
 const { TrayManager } = await import('@main/tray');
-const { TEXT } = await import('@shared/constants/text');
+const { TEXT, interpolate } = await import('@shared/constants/text');
 
 function speaking(patch: Partial<SpeechSnapshot> = {}): SpeechSnapshot {
   return { ...SPEECH_INITIAL, state: 'speaking', source: 'selection', chunkIndex: 2, chunkCount: 12, ...patch };
@@ -67,6 +67,19 @@ describe('tray speech items (plan 58 S3b)', () => {
       manager.setSpeechState(SPEECH_INITIAL);
       expect(labels()).toContain(de.TRAY_SETTINGS);
       expect(labels()).toContain(de.TRAY_QUIT);
+    } finally {
+      resetLocaleForTests();
+    }
+  });
+
+  it('localizes the unread tooltip suffix (plan 73 I7)', async () => {
+    const { resetLocaleForTests, setLocale } = await import('@shared/i18n');
+    const de = (await import('@shared/i18n/dictionaries/de.json')).default;
+    try {
+      await setLocale('de');
+      const { manager, tray } = managerWithTray();
+      manager.setUnreadBadge(2);
+      expect(tray.setToolTip).toHaveBeenLastCalledWith(`${de.TRAY_TOOLTIP} ${interpolate(de.TRAY_UNREAD, { count: 2 })}`);
     } finally {
       resetLocaleForTests();
     }

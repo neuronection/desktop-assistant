@@ -5,7 +5,7 @@ import { join } from 'path';
 import { cleanup, render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import axe from 'axe-core';
 import { ShortcutsSheet } from '@renderer/chat-react/ShortcutsSheet';
-import { FIXED_IN_WINDOW_SHORTCUTS, detectMacPlatform, displayAccelerator, type ShortcutsView } from '@shared/shortcuts';
+import { fixedInWindowShortcuts, detectMacPlatform, displayAccelerator, type ShortcutsView } from '@shared/shortcuts';
 import { HotkeyAction } from '@shared/types';
 import { TEXT } from '@shared/constants/text';
 
@@ -97,7 +97,7 @@ describe('ShortcutsSheet (plan 59 S2)', () => {
     render(<ShortcutsSheet onClose={vi.fn()} />);
     await screen.findByText('Toggle App Window');
     const group = screen.getByRole('group', { name: TEXT.SHORTCUTS_GROUP_IN_WINDOW });
-    expect(within(group).getByText(FIXED_IN_WINDOW_SHORTCUTS[0].label)).toBeTruthy();
+    expect(within(group).getByText(fixedInWindowShortcuts()[0].label)).toBeTruthy();
     expect(within(group).getByText('Ctrl+/')).toBeTruthy();
     expect(within(group).getByText(TEXT.HOTKEYS_FIXED_SHORTCUTS)).toBeTruthy();
     expect(screen.getByText(TEXT.SHORTCUTS_FOOTER)).toBeTruthy();
