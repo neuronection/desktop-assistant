@@ -67,7 +67,7 @@ verified 2026-11-15); the per-OS update-wizard smoke is still owed.
 | 71 | Desktop window controls + beta feature tags | done |
 | 72 | Palette launch pad: suggestions + fresh recents | done |
 | 73 | One View switcher (compact / expanded / desktop) | done |
-| 73 (family) | Six interface locales (`en`, `el`, `es`, `de`, `fr`, `zh-Hans`); static `en.json` extraction, runtime resolver, `app.language`, pack manifests, zh-Hans gate | partial: extractor + engine + `de` complete; `el`/`es`/`fr`/`zh-Hans` pending the provider-quota rerun |
+| 73 (family) | Six interface locales (`en`, `el`, `es`, `de`, `fr`, `zh-Hans`); static `en.json` extraction, runtime resolver, `app.language`, pack manifests, zh-Hans gate | done (all six dictionaries complete; H8 manual switch pass owed) |
 | 74 | Clear conversation moves to the rail footer | done |
 | 75 | Conversation actions, rail polish, desktop niceties | done |
 | 77 | Palette: syntax, argument help, safe Enter | done |

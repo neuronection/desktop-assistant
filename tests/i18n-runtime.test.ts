@@ -59,20 +59,14 @@ afterEach(() => {
 });
 
 describe('i18n runtime (plan 73)', () => {
-  it('ships exactly the six locales; English and the completed German dict cover every key', () => {
+  it('ships exactly six complete dictionaries with the English key set', () => {
     expect(SHIPPED_LOCALES).toEqual(['en', 'el', 'es', 'de', 'fr', 'zh-Hans']);
     expect(Object.keys(DICTIONARIES.en)).toHaveLength(2529);
-    expect(Object.keys(DICTIONARIES.de)).toHaveLength(2529);
-    // The translation run is paused at the provider quota (plan 73 H16); a
-    // dictionary may be empty pending a rerun, but it must never carry keys
-    // the English source does not, and a non-empty one must be complete.
     for (const locale of SHIPPED_LOCALES) {
       const dictionary = DICTIONARIES[locale];
+      const missing = Object.keys(DICTIONARIES.en).filter((key) => !(key in dictionary));
       const extra = Object.keys(dictionary).filter((key) => !(key in DICTIONARIES.en));
-      expect({ locale, extra: extra.length }).toEqual({ locale, extra: 0 });
-      if (Object.keys(dictionary).length > 0) {
-        expect(Object.keys(dictionary)).toHaveLength(2529);
-      }
+      expect({ locale, missing: missing.length, extra: extra.length }).toEqual({ locale, missing: 0, extra: 0 });
     }
   });
 
@@ -88,11 +82,9 @@ describe('i18n runtime (plan 73)', () => {
     await setLocale('xx-invalid');
     expect(getLocale()).toBe(DEFAULT_LOCALE);
 
-    if (Object.keys(DICTIONARIES.es).length === 0) {
-      await setLocale('es');
-      expect(getLocale()).toBe(DEFAULT_LOCALE);
-      expect(TEXT.TRAY_TOOLTIP).toBe(en.TRAY_TOOLTIP);
-    }
+    await setLocale('es');
+    expect(getLocale()).toBe('es');
+    expect(TEXT.TRAY_TOOLTIP).toBe(DICTIONARIES.es.TRAY_TOOLTIP);
   });
 
   it('validates the setting against the shipped set and drops invalid values', () => {
@@ -120,11 +112,9 @@ describe('i18n runtime (plan 73)', () => {
     expect(pluralize(2, 'élément', 'éléments')).toBe('éléments');
     expect(pluralize(1_000_000, 'élément', 'éléments')).toBe('éléments');
 
-    if (Object.keys(DICTIONARIES['zh-Hans']).length > 0) {
-      await setLocale('zh-Hans');
-      expect(pluralize(1, '条消息', '条消息')).toBe('条消息');
-      expect(pluralize(1, 'singular-fixture', 'plural-fixture')).toBe('plural-fixture');
-    }
+    await setLocale('zh-Hans');
+    expect(pluralize(1, '条消息', '条消息')).toBe('条消息');
+    expect(pluralize(1, 'singular-fixture', 'plural-fixture')).toBe('plural-fixture');
   });
 
   it('labels every shipped locale from the shared catalog', () => {

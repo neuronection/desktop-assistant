@@ -1,6 +1,6 @@
 ## [Unreleased]
 
-### Interface language switching (plan 73 P7, partial)
+### Interface language switching (plan 73 P7)
 
 - The English dictionary is now generated from `TEXT` by a static
   TypeScript-AST extractor (`2,529` keys; `npm run i18n` fails when stale).
@@ -10,10 +10,10 @@
   and speech HUD menus after the switch and reloads every renderer.
 - Mini-app pack titles, descriptions and config/rule/live labels resolve in
   the active locale over the pack's declared default.
-- `de` is complete; `el`, `es`, `fr` and `zh-Hans` stay empty pending the
-  provider-quota rerun (the offline estimate is $0.36 for all five). The
-  `check:zh-hans` gate and its self-test are in place and pass on an empty
-  dictionary.
+- All six dictionaries are complete at 2,529 keys: `el`, `es`, `de`, `fr`
+  and `zh-Hans` were drafted with `gpt-6-luna`; `zh-Hans` also passed the
+  luna `--review --apply` second pass. The `check:zh-hans` gate now rejects an
+  absent or empty catalogue and keeps its offline self-test.
 
 ## [0.13.1-rc.1] - 2026-11-24
 

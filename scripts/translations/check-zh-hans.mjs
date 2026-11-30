@@ -49,6 +49,9 @@ const UNTRANSLATED_OK = new Set([
   'CV Studio', 'Ilias Chatzopoulos', 'SRS', 'LaTeX', 'Markdown',
   'KaTeX', 'PDF', 'EPUB', 'Study Assistant', 'YouTube', 'arXiv',
   'OpenAlex', 'Crossref', 'SSE',
+  // Format/shortcut/CLI/JSON placeholders that are intentionally identical.
+  'true/false', 'Ctrl+/', '--port 3000',
+  '{ "API_KEY": "…" }', '{ "Authorization": "Bearer …" }',
 ]);
 
 const PLACEHOLDER = /\{\{?[A-Za-z0-9_]+\}?\}/g;
@@ -80,7 +83,8 @@ function checkZhHans(sourcePath, targetPath) {
   const sourceByPath = new Map(sourceLeaves.map((leaf) => [leaf.path.join('.'), leaf.value]));
 
   if (!existsSync(targetPath)) {
-    return { findings, strings: 0, skipped: 'absent' };
+    findings.push(`${targetPath}: missing — the zh-Hans dictionary is required (an absent catalogue is not a pass)`);
+    return { findings, strings: 0 };
   }
 
   const raw = readFileSync(targetPath, 'utf8');
@@ -94,7 +98,8 @@ function checkZhHans(sourcePath, targetPath) {
 
   const targetLeaves = flatten(target);
   if (targetLeaves.length === 0) {
-    return { findings, strings: 0, skipped: 'empty' };
+    findings.push(`${targetPath}: empty — the zh-Hans dictionary must be generated (an empty catalogue is not a pass)`);
+    return { findings, strings: 0 };
   }
 
   const lines = raw.split('\n');
@@ -222,6 +227,16 @@ function selfTest() {
   const clean = run({ close: '关闭', help: '帮助 {count} <code>x</code>' });
   check('clean fixture passes', clean.length === 0);
   check(
+    'absent catalogue is rejected',
+    checkZhHans(sourcePath, join(dir, 'absent-zh.json')).findings.some((f) => f.includes('missing')),
+  );
+  const emptyPath = join(dir, 'empty-zh.json');
+  writeFileSync(emptyPath, '{}\n');
+  check(
+    'empty catalogue is rejected',
+    checkZhHans(sourcePath, emptyPath).findings.some((f) => f.includes('empty')),
+  );
+  check(
     'Traditional-only character is rejected',
     run({ close: '關閉', help: '帮助 {count} <code>x</code>' }).some((f) => f.includes('Traditional-only')),
   );
@@ -249,16 +264,10 @@ function selfTest() {
 if (process.argv.includes('--self-test')) {
   selfTest();
 } else {
-  const { findings, strings, skipped } = checkZhHans(SOURCE, TARGET);
+  const { findings, strings } = checkZhHans(SOURCE, TARGET);
   if (findings.length > 0) {
     console.error(`check-zh-hans: FAIL — ${findings.length} problem(s):\n${findings.map((f) => `  - ${f}`).join('\n')}`);
     process.exit(1);
   }
-  if (skipped === 'absent') {
-    console.log('check-zh-hans: OK — zh-Hans.json absent; the manual translation run fills it (0 strings to check).');
-  } else if (skipped === 'empty') {
-    console.log('check-zh-hans: OK — zh-Hans.json is empty; the manual translation run fills it (0 strings to check).');
-  } else {
-    console.log(`check-zh-hans: OK — ${strings} strings: no Traditional-only characters, register consistent, placeholders/markup intact, no untranslated strings.`);
-  }
+  console.log(`check-zh-hans: OK — ${strings} strings: no Traditional-only characters, register consistent, placeholders/markup intact, no untranslated strings.`);
 }
