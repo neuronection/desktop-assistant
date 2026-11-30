@@ -53,14 +53,8 @@ function cacheSizeLabel(bytes: number): string {
   return interpolate(TEXT.VOICE_SPEECH_CACHE_SIZE, { size: mb < 10 ? mb.toFixed(1) : Math.round(mb) });
 }
 
-function languageName(code: string): string {
-  try {
-    // 'en' mirrors the app UI language (English-only today); follow the app UI
-    // language per plan-18 decision #2 if a UI language setting ever lands.
-    return new Intl.DisplayNames(['en'], { type: 'language' }).of(code) ?? code;
-  } catch {
-    return code;
-  }
+export function sttLanguageLabel(entry: { nativeName: string; code: string; flag?: string }): string {
+  return entry.flag ? `${entry.flag} ${entry.nativeName} (${entry.code})` : `${entry.nativeName} (${entry.code})`;
 }
 
 function secondsLabel(text: string, ms: number): string {
@@ -259,7 +253,7 @@ export function VoiceTab({ config, onChange, onOpenTasks, onOpenDecision, onOpen
                 { value: 'auto', label: TEXT.VOICE_LANGUAGE_AUTO },
                 ...STT_LANGUAGES.map((entry) => ({
                   value: entry.code,
-                  label: entry.flag ? `${entry.flag} ${languageName(entry.code)} (${entry.code})` : `${languageName(entry.code)} (${entry.code})`,
+                  label: sttLanguageLabel(entry),
                 })),
               ]}
             />

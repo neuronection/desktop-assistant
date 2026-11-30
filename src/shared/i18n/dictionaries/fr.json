@@ -2557,5 +2557,16 @@
   "TRAY_UNREAD": "— {count} non lus",
   "USAGE_WINDOW_30D": "30 j",
   "USAGE_WINDOW_7D": "7 j",
-  "USAGE_WINDOW_ALL": "tout"
+  "USAGE_WINDOW_ALL": "tout",
+  "MEMORY_FORGET_DONE": "Oublié.",
+  "MEMORY_FORGET_NONE": "Aucun souvenir correspondant trouvé.",
+  "MEMORY_FORGET_SUMMARY_CONTENT": "Oublier : {content}",
+  "MEMORY_FORGET_SUMMARY_ID": "Oublier le souvenir {id}",
+  "MEMORY_LIST_EMPTY": "Aucun souvenir enregistré pour le moment.",
+  "MEMORY_LIST_SUMMARY": "Lister les souvenirs",
+  "MEMORY_SAVE_MERGED": "Fusionné avec un souvenir existant.",
+  "MEMORY_SAVE_REMEMBERED": "Mémorisé.",
+  "MEMORY_SAVE_SUMMARY": "Mémoriser : {content}",
+  "MEMORY_SEARCH_EMPTY": "Aucun souvenir correspondant trouvé.",
+  "MEMORY_SEARCH_SUMMARY": "Rechercher des souvenirs : {query}"
 }

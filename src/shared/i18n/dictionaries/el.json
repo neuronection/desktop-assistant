@@ -2557,5 +2557,16 @@
   "RESEARCH_NODE_SEARCHING": "Αναζήτηση στον ιστό",
   "RESEARCH_NODE_SYNTHESIZING": "Σύνταξη αναφοράς",
   "TOOLS_OPERATOR_ABSENT": "δεν παρέχεται",
-  "TOOLS_OPERATOR_CONTAINS": "περιέχει"
+  "TOOLS_OPERATOR_CONTAINS": "περιέχει",
+  "MEMORY_FORGET_DONE": "Ξεχάστηκε.",
+  "MEMORY_FORGET_NONE": "Δεν βρέθηκε αντίστοιχη μνήμη.",
+  "MEMORY_FORGET_SUMMARY_CONTENT": "Ξέχνα: {content}",
+  "MEMORY_FORGET_SUMMARY_ID": "Ξέχνα τη μνήμη {id}",
+  "MEMORY_LIST_EMPTY": "Δεν έχει αποθηκευτεί ακόμη καμία μνήμη.",
+  "MEMORY_LIST_SUMMARY": "Λίστα μνημών",
+  "MEMORY_SAVE_MERGED": "Συγχωνεύτηκε με υπάρχουσα μνήμη.",
+  "MEMORY_SAVE_REMEMBERED": "Αποθηκεύτηκε στη μνήμη.",
+  "MEMORY_SAVE_SUMMARY": "Να θυμάσαι: {content}",
+  "MEMORY_SEARCH_EMPTY": "Δεν βρέθηκαν αντίστοιχες μνήμες.",
+  "MEMORY_SEARCH_SUMMARY": "Αναζήτηση μνημών: {query}"
 }

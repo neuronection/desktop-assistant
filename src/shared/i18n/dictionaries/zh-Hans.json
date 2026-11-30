@@ -2557,5 +2557,16 @@
   "RESEARCH_NODE_SEARCHING": "正在搜索网页",
   "RESEARCH_NODE_SYNTHESIZING": "正在综合整理报告",
   "TOOLS_OPERATOR_ABSENT": "未提供",
-  "TOOLS_OPERATOR_CONTAINS": "包含"
+  "TOOLS_OPERATOR_CONTAINS": "包含",
+  "MEMORY_FORGET_DONE": "已忘记。",
+  "MEMORY_FORGET_NONE": "未找到匹配的记忆。",
+  "MEMORY_FORGET_SUMMARY_CONTENT": "忘记：{content}",
+  "MEMORY_FORGET_SUMMARY_ID": "忘记记忆 {id}",
+  "MEMORY_LIST_EMPTY": "尚未存储任何记忆。",
+  "MEMORY_LIST_SUMMARY": "列出记忆",
+  "MEMORY_SAVE_MERGED": "已与现有记忆合并。",
+  "MEMORY_SAVE_REMEMBERED": "已记住。",
+  "MEMORY_SAVE_SUMMARY": "记住：{content}",
+  "MEMORY_SEARCH_EMPTY": "未找到匹配的记忆。",
+  "MEMORY_SEARCH_SUMMARY": "搜索记忆：{query}"
 }

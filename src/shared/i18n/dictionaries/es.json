@@ -2557,5 +2557,16 @@
   "RESEARCH_NODE_SEARCHING": "Buscando en la web",
   "RESEARCH_NODE_SYNTHESIZING": "Sintetizando el informe",
   "TOOLS_OPERATOR_ABSENT": "no se proporciona",
-  "TOOLS_OPERATOR_CONTAINS": "contiene"
+  "TOOLS_OPERATOR_CONTAINS": "contiene",
+  "MEMORY_FORGET_DONE": "Olvidado.",
+  "MEMORY_FORGET_NONE": "No se encontró ningún recuerdo coincidente.",
+  "MEMORY_FORGET_SUMMARY_CONTENT": "Olvidar: {content}",
+  "MEMORY_FORGET_SUMMARY_ID": "Olvidar el recuerdo {id}",
+  "MEMORY_LIST_EMPTY": "Aún no hay recuerdos guardados.",
+  "MEMORY_LIST_SUMMARY": "Mostrar recuerdos",
+  "MEMORY_SAVE_MERGED": "Se combinó con un recuerdo existente.",
+  "MEMORY_SAVE_REMEMBERED": "Recordado.",
+  "MEMORY_SAVE_SUMMARY": "Recordar: {content}",
+  "MEMORY_SEARCH_EMPTY": "No se encontraron recuerdos coincidentes.",
+  "MEMORY_SEARCH_SUMMARY": "Buscar recuerdos: {query}"
 }

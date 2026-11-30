@@ -16,11 +16,11 @@ export const memorySearchTool: NativeToolDefinition<{ query: string; limit?: num
   category: 'memory',
   timeoutMs: 5_000,
   resultCharCap: 4_000,
-  summarize: (args) => `Search memories: ${args.query.slice(0, 60)}`,
+  summarize: (args) => interpolate(TEXT.MEMORY_SEARCH_SUMMARY, { query: args.query.slice(0, 60) }),
   async exec(args) {
     const rows = await getMemoryService().search(args.query, args.limit ?? 8);
     if (rows.length === 0) {
-      return 'No matching memories found.';
+      return TEXT.MEMORY_SEARCH_EMPTY;
     }
     const word = pluralize(rows.length, TEXT.MEMORY_ONE, TEXT.MEMORY_MANY);
     return `${interpolate(TEXT.MEMORY_SEARCH_RESULT, { count: rows.length, word })}:\n${rows

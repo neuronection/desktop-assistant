@@ -44,7 +44,6 @@ export type DecisionResolution =
 export interface DecisionTransportRegistration {
   transport: DecisionTransport;
   capabilities: ReadonlySet<DecisionCapability>;
-  displayName: string;
   resolveCandidate(
     provider: LLMProvider,
     model: Model,
@@ -57,7 +56,6 @@ export interface DecisionTransportRegistration {
 const systemoneRegistration: DecisionTransportRegistration = {
   transport: 'systemone',
   capabilities: new Set<DecisionCapability>(SYSTEMONE_DECISION_CAPS),
-  displayName: decisionTransportNames().systemone,
   async resolveCandidate(provider, model, deps) {
     const baseUrl = resolveSystemOneBaseUrl(provider, model);
     if (!baseUrl) {
@@ -110,7 +108,7 @@ export function decisionTransportCapabilities(transport: DecisionTransport): Rea
 }
 
 export function decisionTransportDisplayName(transport: DecisionTransport): string {
-  return REGISTRATIONS[transport].displayName;
+  return decisionTransportNames()[transport];
 }
 
 /** The transport a model row carries; decision-only providers imply `systemone`. */

@@ -9,6 +9,8 @@ import { fixedInWindowShortcuts } from '@shared/shortcuts';
 import { decisionTransportNames } from '@shared/ai/decisions';
 import { surfaceCommandBindings } from '@packs';
 import { hubActions } from '@shared/hub';
+import { sttLanguageLabel } from '@renderer/settings-react/tabs/VoiceTab';
+import { decisionTransportDisplayName } from '@main/ai/decide/registry';
 
 afterEach(() => resetLocaleForTests());
 
@@ -33,5 +35,11 @@ describe('module-scope maps resolve the active locale at call time (plan 73 I7)'
     expect(hubActions()['live-toggle'].label).toBe(de.HUB_ACTION_LIVE);
     expect(hubActions().dictate.hint).toBe(de.HUB_ACTION_DICTATE_HINT);
     expect(decisionTransportNames().systemone).toBe(de.DECISION_TRANSPORT_NAME_SYSTEMONE);
+    expect(decisionTransportDisplayName('systemone')).toBe(de.DECISION_TRANSPORT_NAME_SYSTEMONE);
+  });
+
+  it('renders STT language options with the catalog native names', () => {
+    expect(sttLanguageLabel({ code: 'de', nativeName: 'Deutsch', flag: '🇩🇪' })).toBe('🇩🇪 Deutsch (de)');
+    expect(sttLanguageLabel({ code: 'zh', nativeName: '中文' })).toBe('中文 (zh)');
   });
 });

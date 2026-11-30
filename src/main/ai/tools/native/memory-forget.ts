@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { NativeToolDefinition } from '../types';
 import { getMemoryService } from '@main/services/MemoryService';
+import { TEXT, interpolate } from '@shared/constants/text';
 
 const schema = z
   .object({
@@ -19,11 +20,14 @@ export const memoryForgetTool: NativeToolDefinition<{ id?: string; content?: str
   risk: 'state-changing',
   category: 'memory',
   timeoutMs: 5_000,
-  summarize: (args) => (args.id ? `Forget memory ${args.id}` : `Forget: ${args.content?.slice(0, 60)}`),
+  summarize: (args) =>
+    args.id
+      ? interpolate(TEXT.MEMORY_FORGET_SUMMARY_ID, { id: args.id })
+      : interpolate(TEXT.MEMORY_FORGET_SUMMARY_CONTENT, { content: args.content?.slice(0, 60) ?? '' }),
   async exec(args) {
     const forgotten = args.id !== undefined
       ? await getMemoryService().forgetById(args.id)
       : await getMemoryService().forgetByContent(args.content ?? '');
-    return forgotten ? 'Forgotten.' : 'No matching memory found.';
+    return forgotten ? TEXT.MEMORY_FORGET_DONE : TEXT.MEMORY_FORGET_NONE;
   },
 };

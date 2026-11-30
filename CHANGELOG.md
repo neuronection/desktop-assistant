@@ -10,7 +10,7 @@
   and speech HUD menus after the switch and reloads every renderer.
 - Mini-app pack titles, descriptions and config/rule/live labels resolve in
   the active locale over the pack's declared default.
-- All six dictionaries are complete at 2,559 keys: `el`, `es`, `de`, `fr`
+- All six dictionaries are complete at 2,570 keys: `el`, `es`, `de`, `fr`
   and `zh-Hans` were drafted with `gpt-6-luna`; `zh-Hans` also passed the
   luna `--review --apply` second pass. The `check:zh-hans` gate now rejects an
   absent or empty catalogue and keeps its offline self-test.

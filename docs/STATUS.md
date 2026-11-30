@@ -8,7 +8,7 @@ same commit as any behavior change (see `AGENTS.md`).
 **v0.9.0** — v0.10.0 was tagged locally and never published, so the public
 upgrade path is **v0.9.0 → v0.11.0 → 0.12.0**. Plans 26–81 and 83 landed
 (47 W1+ gated on D-39; 48 is design-gated; 64 is proposed/gated). The
-automated gate is green with **3,949 tests** across 403 files (`npm run
+automated gate is green with **3,950 tests** across 403 files (`npm run
 verify`: prisma generate, lint, typecheck, contract gates incl.
 `verify:capabilities`, **coverage floors**, vitest,
 `verify:extension-conformance`, build, preload sandbox) plus the strict

@@ -15,11 +15,11 @@ export const memoryListTool: NativeToolDefinition<{ limit?: number }> = {
   category: 'memory',
   timeoutMs: 5_000,
   resultCharCap: 4_000,
-  summarize: () => 'List memories',
+  summarize: () => TEXT.MEMORY_LIST_SUMMARY,
   async exec(args) {
     const rows = await getMemoryService().list(args.limit ?? 20);
     if (rows.length === 0) {
-      return 'No memories stored yet.';
+      return TEXT.MEMORY_LIST_EMPTY;
     }
     const word = pluralize(rows.length, TEXT.MEMORY_ONE, TEXT.MEMORY_MANY);
     return `${interpolate(TEXT.MEMORY_LIST_RESULT, { count: rows.length, word })}:\n${rows

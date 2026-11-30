@@ -2382,6 +2382,17 @@ const TEXT_EN = {
   MEMORY_RECALLED: 'recalled',
   MEMORY_LIST_RESULT: '{count} {word} stored',
   MEMORY_SEARCH_RESULT: '{count} {word} found',
+  MEMORY_SAVE_SUMMARY: 'Remember: {content}',
+  MEMORY_SAVE_REMEMBERED: 'Remembered.',
+  MEMORY_SAVE_MERGED: 'Merged with an existing memory.',
+  MEMORY_FORGET_SUMMARY_ID: 'Forget memory {id}',
+  MEMORY_FORGET_SUMMARY_CONTENT: 'Forget: {content}',
+  MEMORY_FORGET_DONE: 'Forgotten.',
+  MEMORY_FORGET_NONE: 'No matching memory found.',
+  MEMORY_LIST_SUMMARY: 'List memories',
+  MEMORY_LIST_EMPTY: 'No memories stored yet.',
+  MEMORY_SEARCH_SUMMARY: 'Search memories: {query}',
+  MEMORY_SEARCH_EMPTY: 'No matching memories found.',
 
   // Memories manager (Tools tab)
   MEMORIES_TITLE: 'Memories',
