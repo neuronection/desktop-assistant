@@ -77,7 +77,7 @@ verified 2026-11-15); the per-OS update-wizard smoke is still owed.
 | 81 | Crop and redact in the image viewer (+ freeform lasso mask) | done |
 | 83 | One dictation session (HUD ⇄ launcher ⇄ desktop), resumable dictation | done |
 
-### Known i18n gaps (plan 73 I7)
+### Known i18n gaps
 
 - Native `datetime` tool output (relative spans, countdown units) stays
   English: it is model-facing time arithmetic, not UI chrome. Memory tool
@@ -87,7 +87,8 @@ verified 2026-11-15); the per-OS update-wizard smoke is still owed.
   literals; they are user-visible but outside the `TEXT` surface this phase
   claimed. Tracked for the next pass.
 - `HotkeyService` default labels that predate `TEXT` (e.g. "Toggle App
-  Window") also remain English; the plan-73 scope covered menus/tray.
+  Window") also remain English; the interface-language scope covered
+  menus/tray.
 
 ## What exists
 

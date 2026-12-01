@@ -20,6 +20,19 @@ describe('renderer locale bootstrap (plan 73)', () => {
     expect(getLocale()).toBe('en');
   });
 
+  it('detects the browser locale until an explicit choice is stored', async () => {
+    const original = navigator.languages;
+    Object.defineProperty(navigator, 'languages', { configurable: true, value: ['el-GR', 'en-US'] });
+    try {
+      await applyRendererLocale({ language: 'en', languageExplicit: false } as Partial<AppConfig>);
+      expect(getLocale()).toBe('el');
+      await applyRendererLocale({ language: 'de', languageExplicit: true } as Partial<AppConfig>);
+      expect(getLocale()).toBe('de');
+    } finally {
+      Object.defineProperty(navigator, 'languages', { configurable: true, value: original });
+    }
+  });
+
   it('reads the config through the preload bridge when no config is passed', async () => {
     (window as unknown as { electronAPI: unknown }).electronAPI = {
       loadConfig: async () => ({ language: 'de' }),

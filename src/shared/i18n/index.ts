@@ -7,7 +7,6 @@
 // resolve at property-access time in both processes.
 
 import en from './dictionaries/en.json';
-import { findLanguage } from '../languages';
 
 export const DEFAULT_LOCALE = 'en';
 export const SHIPPED_LOCALES = ['en', 'el', 'es', 'de', 'fr', 'zh-Hans'] as const;
@@ -47,10 +46,45 @@ export function getLocale(): ShippedLocale {
   return activeLocale;
 }
 
-/** Native label for a shipped locale (`zh-Hans` borrows the catalog's `zh`). */
-export function localeDisplayName(locale: ShippedLocale): string {
-  const entry = findLanguage(locale) ?? (locale === 'zh-Hans' ? findLanguage('zh') : null);
-  return entry ? `${entry.nativeName} — ${entry.name}` : locale;
+/**
+ * First-run locale resolution (UX-3): a valid stored choice always wins;
+ * otherwise the OS/browser candidates are tried exact tag first, then their
+ * base language, with English as the final fallback.
+ */
+export function resolveInitialLocale(
+  stored: unknown,
+  candidates: readonly string[] = []
+): ShippedLocale {
+  const storedLocale = normalizeLocale(stored);
+  if (storedLocale !== null) {
+    return storedLocale;
+  }
+  for (const candidate of candidates) {
+    if (typeof candidate !== 'string') {
+      continue;
+    }
+    const exact = normalizeLocale(candidate);
+    if (exact !== null) {
+      return exact;
+    }
+    const base = candidate.trim().toLowerCase().split(/[-_]/)[0] ?? '';
+    const baseLocale = normalizeLocale(base);
+    if (baseLocale !== null) {
+      return baseLocale;
+    }
+  }
+  return DEFAULT_LOCALE;
+}
+
+/** Browser locale candidates for the renderer, most preferred first. */
+export function browserLocaleCandidates(): string[] {
+  if (typeof navigator === 'undefined') {
+    return [];
+  }
+  if (Array.isArray(navigator.languages) && navigator.languages.length > 0) {
+    return [...navigator.languages];
+  }
+  return typeof navigator.language === 'string' && navigator.language.length > 0 ? [navigator.language] : [];
 }
 
 /**
