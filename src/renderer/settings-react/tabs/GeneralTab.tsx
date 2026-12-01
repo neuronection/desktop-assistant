@@ -2,9 +2,10 @@ import { useEffect, useState, type JSX } from 'react';
 import { ThemeType } from '@shared/constants/themes';
 import { AppConfig } from '@shared/config/AppConfig';
 import { TEXT } from '@shared/constants/text';
+import { localeOptions } from '@neuronection/assistant-ui/languages';
 import { SelectField } from './fields';
 import { OnboardingSection } from './OnboardingSection';
-import { DEFAULT_LOCALE, SHIPPED_LOCALES, localeDisplayName, normalizeLocale } from '@shared/i18n';
+import { DEFAULT_LOCALE, SHIPPED_LOCALES, normalizeLocale } from '@shared/i18n';
 
 export interface GeneralTabProps {
   config: AppConfig;
@@ -77,9 +78,11 @@ export function GeneralTab({ config, onChange, onThemeChange }: GeneralTabProps)
       <SelectField
         id="language-select"
         label={TEXT.LANGUAGE_PICKER_LIST}
-        options={SHIPPED_LOCALES.map((code) => ({ value: code, label: localeDisplayName(code) }))}
+        options={localeOptions([...SHIPPED_LOCALES])}
         value={config.language ?? DEFAULT_LOCALE}
-        onChange={(next) => onChange({ language: normalizeLocale(next) ?? DEFAULT_LOCALE })}
+        onChange={(next) =>
+          onChange({ language: normalizeLocale(next) ?? DEFAULT_LOCALE, languageExplicit: true })
+        }
       />
       <div className="space-y-1">
         <label className="flex items-center gap-2 text-sm">

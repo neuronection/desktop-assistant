@@ -1677,6 +1677,16 @@ desktop window's title bar.
   persists through `ConfigService`. General → Appearance switches it; main
   activates the dictionary, refreshes the tray, and reloads every renderer
   (D3). `docs/STATUS.md` records which dictionaries are complete.
+- First-run detection (UX-3): `resolveInitialLocale()` picks a valid stored
+  choice first, otherwise the OS locale (`app.getLocale()` in main, or the
+  renderer's `navigator.languages`) exact tag then base, and English last.
+  Picking a language in settings sets `app.languageExplicit`, so detection
+  never overrides it afterwards.
+- Language labels come from the family helper (`localeLabel`/`localeOptions`):
+  the settings selector and the pack launch language browser render the
+  `flag nativeName` primary line with the faint English name. The vendored
+  `src/shared/catalogs/languages.json` is the byte-identical family catalog
+  (`templateVersion` 3, base `languages` plus exact `variants`).
 - `npm run check:zh-hans` is the H12 substitute gate (Traditional-only
   characters, 您/你 mixing, placeholders/markup, untranslated strings) with an
   offline `--self-test`.

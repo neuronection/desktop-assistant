@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type JSX, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { ChevronDown, Languages as LanguagesIcon, Plus, Search } from 'lucide-react';
 import { TEXT, interpolate } from '@shared/constants/text';
+import { localeLabel } from '@neuronection/assistant-ui/languages';
 import { CUSTOM_LANGUAGE_CODE_PATTERN, findLanguage, resolveLanguage, sortedLanguages, type CustomLanguageEntry } from '@shared/languages';
 
 export interface LanguagePickerProps {
@@ -26,13 +27,33 @@ export interface LanguagePickerProps {
 interface PickerRow {
   value: string;
   label: string;
-  nativeLabel?: string;
-  flag?: string;
+  description?: string;
+  ariaLabel?: string;
+  known?: boolean;
   custom?: boolean;
 }
 
 export function autoRow(): PickerRow {
   return { value: 'auto', label: TEXT.LANGUAGE_PICKER_AUTO };
+}
+
+function catalogRow(code: string, name: string, nativeName: string, custom?: boolean): PickerRow {
+  const label = localeLabel(code);
+  if (label !== null) {
+    return {
+      value: label.code,
+      label: label.label,
+      ...(label.description.length > 0 ? { description: label.description } : {}),
+      ariaLabel: label.ariaLabel,
+      known: true,
+    };
+  }
+  return {
+    value: code,
+    label: name,
+    ...(nativeName !== name ? { description: nativeName } : {}),
+    ...(custom === true ? { custom: true } : {}),
+  };
 }
 
 function matches(row: PickerRow, query: string): boolean {
@@ -42,7 +63,7 @@ function matches(row: PickerRow, query: string): boolean {
   return (
     row.value.startsWith(query) ||
     row.label.toLowerCase().includes(query) ||
-    (row.nativeLabel ?? '').toLowerCase().includes(query)
+    (row.description ?? '').toLowerCase().includes(query)
   );
 }
 
@@ -77,7 +98,10 @@ export function LanguagePicker(props: LanguagePickerProps): JSX.Element {
     const entry = resolveLanguage(value, customLanguages);
     if (entry) {
       const custom = customLanguages.some((candidate) => candidate.code === entry.code);
-      return { value: entry.code, label: entry.name, nativeLabel: entry.nativeName, flag: 'flag' in entry ? entry.flag : undefined, custom };
+      return {
+        ...catalogRow(entry.code, entry.name, entry.nativeName),
+        ...(custom ? { custom: true } : {}),
+      };
     }
     return { value, label: value, custom: true };
   }, [customLanguages, value]);
@@ -85,15 +109,12 @@ export function LanguagePicker(props: LanguagePickerProps): JSX.Element {
   const normalizedQuery = query.trim().toLowerCase();
 
   const rows = useMemo((): PickerRow[] => {
-    const catalog: PickerRow[] = sortedLanguages().map((entry) => ({
-      value: entry.code,
-      label: entry.name,
-      nativeLabel: entry.nativeName,
-      flag: entry.flag,
-    }));
+    const catalog: PickerRow[] = sortedLanguages().map((entry) =>
+      catalogRow(entry.code, entry.name, entry.nativeName)
+    );
     const custom: PickerRow[] = customLanguages
       .filter((entry) => entry.code !== 'auto' && !findLanguage(entry.code))
-      .map((entry) => ({ value: entry.code, label: entry.name, nativeLabel: entry.nativeName, custom: true }));
+      .map((entry) => catalogRow(entry.code, entry.name, entry.nativeName ?? entry.name, true));
     const all: PickerRow[] = [...(withAuto ? [autoRow()] : []), ...custom, ...catalog];
     const visible = all.filter((row) => matches(row, normalizedQuery));
     const currentKnown = visible.some((row) => row.value === value);
@@ -225,7 +246,7 @@ export function LanguagePicker(props: LanguagePickerProps): JSX.Element {
   };
 
   const triggerLabel = selected.value === 'auto' ? TEXT.LANGUAGE_PICKER_AUTO_SHORT : selected.label;
-  const triggerFlag = selected.value === 'auto' ? null : selected.flag;
+  const triggerAriaLabel = selected.ariaLabel ?? triggerLabel;
 
   return (
     <div ref={rootRef} className="flex min-w-0 flex-1 flex-col gap-1">
@@ -235,17 +256,15 @@ export function LanguagePicker(props: LanguagePickerProps): JSX.Element {
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-controls={open ? listId : undefined}
-        {...(labelId !== undefined ? { 'aria-labelledby': labelId } : {})}
+        {...(labelId !== undefined
+          ? { 'aria-labelledby': labelId }
+          : { 'aria-label': triggerAriaLabel })}
         onClick={() => props.onOpenChange(!open)}
         className="flex w-full min-w-0 items-center gap-2 rounded-md border border-[var(--as-border)] bg-[var(--as-background)] px-2 py-1 text-left text-xs hover:border-[var(--as-primary)]/50"
       >
-        {triggerFlag ? (
-          <span className="w-4 shrink-0 text-center text-[13px] leading-none" aria-hidden>
-            {triggerFlag}
-          </span>
-        ) : (
+        {selected.known !== true ? (
           <LanguagesIcon className="h-3.5 w-3.5 shrink-0 opacity-60" aria-hidden />
-        )}
+        ) : null}
         <span className="min-w-0 flex-1 truncate">{triggerLabel}</span>
         {selected.custom && <span className="shrink-0 text-[10px] text-[var(--as-muted-fg)]">{TEXT.LANGUAGE_PICKER_CUSTOM}</span>}
         <ChevronDown className="h-3.5 w-3.5 shrink-0 opacity-60" aria-hidden />
@@ -280,6 +299,7 @@ export function LanguagePicker(props: LanguagePickerProps): JSX.Element {
                   id={`${listId}-opt-${index}`}
                   role="option"
                   aria-selected={isSelected}
+                  aria-label={row.ariaLabel}
                   data-index={index}
                   data-testid={`${idPrefix}-option-${row.value}`}
                   onClick={() => pick(row)}
@@ -288,13 +308,15 @@ export function LanguagePicker(props: LanguagePickerProps): JSX.Element {
                     isActive ? 'bg-[var(--as-primary)]/10' : ''
                   }`}
                 >
-                  <span className="flex w-5 shrink-0 justify-center text-[13px] leading-none" aria-hidden>
-                    {row.flag ? row.flag : <LanguagesIcon className="h-3.5 w-3.5 opacity-60" />}
-                  </span>
-                  <span className="min-w-0 flex-1 truncate">
-                    {row.label}
-                    {row.nativeLabel !== undefined && row.nativeLabel !== row.label && (
-                      <span className="ml-1.5 opacity-60">{row.nativeLabel}</span>
+                  {row.known !== true && (
+                    <span className="flex w-5 shrink-0 justify-center text-[13px] leading-none" aria-hidden>
+                      <LanguagesIcon className="h-3.5 w-3.5 opacity-60" />
+                    </span>
+                  )}
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate">{row.label}</span>
+                    {row.description !== undefined && (
+                      <span className="block truncate text-[10px] opacity-60">{row.description}</span>
                     )}
                   </span>
                   {row.custom === true && <span className="shrink-0 text-[10px] text-[var(--as-muted-fg)]">{TEXT.LANGUAGE_PICKER_CUSTOM}</span>}

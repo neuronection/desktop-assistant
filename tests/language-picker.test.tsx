@@ -62,6 +62,15 @@ describe('LanguagePicker — in-flow language browser (plan 69)', () => {
     expect(screen.queryByRole('listbox')).toBeNull();
   });
 
+  it('renders the family helper label (flag + native, faint English)', () => {
+    render(<Harness initial="en" />);
+    fireEvent.click(screen.getByTestId('picker-trigger'));
+    const chinese = screen.getByTestId('picker-option-zh');
+    expect(chinese.textContent).toContain('🇨🇳');
+    expect(chinese.textContent).toContain('中文');
+    expect(chinese.textContent).toContain('Chinese');
+  });
+
   it('filters by name, native name and code', () => {
     render(<Harness initial="en" />);
     fireEvent.click(screen.getByTestId('picker-trigger'));

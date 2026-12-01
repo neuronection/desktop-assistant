@@ -100,7 +100,7 @@
     "@langchain/mcp-adapters": "^1.1.4",
     "@langchain/openai": "^1.5.11",
     "@libsql/client": "^0.18.0",
-    "@neuronection/assistant-ui": "0.80.0",
+    "@neuronection/assistant-ui": "0.94.1",
     "@prisma/adapter-libsql": "^7.10.0",
     "@prisma/client": "^7.10.0",
     "@typesafe-ai/sdk": "^0.6.0",
@@ -113,6 +113,7 @@
     "react": "^19.2.8",
     "react-dom": "^19.2.8",
     "simple-icons": "^16.38.0",
+    "uuid": "^14.0.2",
     "zod": "^4.6.5"
   }
 }

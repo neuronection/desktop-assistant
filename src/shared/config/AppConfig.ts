@@ -50,7 +50,7 @@ import {
 } from '../ai/decisions';
 import { uniqueModelSelectionKey } from '../ai/tasks';
 import { normalizeCustomLanguageCode, resolveLanguage } from '../languages';
-import { DEFAULT_LOCALE, isShippedLocale, type ShippedLocale } from '../i18n';
+import { DEFAULT_LOCALE, isShippedLocale, normalizeLocale, type ShippedLocale } from '../i18n';
 import type { CustomLanguageEntry } from '../languages';
 import { ThemeType } from '@shared/constants/themes';
 import { TEXT } from '@shared/constants/text';
@@ -217,6 +217,8 @@ export interface AppConfig {
   theme: ThemeType;
   /** UI locale (plan 73) — one of the shipped dictionaries. */
   language: ShippedLocale;
+  /** True once the UI language is a persisted choice; first-run detection yields to it. */
+  languageExplicit: boolean;
   preferences: Preferences;
   window: WindowSettings;
   providers: LLMProvider[];
@@ -298,6 +300,7 @@ export const DEFAULT_CONFIG: AppConfig = {
   schemaVersion: CONFIG_SCHEMA_VERSION,
   theme: ThemeType.CLASSIC,
   language: DEFAULT_LOCALE,
+  languageExplicit: false,
   preferences: {
     autostart: false,
     showDockIcon: true,
@@ -931,6 +934,7 @@ const appConfigEnvelopeSchema = z.object({
   schemaVersion: z.unknown(),
   theme: z.unknown(),
   language: z.unknown(),
+  languageExplicit: z.unknown(),
   preferences: z.unknown(),
   window: z.unknown(),
   providers: z.unknown(),
@@ -987,7 +991,8 @@ export function sanitizeConfigForSave(config: AppConfig): AppConfig {
   const base = stripUnknownConfigKeys({ ...config, schemaVersion: CONFIG_SCHEMA_VERSION });
   const stripped = {
     ...base,
-    language: isShippedLocale(base.language) ? base.language : DEFAULT_LOCALE,
+    language: normalizeLocale(base.language) ?? DEFAULT_LOCALE,
+    languageExplicit: base.languageExplicit === true,
     voice: { ...DEFAULT_CONFIG.voice, ...base.voice, ...sanitizeSpeechSettings(base.voice) },
     ...(base.commands ? { commands: { ...base.commands, snippets: sanitizeSnippets(base.commands.snippets) } } : {}),
     schemaVersion: CONFIG_SCHEMA_VERSION,
@@ -1017,7 +1022,9 @@ export function mergeWithDefaults(rawConfig: Partial<AppConfig>): AppConfig {  /
     ...DEFAULT_CONFIG,
     ...config,
     schemaVersion: CONFIG_SCHEMA_VERSION,
-    language: isShippedLocale(config.language) ? config.language : DEFAULT_LOCALE,
+    language: normalizeLocale(config.language) ?? DEFAULT_LOCALE,
+    languageExplicit:
+      config.languageExplicit === undefined ? isShippedLocale(config.language) : config.languageExplicit === true,
     usage: usageSettingsSchema.parse(config.usage),
     egress: appConfigEnvelopeSchema.shape.egress.parse(config.egress),
     clipboard: appConfigEnvelopeSchema.shape.clipboard.parse(config.clipboard),

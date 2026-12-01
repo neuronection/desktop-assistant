@@ -18,7 +18,7 @@ import { createAiCallPriceResolver } from '@main/ai/pricing';
 import { installEgressGuard } from '@main/security/egress';
 import { reportBootFailure } from '@main/bootFailure';
 import { initLogger } from '@main/log';
-import { setLocale } from '@shared/i18n';
+import { resolveInitialLocale, setLocale } from '@shared/i18n';
 
 export class DesktopAssistant {
   private isDev = process.env.NODE_ENV === 'development';
@@ -53,7 +53,18 @@ export class DesktopAssistant {
       }
       
       await this.configService.loadConfig();
-      await setLocale(this.configService.getConfig().language);
+      const config = this.configService.getConfig();
+      let language = config.language;
+      if (config.languageExplicit !== true) {
+        const detected = resolveInitialLocale(undefined, [
+          typeof app.getLocale === 'function' ? app.getLocale() : '',
+        ]);
+        if (detected !== language) {
+          await this.configService.updateConfig({ language: detected });
+          language = detected;
+        }
+      }
+      await setLocale(language);
       setAiCallPriceResolver(createAiCallPriceResolver(() => this.configService.getConfig()));
       installEgressGuard(() => this.configService.getConfig().egress?.mode ?? 'off');
 

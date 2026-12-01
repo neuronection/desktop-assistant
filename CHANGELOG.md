@@ -1,5 +1,15 @@
 ## [Unreleased]
 
+### Shared language labels and first-run detection
+
+- General → Appearance and the pack launch language browser use the family
+  label helper (`localeLabel`/`localeOptions`): the primary line is
+  `flag nativeName` (e.g. `🇬🇷 Ελληνικά`) with the faint English name below,
+  backed by the vendored catalog v3 (`variants`, `zh-Hans`, `pt-BR`).
+- First-run language detection reads the OS/browser locale (exact shipped tag,
+  then base, then English); an explicit choice in settings persists and always
+  wins afterwards.
+
 ### Interface language switching (plan 73 P7)
 
 - The English dictionary is now generated from `TEXT` by a static

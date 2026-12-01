@@ -7,7 +7,6 @@
 // resolve at property-access time in both processes.
 
 import en from './dictionaries/en.json';
-import { findLanguage } from '../languages';
 
 export const DEFAULT_LOCALE = 'en';
 export const SHIPPED_LOCALES = ['en', 'el', 'es', 'de', 'fr', 'zh-Hans'] as const;
@@ -30,27 +29,100 @@ let activeLocale: ShippedLocale = DEFAULT_LOCALE;
 let activeDictionary: Dictionary = ENGLISH;
 const pluralRules = new Map<ShippedLocale, Intl.PluralRules>();
 
+const SHIPPED_BY_LOWER = new Map<string, ShippedLocale>(
+  SHIPPED_LOCALES.map((locale) => [locale.toLowerCase(), locale])
+);
+
 export function isShippedLocale(value: unknown): value is ShippedLocale {
-  return typeof value === 'string' && (SHIPPED_LOCALES as readonly string[]).includes(value);
+  return typeof value === 'string' && SHIPPED_BY_LOWER.has(value.trim().toLowerCase());
 }
 
 /** Canonical shipped code, or null when the input is not a shipped locale. */
 export function normalizeLocale(value: unknown): ShippedLocale | null {
-  if (typeof value !== 'string') {
+  return typeof value === 'string' ? SHIPPED_BY_LOWER.get(value.trim().toLowerCase()) ?? null : null;
+}
+
+/**
+ * Resolve one BCP-47 tag: exact/prefix chain against the shipped set first,
+ * then the H14 Simplified-Chinese mapping. A future shipped `zh-Hant` wins
+ * the chain before H14 runs.
+ */
+function resolveLocaleCandidate(candidate: unknown): ShippedLocale | null {
+  if (typeof candidate !== 'string') {
     return null;
   }
-  const trimmed = value.trim();
-  return isShippedLocale(trimmed) ? trimmed : null;
+  const subtags = candidate
+    .trim()
+    .toLowerCase()
+    .split(/[-_]/)
+    .filter((part) => part.length > 0);
+  if (subtags.length === 0) {
+    return null;
+  }
+  for (let length = subtags.length; length >= 1; length -= 1) {
+    const shipped = SHIPPED_BY_LOWER.get(subtags.slice(0, length).join('-'));
+    if (shipped !== undefined) {
+      return shipped;
+    }
+  }
+  if (subtags[0] !== 'zh') {
+    return null;
+  }
+  const shippedHans = SHIPPED_BY_LOWER.get('zh-hans');
+  if (shippedHans === undefined) {
+    return null;
+  }
+  const rest = subtags.slice(1);
+  const script = rest.find((part) => /^[a-z]{4}$/.test(part));
+  const region = rest.find((part) => /^([a-z]{2}|\d{3})$/.test(part));
+  if (
+    script === 'hant' ||
+    region === 'cn' ||
+    region === 'sg' ||
+    region === 'tw' ||
+    region === 'hk' ||
+    region === 'mo'
+  ) {
+    return shippedHans;
+  }
+  return null;
 }
 
 export function getLocale(): ShippedLocale {
   return activeLocale;
 }
 
-/** Native label for a shipped locale (`zh-Hans` borrows the catalog's `zh`). */
-export function localeDisplayName(locale: ShippedLocale): string {
-  const entry = findLanguage(locale) ?? (locale === 'zh-Hans' ? findLanguage('zh') : null);
-  return entry ? `${entry.nativeName} — ${entry.name}` : locale;
+/**
+ * First-run locale resolution (UX-3): a valid stored choice always wins under
+ * the BCP-47 chain; otherwise the OS/browser candidates are tried exact tag
+ * first, then progressively shorter tags, with H14 and English as fallbacks.
+ */
+export function resolveInitialLocale(
+  stored: unknown,
+  candidates: readonly string[] = []
+): ShippedLocale {
+  const storedLocale = resolveLocaleCandidate(stored);
+  if (storedLocale !== null) {
+    return storedLocale;
+  }
+  for (const candidate of candidates) {
+    const resolved = resolveLocaleCandidate(candidate);
+    if (resolved !== null) {
+      return resolved;
+    }
+  }
+  return DEFAULT_LOCALE;
+}
+
+/** Browser locale candidates for the renderer, most preferred first. */
+export function browserLocaleCandidates(): string[] {
+  if (typeof navigator === 'undefined') {
+    return [];
+  }
+  if (Array.isArray(navigator.languages) && navigator.languages.length > 0) {
+    return [...navigator.languages];
+  }
+  return typeof navigator.language === 'string' && navigator.language.length > 0 ? [navigator.language] : [];
 }
 
 /**

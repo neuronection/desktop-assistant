@@ -42,6 +42,24 @@ describe('GeneralTab', () => {
     expect(onThemeChange).toHaveBeenCalledWith(ThemeType.ROSE);
   });
 
+  it('labels the interface language with the shared flag + native line and English description', () => {
+    render(<GeneralTab config={config({ language: 'el' })} onChange={vi.fn()} onThemeChange={vi.fn()} />);
+    const trigger = screen.getByRole('combobox', { name: /Ελληνικά/ });
+    expect(trigger.textContent).toContain('🇬🇷');
+    expect(trigger.textContent).toContain('Ελληνικά');
+    fireEvent.click(trigger);
+    const greek = screen.getByRole('option', { name: 'Greek — Ελληνικά' });
+    expect(greek.textContent).toContain('Greek');
+    expect(greek.textContent).toContain('Ελληνικά');
+  });
+
+  it('marks an explicit language choice so detection never overrides it', () => {
+    const onChange = vi.fn();
+    render(<GeneralTab config={config({ language: 'el' })} onChange={onChange} onThemeChange={vi.fn()} />);
+    chooseOption(/Ελληνικά/, 'English');
+    expect(onChange).toHaveBeenCalledWith({ language: 'en', languageExplicit: true });
+  });
+
   it('toggles autostart', () => {
     const onChange = vi.fn();
     const { getByLabelText } = render(
