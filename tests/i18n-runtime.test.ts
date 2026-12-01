@@ -92,6 +92,7 @@ describe('i18n runtime (plan 73)', () => {
     expect(isShippedLocale('zh-Hans')).toBe(true);
     expect(isShippedLocale('zh')).toBe(false);
     expect(normalizeLocale(' de ')).toBe('de');
+    expect(normalizeLocale('ZH-HANS')).toBe('zh-Hans');
     expect(normalizeLocale('pt-BR')).toBeNull();
     expect(mergeWithDefaults({ language: 'pt-BR' } as never).language).toBe('en');
     expect(sanitizeConfigForSave({ ...DEFAULT_CONFIG, language: 'xx' } as never).language).toBe('en');
@@ -124,14 +125,25 @@ describe('i18n runtime (plan 73)', () => {
     expect(pluralize(1, 'singular-fixture', 'plural-fixture')).toBe('plural-fixture');
   });
 
-  it('resolves the first-run locale: stored choice wins, exact tag then base', () => {
-    expect(resolveInitialLocale('de', ['el-GR'])).toBe('de');
-    expect(resolveInitialLocale('pt-BR', ['el-GR'])).toBe('el');
-    expect(resolveInitialLocale(undefined, ['zh-Hans'])).toBe('zh-Hans');
+  it('resolves the first-run locale through the BCP-47 chain and H14', () => {
+    expect(resolveInitialLocale(undefined, ['zh-Hans-CN'])).toBe('zh-Hans');
+    expect(resolveInitialLocale(undefined, ['zh-hans'])).toBe('zh-Hans');
+    expect(resolveInitialLocale(undefined, ['ZH-HANS'])).toBe('zh-Hans');
+    expect(resolveInitialLocale(undefined, ['zh-TW'])).toBe('zh-Hans');
+    expect(resolveInitialLocale(undefined, ['zh-HK'])).toBe('zh-Hans');
+    expect(resolveInitialLocale(undefined, ['zh-Hant'])).toBe('zh-Hans');
+    expect(resolveInitialLocale(undefined, ['zh-CN'])).toBe('zh-Hans');
     expect(resolveInitialLocale(undefined, ['el-GR', 'de-DE'])).toBe('el');
-    expect(resolveInitialLocale(undefined, ['de-DE'])).toBe('de');
-    expect(resolveInitialLocale(undefined, ['ja-JP', 'zh-TW'])).toBe('en');
+    expect(resolveInitialLocale(undefined, ['de-AT'])).toBe('de');
+    expect(resolveInitialLocale(undefined, ['ja-JP'])).toBe('en');
     expect(resolveInitialLocale(undefined, [])).toBe('en');
+  });
+
+  it('keeps a stored explicit choice winning under the same rules', () => {
+    expect(resolveInitialLocale('de', ['zh-TW'])).toBe('de');
+    expect(resolveInitialLocale('ZH-HANS', ['el-GR'])).toBe('zh-Hans');
+    expect(resolveInitialLocale('zh-TW', ['el-GR'])).toBe('zh-Hans');
+    expect(resolveInitialLocale('pt-BR', ['el-GR'])).toBe('el');
   });
 
   it('keeps Chinese in the shared voice catalog and OCR mapping', async () => {

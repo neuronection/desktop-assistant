@@ -50,7 +50,7 @@ import {
 } from '../ai/decisions';
 import { uniqueModelSelectionKey } from '../ai/tasks';
 import { normalizeCustomLanguageCode, resolveLanguage } from '../languages';
-import { DEFAULT_LOCALE, isShippedLocale, type ShippedLocale } from '../i18n';
+import { DEFAULT_LOCALE, isShippedLocale, normalizeLocale, type ShippedLocale } from '../i18n';
 import type { CustomLanguageEntry } from '../languages';
 import { ThemeType } from '@shared/constants/themes';
 import { TEXT } from '@shared/constants/text';
@@ -991,7 +991,7 @@ export function sanitizeConfigForSave(config: AppConfig): AppConfig {
   const base = stripUnknownConfigKeys({ ...config, schemaVersion: CONFIG_SCHEMA_VERSION });
   const stripped = {
     ...base,
-    language: isShippedLocale(base.language) ? base.language : DEFAULT_LOCALE,
+    language: normalizeLocale(base.language) ?? DEFAULT_LOCALE,
     languageExplicit: base.languageExplicit === true,
     voice: { ...DEFAULT_CONFIG.voice, ...base.voice, ...sanitizeSpeechSettings(base.voice) },
     ...(base.commands ? { commands: { ...base.commands, snippets: sanitizeSnippets(base.commands.snippets) } } : {}),
@@ -1022,7 +1022,7 @@ export function mergeWithDefaults(rawConfig: Partial<AppConfig>): AppConfig {  /
     ...DEFAULT_CONFIG,
     ...config,
     schemaVersion: CONFIG_SCHEMA_VERSION,
-    language: isShippedLocale(config.language) ? config.language : DEFAULT_LOCALE,
+    language: normalizeLocale(config.language) ?? DEFAULT_LOCALE,
     languageExplicit:
       config.languageExplicit === undefined ? isShippedLocale(config.language) : config.languageExplicit === true,
     usage: usageSettingsSchema.parse(config.usage),
