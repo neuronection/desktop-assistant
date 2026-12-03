@@ -48,6 +48,7 @@
 - [What's different](#whats-different)
 - [Decisions](#decisions)
 - [Features](#features)
+- [Languages](#languages)
 - [Agentic tools, safely](#agentic-tools-safely)
 - [Quick start](#quick-start)
   - [Install from the latest release](#install-from-the-latest-release)
@@ -256,6 +257,21 @@ Deep dive: [Decisions](docs/user/decisions.md) and the
   cancelling during an approval counts as a denial; everything is audited.
 - **Hardened renderer** — context isolation, sandboxed production renderer, strict
   CSP, and a typed IPC bridge as the only boundary.
+
+<!-- NEURONECTION:LANGUAGES:START -->
+## Languages
+
+The interface ships in 6 languages; choose one in Settings → General.
+
+| Language | Native name | Locale |
+| --- | --- | --- |
+| English | English | `en` |
+| Greek | Ελληνικά | `el` |
+| Spanish | español | `es` |
+| German | Deutsch | `de` |
+| French | français | `fr` |
+| Chinese (Simplified) | 简体中文 | `zh-Hans` |
+<!-- NEURONECTION:LANGUAGES:END -->
 
 ## Agentic tools, safely
 
