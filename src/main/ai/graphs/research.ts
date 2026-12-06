@@ -10,6 +10,7 @@ import {
 } from '@langchain/langgraph';
 import { AIMessage, HumanMessage, SystemMessage, ToolMessage, type BaseMessage } from '@langchain/core/messages';
 import type { BaseChatModel } from '@langchain/core/language_models/chat_models';
+import { TEXT } from '@shared/constants/text';
 import type { LLMProvider } from '@shared/types';
 import type { ApprovalDecision, ApprovalDecisionType, NodeOutcome, ToolRiskClass } from '@shared/turns';
 import { createAiCallAuditHandler } from '../audit';
@@ -63,16 +64,18 @@ const SEARCH_TOOL = 'web_search';
 const FETCH_TOOL = 'web_fetch';
 const FINDING_CHAR_CAP = 8_000;
 
-const RESEARCH_NODE_LABELS: Record<string, string> = {
-  plan: 'Planning',
-  search: 'Searching the web',
-  fetch: 'Reading sources',
-  assess: 'Assessing findings',
-  synthesize: 'Synthesizing report',
-};
+function researchNodeLabels(): Record<string, string> {
+  return {
+    plan: TEXT.RESEARCH_NODE_PLANNING,
+    search: TEXT.RESEARCH_NODE_SEARCHING,
+    fetch: TEXT.RESEARCH_NODE_READING,
+    assess: TEXT.RESEARCH_NODE_ASSESSING,
+    synthesize: TEXT.RESEARCH_NODE_SYNTHESIZING,
+  };
+}
 
 export function researchNodeLabel(node: string): string {
-  return RESEARCH_NODE_LABELS[node] ?? node;
+  return researchNodeLabels()[node] ?? node;
 }
 
 const PLAN_PROMPT =

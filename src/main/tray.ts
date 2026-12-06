@@ -330,7 +330,7 @@ export class TrayManager extends EventEmitter {
     if (!this.tray) {
       return;
     }
-    const suffix = this.unreadBadge > 0 ? ` — ${this.unreadBadge} unread` : '';
+    const suffix = this.unreadBadge > 0 ? ` ${interpolate(TEXT.TRAY_UNREAD, { count: this.unreadBadge })}` : '';
     this.tray.setToolTip(`${TEXT.TRAY_TOOLTIP}${suffix}`);
     if (process.platform === 'darwin') {
       this.tray.setTitle(this.unreadBadge > 0 ? String(this.unreadBadge) : '');

@@ -20,6 +20,7 @@ import {
 import { projectImportedEnvelope } from '@shared/app-pack/mapping';
 import { t2IsolationBlockReason, t2IsolationBlocksImports } from './isolation';
 import type { AppInstanceStatus } from '@shared/status';
+import { getLocale } from '@shared/i18n';
 
 export interface InstalledMiniApp {
   manifest: unknown;
@@ -53,20 +54,32 @@ export function formatPackIssues(issues: PackValidationIssue[], cap = 3): string
   return `${head.join('; ')}${tail}`;
 }
 
-function label(manifest: { i18n?: { defaultLocale: string; locales: Record<string, Record<string, string>> } }, key: string): string | undefined {
+type PackManifestI18n = { i18n?: { defaultLocale: string; locales: Record<string, Record<string, string>> } };
+
+/**
+ * Pack strings for the active UI locale, merged over the pack's declared
+ * default locale (plan 73 §8.6) — a pack without the locale stays readable.
+ */
+export function packStrings(manifest: PackManifestI18n, locale: string = getLocale()): Record<string, string> {
   const i18n = manifest.i18n;
-  if (!i18n?.defaultLocale || !i18n.locales?.[i18n.defaultLocale]) {
-    return undefined;
+  if (!i18n?.defaultLocale) {
+    return {};
   }
-  return i18n.locales[i18n.defaultLocale][key] ?? undefined;
+  const fallback = i18n.locales?.[i18n.defaultLocale] ?? {};
+  const requested = i18n.locales?.[locale];
+  return requested ? { ...fallback, ...requested } : fallback;
 }
 
-function configFieldViews(pack: ValidatedPack): MiniAppView['configFields'] {
+function label(manifest: PackManifestI18n, key: string, locale: string = getLocale()): string | undefined {
+  return packStrings(manifest, locale)[key] ?? undefined;
+}
+
+function configFieldViews(pack: ValidatedPack, localeCode: string = getLocale()): MiniAppView['configFields'] {
   const schema = pack.manifest.configSchema;
   if (!schema) {
     return [];
   }
-  const locale = pack.manifest.i18n.locales[pack.manifest.i18n.defaultLocale] ?? {};
+  const locale = packStrings(pack.manifest, localeCode);
   return Object.entries(schema.properties).map(([name, field]) => {
     const label = locale[`config.${name}`];
     const description = locale[`config.${name}.description`];
@@ -114,7 +127,7 @@ const RULE_LIST_ORDER: PackRuleListId[] = ['veto', 'keep', 'ask', 'candidate'];
  * the config schema declares the key as array-of-string. Pack-agnostic
  * by construction — imported packs resolve identically.
  */
-function ruleBindingViews(pack: ValidatedPack): MiniAppRuleBindingView[] {
+function ruleBindingViews(pack: ValidatedPack, localeCode: string = getLocale()): MiniAppRuleBindingView[] {
   if (pack.manifest.kind !== 'assessment') {
     return [];
   }
@@ -122,7 +135,7 @@ function ruleBindingViews(pack: ValidatedPack): MiniAppRuleBindingView[] {
   if (!schema) {
     return [];
   }
-  const locale = pack.manifest.i18n.locales[pack.manifest.i18n.defaultLocale] ?? {};
+  const locale = packStrings(pack.manifest, localeCode);
   const bindings: MiniAppRuleBindingView[] = [];
   for (const list of RULE_LIST_ORDER) {
     for (const rule of pack.manifest.run.classify[list] ?? []) {
@@ -151,12 +164,12 @@ function ruleBindingViews(pack: ValidatedPack): MiniAppRuleBindingView[] {
   return bindings;
 }
 
-function launchOptionViews(pack: ValidatedPack): PackLaunchOptionView[] {
+function launchOptionViews(pack: ValidatedPack, localeCode: string = getLocale()): PackLaunchOptionView[] {
   const declared = pack.manifest.launch?.options;
   if (!Array.isArray(declared) || declared.length === 0) {
     return [];
   }
-  const locale = pack.manifest.i18n.locales[pack.manifest.i18n.defaultLocale] ?? {};
+  const locale = packStrings(pack.manifest, localeCode);
   const labelFor = (key: string | undefined, fallback: string): string => {
     const label = key !== undefined ? locale[key] : undefined;
     return typeof label === 'string' && label.length > 0 ? label : fallback;
@@ -516,12 +529,13 @@ export class MiniAppRegistry {
     };
     const validated = validateManifest(installed.manifest, this.validateOptions(installed));
     const contributions = (installed.manifest as { contributions?: { commands?: { id: string }[] } }).contributions;
+    const locale = getLocale();
     return {
       id: manifest.id,
       version: manifest.version,
       kind: manifest.kind,
-      title: label(manifest, 'title') ?? manifest.id,
-      ...(label(manifest, 'description') ? { description: label(manifest, 'description') } : {}),
+      title: label(manifest, 'title', locale) ?? manifest.id,
+      ...(label(manifest, 'description', locale) ? { description: label(manifest, 'description', locale) } : {}),
       ...(manifest.icon ? { icon: manifest.icon } : {}),
       ...(manifest.author ? { author: manifest.author } : {}),
       ...(manifest.license ? { license: manifest.license } : {}),
@@ -537,10 +551,10 @@ export class MiniAppRegistry {
         ? { importedAt: installed.origin.importedAt }
         : {}),
       commands: Array.isArray(contributions?.commands) ? contributions.commands.map((command) => command.id) : [],
-      configFields: validated.ok ? configFieldViews(validated.pack) : [],
+      configFields: validated.ok ? configFieldViews(validated.pack, locale) : [],
       configValues: installed.config ?? {},
-      ...(validated.ok && ruleBindingViews(validated.pack).length > 0 ? { ruleBindings: ruleBindingViews(validated.pack) } : {}),
-      ...(validated.ok && launchOptionViews(validated.pack).length > 0 ? { launchOptions: launchOptionViews(validated.pack) } : {}),
+      ...(validated.ok && ruleBindingViews(validated.pack, locale).length > 0 ? { ruleBindings: ruleBindingViews(validated.pack, locale) } : {}),
+      ...(validated.ok && launchOptionViews(validated.pack, locale).length > 0 ? { launchOptions: launchOptionViews(validated.pack, locale) } : {}),
       ...(validated.ok && validated.pack.manifest.kind === 'assessment' ? { classifyRules: validated.pack.manifest.run.classify } : {}),
     };
   }

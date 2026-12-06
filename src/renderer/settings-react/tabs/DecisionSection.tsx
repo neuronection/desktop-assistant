@@ -81,22 +81,26 @@ interface RouteFormState {
 
 const EMPTY_ROUTE_FORM: RouteFormState = { name: '', description: '', modelId: '', examples: '' };
 
-const RULE_ACTION_OPTIONS: { value: DecisionRuleAction; label: string }[] = [
-  { value: 'dispatch', label: TEXT.DECISION_RULE_ACTION_DISPATCH },
-  { value: 'route', label: TEXT.DECISION_RULE_ACTION_ROUTE },
-  { value: 'notify', label: TEXT.DECISION_RULE_ACTION_NOTIFY },
-  { value: 'speak', label: TEXT.DECISION_RULE_ACTION_SPEAK },
-  { value: 'tag', label: TEXT.DECISION_RULE_ACTION_TAG },
-];
+function ruleActionOptions(): { value: DecisionRuleAction; label: string }[] {
+  return [
+    { value: 'dispatch', label: TEXT.DECISION_RULE_ACTION_DISPATCH },
+    { value: 'route', label: TEXT.DECISION_RULE_ACTION_ROUTE },
+    { value: 'notify', label: TEXT.DECISION_RULE_ACTION_NOTIFY },
+    { value: 'speak', label: TEXT.DECISION_RULE_ACTION_SPEAK },
+    { value: 'tag', label: TEXT.DECISION_RULE_ACTION_TAG },
+  ];
+}
 
 type DecisionSectionId = 'behavior' | 'scope' | 'routing' | 'rules';
 
-const DECISION_SECTIONS: { id: DecisionSectionId; label: string }[] = [
-  { id: 'behavior', label: TEXT.DECISION_TAB_BEHAVIOR },
-  { id: 'scope', label: TEXT.DECISION_TAB_SCOPE },
-  { id: 'routing', label: TEXT.DECISION_TAB_ROUTING },
-  { id: 'rules', label: TEXT.DECISION_TAB_RULES },
-];
+function decisionSections(): { id: DecisionSectionId; label: string }[] {
+  return [
+    { id: 'behavior', label: TEXT.DECISION_TAB_BEHAVIOR },
+    { id: 'scope', label: TEXT.DECISION_TAB_SCOPE },
+    { id: 'routing', label: TEXT.DECISION_TAB_ROUTING },
+    { id: 'rules', label: TEXT.DECISION_TAB_RULES },
+  ];
+}
 
 export function DecisionSection(): JSX.Element {
   const [section, setSection] = useState<DecisionSectionId>('behavior');
@@ -272,7 +276,7 @@ export function DecisionSection(): JSX.Element {
 
       <SegmentedTabs
         ariaLabel={TEXT.DECISION_TABS_ARIA}
-        items={DECISION_SECTIONS.map((entry) => ({ value: entry.id, label: entry.label }))}
+        items={decisionSections().map((entry) => ({ value: entry.id, label: entry.label }))}
         value={section}
         onValueChange={(next) => setSection(next as DecisionSectionId)}
       />
@@ -629,7 +633,7 @@ export function DecisionSection(): JSX.Element {
                   hideLabel
                   label={TEXT.DECISION_RULE_ACTION_ARIA}
                   className="min-w-0 flex-1"
-                  options={RULE_ACTION_OPTIONS}
+                  options={ruleActionOptions()}
                   value={rule.action}
                   onChange={(value) => updateRule(rule.id, { action: value as DecisionRuleAction })}
                 />

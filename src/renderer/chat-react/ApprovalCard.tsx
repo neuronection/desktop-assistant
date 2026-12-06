@@ -25,10 +25,9 @@ function useCountdown(deadline: number): number {
   return remaining;
 }
 
-const RISK_LABEL: Record<string, string> = {
-  'state-changing': TEXT.APPROVAL_RISK_STATE_CHANGING,
-  destructive: TEXT.APPROVAL_RISK_DESTRUCTIVE,
-};
+function riskLabel(risk: string): string | undefined {
+  return { 'state-changing': TEXT.APPROVAL_RISK_STATE_CHANGING, destructive: TEXT.APPROVAL_RISK_DESTRUCTIVE }[risk];
+}
 
 interface ArgsEditorState {
   open: boolean;
@@ -175,7 +174,7 @@ export function ApprovalCard(props: ApprovalCardProps): JSX.Element {
         <ShieldAlert className="h-4 w-4 text-amber-500" aria-hidden />
         <span className="font-medium">{TEXT.APPROVAL_TITLE}</span>
         <Badge variant="outline" className="text-[10px] font-normal uppercase tracking-wide">
-          {primary.risk === 'read-only' ? TEXT.APPROVAL_READ_BADGE : RISK_LABEL[primary.risk] ?? primary.risk}
+          {primary.risk === 'read-only' ? TEXT.APPROVAL_READ_BADGE : riskLabel(primary.risk) ?? primary.risk}
         </Badge>
         {confirmEveryTime && (
           <span className="text-xs opacity-60" title={TEXT.APPROVAL_DESTRUCTIVE_HINT}>

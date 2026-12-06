@@ -207,8 +207,11 @@ describe('hub popover (plan 65)', () => {
     render(<HubPopover />);
     await screen.findByText(`${TEXT.HUB_ACTION_DICTATE} 1`);
     expect(screen.queryByText(`${TEXT.HUB_ACTION_DICTATE} 5`)).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: TEXT.HUB_PAGE_NEXT }));
-    expect(screen.getByText(`${TEXT.HUB_ACTION_DICTATE} 5`)).toBeTruthy();
+    const next = screen.getByRole('button', { name: TEXT.HUB_PAGE_NEXT }) as HTMLButtonElement;
+    await act(async () => {
+      next.click();
+    });
+    expect(await screen.findByText(`${TEXT.HUB_ACTION_DICTATE} 5`)).toBeTruthy();
     expect(screen.queryByText(`${TEXT.HUB_ACTION_DICTATE} 1`)).toBeNull();
   });
 });

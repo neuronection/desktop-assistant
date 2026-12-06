@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { NativeToolDefinition } from '../types';
 import { getMemoryService } from '@main/services/MemoryService';
+import { TEXT, interpolate } from '@shared/constants/text';
 
 const schema = z.object({
   content: z
@@ -19,9 +20,9 @@ export const memorySaveTool: NativeToolDefinition<{ content: string; tags?: stri
   risk: 'state-changing',
   category: 'memory',
   timeoutMs: 5_000,
-  summarize: (args) => `Remember: ${args.content.slice(0, 80)}`,
+  summarize: (args) => interpolate(TEXT.MEMORY_SAVE_SUMMARY, { content: args.content.slice(0, 80) }),
   async exec(args) {
     const { merged } = await getMemoryService().save({ content: args.content, source: 'assistant', tags: args.tags });
-    return merged ? 'Merged with an existing memory.' : 'Remembered.';
+    return merged ? TEXT.MEMORY_SAVE_MERGED : TEXT.MEMORY_SAVE_REMEMBERED;
   },
 };

@@ -8,6 +8,7 @@ import type { ClipboardChange, DesktopContextService, SelectionResult } from '@m
 import type { ToolPolicyEngine } from '@main/ai/tools/policy';
 import { register } from './register';
 import { IPC } from '@shared/ipc/registry';
+import { TEXT } from '@shared/constants/text';
 
 /** Every channel this module registers (the teardown list consumes this). */
 
@@ -103,11 +104,11 @@ export function registerSystemIpc(deps: SystemIpcDeps): void {
 
     try {
       const result = await dialog.showOpenDialog(window, {
-        title: options?.title || 'Open File',
+        title: options?.title || TEXT.FILE_DIALOG_OPEN_TITLE,
         filters: options?.filters || [
-          { name: 'JSON Files', extensions: ['json'] },
-          { name: 'Text Files', extensions: ['txt'] },
-          { name: 'All Files', extensions: ['*'] }
+          { name: TEXT.FILE_DIALOG_JSON_FILES, extensions: ['json'] },
+          { name: TEXT.FILE_DIALOG_TEXT_FILES, extensions: ['txt'] },
+          { name: TEXT.FILE_DIALOG_ALL_FILES, extensions: ['*'] }
         ],
         properties: options?.properties || ['openFile']
       });

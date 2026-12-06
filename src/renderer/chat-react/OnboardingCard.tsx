@@ -3,13 +3,15 @@ import { Button } from '@neuronection/assistant-ui/button';
 import type { OnboardingPermissionStatus, OnboardingStatus } from '@shared/onboarding';
 import { TEXT, interpolate } from '@shared/constants/text';
 
-const STATUS_LABEL: Record<OnboardingPermissionStatus, string> = {
-  granted: TEXT.ONBOARDING_PERMISSION_GRANTED,
-  denied: TEXT.ONBOARDING_PERMISSION_DENIED,
-  restricted: TEXT.ONBOARDING_PERMISSION_RESTRICTED,
-  unknown: TEXT.ONBOARDING_PERMISSION_UNKNOWN,
-  'not-applicable': TEXT.ONBOARDING_PERMISSION_NA,
-};
+function statusLabels(): Record<OnboardingPermissionStatus, string> {
+  return {
+    granted: TEXT.ONBOARDING_PERMISSION_GRANTED,
+    denied: TEXT.ONBOARDING_PERMISSION_DENIED,
+    restricted: TEXT.ONBOARDING_PERMISSION_RESTRICTED,
+    unknown: TEXT.ONBOARDING_PERMISSION_UNKNOWN,
+    'not-applicable': TEXT.ONBOARDING_PERMISSION_NA,
+  };
+}
 
 export function OnboardingCard(): JSX.Element | null {
   const [status, setStatus] = useState<OnboardingStatus | null>(null);
@@ -53,7 +55,7 @@ export function OnboardingCard(): JSX.Element | null {
                       : TEXT.ONBOARDING_PERMISSION_ACCESSIBILITY}
                 </span>
                 <span className={permission.status === 'granted' ? 'text-[var(--as-success)]' : 'opacity-60'}>
-                  {STATUS_LABEL[permission.status]}
+                  {statusLabels()[permission.status]}
                 </span>
               </li>
             ))}

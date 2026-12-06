@@ -1,10 +1,9 @@
 # translations.toml — repo-specific facts for check_translations.py
 # (edit this file, not the script). Secrets live in .env — never here.
 #
-# en.json is generated from src/shared/constants/text.ts (TEXT constants).
-# The app still reads TEXT directly; wiring the renderer/main to load
-# dictionaries per locale is the pending i18n adoption step. Until locale
-# files exist, the gate only checks that en.json parses.
+# en.json is generated from src/shared/constants/text.ts (TEXT_EN) by
+# extract-text.mjs; the app resolves TEXT through src/shared/i18n at runtime.
+# The gate requires every target file to match the English key set.
 
 [project]
 name = "Desktop Assistant"
@@ -35,5 +34,14 @@ fail_on_extra = true
 [locales.el]
 name = "Greek"
 
+[locales.es]
+name = "Spanish"
+
 [locales.de]
 name = "German"
+
+[locales.fr]
+name = "French"
+
+[locales.zh-Hans]
+name = "Simplified Chinese"

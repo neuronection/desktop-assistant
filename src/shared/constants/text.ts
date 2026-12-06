@@ -4,7 +4,9 @@
 // stays mechanical.
 // =============================================================================
 
-export const TEXT = {
+import { t } from '@shared/i18n';
+
+const TEXT_EN = {
   DB_SCHEMA_UNSUPPORTED:
     'This database predates the current schema (version {version}, expected {head}) and cannot be upgraded by this build. A copy taken before the upgrade attempt is beside it as conversations.db.v{version}.bak.',
   DB_SCHEMA_TOO_NEW:
@@ -29,6 +31,7 @@ export const TEXT = {
   TRAY_RESUME_SPEAKING: 'Resume speaking',
   TRAY_SPEECH_SPEAKING: 'Speaking {current} of {total}',
   TRAY_SPEECH_PAUSED: 'Paused at {current} of {total}',
+  TRAY_UNREAD: '— {count} unread',
   TRAY_START_LIVE: 'Start live conversation',
   TRAY_END_LIVE: 'End live conversation',
   TRAY_QUIT: 'Quit',
@@ -653,6 +656,9 @@ export const TEXT = {
   // =============================================================================
   USAGE_TITLE: 'Usage',
   USAGE_WINDOW: 'Stats window',
+  USAGE_WINDOW_7D: '7d',
+  USAGE_WINDOW_30D: '30d',
+  USAGE_WINDOW_ALL: 'all',
   USAGE_REFRESH: 'Refresh usage',
   USAGE_HINT: 'Tool activity from the local audit log (arguments are hashed, never stored).',
   USAGE_LOADING: 'Loading usage…',
@@ -946,6 +952,9 @@ export const TEXT = {
   MINIAPPS_RULES_EDITOR_PRECEDENCE:
     'Rules apply veto → keep → ask → candidate — the first matching rule decides, and the sensitive-file baseline always wins.',
   MINIAPPS_RULES_LIST_VETO: 'Veto',
+  MINIAPPS_POLICY_ALWAYS_KEEP: 'ALWAYS KEEP',
+  MINIAPPS_POLICY_ALWAYS_REVIEW: 'ALWAYS REVIEW',
+  MINIAPPS_POLICY_NEVER_DELETE: 'NEVER DELETE',
   MINIAPPS_RULES_PURPOSE_VETO: 'Never considered — not scanned, not asked about, not touched',
   MINIAPPS_RULES_PURPOSE_KEEP: 'Kept without review — the decision model never sees them',
   MINIAPPS_RULES_PURPOSE_ASK: 'Always reviewed — the decision model judges every one',
@@ -2371,6 +2380,19 @@ export const TEXT = {
   MEMORY_ONE: 'memory',
   MEMORY_MANY: 'memories',
   MEMORY_RECALLED: 'recalled',
+  MEMORY_LIST_RESULT: '{count} {word} stored',
+  MEMORY_SEARCH_RESULT: '{count} {word} found',
+  MEMORY_SAVE_SUMMARY: 'Remember: {content}',
+  MEMORY_SAVE_REMEMBERED: 'Remembered.',
+  MEMORY_SAVE_MERGED: 'Merged with an existing memory.',
+  MEMORY_FORGET_SUMMARY_ID: 'Forget memory {id}',
+  MEMORY_FORGET_SUMMARY_CONTENT: 'Forget: {content}',
+  MEMORY_FORGET_DONE: 'Forgotten.',
+  MEMORY_FORGET_NONE: 'No matching memory found.',
+  MEMORY_LIST_SUMMARY: 'List memories',
+  MEMORY_LIST_EMPTY: 'No memories stored yet.',
+  MEMORY_SEARCH_SUMMARY: 'Search memories: {query}',
+  MEMORY_SEARCH_EMPTY: 'No matching memories found.',
 
   // Memories manager (Tools tab)
   MEMORIES_TITLE: 'Memories',
@@ -2453,6 +2475,14 @@ export const TEXT = {
   TOOLS_VERIFICATION_NEVER: 'Never ask',
   TOOLS_VERIFICATION_NEVER_HINT: 'Every call runs automatically without confirmation.',
   TOOLS_VERIFICATION_DESTRUCTIVE_LOCKED: 'Destructive tools always confirm every call — this cannot be changed.',
+  TOOLS_OPERATOR_PRESENT: 'is provided',
+  TOOLS_OPERATOR_ABSENT: 'is not provided',
+  TOOLS_OPERATOR_EQUALS: 'equals',
+  TOOLS_OPERATOR_NOT_EQUALS: 'does not equal',
+  TOOLS_OPERATOR_CONTAINS: 'contains',
+  TOOLS_OPERATOR_GT: 'is greater than',
+  TOOLS_OPERATOR_LT: 'is less than',
+  TOOLS_OPERATOR_MATCHES: 'matches regex',
   TOOLS_CONDITION_ADD: 'Add rule',
   TOOLS_CONDITION_REMOVE_ARIA: 'Remove rule {index}',
   TOOLS_CONDITION_PARAM_ARIA: 'Rule {index} parameter',
@@ -2744,6 +2774,27 @@ export const TEXT = {
   TRANSLATION_KEY_SAVED: 'API key saved',
 
   // =============================================================================
+  // GRAPH / RESEARCH NODE LABELS (trace timeline)
+  // =============================================================================
+  GRAPH_NODE_THINKING: 'Thinking',
+  GRAPH_NODE_USING_TOOLS: 'Using tools',
+  GRAPH_NODE_APPROVAL_CHECK: 'Approval check',
+  GRAPH_NODE_APPROVAL_SUMMARY: 'Checks requested tool calls against the approval policy before they run.',
+  RESEARCH_NODE_PLANNING: 'Planning',
+  RESEARCH_NODE_SEARCHING: 'Searching the web',
+  RESEARCH_NODE_READING: 'Reading sources',
+  RESEARCH_NODE_ASSESSING: 'Assessing findings',
+  RESEARCH_NODE_SYNTHESIZING: 'Synthesizing report',
+
+  // =============================================================================
+  // FILE DIALOGS (main)
+  // =============================================================================
+  FILE_DIALOG_OPEN_TITLE: 'Open File',
+  FILE_DIALOG_JSON_FILES: 'JSON Files',
+  FILE_DIALOG_TEXT_FILES: 'Text Files',
+  FILE_DIALOG_ALL_FILES: 'All Files',
+
+  // =============================================================================
   // TURN PHASES (launcherState)
   // =============================================================================
   PHASE_QUEUED: 'Queued',
@@ -2753,27 +2804,24 @@ export const TEXT = {
 } as const;
 
 // =============================================================================
-// TEXT UTILITIES
+// LOCALE RESOLUTION
 // =============================================================================
 
 /**
- * Replace placeholders in text with values
+ * Every read resolves through the active dictionary (English fallback). The
+ * English source object stays the single extraction target; the exported
+ * value is the same shape, so call sites need no change.
  */
-export function interpolate(text: string, values: Record<string, string | number>): string {
-  return text.replace(/\{(\w+)\}/g, (match, key) => {
-    return values[key]?.toString() || match;
-  });
-}
+export const TEXT: typeof TEXT_EN = new Proxy(TEXT_EN, {
+  get(target, property, receiver) {
+    if (typeof property === 'string' && Object.prototype.hasOwnProperty.call(target, property)) {
+      return t(property);
+    }
+    return Reflect.get(target, property, receiver);
+  },
+});
 
-/**
- * Get pluralized text based on count
- */
-export function pluralize(count: number, singular: string, plural?: string): string {
-  if (count === 1) {
-    return singular;
-  }
-  return plural || `${singular}s`;
-}
+export { interpolate, pluralize } from '@shared/i18n';
 
 // Default export
 export default TEXT;

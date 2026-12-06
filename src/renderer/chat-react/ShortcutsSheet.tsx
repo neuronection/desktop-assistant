@@ -3,7 +3,7 @@ import { Keyboard, X } from 'lucide-react';
 import { Button } from '@neuronection/assistant-ui/button';
 import { TEXT } from '@shared/constants/text';
 import {
-  FIXED_IN_WINDOW_SHORTCUTS,
+  fixedInWindowShortcuts,
   SHORTCUT_GROUPS,
   detectMacPlatform,
   displayAccelerator,
@@ -40,7 +40,7 @@ function groupEntries(view: ShortcutsView | null): SheetGroup[] {
   const inWindow: SheetGroup = {
     id: 'in-window',
     label: TEXT.SHORTCUTS_GROUP_IN_WINDOW,
-    entries: FIXED_IN_WINDOW_SHORTCUTS.map((shortcut) => ({
+    entries: fixedInWindowShortcuts().map((shortcut) => ({
       action: `in-window:${shortcut.keys}`,
       label: shortcut.label,
       accelerator: shortcut.keys,

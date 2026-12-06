@@ -13,6 +13,7 @@ import { ThemeType } from '@shared/constants/themes';
 import { AppConfig } from '@shared/config/AppConfig';
 import { applyTheme } from './theme';
 import { NotificationService } from '@renderer/services/NotificationService';
+import { applyRendererLocale } from '@renderer/shared/i18nBootstrap';
 
 async function bootstrap(): Promise<void> {
   installErrorReporting();
@@ -28,9 +29,10 @@ async function bootstrap(): Promise<void> {
   }
 
   let initialTheme: ThemeType = ThemeType.CLASSIC;
+  let config: Partial<AppConfig> | undefined;
   try {
     if (window.electronAPI) {
-      const config: Partial<AppConfig> | undefined = await window.electronAPI.loadConfig();
+      config = await window.electronAPI.loadConfig();
       if (config?.theme) {
         initialTheme = config.theme;
       }
@@ -38,6 +40,7 @@ async function bootstrap(): Promise<void> {
   } catch (error) {
     console.warn('Failed to load theme preference, using default:', error);
   }
+  await applyRendererLocale(config);
   applyTheme(initialTheme);
 
   if (window.electronAPI?.onConfigUpdate) {

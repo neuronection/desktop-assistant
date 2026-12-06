@@ -14,6 +14,7 @@ import { ThemeType } from '@shared/constants/themes';
 import { AppConfig } from '@shared/config/AppConfig';
 import { applyTheme } from '@renderer/settings-react/theme';
 import { NotificationService } from '@renderer/services/NotificationService';
+import { applyRendererLocale } from '@renderer/shared/i18nBootstrap';
 
 const isDesktopMode = new URLSearchParams(window.location.search).get('mode') === 'desktop';
 
@@ -42,9 +43,10 @@ async function bootstrap(): Promise<void> {
   }
 
   let initialTheme: ThemeType = ThemeType.CLASSIC;
+  let config: Partial<AppConfig> | undefined;
   try {
     if (window.electronAPI) {
-      const config: Partial<AppConfig> | undefined = await window.electronAPI.loadConfig();
+      config = await window.electronAPI.loadConfig();
       if (config?.theme) {
         initialTheme = config.theme;
       }
@@ -52,6 +54,7 @@ async function bootstrap(): Promise<void> {
   } catch (error) {
     console.warn('Failed to load theme preference, using default:', error);
   }
+  await applyRendererLocale(config);
   applyOverlayTheme(initialTheme);
 
   if (window.electronAPI?.onConfigUpdate) {

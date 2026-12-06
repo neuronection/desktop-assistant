@@ -17,12 +17,14 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
-          node-version: 22
+          node-version: 26
           cache: npm
       - name: Pin npm 11 — the committed lockfile is written by npm 11
         run: npm install -g npm@11
       - name: Install dependencies
         run: npm ci
+      - name: i18n gate (en source + six shipped dictionaries + zh-Hans)
+        run: npm run i18n && npm run check:zh-hans:selftest && npm run check:zh-hans
       - name: Verification gate (lint + typecheck + test + build)
         run: npm run verify
 
@@ -32,7 +34,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
-          node-version: 22
+          node-version: 26
           cache: npm
       - name: Pin npm 11 — the committed lockfile is written by npm 11
         run: npm install -g npm@11
@@ -49,3 +51,25 @@ jobs:
   # content lives in the private org `.github` repo, which a workflow cannot
   # fetch anonymously. Run `python3 scripts/sync_ecosystem.py` before release
   # commits (it auto-detects the sibling dev-repo checkout as the source).
+
+  ci-required:
+    name: CI Gate
+    if: always()
+    needs: [verify, e2e-smoke]
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Fail if any required job did not succeed
+        env:
+          NEEDS_JSON: ${{ toJSON(needs) }}
+        run: |
+          python3 - <<'PY'
+          import json, os, sys
+          needs = json.loads(os.environ["NEEDS_JSON"])
+          bad = {name: data.get("result") for name, data in needs.items()
+                 if data.get("result") not in ("success", "skipped")}
+          if bad:
+              print("required job failures: " + json.dumps(bad), file=sys.stderr)
+              sys.exit(1)
+          print("all required jobs succeeded or were deliberately skipped")
+          PY

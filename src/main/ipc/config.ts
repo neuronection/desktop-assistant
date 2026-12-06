@@ -7,6 +7,8 @@ import type { WindowManager } from '@main/window';
 import type { HotkeyService } from '@main/services/HotkeyService';
 import { register } from './register';
 import { IPC } from '@shared/ipc/registry';
+import { setLocale } from '@shared/i18n';
+import type { TrayManager } from '@main/tray';
 
 /** Every channel this module registers (the teardown list consumes this). */
 
@@ -14,10 +16,28 @@ export interface ConfigIpcDeps {
   configService: MainConfigService;
   windowManager: WindowManager;
   hotkeyService: HotkeyService;
+  trayManager: Pick<TrayManager, 'refreshMenu'>;
 }
 
 export function registerConfigIpc(deps: ConfigIpcDeps): void {
-  const { configService, windowManager, hotkeyService } = deps;
+  const { configService, windowManager, hotkeyService, trayManager } = deps;
+
+  /** D3: activate a changed locale, refresh main labels, reload every renderer. */
+  const applyLanguageChange = async (previous: string): Promise<void> => {
+    const next = configService.getConfig().language;
+    if (next === previous) {
+      return;
+    }
+    await setLocale(next);
+    trayManager.refreshMenu();
+    setImmediate(() => {
+      for (const window of BrowserWindow.getAllWindows()) {
+        if (!window.isDestroyed()) {
+          window.webContents.reload();
+        }
+      }
+    });
+  };
 
   register(IPC['config:load'], async () => {
     try {
@@ -34,11 +54,14 @@ export function registerConfigIpc(deps: ConfigIpcDeps): void {
       const previousTransparent = configService.getConfig().window?.transparent;
       const previousAutostart = configService.getConfig().preferences?.autostart ?? false;
       const previousVoice = configService.getConfig().voice;
+      const previousLanguage = configService.getConfig().language;
       await configService.updateConfig(config);
 
       BrowserWindow.getAllWindows().forEach(window => {
         window.webContents.send('config-updated', config);
       });
+
+      await applyLanguageChange(previousLanguage);
 
       if (config.window && config.window.transparent !== previousTransparent) {
         void windowManager.recreateMainWindow();
@@ -90,7 +113,9 @@ export function registerConfigIpc(deps: ConfigIpcDeps): void {
 
   register(IPC['config:reset'], async (_event) => {
     try {
+      const previousLanguage = configService.getConfig().language;
       await configService.resetToDefaults()
+      await applyLanguageChange(previousLanguage);
       ResidencyService.getInstance().apply(configService.getConfig().preferences?.autostart ?? false);
     } catch (error) {
       console.error('Failed to save config via IPC:', error);
@@ -109,7 +134,12 @@ export function registerConfigIpc(deps: ConfigIpcDeps): void {
 
   register(IPC['config:import'], async (event, configJson: string) => {
     try {
-      return await configService.importConfig(configJson);
+      const previousLanguage = configService.getConfig().language;
+      const imported = await configService.importConfig(configJson);
+      if (imported) {
+        await applyLanguageChange(previousLanguage);
+      }
+      return imported;
     } catch (error) {
       console.error('Failed to import config:', error);
       return false;

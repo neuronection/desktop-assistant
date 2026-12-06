@@ -13,6 +13,7 @@ import overwrites your settings after a confirmation.
 | Setting | Default | What it does |
 |---|---|---|
 | **Theme** | Classic | The app theme |
+| **Interface language** | English | The UI language over `TEXT`: English, Greek, Spanish, German, French and Simplified Chinese. Switching reloads every window and rebuilds the tray/menus |
 | **Launch Desktop Assistant on system startup** | Off | Starts hidden in the tray on Windows/Linux; on macOS the window opens at login. Unavailable in dev builds |
 | **Open on summon** | Launcher window | Which window the global summon hotkey opens (Launcher or Desktop) |
 | **Auto-expand the launcher when a response overflows** | On | Grows the launcher past compact when the answer is long |

@@ -27,7 +27,8 @@ import type {
   SourceCandidate,
 } from '@shared/app-pack';
 
-const SOURCES_LABELS: IntegrationSourcesListLabels = {
+function sourcesLabels(): IntegrationSourcesListLabels {
+  return {
   emptyLabel: TEXT.EXT_SOURCES_EMPTY,
   checkLabel: TEXT.EXT_SOURCES_SYNC,
   checkAriaLabel: TEXT.EXT_SOURCES_SYNC,
@@ -49,9 +50,11 @@ const SOURCES_LABELS: IntegrationSourcesListLabels = {
   restoreLabel: TEXT.EXT_SOURCES_RESTORE,
   applyUpdateLabel: TEXT.EXT_SOURCES_UPDATE_APPLY,
   lastSuccessLabel: TEXT.EXT_SOURCES_CONSENTED_AT,
-};
+  };
+}
 
-const CONSENT_LABELS = {
+function consentLabels() {
+  return {
   installTitle: TEXT.EXT_SOURCES_CONSENT_TITLE,
   updateTitle: TEXT.EXT_SOURCES_CONSENT_TITLE,
   reconsentTitle: TEXT.EXT_SOURCES_CONSENT_RECONSENT_TITLE,
@@ -68,7 +71,8 @@ const CONSENT_LABELS = {
   digestChangeLabel: TEXT.EXT_SOURCES_CONSENT_DIGEST,
   confirmLabel: TEXT.EXT_SOURCES_CONSENT_CONFIRM,
   declineLabel: TEXT.EXT_SOURCES_CONSENT_DECLINED,
-};
+  };
+}
 
 interface ConsentTarget {
   sourceId: string;
@@ -351,7 +355,7 @@ export function ExtensionSourcesSection(): ReactElement {
       )}
       <IntegrationSourcesList
         sources={rows}
-        labels={SOURCES_LABELS}
+        labels={sourcesLabels()}
         busy={busy}
         onCheck={(sourceId) => sync(sourceId)}
         onRemoveSource={(sourceId) => {
@@ -368,7 +372,7 @@ export function ExtensionSourcesSection(): ReactElement {
           <h4 className="text-xs font-medium">{TEXT.EXT_SOURCES_INSTALLED_TITLE}</h4>
           <IntegrationInstancesList
             groups={orphans}
-            labels={SOURCES_LABELS}
+            labels={sourcesLabels()}
             busy={busy}
             renderInstanceActions={(instance) => instanceActions('', instance)}
           />
@@ -411,7 +415,7 @@ export function ExtensionSourcesSection(): ReactElement {
             : null
         }
         busy={busy}
-        labels={{ ...CONSENT_LABELS, description: consent ? consentDescription(consent) : undefined }}
+        labels={{ ...consentLabels(), description: consent ? consentDescription(consent) : undefined }}
         onConsent={() => consent && install(consent)}
         onDecline={() => setConsent(null)}
       />

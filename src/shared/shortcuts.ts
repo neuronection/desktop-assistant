@@ -59,14 +59,17 @@ export interface InWindowShortcut {
  */
 /** The canonical in-window chord for a label (one registry — surfaces never hardcode chords). */
 export function inWindowShortcutFor(label: string): string | null {
-  return FIXED_IN_WINDOW_SHORTCUTS.find((entry) => entry.label === label)?.keys ?? null;
+  return fixedInWindowShortcuts().find((entry) => entry.label === label)?.keys ?? null;
 }
 
-export const FIXED_IN_WINDOW_SHORTCUTS: InWindowShortcut[] = [
-  { keys: 'Control', label: TEXT.HOTKEYS_FIXED_PUSH_TO_TALK },
-  { keys: 'Escape', label: TEXT.HOTKEYS_FIXED_ESCAPE },
-  { keys: 'Ctrl+E', label: TEXT.HOTKEYS_FIXED_EXPAND },
-  { keys: 'Ctrl+D', label: TEXT.HOTKEYS_FIXED_DESKTOP },
-  { keys: 'Ctrl+K', label: TEXT.HOTKEYS_FIXED_PALETTE },
-  { keys: 'Ctrl+/', label: TEXT.HOTKEYS_FIXED_SHORTCUTS },
-];
+/** Built per call: module-scope labels would freeze before `setLocale`. */
+export function fixedInWindowShortcuts(): InWindowShortcut[] {
+  return [
+    { keys: 'Control', label: TEXT.HOTKEYS_FIXED_PUSH_TO_TALK },
+    { keys: 'Escape', label: TEXT.HOTKEYS_FIXED_ESCAPE },
+    { keys: 'Ctrl+E', label: TEXT.HOTKEYS_FIXED_EXPAND },
+    { keys: 'Ctrl+D', label: TEXT.HOTKEYS_FIXED_DESKTOP },
+    { keys: 'Ctrl+K', label: TEXT.HOTKEYS_FIXED_PALETTE },
+    { keys: 'Ctrl+/', label: TEXT.HOTKEYS_FIXED_SHORTCUTS },
+  ];
+}

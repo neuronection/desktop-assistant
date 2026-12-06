@@ -48,6 +48,7 @@
 - [What's different](#whats-different)
 - [Decisions](#decisions)
 - [Features](#features)
+- [Languages](#languages)
 - [Agentic tools, safely](#agentic-tools-safely)
 - [Quick start](#quick-start)
   - [Install from the latest release](#install-from-the-latest-release)
@@ -257,6 +258,21 @@ Deep dive: [Decisions](docs/user/decisions.md) and the
 - **Hardened renderer** — context isolation, sandboxed production renderer, strict
   CSP, and a typed IPC bridge as the only boundary.
 
+<!-- NEURONECTION:LANGUAGES:START -->
+## Languages
+
+The interface ships in 6 languages; choose one in Settings → General.
+
+| Language | Native name | Locale |
+| --- | --- | --- |
+| English | English | `en` |
+| Greek | Ελληνικά | `el` |
+| Spanish | español | `es` |
+| German | Deutsch | `de` |
+| French | français | `fr` |
+| Chinese (Simplified) | 简体中文 | `zh-Hans` |
+<!-- NEURONECTION:LANGUAGES:END -->
+
 ## Agentic tools, safely
 
 Execution capability is designed around a trust boundary rather than bolted on:
@@ -299,7 +315,7 @@ All installers and older versions: [Releases](https://github.com/neuronection/de
 
 ### Run from source (developers)
 
-Prerequisites: **Node 20+** (and on first install, network access for the Prisma
+Prerequisites: **Node 26+** (and on first install, network access for the Prisma
 engine).
 
 ```bash

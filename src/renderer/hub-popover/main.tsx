@@ -19,7 +19,9 @@ import {
 import '@renderer/styles/theme.css';
 import { applyTheme } from '@renderer/settings-react/theme';
 import { ThemeType } from '@shared/constants/themes';
+import type { AppConfig } from '@shared/config/AppConfig';
 import { TEXT, interpolate } from '@shared/constants/text';
+import { applyRendererLocale } from '@renderer/shared/i18nBootstrap';
 import { HUB_PAGE_SIZE } from '@shared/hubControls';
 import type { HubActionView, HubBusy, HubResult } from '@shared/hub';
 import './hub-popover.css';
@@ -339,14 +341,16 @@ async function bootstrap(): Promise<void> {
     return;
   }
   let theme: ThemeType = ThemeType.CLASSIC;
+  let config: Partial<AppConfig> | undefined;
   try {
-    const config = await window.electronAPI?.loadConfig?.();
+    config = await window.electronAPI?.loadConfig?.();
     if (config?.theme) {
       theme = config.theme;
     }
   } catch {
     // keep the default theme
   }
+  await applyRendererLocale(config);
   applyTheme(theme);
   createRoot(container).render(
     <React.StrictMode>

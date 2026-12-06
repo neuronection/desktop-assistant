@@ -1310,7 +1310,7 @@ export function setupIpcHandlers(
     evaluateUtterance: evaluateVoiceUtterance,
   });
   registerAttachmentIpc({ attachmentService });
-  registerConfigIpc({ configService, windowManager, hotkeyService });
+  registerConfigIpc({ configService, windowManager, hotkeyService, trayManager });
   registerProviderIpc({ configService });
   registerConversationsIpc({ conversationService, messageService });
   registerMessagesIpc({ messageService, turnManager });

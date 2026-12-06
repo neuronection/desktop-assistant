@@ -12,11 +12,13 @@ interface ViewOption {
   icon: ComponentType<{ className?: string }>;
 }
 
-const VIEWS: ViewOption[] = [
-  { id: 'compact', label: TEXT.VIEW_COMPACT, description: TEXT.VIEW_COMPACT_HINT, icon: LauncherModeIcon },
-  { id: 'expanded', label: TEXT.VIEW_EXPANDED, description: TEXT.VIEW_EXPANDED_HINT, icon: ExpandedModeIcon },
-  { id: 'desktop', label: TEXT.VIEW_DESKTOP, description: TEXT.VIEW_DESKTOP_HINT, icon: DesktopModeIcon },
-];
+function views(): ViewOption[] {
+  return [
+    { id: 'compact', label: TEXT.VIEW_COMPACT, description: TEXT.VIEW_COMPACT_HINT, icon: LauncherModeIcon },
+    { id: 'expanded', label: TEXT.VIEW_EXPANDED, description: TEXT.VIEW_EXPANDED_HINT, icon: ExpandedModeIcon },
+    { id: 'desktop', label: TEXT.VIEW_DESKTOP, description: TEXT.VIEW_DESKTOP_HINT, icon: DesktopModeIcon },
+  ];
+}
 
 export interface ViewSwitcherProps {
   current: ViewId;
@@ -120,7 +122,7 @@ export function ViewSwitcher({
       data-testid="view-grid"
       className={variant === 'popover' ? 'grid grid-cols-1 gap-1 p-1' : 'grid grid-cols-3 gap-1'}
     >
-      {VIEWS.map((view, index) => {
+      {views().map((view, index) => {
         const active = view.id === current;
         return (
           <button
@@ -171,7 +173,7 @@ export function ViewSwitcher({
     );
   }
 
-  const active = VIEWS.find((view) => view.id === current) ?? VIEWS[0];
+  const active = views().find((view) => view.id === current) ?? views()[0];
 
   return (
     <div ref={rootRef} className={`relative ${className}`}>
