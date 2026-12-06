@@ -27,17 +27,19 @@ export { evaluateCalculator } from './mini-calc/calculator';
  * entry + builtin action here. Absent binding = the command exists
  * through other paths (e.g. the native `translate` tool entry).
  */
-export const SURFACE_COMMAND_BINDINGS: Record<string, Omit<CommandEntry, 'kind' | 'source' | 'scopes'>> = {
-  'calc:evaluate': {
-    id: 'calc:evaluate',
-    title: TEXT.COMMAND_CALCULATOR,
-    subtitle: TEXT.COMMAND_CALCULATOR_SUBTITLE,
-    category: 'tools',
-    icon: 'calculator',
-    aliases: ['calc'],
-    slash: 'calc',
-    keywords: TEXT.COMMAND_CALCULATOR_KEYWORDS.split(' '),
-    args: [{ name: 'expression', required: true, type: 'string' }],
-    action: 'calc:evaluate',
-  },
-};
+export function surfaceCommandBindings(): Record<string, Omit<CommandEntry, 'kind' | 'source' | 'scopes'>> {
+  return {
+    'calc:evaluate': {
+      id: 'calc:evaluate',
+      title: TEXT.COMMAND_CALCULATOR,
+      subtitle: TEXT.COMMAND_CALCULATOR_SUBTITLE,
+      category: 'tools',
+      icon: 'calculator',
+      aliases: ['calc'],
+      slash: 'calc',
+      keywords: TEXT.COMMAND_CALCULATOR_KEYWORDS.split(' '),
+      args: [{ name: 'expression', required: true, type: 'string' }],
+      action: 'calc:evaluate',
+    },
+  };
+}

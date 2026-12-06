@@ -1658,6 +1658,39 @@ window-manager minimize request is intercepted (restore, then
 Cinnamon/Mutter unmapped-strand guard). Minimize + hide live in the
 desktop window's title bar.
 
+## Interface language (i18n)
+
+- English is the source of truth in `src/shared/constants/text.ts`
+  (`TEXT_EN`). `scripts/translations/extract-text.mjs` walks that object with
+  the TypeScript parser (never transpile/evaluate) and writes the flat
+  `src/shared/i18n/dictionaries/en.json`; `--verify` fails when it is stale.
+  `npm run i18n` runs that check plus the family `check_translations.py` gate.
+- `src/shared/i18n/index.ts` owns `setLocale`, `getLocale`, `t(key, vars)` and
+  `pluralize`. Non-English dictionaries are lazy JSON imports with English
+  fallback; unknown locale codes and not-yet-generated (empty) dictionaries
+  keep `en` instead of joining a path or rendering a half-empty surface.
+- The exported `TEXT` is a Proxy over `TEXT_EN`, so every existing
+  `TEXT.KEY` read resolves in the active locale at call time. Module-scope
+  label maps therefore must not freeze values at import: `speechHudMenu.ts`
+  builds its maps per menu, and pack views resolve through `packStrings()`.
+- `app.language` lives in `AppConfig` (validated against the shipped set) and
+  persists through `ConfigService`. General → Appearance switches it; main
+  activates the dictionary, refreshes the tray, and reloads every renderer
+  (D3). `docs/STATUS.md` records which dictionaries are complete.
+- First-run detection (UX-3): `resolveInitialLocale()` picks a valid stored
+  choice first, otherwise the OS locale (`app.getLocale()` in main, or the
+  renderer's `navigator.languages`) exact tag then base, and English last.
+  Picking a language in settings sets `app.languageExplicit`, so detection
+  never overrides it afterwards.
+- Language labels come from the family helper (`localeLabel`/`localeOptions`):
+  the settings selector and the pack launch language browser render the
+  `flag nativeName` primary line with the faint English name. The vendored
+  `src/shared/catalogs/languages.json` is the byte-identical family catalog
+  (`templateVersion` 3, base `languages` plus exact `variants`).
+- `npm run check:zh-hans` is the H12 substitute gate (Traditional-only
+  characters, 您/你 mixing, placeholders/markup, untranslated strings) with an
+  offline `--self-test`.
+
 ## Build system
 
 - `tsconfig.main.json` compiles main + preload to `dist/` (with

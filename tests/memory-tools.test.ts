@@ -1,4 +1,4 @@
-import { describe, it, expect, afterAll } from 'vitest';
+import { describe, it, expect, afterAll, afterEach, beforeEach } from 'vitest';
 import { mkdtemp, rm } from 'fs/promises';
 import { tmpdir } from 'os';
 import { join } from 'path';
@@ -11,9 +11,20 @@ import { memoryForgetTool } from '@main/ai/tools/native/memory-forget';
 import { NATIVE_TOOL_CATALOG } from '@main/ai/tools/native';
 import { setMemoryClientProvider } from '@main/services/MemoryService';
 import type { NativeToolDefinition } from '@main/ai/tools/types';
+import { resetLocaleForTests, setLocale } from '@shared/i18n';
+import { interpolate, pluralize } from '@shared/constants/text';
+import de from '@shared/i18n/dictionaries/de.json';
 
 let dataDir: string;
 let client: PrismaClient;
+
+beforeEach(async () => {
+  await setLocale('de');
+});
+
+afterEach(() => {
+  resetLocaleForTests();
+});
 
 afterAll(async () => {
   if (client) {
@@ -64,36 +75,33 @@ describe('memory tools', () => {
     }
     setMemoryClientProvider(() => client);
 
-    expect(await memorySaveTool.exec({ content: 'Deploy user is admin' }, {})).toBe('Remembered.');
-    expect(await memorySaveTool.exec({ content: 'Deploy user is admin' }, {})).toBe(
-      'Merged with an existing memory.'
-    );
+    const wordOne = pluralize(1, de.MEMORY_ONE, de.MEMORY_MANY);
+    expect(await memorySaveTool.exec({ content: 'Deploy user is admin' }, {})).toBe(de.MEMORY_SAVE_REMEMBERED);
+    expect(await memorySaveTool.exec({ content: 'Deploy user is admin' }, {})).toBe(de.MEMORY_SAVE_MERGED);
 
     const searched = (await memorySearchTool.exec({ query: 'deploy admin' }, {})) as string;
-    expect(searched).toContain('1 memory found');
+    expect(searched).toContain(interpolate(de.MEMORY_SEARCH_RESULT, { count: 1, word: wordOne }));
     expect(searched).toContain('Deploy user is admin');
-    expect(await memorySearchTool.exec({ query: 'nothing matches this' }, {})).toBe(
-      'No matching memories found.'
-    );
+    expect(await memorySearchTool.exec({ query: 'nothing matches this' }, {})).toBe(de.MEMORY_SEARCH_EMPTY);
 
     const listed = (await memoryListTool.exec({}, {})) as string;
-    expect(listed).toContain('1 memory stored');
+    expect(listed).toContain(interpolate(de.MEMORY_LIST_RESULT, { count: 1, word: wordOne }));
     expect(await memoryListTool.exec({ limit: 5 }, {})).toContain('Deploy user is admin');
 
     const id = searched.match(/\[([^\]]+)\]/)?.[1] ?? '';
-    expect(await memoryForgetTool.exec({ id }, {})).toBe('Forgotten.');
-    expect(await memoryForgetTool.exec({ content: 'Deploy user is admin' }, {})).toBe(
-      'No matching memory found.'
-    );
-    expect(await memoryForgetTool.exec({ content: 'missing memory' }, {})).toBe('No matching memory found.');
+    expect(await memoryForgetTool.exec({ id }, {})).toBe(de.MEMORY_FORGET_DONE);
+    expect(await memoryForgetTool.exec({ content: 'Deploy user is admin' }, {})).toBe(de.MEMORY_FORGET_NONE);
+    expect(await memoryForgetTool.exec({ content: 'missing memory' }, {})).toBe(de.MEMORY_FORGET_NONE);
   });
 
   it('summarizes calls for approval cards', () => {
-    expect(memorySaveTool.summarize({ content: 'Deploy user is admin', tags: undefined })).toContain(
-      'Deploy user is admin'
+    const saveSummary = memorySaveTool.summarize({ content: 'Deploy user is admin', tags: undefined });
+    expect(saveSummary).toContain('Deploy user is admin');
+    expect(saveSummary).toContain(de.MEMORY_SAVE_SUMMARY.split('{content}')[0].trim());
+    expect(memorySearchTool.summarize({ query: 'deploy' })).toContain(
+      de.MEMORY_SEARCH_SUMMARY.split('{query}')[0].trim()
     );
-    expect(memorySearchTool.summarize({ query: 'deploy' })).toContain('deploy');
-    expect(memoryListTool.summarize({})).toContain('memor');
+    expect(memoryListTool.summarize({})).toBe(de.MEMORY_LIST_SUMMARY);
     expect(memoryForgetTool.summarize({ content: 'Deploy user is admin' })).toContain('Deploy user');
   });
 });

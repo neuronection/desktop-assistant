@@ -29,7 +29,8 @@ interface EditState {
   value: WebSearchProviderFormValue;
 }
 
-const wizardLabels = {
+export function wizardLabels() {
+  return {
   chooseStepLabel: TEXT.SEARCH_STEP_CHOOSE,
   configureStepLabel: TEXT.SEARCH_STEP_CONFIGURE,
   stepsLabel: TEXT.SEARCH_STEPS_ARIA,
@@ -49,9 +50,11 @@ const wizardLabels = {
   getKeyLabel: TEXT.SEARCH_GET_KEY,
   saveLabel: TEXT.SEARCH_SAVE,
   cancelLabel: TEXT.CANCEL_BUTTON,
-};
+  };
+}
 
-const listLabels = {
+export function listLabels() {
+  return {
   emptyLabel: TEXT.SEARCH_NO_PROVIDERS,
   orderLabel: (position: number): string => interpolate(TEXT.SEARCH_ORDER_LABEL, { position }),
   disabledBadge: TEXT.SEARCH_DISABLED_BADGE,
@@ -68,7 +71,8 @@ const listLabels = {
   okLabel: TEXT.SEARCH_PROBE_OK,
   failLabel: TEXT.SEARCH_TEST_FAILED,
   actionsLabel: (name: string): string => interpolate(TEXT.SEARCH_ACTIONS_ARIA, { name }),
-};
+  };
+}
 
 const toCardView = (view: SearchProviderView): CardView => ({
   id: view.config.id,
@@ -253,7 +257,7 @@ export function SearchSection(): JSX.Element {
             storedKeyHint={editingView?.config.keyHint ?? null}
             error={editError}
             extraFields={SEARCH_EXTRA_FIELDS}
-            labels={{ ...wizardLabels, cancelLabel: TEXT.CANCEL_BUTTON }}
+            labels={{ ...wizardLabels(), cancelLabel: TEXT.CANCEL_BUTTON }}
             onOpenKeyUrl={(url) => void window.electronAPI.openExternal(url)}
           />
           {editingView?.hasKey && (
@@ -285,7 +289,7 @@ export function SearchSection(): JSX.Element {
         catalog={SEARCH_CATALOG}
         probes={Object.fromEntries(Object.entries(testResults).map(([id, result]) => [id, toProbe(result)]))}
         testingId={testing}
-        labels={listLabels}
+        labels={listLabels()}
         onToggle={(id, enabled) => {
           void window.electronAPI.setSearchProviderEnabled(id, enabled);
           setProviders((prev) =>
@@ -331,7 +335,7 @@ export function SearchSection(): JSX.Element {
                 defaultName={generateDefaultName}
                 extraFields={SEARCH_EXTRA_FIELDS}
                 error={wizardError}
-                labels={wizardLabels}
+                labels={wizardLabels()}
                 onCancel={() => setAdding(false)}
                 onSave={(input) => void saveWizard(input)}
               />

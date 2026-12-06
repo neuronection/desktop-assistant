@@ -6,13 +6,26 @@
   "author": "Neuronection",
   "license": "Apache-2.0",
   "repository": "https://github.com/neuronection/desktop-assistant",
-  "categories": ["productivity"],
+  "categories": [
+    "productivity"
+  ],
   "docs": "docs/docs-tree.json",
   "description": "Live translation pad (palette: /tr). Opens straight into typing with an automatic source and your default target; change the direction and engine from the pad's Settings menu. Engines are configured under Tools → Translation.",
-  "capabilities": ["ui", "llm"],
+  "capabilities": [
+    "ui",
+    "llm"
+  ],
   "contributions": {
-    "commands": [{ "id": "tool:translate" }],
-    "input-mode": [{ "id": "tool:translate" }]
+    "commands": [
+      {
+        "id": "tool:translate"
+      }
+    ],
+    "input-mode": [
+      {
+        "id": "tool:translate"
+      }
+    ]
   },
   "launch": {
     "options": [
@@ -21,14 +34,21 @@
         "labelKey": "launch.source",
         "type": "select",
         "configKey": "sourceCode",
-        "choices": { "vocabulary": "languages", "withAuto": true, "allowCustom": true }
+        "choices": {
+          "vocabulary": "languages",
+          "withAuto": true,
+          "allowCustom": true
+        }
       },
       {
         "id": "target",
         "labelKey": "launch.target",
         "type": "select",
         "configKey": "targetCode",
-        "choices": { "vocabulary": "languages", "allowCustom": true }
+        "choices": {
+          "vocabulary": "languages",
+          "allowCustom": true
+        }
       },
       {
         "id": "engine",
@@ -36,10 +56,22 @@
         "type": "select",
         "configKey": "engineMode",
         "choices": [
-          { "value": "inherit", "labelKey": "engine.inherit" },
-          { "value": "auto", "labelKey": "engine.auto" },
-          { "value": "service", "labelKey": "engine.service" },
-          { "value": "llm", "labelKey": "engine.llm" }
+          {
+            "value": "inherit",
+            "labelKey": "engine.inherit"
+          },
+          {
+            "value": "auto",
+            "labelKey": "engine.auto"
+          },
+          {
+            "value": "service",
+            "labelKey": "engine.service"
+          },
+          {
+            "value": "llm",
+            "labelKey": "engine.llm"
+          }
         ]
       }
     ]
@@ -47,10 +79,30 @@
   "configSchema": {
     "type": "object",
     "properties": {
-      "padDebounceMs": { "type": "number", "default": 1500, "minimum": 0, "maximum": 5000 },
-      "sourceCode": { "type": "string", "default": "auto" },
-      "targetCode": { "type": "string", "default": "en" },
-      "engineMode": { "type": "string", "default": "inherit", "enum": ["inherit", "auto", "service", "llm"] }
+      "padDebounceMs": {
+        "type": "number",
+        "default": 1500,
+        "minimum": 0,
+        "maximum": 5000
+      },
+      "sourceCode": {
+        "type": "string",
+        "default": "auto"
+      },
+      "targetCode": {
+        "type": "string",
+        "default": "en"
+      },
+      "engineMode": {
+        "type": "string",
+        "default": "inherit",
+        "enum": [
+          "inherit",
+          "auto",
+          "service",
+          "llm"
+        ]
+      }
     }
   },
   "i18n": {
@@ -74,6 +126,101 @@
         "engine.auto": "Services, then model",
         "engine.service": "Service providers only",
         "engine.llm": "Model only"
+      },
+      "el": {
+        "title": "Μετάφραση",
+        "description": "Pad ζωντανής μετάφρασης (παλέτα: /tr). Ανοίγει απευθείας για πληκτρολόγηση, με αυτόματη αναγνώριση γλώσσας πηγής και την προεπιλεγμένη γλώσσα-στόχο. Αλλάξτε κατεύθυνση και μηχανή από το μενού Ρυθμίσεις του pad. Οι μηχανές ρυθμίζονται στην ενότητα Tools → Translation.",
+        "config.padDebounceMs": "Καθυστέρηση αυτόματης μετάφρασης (ms)",
+        "config.padDebounceMs.description": "Πόση ώρα να περιμένει μετά την παύση της πληκτρολόγησης πριν από τη μετάφραση.",
+        "config.sourceCode": "Προεπιλεγμένη γλώσσα πηγής",
+        "config.sourceCode.description": "Η γλώσσα πηγής που εμφανίζεται αρχικά στις Ρυθμίσεις του pad — η επιλογή «Αυτόματα» εντοπίζει τη γλώσσα.",
+        "config.targetCode": "Προεπιλεγμένη γλώσσα-στόχος",
+        "config.targetCode.description": "Η γλώσσα-στόχος που εμφανίζεται αρχικά στις Ρυθμίσεις του pad· το ίδιο το pad ακολουθεί τη ρύθμιση Tools → Translation μέχρι να επιλέξετε γλώσσα-στόχο.",
+        "config.engineMode": "Μηχανή",
+        "config.engineMode.description": "Η προεπιλογή ακολουθεί τη ρύθμιση Εργαλεία → Μετάφραση· οι άλλες τιμές αλλάζουν τη μηχανή μόνο για αυτό το pad.",
+        "launch.source": "Πηγή",
+        "launch.target": "Στόχος",
+        "launch.engine": "Μηχανή",
+        "engine.inherit": "Προεπιλεγμένη ρύθμιση",
+        "engine.auto": "Υπηρεσίες και μετά μοντέλο",
+        "engine.service": "Μόνο πάροχοι υπηρεσιών",
+        "engine.llm": "Μόνο μοντέλο"
+      },
+      "es": {
+        "title": "Traducir",
+        "description": "Panel de traducción en vivo (paleta: /tr). Se abre listo para escribir, con detección automática del idioma de origen y su idioma de destino predeterminado. Cambie la dirección y el motor desde el menú de configuración del panel. Los motores se configuran en Herramientas → Traducción.",
+        "config.padDebounceMs": "Retraso de la traducción automática (ms)",
+        "config.padDebounceMs.description": "Tiempo que espera antes de traducir cuando deja de escribir.",
+        "config.sourceCode": "Idioma de origen predeterminado",
+        "config.sourceCode.description": "Idioma de origen inicial en la configuración del panel. La detección automática identifica el idioma.",
+        "config.targetCode": "Idioma de destino predeterminado",
+        "config.targetCode.description": "Idioma de destino inicial en la configuración del panel. El panel sigue la opción Herramientas → Traducción hasta que aplique un idioma de destino.",
+        "config.engineMode": "Motor",
+        "config.engineMode.description": "La opción predeterminada configurada sigue Tools → Translation; los demás valores cambian el motor solo para este panel.",
+        "launch.source": "Origen",
+        "launch.target": "Destino",
+        "launch.engine": "Motor",
+        "engine.inherit": "Predeterminado configurado",
+        "engine.auto": "Servicios y luego modelo",
+        "engine.service": "Solo proveedores de servicios",
+        "engine.llm": "Solo modelo"
+      },
+      "de": {
+        "title": "Übersetzen",
+        "description": "Live-Übersetzungsfeld (Palette: /tr). Öffnet sich direkt zur Texteingabe, mit automatischer Erkennung der Ausgangssprache und Ihrer Standard-Zielsprache. Ändern Sie Übersetzungsrichtung und Engine im Einstellungsmenü des Felds. Engines werden unter Tools → Translation konfiguriert.",
+        "config.padDebounceMs": "Verzögerung der automatischen Übersetzung (ms)",
+        "config.padDebounceMs.description": "Wie lange nach dem Tippen gewartet wird, bevor die Übersetzung startet.",
+        "config.sourceCode": "Standardsprache für den Ausgangstext",
+        "config.sourceCode.description": "Mit welcher Ausgangssprache die Einstellungen des Übersetzungsfelds starten. „Automatisch“ erkennt die Sprache.",
+        "config.targetCode": "Standardsprache für die Übersetzung",
+        "config.targetCode.description": "Mit welcher Zielsprache die Einstellungen des Übersetzungsfelds starten. Das Feld selbst übernimmt die Einstellung unter Tools → Translation, bis Sie eine Zielsprache festlegen.",
+        "config.engineMode": "Engine",
+        "config.engineMode.description": "Die Standardeinstellung folgt Tools → Translation. Andere Werte legen die Engine nur für dieses Feld fest.",
+        "launch.source": "Ausgangssprache",
+        "launch.target": "Zielsprache",
+        "launch.engine": "Engine",
+        "engine.inherit": "Konfigurierter Standard",
+        "engine.auto": "Dienste, dann Modell",
+        "engine.service": "Nur Dienstanbieter",
+        "engine.llm": "Nur Modell"
+      },
+      "fr": {
+        "title": "Traduire",
+        "description": "Bloc de traduction en direct (palette : /tr). Il s’ouvre directement sur la saisie, avec une langue source détectée automatiquement et votre langue cible par défaut. Modifiez le sens de traduction et le moteur dans le menu Paramètres du bloc. Les moteurs se configurent dans Outils → Traduction.",
+        "config.padDebounceMs": "Délai de traduction automatique (ms)",
+        "config.padDebounceMs.description": "Durée d’attente après la saisie avant de lancer la traduction.",
+        "config.sourceCode": "Langue source par défaut",
+        "config.sourceCode.description": "Langue source initiale dans les paramètres du bloc de traduction. La détection automatique identifie la langue.",
+        "config.targetCode": "Langue cible par défaut",
+        "config.targetCode.description": "Langue cible initiale dans les paramètres du bloc de traduction. Celui-ci suit Outils → Traduction jusqu’à ce que vous choisissiez une langue cible.",
+        "config.engineMode": "Moteur",
+        "config.engineMode.description": "La valeur par défaut suit le paramètre Outils → Traduction ; les autres valeurs remplacent le moteur uniquement pour ce bloc-notes.",
+        "launch.source": "Source",
+        "launch.target": "Cible",
+        "launch.engine": "Moteur",
+        "engine.inherit": "Configuration par défaut",
+        "engine.auto": "Services, puis modèle",
+        "engine.service": "Services uniquement",
+        "engine.llm": "Modèle uniquement"
+      },
+      "zh-Hans": {
+        "title": "翻译",
+        "description": "实时翻译面板（快捷输入：/tr）。打开后即可输入，源语言自动检测，目标语言使用默认设置。您可以在面板的“设置”菜单中更改翻译方向和引擎。引擎在“工具” → “翻译”中配置。",
+        "config.padDebounceMs": "自动翻译延迟（毫秒）",
+        "config.padDebounceMs.description": "停止输入后等待多久再翻译。",
+        "config.sourceCode": "默认源语言",
+        "config.sourceCode.description": "翻译面板“设置”中默认选择的源语言。“自动”会检测语言。",
+        "config.targetCode": "默认目标语言",
+        "config.targetCode.description": "翻译面板“设置”中默认选择的目标语言；应用目标语言前，面板本身会沿用“工具” → “翻译”中的设置。",
+        "config.engineMode": "引擎",
+        "config.engineMode.description": "已配置的默认值遵循“工具 → 翻译”；其他值仅为此输入框指定引擎。",
+        "launch.source": "源语言",
+        "launch.target": "目标语言",
+        "launch.engine": "引擎",
+        "engine.inherit": "已配置的默认项",
+        "engine.auto": "先使用服务，再使用模型",
+        "engine.service": "仅服务提供商",
+        "engine.llm": "仅模型"
       }
     }
   }

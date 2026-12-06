@@ -2,7 +2,7 @@ import type { AppConfig } from '@shared/config/AppConfig';
 import type { SpeechSnapshot } from '@shared/speech';
 import type { LiveSnapshot } from '@shared/live';
 import {
-  HUB_ACTIONS,
+  hubActions,
   type HubBusy,
   type HubActionId,
   type HubActionView,
@@ -59,7 +59,7 @@ function isFixed(id: string): id is HubFixedAction {
 }
 
 function isConfigured(id: string): id is HubActionId {
-  return Object.prototype.hasOwnProperty.call(HUB_ACTIONS, id);
+  return Object.prototype.hasOwnProperty.call(hubActions(), id);
 }
 
 /**
@@ -118,7 +118,7 @@ export class HubService {
     return config.voice.hubQuickActions
       .filter(isConfigured)
       .map((id) => {
-        const def = HUB_ACTIONS[id];
+        const def = hubActions()[id];
         if (id === 'translate-selection' || id === 'speak-selection') {
           return {
             ...def,

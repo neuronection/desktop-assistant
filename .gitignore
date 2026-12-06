@@ -24,3 +24,5 @@ coverage/
 
 # Python virtualenv (when a local tool uses one)
 .venv/
+
+.translations-state/

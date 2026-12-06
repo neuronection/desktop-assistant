@@ -8,6 +8,9 @@
   },
   "homepage": "https://github.com/neuronection/desktop-assistant",
   "main": "dist/main/main.js",
+  "engines": {
+    "node": ">=26"
+  },
   "scripts": {
     "setup": "node setup.js",
     "capture:ui": "bash scripts/capture_ui.sh",
@@ -16,7 +19,8 @@
     "lint": "eslint src",
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.main.json --noEmit",
     "test": "vitest run",
-    "verify": "npm run prisma:generate && npm run lint && npm run typecheck && npm run verify:ext-contract && npm run verify:app-pack-contract && npm run verify:version-schema && npm run verify:model-pricing && npm run verify:ipc-codegen && npm run verify:capabilities && npm run coverage && npm run verify:extension-conformance && npm run build && npm run verify:preload-sandbox",
+    "verify": "npm run readme:check && npm run prisma:generate && npm run lint && npm run typecheck && npm run verify:ext-contract && npm run verify:app-pack-contract && npm run verify:version-schema && npm run verify:model-pricing && npm run verify:ipc-codegen && npm run verify:capabilities && npm run coverage && npm run verify:extension-conformance && npm run build && npm run verify:preload-sandbox",
+    "readme:check": "node scripts/generate-readme-languages.mjs --check",
     "verify:version-schema": "node scripts/sync-version-api-schema.mjs --check",
     "verify:ipc-codegen": "node scripts/generate-ipc.mjs --check",
     "verify:preload-sandbox": "node scripts/check-preload-sandbox.mjs",
@@ -44,7 +48,11 @@
     "coverage": "vitest run --coverage",
     "smoke:e2e": "bash scripts/run-smoke-e2e.sh",
     "verify:model-pricing": "node scripts/sync-model-pricing.mjs --check src/shared/ai/modelPricing.generated.ts && node scripts/sync-model-pricing.mjs --check-vendored --project desktop-assistant --strict",
-    "verify:capabilities": "vitest run tests/capabilities-contract.test.ts"
+    "verify:capabilities": "vitest run tests/capabilities-contract.test.ts",
+    "i18n": "node scripts/translations/extract-text.mjs --verify && python3 scripts/translations/check_translations.py",
+    "i18n:extract": "node scripts/translations/extract-text.mjs",
+    "check:zh-hans": "node scripts/translations/check-zh-hans.mjs",
+    "check:zh-hans:selftest": "node scripts/translations/check-zh-hans.mjs --self-test"
   },
   "keywords": [],
   "license": "Apache-2.0",
@@ -93,7 +101,7 @@
     "@langchain/mcp-adapters": "^1.1.4",
     "@langchain/openai": "^1.5.11",
     "@libsql/client": "^0.18.0",
-    "@neuronection/assistant-ui": "0.80.0",
+    "@neuronection/assistant-ui": "0.94.1",
     "@prisma/adapter-libsql": "^7.10.0",
     "@prisma/client": "^7.10.0",
     "@typesafe-ai/sdk": "^0.6.0",
@@ -106,6 +114,7 @@
     "react": "^19.2.8",
     "react-dom": "^19.2.8",
     "simple-icons": "^16.38.0",
+    "uuid": "^14.0.2",
     "zod": "^4.6.5"
   }
 }

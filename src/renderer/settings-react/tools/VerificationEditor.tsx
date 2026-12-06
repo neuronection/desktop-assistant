@@ -4,16 +4,18 @@ import { Plus, X } from 'lucide-react';
 import type { ToolParameterInfo, ToolRiskClass, ToolVerificationCondition, ToolVerificationMode, ToolVerificationSettings } from '@shared/turns';
 import { TEXT, interpolate } from '@shared/constants/text';
 
-const OPERATORS: { value: ToolVerificationCondition['operator']; label: string }[] = [
-  { value: 'present', label: 'is provided' },
-  { value: 'absent', label: 'is not provided' },
-  { value: 'equals', label: 'equals' },
-  { value: 'not_equals', label: 'does not equal' },
-  { value: 'contains', label: 'contains' },
-  { value: 'gt', label: 'is greater than' },
-  { value: 'lt', label: 'is less than' },
-  { value: 'matches', label: 'matches regex' },
-];
+function operators(): { value: ToolVerificationCondition['operator']; label: string }[] {
+  return [
+    { value: 'present', label: TEXT.TOOLS_OPERATOR_PRESENT },
+    { value: 'absent', label: TEXT.TOOLS_OPERATOR_ABSENT },
+    { value: 'equals', label: TEXT.TOOLS_OPERATOR_EQUALS },
+    { value: 'not_equals', label: TEXT.TOOLS_OPERATOR_NOT_EQUALS },
+    { value: 'contains', label: TEXT.TOOLS_OPERATOR_CONTAINS },
+    { value: 'gt', label: TEXT.TOOLS_OPERATOR_GT },
+    { value: 'lt', label: TEXT.TOOLS_OPERATOR_LT },
+    { value: 'matches', label: TEXT.TOOLS_OPERATOR_MATCHES },
+  ];
+}
 
 const VALUE_OPERATORS = new Set<ToolVerificationCondition['operator']>(['equals', 'not_equals', 'contains', 'gt', 'lt', 'matches']);
 
@@ -33,12 +35,14 @@ interface ModeOption {
   lockedForDestructive: boolean;
 }
 
-const MODE_OPTIONS: ModeOption[] = [
-  { mode: 'standard', label: TEXT.TOOLS_VERIFICATION_STANDARD, hint: TEXT.TOOLS_VERIFICATION_STANDARD_HINT, lockedForDestructive: false },
-  { mode: 'always_ask', label: TEXT.TOOLS_VERIFICATION_ALWAYS_ASK, hint: TEXT.TOOLS_VERIFICATION_ALWAYS_ASK_HINT, lockedForDestructive: false },
-  { mode: 'conditions', label: TEXT.TOOLS_VERIFICATION_CONDITIONS, hint: TEXT.TOOLS_VERIFICATION_CONDITIONS_HINT, lockedForDestructive: true },
-  { mode: 'never', label: TEXT.TOOLS_VERIFICATION_NEVER, hint: TEXT.TOOLS_VERIFICATION_NEVER_HINT, lockedForDestructive: true },
-];
+function modeOptions(): ModeOption[] {
+  return [
+    { mode: 'standard', label: TEXT.TOOLS_VERIFICATION_STANDARD, hint: TEXT.TOOLS_VERIFICATION_STANDARD_HINT, lockedForDestructive: false },
+    { mode: 'always_ask', label: TEXT.TOOLS_VERIFICATION_ALWAYS_ASK, hint: TEXT.TOOLS_VERIFICATION_ALWAYS_ASK_HINT, lockedForDestructive: false },
+    { mode: 'conditions', label: TEXT.TOOLS_VERIFICATION_CONDITIONS, hint: TEXT.TOOLS_VERIFICATION_CONDITIONS_HINT, lockedForDestructive: true },
+    { mode: 'never', label: TEXT.TOOLS_VERIFICATION_NEVER, hint: TEXT.TOOLS_VERIFICATION_NEVER_HINT, lockedForDestructive: true },
+  ];
+}
 
 export function VerificationEditor({ risk, value, onChange, parameters, toolName }: VerificationEditorProps): JSX.Element {
   const destructive = risk === 'destructive';
@@ -66,7 +70,7 @@ export function VerificationEditor({ risk, value, onChange, parameters, toolName
         <legend className="text-sm font-semibold">{TEXT.TOOLS_VERIFICATION_TITLE}</legend>
         <p className="text-xs opacity-60">{TEXT.TOOLS_VERIFICATION_HINT}</p>
         <div role="radiogroup" aria-label={interpolate(TEXT.TOOLS_VERIFICATION_MODE_GROUP_ARIA, { name: toolName })} className="space-y-1.5">
-          {MODE_OPTIONS.map((option) => {
+          {modeOptions().map((option) => {
             const disabled = destructive && option.lockedForDestructive;
             const checked = value.mode === option.mode;
             return (
@@ -123,7 +127,7 @@ export function VerificationEditor({ risk, value, onChange, parameters, toolName
                 className="w-32 min-w-0"
                 value={condition.operator}
                 onChange={(value) => updateCondition(index, { operator: value as ToolVerificationCondition['operator'] })}
-                options={OPERATORS}
+                options={operators()}
               />
               {VALUE_OPERATORS.has(condition.operator) && (
                 <input

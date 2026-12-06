@@ -4,7 +4,7 @@ import { ChevronDown, Languages, Send, Tag, Wrench } from 'lucide-react';
 import type { ModelPickerProvider } from '@neuronection/assistant-ui/model-picker';
 import { AiTask } from '@shared/types';
 import { TEXT } from '@shared/constants/text';
-import { DEFAULT_ROW_TASKS } from './shared';
+import { defaultRowTasks } from './shared';
 import { ApiDecisionGroup } from './ApiDecisionGroup';
 
 interface ApiTasksGroupProps {
@@ -19,8 +19,6 @@ interface ApiTasksGroupProps {
   renderDecisionMeta: (slot: string) => JSX.Element | null;
 }
 
-const DEFAULT_TASK_IDS = new Set(DEFAULT_ROW_TASKS.map((task) => task.id));
-
 export function ApiTasksGroup({
   assignments,
   modelAssignments,
@@ -34,8 +32,9 @@ export function ApiTasksGroup({
 }: ApiTasksGroupProps): ReactElement {
   // ADR-0070: everything that overrides a capability default — decision
   // kinds and specialist tasks — is an advanced, collapsed disclosure.
+  const defaultTaskIds = new Set(defaultRowTasks().map((task) => task.id));
   const overrideCount = Object.entries(assignments).filter(
-    ([taskId, modelId]) => Boolean(modelId) && !DEFAULT_TASK_IDS.has(taskId),
+    ([taskId, modelId]) => Boolean(modelId) && !defaultTaskIds.has(taskId),
   ).length;
 
   return (
@@ -46,7 +45,7 @@ export function ApiTasksGroup({
           <p className="text-sm opacity-60">{TEXT.API_TASKS_SUBTITLE}</p>
         </div>
         <TaskAssignmentPicker
-          sections={[{ id: 'defaults', label: TEXT.API_TASKS_DEFAULTS_SECTION, tasks: DEFAULT_ROW_TASKS }]}
+          sections={[{ id: 'defaults', label: TEXT.API_TASKS_DEFAULTS_SECTION, tasks: defaultRowTasks() }]}
           providers={taskCatalog}
           value={modelAssignments}
           onAssign={onAssign}

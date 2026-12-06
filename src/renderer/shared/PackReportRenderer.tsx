@@ -44,37 +44,45 @@ type GroupKey = (typeof GROUP_KEYS)[number];
 
 const VERDICT_ORDER: Record<PackVerdict, number> = { keep: 0, ask: 1, candidate: 2 };
 
-const HOST_COLUMN_LABELS: Record<string, string> = {
-  path: TEXT.MINIAPPS_REPORT_COL_PATH,
-  verdict: TEXT.MINIAPPS_REPORT_COL_VERDICT,
-  confidence: TEXT.MINIAPPS_REPORT_COL_CONFIDENCE,
-  decidedBy: TEXT.MINIAPPS_REPORT_COL_DECIDED_BY,
-  size: TEXT.MINIAPPS_REPORT_COL_SIZE,
-  age: TEXT.MINIAPPS_REPORT_COL_AGE,
-  category: TEXT.MINIAPPS_REPORT_COL_CATEGORY,
-};
+function hostColumnLabels(): Record<string, string> {
+  return {
+    path: TEXT.MINIAPPS_REPORT_COL_PATH,
+    verdict: TEXT.MINIAPPS_REPORT_COL_VERDICT,
+    confidence: TEXT.MINIAPPS_REPORT_COL_CONFIDENCE,
+    decidedBy: TEXT.MINIAPPS_REPORT_COL_DECIDED_BY,
+    size: TEXT.MINIAPPS_REPORT_COL_SIZE,
+    age: TEXT.MINIAPPS_REPORT_COL_AGE,
+    category: TEXT.MINIAPPS_REPORT_COL_CATEGORY,
+  };
+}
 
-const SORT_LABELS: Record<SortKey, string> = {
-  path: TEXT.MINIAPPS_SORT_PATH,
-  size: TEXT.MINIAPPS_SORT_SIZE,
-  age: TEXT.MINIAPPS_SORT_AGE,
-  confidence: TEXT.MINIAPPS_SORT_CONFIDENCE,
-  verdict: TEXT.MINIAPPS_SORT_VERDICT,
-};
+function sortLabels(): Record<SortKey, string> {
+  return {
+    path: TEXT.MINIAPPS_SORT_PATH,
+    size: TEXT.MINIAPPS_SORT_SIZE,
+    age: TEXT.MINIAPPS_SORT_AGE,
+    confidence: TEXT.MINIAPPS_SORT_CONFIDENCE,
+    verdict: TEXT.MINIAPPS_SORT_VERDICT,
+  };
+}
 
-const GROUP_LABELS: Record<GroupKey, string> = {
-  none: TEXT.MINIAPPS_GROUP_NONE,
-  verdict: TEXT.MINIAPPS_GROUP_VERDICT,
-  category: TEXT.MINIAPPS_GROUP_CATEGORY,
-  decidedBy: TEXT.MINIAPPS_GROUP_DECIDED_BY,
-};
+function groupLabels(): Record<GroupKey, string> {
+  return {
+    none: TEXT.MINIAPPS_GROUP_NONE,
+    verdict: TEXT.MINIAPPS_GROUP_VERDICT,
+    category: TEXT.MINIAPPS_GROUP_CATEGORY,
+    decidedBy: TEXT.MINIAPPS_GROUP_DECIDED_BY,
+  };
+}
 
-const HOST_ACTION_LABELS: Record<string, string> = {
-  'action.run:export': TEXT.MINIAPPS_RUN_EXPORT_MD,
-  'action.item:reveal': TEXT.MINIAPPS_ITEM_REVEAL,
-  'action.item:open': TEXT.MINIAPPS_ITEM_OPEN,
-  'action.item:restore': TEXT.MINIAPPS_RESTORE_ITEM,
-};
+function hostActionLabels(): Record<string, string> {
+  return {
+    'action.run:export': TEXT.MINIAPPS_RUN_EXPORT_MD,
+    'action.item:reveal': TEXT.MINIAPPS_ITEM_REVEAL,
+    'action.item:open': TEXT.MINIAPPS_ITEM_OPEN,
+    'action.item:restore': TEXT.MINIAPPS_RESTORE_ITEM,
+  };
+}
 
 const STATUS_DOT_CLASS: Record<string, string> = {
   done: 'bg-[var(--as-success)]',
@@ -407,7 +415,7 @@ function FilesTable({
   onToggleRow: (path: string, shiftKey: boolean) => void;
   onToggleAllPage: (select: boolean) => void;
 }): ReactElement {
-  const columnLabel = (column: string): string => labels[`report.${tableNodeId}.${column}`] ?? HOST_COLUMN_LABELS[column] ?? column;
+  const columnLabel = (column: string): string => labels[`report.${tableNodeId}.${column}`] ?? hostColumnLabels()[column] ?? column;
 
   const primaryAction = (model: RowModel): { action: 'keep' | 'candidate'; label: string } =>
     model.item.verdict === 'keep'
@@ -635,7 +643,7 @@ export function PackReportRenderer({
 
   const labels = useMemo(() => {
     const merged: Record<string, string> = { ...report.labels };
-    for (const [key, value] of Object.entries(HOST_ACTION_LABELS)) {
+    for (const [key, value] of Object.entries(hostActionLabels())) {
       if (merged[key] === undefined) {
         merged[key] = value;
       }
@@ -644,8 +652,8 @@ export function PackReportRenderer({
       if (node.type === 'table' && Array.isArray(node.columns)) {
         for (const column of node.columns as string[]) {
           const key = `report.${node.id}.${column}`;
-          if (merged[key] === undefined && HOST_COLUMN_LABELS[column] !== undefined) {
-            merged[key] = HOST_COLUMN_LABELS[column];
+          if (merged[key] === undefined && hostColumnLabels()[column] !== undefined) {
+            merged[key] = hostColumnLabels()[column];
           }
         }
       }
@@ -1149,7 +1157,7 @@ export function PackReportRenderer({
                   <span className="text-[var(--as-muted-foreground)]">{TEXT.MINIAPPS_SORT_ARIA}</span>
                   <Combobox
                     hideLabel
-                    options={SORT_KEYS.map((key) => ({ value: key, label: SORT_LABELS[key] }))}
+                    options={SORT_KEYS.map((key) => ({ value: key, label: sortLabels()[key] }))}
                     value={sortKey}
                     onChange={(value) => setSortKey(value as SortKey)}
                     className="w-32"
@@ -1159,7 +1167,7 @@ export function PackReportRenderer({
                   <span className="text-[var(--as-muted-foreground)]">{TEXT.MINIAPPS_GROUP_ARIA}</span>
                   <Combobox
                     hideLabel
-                    options={GROUP_KEYS.map((key) => ({ value: key, label: GROUP_LABELS[key] }))}
+                    options={GROUP_KEYS.map((key) => ({ value: key, label: groupLabels()[key] }))}
                     value={groupBy}
                     onChange={(value) => setGroupBy(value as GroupKey)}
                     className="w-36"

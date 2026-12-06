@@ -1,5 +1,44 @@
 ## [Unreleased]
 
+### Release automation
+
+- **Release tags are created by CI after the release PR merges.** A new
+  `Tag release` workflow tags the squash-merged `main` commit and starts
+  `release.yml`, so a tag can no longer point at a pre-merge branch commit or
+  stay unpushed.
+
+### Shared language labels and first-run detection
+
+- General → Appearance and the pack launch language browser use the family
+  label helper (`localeLabel`/`localeOptions`): the primary line is
+  `flag nativeName` (e.g. `🇬🇷 Ελληνικά`) with the faint English name below,
+  backed by the vendored catalog v3 (`variants`, `zh-Hans`, `pt-BR`).
+- First-run language detection reads the OS/browser locale (exact shipped tag,
+  then base, then English); an explicit choice in settings persists and always
+  wins afterwards.
+
+### Interface language switching (plan 73 P7)
+
+- The English dictionary is now generated from `TEXT` by a static
+  TypeScript-AST extractor (`2,529` keys; `npm run i18n` fails when stale).
+- A runtime resolver (`setLocale`/`t`/`pluralize`) makes every `TEXT.KEY`
+  read locale-aware with English fallback; `app.language` persists through
+  configuration and General → Appearance switches it. Main rebuilds the tray
+  and speech HUD menus after the switch and reloads every renderer.
+- Mini-app pack titles, descriptions and config/rule/live labels resolve in
+  the active locale over the pack's declared default.
+- All six dictionaries are complete at 2,570 keys: `el`, `es`, `de`, `fr`
+  and `zh-Hans` were drafted with `gpt-6-luna`; `zh-Hans` also passed the
+  luna `--review --apply` second pass. The `check:zh-hans` gate now rejects an
+  absent or empty catalogue and keeps its offline self-test.
+- I7 fixes: renderer and main module-scope label maps (settings navigation,
+  filters, Search/Translation wizard labels, HUD options, shortcuts, command
+  palette, HUD actions, decision transport) now build during render/call;
+  bundled pack manifests carry all six locales for every pack string; the
+  tray unread suffix, graph node labels, file dialogs and memory tool outputs
+  route through `TEXT`; hard-coded UI plurals use the CLDR helper. Remaining
+  English-only tool/funding literals are recorded in `docs/STATUS.md`.
+
 ## [0.13.1-rc.1] - 2026-11-24
 
 ### Model choice keeps its provider

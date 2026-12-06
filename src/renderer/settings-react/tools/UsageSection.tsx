@@ -6,11 +6,13 @@ import { TEXT, interpolate } from '@shared/constants/text';
 
 type WindowKey = 7 | 30 | null;
 
-const WINDOWS: { key: WindowKey; label: string }[] = [
-  { key: 7, label: '7d' },
-  { key: 30, label: '30d' },
-  { key: null, label: 'all' },
-];
+function windows(): { key: WindowKey; label: string }[] {
+  return [
+    { key: 7, label: TEXT.USAGE_WINDOW_7D },
+    { key: 30, label: TEXT.USAGE_WINDOW_30D },
+    { key: null, label: TEXT.USAGE_WINDOW_ALL },
+  ];
+}
 
 function shortTime(iso: string): string {
   return new Date(iso).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
@@ -56,7 +58,7 @@ export function UsageSection(_props: UsageSectionProps): JSX.Element {
       <div className="flex items-center gap-2">
         <h4 className="text-sm font-semibold">{TEXT.USAGE_TITLE}</h4>
         <div className="ml-auto flex items-center gap-1" role="radiogroup" aria-label={TEXT.USAGE_WINDOW}>
-          {WINDOWS.map((entry) => (
+          {windows().map((entry) => (
             <button
               key={entry.label}
               type="button"

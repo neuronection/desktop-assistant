@@ -56,7 +56,7 @@ import {
   FIXED_BASE_URL_TYPES,
   newProvider,
   PROVIDER_PRESETS,
-  PROVIDER_TYPE_LABELS,
+  providerTypeLabels,
   toRegistryModel,
   type DraftProvider,
 } from "../api/shared";
@@ -75,11 +75,13 @@ export interface ApiTabProps {
   onOpenDataCost?: (modelId: string) => void;
 }
 
-const API_SECTIONS: { id: ApiSection; label: string }[] = [
-  { id: "providers", label: TEXT.API_PROVIDERS_SECTION },
-  { id: "models", label: TEXT.API_MODELS_TITLE },
-  { id: "tasks", label: TEXT.API_TASKS_TITLE },
-];
+function apiSections(): { id: ApiSection; label: string }[] {
+  return [
+    { id: 'providers', label: TEXT.API_PROVIDERS_SECTION },
+    { id: 'models', label: TEXT.API_MODELS_TITLE },
+    { id: 'tasks', label: TEXT.API_TASKS_TITLE },
+  ];
+}
 
 export function ApiTab({
   config,
@@ -767,7 +769,7 @@ export function ApiTab({
                   label={TEXT.API_TYPE_LABEL}
                   options={Object.values(LLMProviderType).map((type) => ({
                     value: type,
-                    label: PROVIDER_TYPE_LABELS[type] ?? type.toUpperCase(),
+                    label: providerTypeLabels()[type] ?? type.toUpperCase(),
                   }))}
                   value={editing.type}
                   onChange={(value) => {
@@ -780,7 +782,7 @@ export function ApiTab({
                       ...(!editing.name.trim()
                         ? {
                             name:
-                              PROVIDER_TYPE_LABELS[type] ?? type.toUpperCase(),
+                              providerTypeLabels()[type] ?? type.toUpperCase(),
                           }
                         : {}),
                     });
@@ -793,7 +795,7 @@ export function ApiTab({
                   readOnly={true}
                   className="w-full cursor-default rounded-md border border-[var(--as-border)] bg-[var(--as-muted)] px-3 py-2 text-sm opacity-80"
                   value={
-                    PROVIDER_TYPE_LABELS[editing.type] ??
+                    providerTypeLabels()[editing.type] ??
                     editing.type.toUpperCase()
                   }
                 />
@@ -889,7 +891,7 @@ export function ApiTab({
     <div className="space-y-6" data-capture="bring-byo-model">
       <SegmentedTabs
         ariaLabel={TEXT.SETTINGS_NAV_API}
-        items={API_SECTIONS.map((entry) => ({
+        items={apiSections().map((entry) => ({
           value: entry.id,
           label: entry.label,
         }))}

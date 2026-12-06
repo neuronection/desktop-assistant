@@ -2,7 +2,7 @@ import type { ComponentProps, ReactElement } from 'react';
 import { ModelRegistry } from '@neuronection/assistant-ui/model-registry';
 import { LLMProviderType } from '@shared/types';
 import { TEXT } from '@shared/constants/text';
-import { CAP_DESCRIPTORS, CAP_IMPLICATIONS, REASONING_EFFORT_OPTIONS, STANDALONE_CAPS } from './shared';
+import { capDescriptors, CAP_IMPLICATIONS, REASONING_EFFORT_OPTIONS, STANDALONE_CAPS } from './shared';
 
 type RegistryProps = ComponentProps<typeof ModelRegistry>;
 
@@ -45,7 +45,7 @@ export function ApiModelsGroup({
         <ModelRegistry
           providers={registryProviders}
           models={registryModels}
-          caps={CAP_DESCRIPTORS}
+          caps={capDescriptors()}
           capsHint={TEXT.API_CAPS_HINT}
           standaloneCaps={[...STANDALONE_CAPS]}
           capImplications={CAP_IMPLICATIONS}
