@@ -27,6 +27,8 @@ function entry(overrides: Partial<CommandEntry> & { id: string }): CommandEntry 
   };
 }
 
+const NOW = Date.now();
+
 const CATALOG: CommandCatalogSnapshot = {
   entries: [
     entry({ id: 'tool:screen_capture', title: 'Screen capture', aliases: ['screenshot'], category: 'tools' }),
@@ -35,7 +37,10 @@ const CATALOG: CommandCatalogSnapshot = {
     entry({ id: 'nav:open-settings', title: 'Open settings', aliases: ['settings'], category: 'navigation' }),
     entry({ id: 'calc:evaluate', title: 'Calculator', aliases: ['calc'], category: 'tools', action: 'calc:evaluate' }),
   ],
-  recent: [{ id: 'tool:run_shell', usedAt: Date.now() }, { id: 'calc:evaluate', usedAt: Date.now() }],
+  // Equal timestamps: two `Date.now()` calls can land in different
+  // milliseconds on CI, which flipped the tie order. A shared value pins the
+  // fixture to the same millisecond, so the stable sort keeps input order.
+  recent: [{ id: 'tool:run_shell', usedAt: NOW }, { id: 'calc:evaluate', usedAt: NOW }],
   pins: ['tool:screen_capture'],
 };
 
