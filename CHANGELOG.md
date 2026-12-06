@@ -1,5 +1,12 @@
 ## [Unreleased]
 
+### Release automation
+
+- **Release tags are created by CI after the release PR merges.** A new
+  `Tag release` workflow tags the squash-merged `main` commit and starts
+  `release.yml`, so a tag can no longer point at a pre-merge branch commit or
+  stay unpushed.
+
 ### Shared language labels and first-run detection
 
 - General → Appearance and the pack launch language browser use the family
