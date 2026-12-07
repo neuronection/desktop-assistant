@@ -3,7 +3,7 @@ export const VERSION_API_SCHEMA = {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://neuronection.dev/contracts/version-api.schema.json",
   "title": "Version API v1 (neuronection.com /api/v1/versions/)",
-  "$comment": "The family version-api contract (plan 48 / ADR-0048). Canonical in the family contract canonical, vendored byte-identical (neuronection-website scripts/contracts/, desktop-assistant contracts/ — presence-gated probe in the family wiring verifier). TWO documents share these defs: the family index and the per-product versions file — validate against #/$defs/familyIndex or #/$defs/productVersions respectively (the root matches anything on purpose). Discipline mirrors docs-tree.schema.json: draft 2020-12, only the keyword subset scripts/lib/docs-tree-validate.mjs implements (no oneOf/if-then/format/patternProperties here). TWO deliberate divergences from the content contracts: (1) additionalProperties stays OPEN on the response objects — the API evolves additively within schemaVersion 1 (ADR-0048 clause 4); a major bump is itself a family ADR, and closed shapes are reserved for that major; the generator is the only producer and check-versions.mjs re-asserts shape, so open objects cannot smuggle typos into consumers. (2) The channel law IS the schema: latestStable is a stableRelease (version carries no prerelease suffix, channel is const), latestBeta is a betaRelease (prerelease required) or null, and history items must match one or the other — a stable-shaped version on the beta channel cannot validate. Ordering/cross-field law (newest-first, latestBeta = max prerelease, no downgrades, legacy invariant, size budgets, index/product consistency) is check-versions.mjs's job, not the schema's. notes is the upstream release body stored verbatim: UNTRUSTED DATA — the hub renders it through a build-time allowlist renderer, desktop renders plain-text; never trust it as HTML.",
+  "$comment": "The family versioned-API contract. Shared byte-identical by the hub and the products. TWO documents share these defs: the family index and the per-product versions file — validate against #/$defs/familyIndex or #/$defs/productVersions respectively (the root matches anything on purpose). Discipline: draft 2020-12, only the keyword subset the shared validator implements (no oneOf/if-then/format/patternProperties here). TWO deliberate divergences from the content contracts: (1) additionalProperties stays OPEN on the response objects — the API evolves additively within schemaVersion 1; a major bump is itself a new contract major, and closed shapes are reserved for that major; the generator is the only producer and the build-time version gate re-asserts shape, so open objects cannot smuggle typos into consumers. (2) The channel law IS the schema: latestStable is a stableRelease (version carries no prerelease suffix, channel is const), latestBeta is a betaRelease (prerelease required) or null, and history items must match one or the other — a stable-shaped version on the beta channel cannot validate. Ordering/cross-field law (newest-first, latestBeta = max prerelease, no downgrades, legacy invariant, size budgets, index/product consistency) is the version gate's job, not the schema's. notes is the upstream release body stored verbatim: UNTRUSTED DATA — the hub renders it through a build-time allowlist renderer, desktop renders plain-text; never trust it as HTML.",
   "$defs": {
     "semver": {
       "type": "string",
@@ -13,7 +13,7 @@ export const VERSION_API_SCHEMA = {
     "stableVersion": {
       "type": "string",
       "pattern": "^(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)$",
-      "$comment": "A stable version carries NO prerelease suffix (ADR-0048 clause 2)."
+      "$comment": "A stable version carries NO prerelease suffix (versioned-API contract)."
     },
     "betaVersion": {
       "type": "string",
@@ -96,14 +96,18 @@ export const VERSION_API_SCHEMA = {
         },
         "excerpt": {
           "type": "string",
-          "$comment": "markdown-stripped plain-text summary (≤400 chars) — the changelog-page/Atom-grade text. Optional; additive within v1 (ADR-0048 clause 4)."
+          "$comment": "markdown-stripped plain-text summary (≤400 chars) — the changelog-page/Atom-grade text. Optional; additive within v1."
         },
         "assets": {
           "$ref": "#/$defs/assetMap"
+        },
+        "installable": {
+          "type": "boolean",
+          "$comment": "true when the release carries the product's versioned bootstrap asset (<product>-bootstrap-v<tag>.sh), so /install/<product>/<tag>.sh is a valid exact-tag install. Optional and additive within v1; the hub version picker filters on it."
         }
       },
       "additionalProperties": true,
-      "$comment": "optional fields may be added within v1 (ADR-0048 clause 4) — consumers must tolerate unknown keys."
+      "$comment": "optional fields may be added within v1 — consumers must tolerate unknown keys."
     },
     "betaRelease": {
       "type": "object",
@@ -139,6 +143,10 @@ export const VERSION_API_SCHEMA = {
         },
         "assets": {
           "$ref": "#/$defs/assetMap"
+        },
+        "installable": {
+          "type": "boolean",
+          "$comment": "true when the release carries the product's versioned bootstrap asset (<product>-bootstrap-v<tag>.sh), so /install/<product>/<tag>.sh is a valid exact-tag install. Optional and additive within v1; the hub version picker filters on it."
         }
       },
       "additionalProperties": true
@@ -199,7 +207,7 @@ export const VERSION_API_SCHEMA = {
       "properties": {
         "schemaVersion": {
           "const": 1,
-          "$comment": "bump = family ADR (ADR-0048 clause 4)"
+          "$comment": "bump = a new versioned-API contract major"
         },
         "generatedAt": {
           "$ref": "#/$defs/isoDateTime",
@@ -276,7 +284,7 @@ export const VERSION_API_SCHEMA = {
               }
             ]
           },
-          "$comment": "newest-first, stable+beta mixed. v1 builds cap at 25 entries (site policy, gate-enforced); 100 is the hard contract bound. Ordering, max-prerelease and no-downgrade law lives in check-versions.mjs."
+          "$comment": "newest-first, stable+beta mixed. v1 builds cap at 25 entries (site policy, gate-enforced); 100 is the hard contract bound. Ordering, max-prerelease and no-downgrade law lives in the build-time version gate."
         }
       },
       "additionalProperties": true
