@@ -1,6 +1,6 @@
 {
-  "schema": 1,
-  "product": "desktop-assistant",
   "generated_by": "scripts/generate-admin-routes.py",
-  "routes": []
+  "product": "desktop-assistant",
+  "routes": [],
+  "schema": 1
 }

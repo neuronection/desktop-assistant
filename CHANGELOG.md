@@ -2,11 +2,14 @@
 
 ### Family admin surface (plan 88c)
 
-- Desktop commits an empty `contracts/admin-routes.json` (`routes: []`) and
-  `tests/adminSurface.test.ts` proves there is no user-management/admin
-  surface: no `/settings/users`, no admin nav, no admin user table and no
-  fabricated admin route, while the shipped settings nav still matches the
-  `contracts/settings-map.json` desktop tabs. No accounts are added.
+- Desktop commits an empty `contracts/admin-routes.json` (`routes: []`) in
+  the dev generator's sorted-key canon and `tests/adminSurface.test.ts`
+  proves there is no user-management/admin surface: no `/settings/users`, no
+  admin nav, no admin user table and no fabricated admin route, while the
+  shipped settings nav still matches the `contracts/settings-map.json`
+  desktop tabs. `verify:admin-routes` checks the manifest against the dev
+  generator when that checkout exists and against the canonical shape
+  otherwise. No accounts are added.
 
 ### Release automation
 
