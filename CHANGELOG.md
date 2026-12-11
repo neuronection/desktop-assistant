@@ -1,5 +1,35 @@
 ## [Unreleased]
 
+### Local personas: resolution, composition and tool policy (plan 87d T2)
+
+- `PersonaService` resolves a conversation pin → user default → built-in
+  default once per turn, selects the version/locale, renders the vendored
+  restricted template and freezes a snapshot (cache key + content hash). A
+  render failure falls back to the same persona's last published version and
+  then the code base prompt; a tombstoned pin blocks the send with “Choose
+  another persona to continue.”
+- One composer builds the single system message in the §6.2 order: base
+  guidance, provider prompt, app skills/directives, persona overlay, always
+  skills, language block, runtime memory. The persona layer says it applies to
+  tone/role/behavior only and never overrides the trust boundary, tool-result
+  handling, file confinement or approval rules. The non-agent stream path uses
+  the same composer. With the flag off, the prompt remains byte-identical.
+- Native tools now carry `internal`, `personaSelectable`, `alwaysOn` and
+  `defaultEnabled` metadata (defaults keep today's chat set). A deterministic
+  resolver intersects the registry with the policy entitlement and persona
+  rules; the frozen bound set is re-checked in `ToolRegistry.buildTools`,
+  `executeDirect` and the runner `toolFilter`. Direct calls to a hidden tool
+  return “Tool is not available in this persona.” before approval/execution;
+  destructive tools still confirm through the existing policy.
+- Turns record persona id/version/locale/name, prompt hash, bound tool keys and
+  tool-policy hash on `Message.metadata` and `AiCall` (ids and hashes only,
+  never prompt text); regeneration keeps the target turn's persona, and
+  selection/denial/fallback log a bounded `[personas]` line.
+- Vendored `contracts/personas/corpus.json` and `policy-corpus.json` with the
+  `persona-render` corpus test. No Jinja/Nunjucks dependency, no persona
+  model/provider/secret, `generationConfig` still unused, MCP/command tools are
+  not persona-selectable in v1. Docs: `docs/dev/personas.md`.
+
 ### Local personas: schema and seeds (plan 87d T1)
 
 - The SQLite schema head moves to `8` with six persona tables — `Persona`

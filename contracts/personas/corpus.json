@@ -1,0 +1,305 @@
+{
+  "schema_version": 1,
+  "contract": "personas-render-corpus",
+  "description": "Cross-language acceptance wall for the restricted persona template dialect. Every positive case names an exact output; every negative case names a typed error (optionally the offending token). The gate runs this corpus through render.py, render.mjs and render.ts and requires identical results.",
+  "dialect": {
+    "substitution": "{{ dotted.path }} with optional surrounding whitespace",
+    "allowed": "literal text and allowlisted dot-path variables only",
+    "forbidden": "expressions, arithmetic, filters, loops, conditionals, includes, imports, macros, attribute/method traversal",
+    "caps": {
+      "template_bytes": 8192,
+      "rendered_bytes": 16384,
+      "substitutions": 100
+    }
+  },
+  "allowed_variables": [
+    "now",
+    "today",
+    "time",
+    "timezone",
+    "day_of_week",
+    "locale",
+    "ui_locale",
+    "user.display_name",
+    "user.first_name",
+    "tenant.name",
+    "product.name",
+    "product.version",
+    "conversation.title",
+    "response_language",
+    "profile.headline",
+    "page.route",
+    "course.name",
+    "course.type",
+    "device.os",
+    "workspace.name"
+  ],
+  "health_allowed_variables": [
+    "now",
+    "today",
+    "time",
+    "timezone",
+    "day_of_week",
+    "locale",
+    "ui_locale",
+    "user.display_name",
+    "user.first_name",
+    "tenant.name",
+    "product.name",
+    "product.version",
+    "response_language",
+    "profile.headline",
+    "course.name",
+    "course.type",
+    "device.os",
+    "workspace.name"
+  ],
+  "contexts": {
+    "default": {
+      "now": "2026-12-11T09:30:00Z",
+      "today": "2026-12-11",
+      "time": "09:30",
+      "timezone": "Europe/Athens",
+      "day_of_week": "Friday",
+      "locale": "en",
+      "ui_locale": "el",
+      "user": {
+        "display_name": "Alex Doe",
+        "first_name": "Alex"
+      },
+      "tenant": {
+        "name": "Neuronection"
+      },
+      "product": {
+        "name": "Career",
+        "version": 3
+      },
+      "conversation": {
+        "title": "Interview prep"
+      },
+      "response_language": "English",
+      "profile": {
+        "headline": "Backend engineer"
+      },
+      "page": {
+        "route": "/settings/personas"
+      },
+      "course": {
+        "name": "Algorithms",
+        "type": "lecture"
+      },
+      "device": {
+        "os": "Linux"
+      },
+      "workspace": {
+        "name": "neuronection"
+      }
+    },
+    "unicode": {
+      "user": {
+        "display_name": "Χρήστος Παπαδόπουλος",
+        "first_name": "Χρήστος"
+      },
+      "course": {
+        "name": "数据结构",
+        "type": "lecture"
+      },
+      "tenant": {
+        "name": "Νευροσύνδεση"
+      }
+    },
+    "rtl": {
+      "user": {
+        "display_name": "ليلى حسن",
+        "first_name": "ليلى"
+      },
+      "tenant": {
+        "name": "نورونكشن"
+      },
+      "response_language": "العربية"
+    },
+    "types": {
+      "product": {
+        "name": "Health",
+        "version": 3.5
+      }
+    },
+    "minimal": {
+      "user": {
+        "first_name": "Sam"
+      }
+    }
+  },
+  "cases": [
+    {
+      "name": "plain-text",
+      "kind": "positive",
+      "template": "You are a careful assistant.",
+      "expect": {"output": "You are a careful assistant."}
+    },
+    {
+      "name": "single-variable",
+      "kind": "positive",
+      "template": "Hello {{user.first_name}}!",
+      "expect": {"output": "Hello Alex!"}
+    },
+    {
+      "name": "whitespace-trim",
+      "kind": "positive",
+      "template": "Hi {{   user.display_name   }}.",
+      "expect": {"output": "Hi Alex Doe."}
+    },
+    {
+      "name": "dot-path",
+      "kind": "positive",
+      "template": "{{course.name}} ({{course.type}})",
+      "expect": {"output": "Algorithms (lecture)"}
+    },
+    {
+      "name": "every-variable",
+      "kind": "positive",
+      "template": "now={{now}}|today={{today}}|time={{time}}|timezone={{timezone}}|day_of_week={{day_of_week}}|locale={{locale}}|ui_locale={{ui_locale}}|user.display_name={{user.display_name}}|user.first_name={{user.first_name}}|tenant.name={{tenant.name}}|product.name={{product.name}}|product.version={{product.version}}|conversation.title={{conversation.title}}|response_language={{response_language}}|profile.headline={{profile.headline}}|page.route={{page.route}}|course.name={{course.name}}|course.type={{course.type}}|device.os={{device.os}}|workspace.name={{workspace.name}}",
+      "expect": {
+        "output": "now=2026-12-11T09:30:00Z|today=2026-12-11|time=09:30|timezone=Europe/Athens|day_of_week=Friday|locale=en|ui_locale=el|user.display_name=Alex Doe|user.first_name=Alex|tenant.name=Neuronection|product.name=Career|product.version=3|conversation.title=Interview prep|response_language=English|profile.headline=Backend engineer|page.route=/settings/personas|course.name=Algorithms|course.type=lecture|device.os=Linux|workspace.name=neuronection"
+      }
+    },
+    {
+      "name": "unicode",
+      "kind": "positive",
+      "context": "unicode",
+      "template": "Γεια σου, {{user.first_name}} — {{course.name}}",
+      "expect": {"output": "Γεια σου, Χρήστος — 数据结构"}
+    },
+    {
+      "name": "rtl",
+      "kind": "positive",
+      "context": "rtl",
+      "template": "مرحبا {{user.first_name}}",
+      "expect": {"output": "مرحبا ليلى"}
+    },
+    {
+      "name": "empty-prompt",
+      "kind": "positive",
+      "template": "",
+      "expect": {"output": ""}
+    },
+    {
+      "name": "literal-braces",
+      "kind": "positive",
+      "template": "JSON: {\"x\": 1} and }} stays literal.",
+      "expect": {"output": "JSON: {\"x\": 1} and }} stays literal."}
+    },
+    {
+      "name": "lone-close",
+      "kind": "positive",
+      "template": "Close }} stays literal.",
+      "expect": {"output": "Close }} stays literal."}
+    },
+    {
+      "name": "missing-value-with-allowed-key",
+      "kind": "positive",
+      "context": "minimal",
+      "template": "Tenant: {{tenant.name}}.",
+      "expect": {"output": "Tenant: ."}
+    },
+    {
+      "name": "number-value",
+      "kind": "positive",
+      "context": "types",
+      "template": "Product {{product.name}} v{{product.version}}",
+      "expect": {"output": "Product Health v3.5"}
+    },
+    {
+      "name": "rendered-truncation",
+      "kind": "positive",
+      "template": "{{now}}",
+      "context_repeat": {"path": "now", "text": "x", "times": 20000},
+      "expect": {"output_bytes": 16384}
+    },
+    {
+      "name": "unknown-variable",
+      "kind": "unknown_variable",
+      "template": "{{env.SECRET}}",
+      "expect": {"error": "unknown_variable", "token": "env.SECRET"}
+    },
+    {
+      "name": "unknown-simple",
+      "kind": "unknown_variable",
+      "template": "{{nope}}",
+      "expect": {"error": "unknown_variable", "token": "nope"}
+    },
+    {
+      "name": "unknown-nested-attribute",
+      "kind": "unknown_variable",
+      "template": "{{user.__class__}}",
+      "expect": {"error": "unknown_variable", "token": "user.__class__"}
+    },
+    {
+      "name": "expression-arithmetic",
+      "kind": "unsupported_syntax",
+      "template": "{{ 1 + 2 }}",
+      "expect": {"error": "unsupported_syntax"}
+    },
+    {
+      "name": "filter",
+      "kind": "unsupported_syntax",
+      "template": "{{ user.first_name | upper }}",
+      "expect": {"error": "unsupported_syntax"}
+    },
+    {
+      "name": "attribute-class",
+      "kind": "unsupported_syntax",
+      "template": "{{ ''.__class__ }}",
+      "expect": {"error": "unsupported_syntax"}
+    },
+    {
+      "name": "attribute-traversal",
+      "kind": "unsupported_syntax",
+      "template": "{{ cycler.__init__.__globals__.os.popen('id').read() }}",
+      "expect": {"error": "unsupported_syntax"}
+    },
+    {
+      "name": "loop",
+      "kind": "unsupported_syntax",
+      "template": "{% for x in user %}loop body{% endfor %}",
+      "expect": {"error": "unsupported_syntax"}
+    },
+    {
+      "name": "conditional",
+      "kind": "unsupported_syntax",
+      "template": "{% if user %}{{user.first_name}}{% endif %}",
+      "expect": {"error": "unsupported_syntax"}
+    },
+    {
+      "name": "include",
+      "kind": "unsupported_syntax",
+      "template": "{% include 'other.html' %}",
+      "expect": {"error": "unsupported_syntax"}
+    },
+    {
+      "name": "macro",
+      "kind": "unsupported_syntax",
+      "template": "{% macro greet() %}hi{% endmacro %}",
+      "expect": {"error": "unsupported_syntax"}
+    },
+    {
+      "name": "oversized-template",
+      "kind": "template_too_large",
+      "template_repeat": {"text": "x", "times": 8200},
+      "expect": {"error": "template_too_large"}
+    },
+    {
+      "name": "too-many-substitutions",
+      "kind": "too_many_substitutions",
+      "template_repeat": {"text": "{{now}}", "times": 101},
+      "expect": {"error": "too_many_substitutions"}
+    },
+    {
+      "name": "health-subtraction",
+      "kind": "unknown_variable",
+      "allowed": "health_allowed_variables",
+      "template": "Session: {{conversation.title}}",
+      "expect": {"error": "unknown_variable", "token": "conversation.title"}
+    }
+  ]
+}

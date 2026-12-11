@@ -510,6 +510,8 @@ export class ConversationService {
       updatedAt: dbConversation.updatedAt,
       isArchived: dbConversation.isArchived,
       metadata: parseConversationMetadata(dbConversation.metadata),
+      personaId: dbConversation.personaId ?? null,
+      personaLocale: dbConversation.personaLocale ?? null,
       messages: visible.map((msg): Message => ({
         id: msg.id,
         content: msg.content,

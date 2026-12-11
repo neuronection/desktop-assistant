@@ -30,6 +30,9 @@ export interface Conversation {
   messages?: Message[];
   isArchived: boolean;
   metadata?: ConversationMetadata;
+  /** Plan 87d conversation pin (NULL = no persona). */
+  personaId?: string | null;
+  personaLocale?: string | null;
 }
 
 export interface Message {

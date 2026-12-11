@@ -613,6 +613,9 @@ export interface Conversation {
   messages: Message[];
   isArchived: boolean;
   metadata?: ConversationMetadata;
+  /** Plan 87d conversation pin (NULL = no persona). */
+  personaId?: string | null;
+  personaLocale?: string | null;
 }
 
 /** Deep-link payload for `settings:open` / the `settings:navigate` push (plan 27 S2). */

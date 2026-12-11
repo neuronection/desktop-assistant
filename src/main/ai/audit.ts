@@ -17,6 +17,16 @@ export interface AiCallRecord {
   error?: string;
   inputTokens?: number;
   outputTokens?: number;
+  /** Plan 87d turn attribution — ids + hashes only, never prompt text. */
+  personaId?: string | null;
+  personaVersionId?: string | null;
+  personaLocale?: string | null;
+  promptHash?: string | null;
+  skillVersionIds?: string[] | null;
+  boundToolKeys?: string[] | null;
+  toolPolicyHash?: string | null;
+  fallbackFrom?: string | null;
+  fallbackTo?: string | null;
 }
 
 export type AuditSink = (record: AiCallRecord) => Promise<void>;
@@ -100,6 +110,15 @@ const dbSink: AuditSink = async (record) => {
         error: record.error ?? null,
         inputTokens: record.inputTokens ?? null,
         outputTokens: record.outputTokens ?? null,
+        personaId: record.personaId ?? null,
+        personaVersionId: record.personaVersionId ?? null,
+        personaLocale: record.personaLocale ?? null,
+        promptHash: record.promptHash ?? null,
+        skillVersionIds: record.skillVersionIds ?? undefined,
+        boundToolKeys: record.boundToolKeys ?? undefined,
+        toolPolicyHash: record.toolPolicyHash ?? null,
+        fallbackFrom: record.fallbackFrom ?? null,
+        fallbackTo: record.fallbackTo ?? null,
         costMicros: price.costMicros,
         usageSource: price.usageSource,
         estimateMethod: price.estimateMethod ?? null,
@@ -159,6 +178,75 @@ export interface AiCallAuditMeta {
   task: string;
   providerId: string;
   model: string;
+  persona?: {
+    personaId: string;
+    personaVersionId: string;
+    personaLocale: string;
+    promptHash: string;
+    boundToolKeys: string[];
+    toolPolicyHash: string;
+    fallbackFrom?: string;
+    fallbackTo?: string;
+  };
+}
+
+export type PersonaAuditEvent =
+  | {
+      type: 'selection';
+      personaId: string;
+      versionId: string;
+      locale: string;
+      promptHash: string;
+    }
+  | {
+      type: 'denial';
+      personaId?: string;
+      reason: 'not_found' | 'hidden_tool' | 'not_entitled';
+      toolKey?: string;
+    }
+  | {
+      type: 'fallback';
+      personaId: string;
+      from: string;
+      to: string;
+      reason: 'version_unavailable' | 'render_failed' | 'base_prompt';
+    };
+
+/**
+ * Bounded local log for persona selection/denial/fallback. Never prompt text
+ * or secrets: ids, keys, locales and fixed reasons only (§5.5).
+ */
+export function recordPersonaEvent(event: PersonaAuditEvent): void {
+  const bounded: Record<string, unknown> = { ...event };
+  if (typeof bounded.toolKey === 'string') {
+    bounded.toolKey = bounded.toolKey.slice(0, 128);
+  }
+  console.info('[personas]', JSON.stringify(bounded));
+}
+
+function personaAuditFields(persona: AiCallAuditMeta['persona']): {
+  personaId?: string;
+  personaVersionId?: string;
+  personaLocale?: string;
+  promptHash?: string;
+  boundToolKeys?: string[];
+  toolPolicyHash?: string;
+  fallbackFrom?: string;
+  fallbackTo?: string;
+} {
+  if (!persona) {
+    return {};
+  }
+  return {
+    personaId: persona.personaId,
+    personaVersionId: persona.personaVersionId,
+    personaLocale: persona.personaLocale,
+    promptHash: persona.promptHash,
+    boundToolKeys: [...persona.boundToolKeys],
+    toolPolicyHash: persona.toolPolicyHash,
+    ...(persona.fallbackFrom ? { fallbackFrom: persona.fallbackFrom } : {}),
+    ...(persona.fallbackTo ? { fallbackTo: persona.fallbackTo } : {}),
+  };
 }
 
 /**
@@ -185,6 +273,7 @@ export function createAiCallAuditHandler(meta: AiCallAuditMeta): BaseCallbackHan
         model: meta.model,
         durationMs: started ? Date.now() - started : 0,
         outcome: 'ok',
+        ...personaAuditFields(meta.persona),
         ...(extractUsage(output) ?? {}),
       });
     }
@@ -198,6 +287,7 @@ export function createAiCallAuditHandler(meta: AiCallAuditMeta): BaseCallbackHan
         model: meta.model,
         durationMs: started ? Date.now() - started : 0,
         outcome: 'error',
+        ...personaAuditFields(meta.persona),
         error: String((error as Error)?.message ?? error).slice(0, 500),
       });
     }

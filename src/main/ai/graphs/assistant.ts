@@ -12,6 +12,9 @@ import { createAiCallAuditHandler } from '../audit';
 import { aiDebugCallbacks } from '../debug';
 import { createAgentModel, supportsProviderToolSearch, type ModelOverrides } from '../chat-models';
 import { contentToString, toLcMessages } from '../gateway';
+import { composePersonaSystemPrompt, TOOL_SUBSET_HONESTY } from '../personas/compose';
+import type { PersonaTurnSnapshot } from '../personas/types';
+import type { TurnPersonaAttribution } from '@shared/schema/turnMetadata';
 import { formatWithTokens, localZone } from '../tools/native/datetime';
 import { reportGeminiUnsupportedSchemas } from '../tool-schema-guard';
 import type { ToolRegistry } from '../tools/registry';
@@ -196,6 +199,20 @@ export interface AssistantTurnInput {
   recallIndex?: string[];
   /** Per-conversation persona (composes after the provider system prompt). */
   systemPromptOverride?: string;
+  /**
+   * Plan 87d: the frozen persona snapshot. When present the runner composes
+   * the one system message with the persona layer and narrows the native bind;
+   * when absent the existing `systemPromptOverride` path is byte-identical.
+   */
+  persona?: PersonaTurnSnapshot;
+  /** Frozen native bound set; null/undefined = no persona restriction. */
+  boundToolKeys?: string[] | null;
+  /** Plan 87d attribution for the AiCall ledger (ids/hashes only). */
+  personaAttribution?: TurnPersonaAttribution;
+  /** Frozen turn clock (persona variables + base clock). */
+  now?: Date;
+  /** Code-owned turn extra (e.g. prompt-armed speak) composed in the same message. */
+  extraInstructions?: string;
   /**
    * Recalled-memory context block — composed into the single system
    * prompt. Never sent as a second system message: Gemini (and other
@@ -488,15 +505,26 @@ export function createAssistantRunner(deps: AssistantRunnerDeps): AssistantRunne
   const stickyWindows = new Map<string, StickyWindow>();
   const threadEnabledApps = new Map<string, Set<string>>();
 
-  const assembleTools = async (): Promise<{
+  const assembleTools = async (
+    boundToolKeys?: ReadonlySet<string> | null
+  ): Promise<{
     tools: StructuredToolInterface[];
     meta: Map<string, { risk: ToolRiskClass; server?: string }>;
     commandExtras: { name: string; risk: ToolRiskClass }[];
   }> => {
     const isDisabled = (name: string): boolean => deps.policy?.isDisabled(name) ?? false;
+    // Plan 87d §7.3(3): the per-run predicate cannot widen the persona bound
+    // set. MCP/command tools are not persona-selectable in v1 and are never
+    // hidden by a native persona bound.
+    const passesFilter = (name: string): boolean => {
+      if (boundToolKeys && deps.registry.has(name) && !boundToolKeys.has(name)) {
+        return false;
+      }
+      return deps.toolFilter?.(name) ?? true;
+    };
     const nativeBuilt = deps.registry
-      .buildTools(deps.policy, deps.captureFile)
-      .filter((built) => deps.toolFilter?.(built.name) ?? true);
+      .buildTools(deps.policy, deps.captureFile, boundToolKeys)
+      .filter((built) => passesFilter(built.name));
     const mcpTools = deps.mcp ? await deps.mcp.getAllTools({ isDisabled }) : [];
     const commandTools = deps.commands ? await deps.commands.getAllTools() : [];
     const tools: StructuredToolInterface[] = [
@@ -537,7 +565,8 @@ export function createAssistantRunner(deps: AssistantRunnerDeps): AssistantRunne
     },
     async *run(input: AssistantTurnInput): AsyncGenerator<AssistantEvent, void, unknown> {
       const model = createModel(input.provider, input.modelId, input.apiKey, input.overrides);
-      const { tools, meta, commandExtras } = await assembleTools();
+      const boundSet = input.boundToolKeys ? new Set(input.boundToolKeys) : null;
+      const { tools, meta, commandExtras } = await assembleTools(boundSet);
       if (input.provider.type === 'google') {
         reportGeminiUnsupportedSchemas(tools);
       }
@@ -646,7 +675,7 @@ export function createAssistantRunner(deps: AssistantRunnerDeps): AssistantRunne
         .filter((decision) => decision.reason !== 'no-match' && decision.reason !== 'budget-drop')
         .map((decision) => selectionApps.find((candidate) => candidate.id === decision.appId))
         .filter((app): app is (typeof selectionApps)[number] => app !== undefined);
-      const guidanceBlocks = [
+      const appGuidanceBlocks = [
         // Standing user directives — injected every turn while the app is enabled.
         ...appSpecs
           .filter((spec) => spec.directives?.trim())
@@ -665,16 +694,18 @@ export function createAssistantRunner(deps: AssistantRunnerDeps): AssistantRunne
           ? await deps.apps.appContext(contextAppIds).catch(() => null)
           : null;
         if (appContext) {
-          guidanceBlocks.push(appContext);
+          appGuidanceBlocks.push(appContext);
         }
       }
-      if (hint) {
-        guidanceBlocks.push(hint);
-      }
-      if (directoryBlock) {
-        guidanceBlocks.unshift(directoryBlock);
-      }
-      const guidance = guidanceBlocks.length > 0 ? guidanceBlocks.join('\n\n') : null;
+      // Plan 87d §6.2: persona-on turns fold directives/app skills before the
+      // persona; only the availability hint and directory stay in middleware.
+      // Without a persona the concatenation is exactly the pre-T2 string
+      // (directory, directives, skills, app context, hint).
+      const appGuidance = input.persona ? appGuidanceBlocks.join('\n\n') || null : null;
+      const guidanceBlocks = input.persona
+        ? [directoryBlock, hint]
+        : [directoryBlock, ...appGuidanceBlocks, hint];
+      const guidance = guidanceBlocks.filter((block): block is string => Boolean(block)).join('\n\n') || null;
 
       const specById = new Map(appSpecs.map((spec) => [spec.id, spec]));
       const scopedTools = boundApps.flatMap((app) => {
@@ -719,6 +750,55 @@ export function createAssistantRunner(deps: AssistantRunnerDeps): AssistantRunne
           ) as unknown as StructuredToolInterface
         );
       }
+
+      const now = input.now ?? new Date();
+      const persona = input.persona;
+      const fullNativeKeys = deps.registry
+        .list()
+        .filter((def) => !deps.policy?.isDisabled(def.name))
+        .map((def) => def.name);
+      const boundIsSubset =
+        persona !== undefined &&
+        input.boundToolKeys !== null &&
+        input.boundToolKeys !== undefined &&
+        input.boundToolKeys.length < fullNativeKeys.length;
+      const personaAlwaysSkills = (persona?.alwaysSkillKeys ?? [])
+        .map((key) => {
+          const spec = appSpecs.find(
+            (candidate) =>
+              candidate.id === key ||
+              candidate.name === key ||
+              candidate.name.toLowerCase() === key.toLowerCase()
+          );
+          return spec?.skill?.trim() ? `[${spec.name} — app skill]\n${spec.skill.trim()}` : '';
+        })
+        .filter(Boolean);
+      const recallBlock = input.recallIndex?.length
+        ? `${RECALL_GUIDANCE}\n${input.recallIndex.map((line) => `- ${line}`).join('\n')}`
+        : '';
+      const runtimeBlock = [input.memoryContext, recallBlock].filter((block): block is string => Boolean(block)).join('\n\n');
+      const systemPrompt = persona
+        ? composePersonaSystemPrompt({
+            base: buildSystemPrompt('', boundToolNames, [], undefined, undefined, now),
+            providerPrompt: [input.provider.systemPrompt ?? '', input.extraInstructions ?? '']
+              .filter((block) => block.trim())
+              .join('\n\n'),
+            appGuidance,
+            personaOverlay: persona.overlay,
+            personaLanguageNotes: persona.languageNotes,
+            responseLanguage: persona.responseLanguage,
+            alwaysSkills: personaAlwaysSkills,
+            memoryContext: runtimeBlock || null,
+            subsetHonesty: boundIsSubset ? TOOL_SUBSET_HONESTY : null,
+          })
+        : buildSystemPrompt(
+            input.provider.systemPrompt ?? '',
+            boundToolNames,
+            input.recallIndex ?? [],
+            input.systemPromptOverride,
+            input.memoryContext,
+            now
+          );
 
       const deferredToolNames = selection.decisions
         .filter((decision) => decision.reason === 'deferred')
@@ -772,13 +852,7 @@ export function createAssistantRunner(deps: AssistantRunnerDeps): AssistantRunne
       const agent = createAgent({
         model,
         tools: agentToolsFinal,
-        systemPrompt: buildSystemPrompt(
-          input.provider.systemPrompt ?? '',
-          boundToolNames,
-          input.recallIndex ?? [],
-          input.systemPromptOverride,
-          input.memoryContext
-        ),
+        systemPrompt,
         checkpointer,
         middleware,
       } as unknown as Parameters<typeof createAgent>[0]);
@@ -788,7 +862,12 @@ export function createAssistantRunner(deps: AssistantRunnerDeps): AssistantRunne
         recursionLimit: deps.recursionLimit ?? AGENT_LIMITS.recursionLimit,
         signal: input.signal,
       callbacks: [
-        createAiCallAuditHandler({ task: 'chat.agent', providerId: input.provider.id, model: input.modelId }),
+        createAiCallAuditHandler({
+          task: 'chat.agent',
+          providerId: input.provider.id,
+          model: input.modelId,
+          ...(input.personaAttribution ? { persona: input.personaAttribution } : {}),
+        }),
         ...aiDebugCallbacks(),
       ],
       };

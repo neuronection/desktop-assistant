@@ -17,7 +17,16 @@ export function capTraceSteps(steps: TurnMetadata['steps']): TurnMetadata['steps
 
 export async function persistTurn(
   deps: Pick<TurnManagerDeps, 'messages'>,
-  ctx: Pick<TurnContext, 'conversationId' | 'decision' | 'userMessageId' | 'branchedFrom' | 'request' | 'tempMessageId'>,
+  ctx: Pick<
+    TurnContext,
+    | 'conversationId'
+    | 'decision'
+    | 'userMessageId'
+    | 'branchedFrom'
+    | 'request'
+    | 'tempMessageId'
+    | 'persona'
+  >,
   data: { content: string; error?: string; metadata: TurnMetadata }
 ): Promise<void> {
   if (!data.content && !data.error) {
@@ -27,6 +36,7 @@ export async function persistTurn(
     ...data.metadata,
     steps: capTraceSteps(data.metadata.steps),
     ...(ctx.decision ? { decision: ctx.decision } : {}),
+    ...(ctx.persona ? { persona: ctx.persona.attribution } : {}),
     ...(ctx.branchedFrom ? { branchedFrom: ctx.branchedFrom } : {}),
   };
   try {

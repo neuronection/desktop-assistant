@@ -1,0 +1,627 @@
+{
+  "schema_version": 1,
+  "contract": "personas-tool-policy-corpus",
+  "description": "Policy truth table for contracts/personas/policy.py. Each case is a tool-policy input (base + shallow overrides) with the exact bound set, drop reasons and warnings required by plan 87 §4.7. The gate runs every row; a new resolver rule must add a row.",
+  "base": {
+    "schema_version": 1,
+    "kind": "tool-policy",
+    "registry": [
+      {
+        "tool_key": "ask_user",
+        "category": "system",
+        "risk_class": "read-only",
+        "internal": true,
+        "persona_selectable": false,
+        "always_on": true,
+        "requires_deferred": false,
+        "default_enabled": true,
+        "available": true
+      },
+      {
+        "tool_key": "load_skill",
+        "category": "system",
+        "risk_class": "read-only",
+        "internal": true,
+        "persona_selectable": false,
+        "always_on": true,
+        "requires_deferred": false,
+        "default_enabled": true,
+        "available": true
+      },
+      {
+        "tool_key": "tool_search",
+        "category": "system",
+        "risk_class": "read-only",
+        "internal": true,
+        "persona_selectable": false,
+        "always_on": true,
+        "requires_deferred": true,
+        "default_enabled": true,
+        "available": true
+      },
+      {
+        "tool_key": "read_profile",
+        "category": "retrieval",
+        "risk_class": "read-only",
+        "internal": false,
+        "persona_selectable": true,
+        "always_on": false,
+        "requires_deferred": false,
+        "default_enabled": true,
+        "available": true
+      },
+      {
+        "tool_key": "web_search",
+        "category": "external",
+        "risk_class": "read-only",
+        "internal": false,
+        "persona_selectable": true,
+        "always_on": false,
+        "requires_deferred": false,
+        "default_enabled": true,
+        "available": true
+      },
+      {
+        "tool_key": "delete_cv",
+        "category": "action",
+        "risk_class": "destructive",
+        "internal": false,
+        "persona_selectable": true,
+        "always_on": false,
+        "requires_deferred": false,
+        "default_enabled": true,
+        "available": true
+      },
+      {
+        "tool_key": "update_cv",
+        "category": "action",
+        "risk_class": "state-changing",
+        "internal": false,
+        "persona_selectable": true,
+        "always_on": false,
+        "requires_deferred": false,
+        "default_enabled": true,
+        "available": true
+      },
+      {
+        "tool_key": "memory_save",
+        "category": "agentic",
+        "risk_class": "read-only",
+        "internal": false,
+        "persona_selectable": true,
+        "always_on": false,
+        "requires_deferred": false,
+        "default_enabled": false,
+        "available": true
+      },
+      {
+        "tool_key": "plan",
+        "category": "agentic",
+        "risk_class": "read-only",
+        "internal": false,
+        "persona_selectable": true,
+        "always_on": false,
+        "requires_deferred": false,
+        "default_enabled": false,
+        "available": true
+      },
+      {
+        "tool_key": "broken_tool",
+        "category": "external",
+        "risk_class": "read-only",
+        "internal": false,
+        "persona_selectable": true,
+        "always_on": false,
+        "requires_deferred": false,
+        "default_enabled": true,
+        "available": false
+      }
+    ],
+    "entitlement": {
+      "granted": ["read_profile", "web_search", "update_cv", "memory_save", "plan"]
+    },
+    "scope_policies": [],
+    "persona": {
+      "tool_rules": []
+    },
+    "disabled_infrastructure": [],
+    "deferred_tools": false
+  },
+  "cases": [
+    {
+      "name": "defaults-inherited",
+      "overrides": {},
+      "expect": {
+        "bound": ["ask_user", "delete_cv", "load_skill", "read_profile", "update_cv", "web_search"],
+        "dropped": {
+          "broken_tool": "unavailable",
+          "memory_save": "default_disabled",
+          "plan": "default_disabled"
+        },
+        "warnings": []
+      }
+    },
+    {
+      "name": "persona-one-allow-closes-set",
+      "overrides": {
+        "persona": {
+          "tool_rules": [
+            {"tool_key": "web_search", "mode": "allow", "config_profile_id": null}
+          ]
+        }
+      },
+      "expect": {
+        "bound": ["ask_user", "load_skill", "web_search"],
+        "dropped": {
+          "broken_tool": "unavailable",
+          "delete_cv": "persona_allowlist_closed",
+          "memory_save": "persona_allowlist_closed",
+          "plan": "persona_allowlist_closed",
+          "read_profile": "persona_allowlist_closed",
+          "update_cv": "persona_allowlist_closed"
+        },
+        "warnings": []
+      }
+    },
+    {
+      "name": "persona-allow-default-disabled",
+      "overrides": {
+        "persona": {
+          "tool_rules": [
+            {"tool_key": "memory_save", "mode": "allow", "config_profile_id": null}
+          ]
+        }
+      },
+      "expect": {
+        "bound": ["ask_user", "load_skill", "memory_save"],
+        "dropped": {
+          "broken_tool": "unavailable",
+          "delete_cv": "persona_allowlist_closed",
+          "plan": "persona_allowlist_closed",
+          "read_profile": "persona_allowlist_closed",
+          "update_cv": "persona_allowlist_closed",
+          "web_search": "persona_allowlist_closed"
+        },
+        "warnings": []
+      }
+    },
+    {
+      "name": "persona-deny-only-narrows",
+      "overrides": {
+        "persona": {
+          "tool_rules": [
+            {"tool_key": "read_profile", "mode": "deny", "config_profile_id": null}
+          ]
+        }
+      },
+      "expect": {
+        "bound": ["ask_user", "delete_cv", "load_skill", "update_cv", "web_search"],
+        "dropped": {
+          "broken_tool": "unavailable",
+          "memory_save": "default_disabled",
+          "plan": "default_disabled",
+          "read_profile": "persona_deny"
+        },
+        "warnings": []
+      }
+    },
+    {
+      "name": "locked-deny-absolute",
+      "overrides": {
+        "scope_policies": [
+          {
+            "scope": "system",
+            "allowlist_mode": "open",
+            "rules": [
+              {"tool_key": "web_search", "decision": "deny", "locked": true, "config_profile_id": null}
+            ]
+          },
+          {
+            "scope": "tenant",
+            "allowlist_mode": "open",
+            "rules": [
+              {"tool_key": "web_search", "decision": "allow", "locked": false, "config_profile_id": null}
+            ]
+          },
+          {
+            "scope": "user",
+            "allowlist_mode": "open",
+            "rules": [
+              {"tool_key": "web_search", "decision": "allow", "locked": false, "config_profile_id": null}
+            ]
+          }
+        ]
+      },
+      "expect": {
+        "bound": ["ask_user", "delete_cv", "load_skill", "read_profile", "update_cv"],
+        "dropped": {
+          "broken_tool": "unavailable",
+          "memory_save": "default_disabled",
+          "plan": "default_disabled",
+          "web_search": "locked_deny"
+        },
+        "warnings": []
+      }
+    },
+    {
+      "name": "deny-wins-lower-scope",
+      "overrides": {
+        "scope_policies": [
+          {
+            "scope": "system",
+            "allowlist_mode": "open",
+            "rules": [
+              {"tool_key": "web_search", "decision": "allow", "locked": false, "config_profile_id": null}
+            ]
+          },
+          {
+            "scope": "tenant",
+            "allowlist_mode": "open",
+            "rules": [
+              {"tool_key": "web_search", "decision": "deny", "locked": false, "config_profile_id": null}
+            ]
+          },
+          {
+            "scope": "user",
+            "allowlist_mode": "open",
+            "rules": [
+              {"tool_key": "web_search", "decision": "allow", "locked": false, "config_profile_id": null}
+            ]
+          }
+        ]
+      },
+      "expect": {
+        "bound": ["ask_user", "delete_cv", "load_skill", "read_profile", "update_cv"],
+        "dropped": {
+          "broken_tool": "unavailable",
+          "memory_save": "default_disabled",
+          "plan": "default_disabled",
+          "web_search": "scope_deny"
+        },
+        "warnings": []
+      }
+    },
+    {
+      "name": "allow-allow-allow",
+      "overrides": {
+        "scope_policies": [
+          {
+            "scope": "system",
+            "allowlist_mode": "open",
+            "rules": [
+              {"tool_key": "read_profile", "decision": "allow", "locked": false, "config_profile_id": null}
+            ]
+          },
+          {
+            "scope": "tenant",
+            "allowlist_mode": "open",
+            "rules": [
+              {"tool_key": "read_profile", "decision": "allow", "locked": false, "config_profile_id": null}
+            ]
+          },
+          {
+            "scope": "user",
+            "allowlist_mode": "open",
+            "rules": [
+              {"tool_key": "read_profile", "decision": "allow", "locked": false, "config_profile_id": null}
+            ]
+          }
+        ]
+      },
+      "expect": {
+        "bound": ["ask_user", "delete_cv", "load_skill", "read_profile", "update_cv", "web_search"],
+        "dropped": {
+          "broken_tool": "unavailable",
+          "memory_save": "default_disabled",
+          "plan": "default_disabled"
+        },
+        "warnings": []
+      }
+    },
+    {
+      "name": "locked-allow-floor-keeps-default-disabled",
+      "overrides": {
+        "scope_policies": [
+          {
+            "scope": "system",
+            "allowlist_mode": "open",
+            "rules": [
+              {"tool_key": "plan", "decision": "allow", "locked": true, "config_profile_id": null}
+            ]
+          }
+        ]
+      },
+      "expect": {
+        "bound": ["ask_user", "delete_cv", "load_skill", "plan", "read_profile", "update_cv", "web_search"],
+        "dropped": {
+          "broken_tool": "unavailable",
+          "memory_save": "default_disabled"
+        },
+        "warnings": []
+      }
+    },
+    {
+      "name": "locked-allow-does-not-override-deny",
+      "overrides": {
+        "scope_policies": [
+          {
+            "scope": "system",
+            "allowlist_mode": "open",
+            "rules": [
+              {"tool_key": "plan", "decision": "allow", "locked": true, "config_profile_id": null}
+            ]
+          },
+          {
+            "scope": "tenant",
+            "allowlist_mode": "open",
+            "rules": [
+              {"tool_key": "plan", "decision": "deny", "locked": false, "config_profile_id": null}
+            ]
+          }
+        ]
+      },
+      "expect": {
+        "bound": ["ask_user", "delete_cv", "load_skill", "read_profile", "update_cv", "web_search"],
+        "dropped": {
+          "broken_tool": "unavailable",
+          "memory_save": "default_disabled",
+          "plan": "scope_deny"
+        },
+        "warnings": []
+      }
+    },
+    {
+      "name": "allowlist-closed-filters-defaults",
+      "overrides": {
+        "scope_policies": [
+          {
+            "scope": "system",
+            "allowlist_mode": "closed",
+            "rules": [
+              {"tool_key": "web_search", "decision": "allow", "locked": false, "config_profile_id": null}
+            ]
+          }
+        ]
+      },
+      "expect": {
+        "bound": ["ask_user", "load_skill", "web_search"],
+        "dropped": {
+          "broken_tool": "unavailable",
+          "delete_cv": "allowlist_closed",
+          "memory_save": "allowlist_closed",
+          "plan": "allowlist_closed",
+          "read_profile": "allowlist_closed",
+          "update_cv": "allowlist_closed"
+        },
+        "warnings": []
+      }
+    },
+    {
+      "name": "allowlist-open-allow-keeps-defaults",
+      "overrides": {
+        "scope_policies": [
+          {
+            "scope": "system",
+            "allowlist_mode": "open",
+            "rules": [
+              {"tool_key": "web_search", "decision": "allow", "locked": false, "config_profile_id": null}
+            ]
+          }
+        ]
+      },
+      "expect": {
+        "bound": ["ask_user", "delete_cv", "load_skill", "read_profile", "update_cv", "web_search"],
+        "dropped": {
+          "broken_tool": "unavailable",
+          "memory_save": "default_disabled",
+          "plan": "default_disabled"
+        },
+        "warnings": []
+      }
+    },
+    {
+      "name": "state-changing-without-grant-stays-inert",
+      "overrides": {
+        "entitlement": {
+          "granted": ["read_profile", "web_search", "memory_save", "plan"]
+        },
+        "persona": {
+          "tool_rules": [
+            {"tool_key": "update_cv", "mode": "allow", "config_profile_id": null}
+          ]
+        }
+      },
+      "expect": {
+        "bound": ["ask_user", "load_skill"],
+        "dropped": {
+          "broken_tool": "unavailable",
+          "delete_cv": "persona_allowlist_closed",
+          "memory_save": "persona_allowlist_closed",
+          "plan": "persona_allowlist_closed",
+          "read_profile": "persona_allowlist_closed",
+          "update_cv": "grant_missing",
+          "web_search": "persona_allowlist_closed"
+        },
+        "warnings": []
+      }
+    },
+    {
+      "name": "destructive-candidate-without-grant",
+      "overrides": {
+        "entitlement": {
+          "granted": ["read_profile", "web_search", "update_cv", "memory_save", "plan"]
+        },
+        "persona": {
+          "tool_rules": [
+            {"tool_key": "delete_cv", "mode": "allow", "config_profile_id": null}
+          ]
+        }
+      },
+      "expect": {
+        "bound": ["ask_user", "delete_cv", "load_skill"],
+        "dropped": {
+          "broken_tool": "unavailable",
+          "memory_save": "persona_allowlist_closed",
+          "plan": "persona_allowlist_closed",
+          "read_profile": "persona_allowlist_closed",
+          "update_cv": "persona_allowlist_closed",
+          "web_search": "persona_allowlist_closed"
+        },
+        "warnings": []
+      }
+    },
+    {
+      "name": "persona-allow-unavailable-never-binds",
+      "overrides": {
+        "persona": {
+          "tool_rules": [
+            {"tool_key": "broken_tool", "mode": "allow", "config_profile_id": null}
+          ]
+        }
+      },
+      "expect": {
+        "bound": ["ask_user", "load_skill"],
+        "dropped": {
+          "broken_tool": "unavailable",
+          "delete_cv": "persona_allowlist_closed",
+          "memory_save": "persona_allowlist_closed",
+          "plan": "persona_allowlist_closed",
+          "read_profile": "persona_allowlist_closed",
+          "update_cv": "persona_allowlist_closed",
+          "web_search": "persona_allowlist_closed"
+        },
+        "warnings": []
+      }
+    },
+    {
+      "name": "deferred-tools-activate-tool-search",
+      "overrides": {
+        "deferred_tools": true
+      },
+      "expect": {
+        "bound": ["ask_user", "delete_cv", "load_skill", "read_profile", "tool_search", "update_cv", "web_search"],
+        "dropped": {
+          "broken_tool": "unavailable",
+          "memory_save": "default_disabled",
+          "plan": "default_disabled"
+        },
+        "warnings": []
+      }
+    },
+    {
+      "name": "admin-disables-non-safety-infrastructure",
+      "overrides": {
+        "deferred_tools": true,
+        "disabled_infrastructure": ["tool_search", "load_skill"]
+      },
+      "expect": {
+        "bound": ["ask_user", "delete_cv", "read_profile", "update_cv", "web_search"],
+        "dropped": {
+          "broken_tool": "unavailable",
+          "load_skill": "infra_disabled",
+          "memory_save": "default_disabled",
+          "plan": "default_disabled",
+          "tool_search": "infra_disabled"
+        },
+        "warnings": []
+      }
+    },
+    {
+      "name": "ask-user-cannot-be-disabled",
+      "overrides": {
+        "disabled_infrastructure": ["ask_user"]
+      },
+      "expect": {
+        "bound": ["ask_user", "delete_cv", "load_skill", "read_profile", "update_cv", "web_search"],
+        "dropped": {
+          "broken_tool": "unavailable",
+          "memory_save": "default_disabled",
+          "plan": "default_disabled"
+        },
+        "warnings": ["ask_user is always available and cannot be disabled"]
+      }
+    },
+    {
+      "name": "stale-persona-rule-does-not-close-set",
+      "overrides": {
+        "persona": {
+          "tool_rules": [
+            {"tool_key": "ghost", "mode": "allow", "config_profile_id": null}
+          ]
+        }
+      },
+      "expect": {
+        "bound": ["ask_user", "delete_cv", "load_skill", "read_profile", "update_cv", "web_search"],
+        "dropped": {
+          "broken_tool": "unavailable",
+          "memory_save": "default_disabled",
+          "plan": "default_disabled"
+        },
+        "warnings": ["persona rule references unknown tool 'ghost'"]
+      }
+    },
+    {
+      "name": "persona-cannot-hide-always-on-infrastructure",
+      "overrides": {
+        "persona": {
+          "tool_rules": [
+            {"tool_key": "ask_user", "mode": "deny", "config_profile_id": null}
+          ]
+        }
+      },
+      "expect": {
+        "bound": ["ask_user", "delete_cv", "load_skill", "read_profile", "update_cv", "web_search"],
+        "dropped": {
+          "broken_tool": "unavailable",
+          "memory_save": "default_disabled",
+          "plan": "default_disabled"
+        },
+        "warnings": ["persona rule for always-on tool 'ask_user' ignored"]
+      }
+    },
+    {
+      "name": "admin-denies-infrastructure-by-scope",
+      "overrides": {
+        "scope_policies": [
+          {
+            "scope": "system",
+            "allowlist_mode": "open",
+            "rules": [
+              {"tool_key": "load_skill", "decision": "deny", "locked": false, "config_profile_id": null}
+            ]
+          }
+        ]
+      },
+      "expect": {
+        "bound": ["ask_user", "delete_cv", "read_profile", "update_cv", "web_search"],
+        "dropped": {
+          "broken_tool": "unavailable",
+          "load_skill": "scope_deny",
+          "memory_save": "default_disabled",
+          "plan": "default_disabled"
+        },
+        "warnings": ["scope rule for always-on tool 'load_skill' is applied as an admin disable"]
+      }
+    },
+    {
+      "name": "destructive-can-be-hidden-by-persona",
+      "overrides": {
+        "persona": {
+          "tool_rules": [
+            {"tool_key": "delete_cv", "mode": "deny", "config_profile_id": null}
+          ]
+        }
+      },
+      "expect": {
+        "bound": ["ask_user", "load_skill", "read_profile", "update_cv", "web_search"],
+        "dropped": {
+          "broken_tool": "unavailable",
+          "delete_cv": "persona_deny",
+          "memory_save": "default_disabled",
+          "plan": "default_disabled"
+        },
+        "warnings": []
+      }
+    }
+  ]
+}

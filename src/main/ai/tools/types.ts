@@ -25,6 +25,18 @@ export interface NativeToolDefinition<A extends Record<string, unknown> = Record
   risk: ToolRiskClass;
   /** Functional grouping for the Tools settings (files/system/desktop/network/power). */
   category: ToolCategory;
+  /**
+   * Plan 87d §7.1 persona metadata. All fields default in the registry so the
+   * existing native catalog keeps today's behavior without per-file edits:
+   * internal=false, personaSelectable=true, alwaysOn=false, defaultEnabled=true.
+   */
+  internal?: boolean;
+  /** False for infrastructure and (v1) MCP/command tools — never a persona row. */
+  personaSelectable?: boolean;
+  /** Unioned after the persona intersection; ∅ in desktop v1 (Q2). */
+  alwaysOn?: boolean;
+  /** Backfill true for every currently chat-bindable native tool. */
+  defaultEnabled?: boolean;
   /** Users may edit the arguments on the desktop approval card. */
   editableArgs?: boolean;
   /**
@@ -44,4 +56,23 @@ export interface NativeToolDefinition<A extends Record<string, unknown> = Record
    */
   timeoutFor?(args: A): number;
   resultCharCap?: number;
+}
+
+export interface NativeToolMetadata {
+  category: ToolCategory;
+  internal: boolean;
+  personaSelectable: boolean;
+  alwaysOn: boolean;
+  defaultEnabled: boolean;
+}
+
+/** Defaults make every existing native chat tool selectable and on by default. */
+export function resolveToolMetadata(def: NativeToolDefinition): NativeToolMetadata {
+  return {
+    category: def.category,
+    internal: def.internal === true,
+    personaSelectable: def.personaSelectable !== false,
+    alwaysOn: def.alwaysOn === true,
+    defaultEnabled: def.defaultEnabled !== false,
+  };
 }

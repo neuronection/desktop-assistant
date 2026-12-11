@@ -31,6 +31,8 @@ import { runLiveIntentPoint } from '@main/ai/decide/points/live-intent';
 import { LiveSessionService, type LiveSessionHost } from '@main/services/LiveSessionService';
 import { isLiveActive, LIVE_IDLE_TIMEOUT_MS, type LiveEvent } from '@shared/live';
 import { buildDefaultToolRegistry, NATIVE_TOOL_CATALOG } from '@main/ai/tools/native';
+import { resolveToolMetadata } from '@main/ai/tools/types';
+import { PersonaService } from '@main/services/PersonaService';
 import { setMcpResourceProvider } from '@main/ai/tools/native/mcp-resource';
 import { runRetentionPrune } from '@main/db';
 import { ScheduleService } from '@main/services/ScheduleService';
@@ -711,6 +713,7 @@ export function setupIpcHandlers(
     .pruneOnModelChange()
     .catch((error) => console.error('Embedding prune failed:', error));
 
+  const personaService = new PersonaService(() => databaseService.getClient());
   const turnManager = new TurnManager({
     conversations: {
       createConversation: (title, metadata) => conversationService.createConversation(title, metadata),
@@ -747,6 +750,7 @@ export function setupIpcHandlers(
       checkpointer,
     }),
     policy: toolPolicy,
+    personas: personaService,
     captureFile,
     budgetCheck: async () => {
       const budget = configService.getConfig().usage?.budget;
@@ -765,9 +769,29 @@ export function setupIpcHandlers(
       editableArgs: (name) => toolRegistry.definition(name)?.editableArgs ?? false,
       requestedRoots: (name, args) =>
         toolPolicy.rootsNeedingGrant(toolRegistry.definition(name)?.pathArgs, args),
+      personaTools: () => ({
+        candidates: toolRegistry.list().map((def) => {
+          const metadata = resolveToolMetadata(def);
+          return {
+            key: def.name,
+            category: metadata.category,
+            risk: def.risk,
+            internal: metadata.internal,
+            personaSelectable: metadata.personaSelectable,
+            alwaysOn: metadata.alwaysOn,
+            defaultEnabled: metadata.defaultEnabled,
+          };
+        }),
+        isEntitled: (key: string) => !toolPolicy.isDisabled(key),
+      }),
       executeDirect: async (name, args, ctx) =>
         toolRegistry.has(name)
-          ? toolRegistry.executeDirect(name, args, { grantedRoots: toolPolicy.grantedRoots() ?? ctx.grantedRoots, captureFile })
+          ? toolRegistry.executeDirect(
+              name,
+              args,
+              { grantedRoots: toolPolicy.grantedRoots() ?? ctx.grantedRoots, captureFile },
+              ctx.boundToolKeys ?? null
+            )
           : mcpDirect.execute(name, args as Record<string, unknown>),
     },
     decision: {

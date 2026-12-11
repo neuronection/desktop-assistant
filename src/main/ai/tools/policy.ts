@@ -76,6 +76,18 @@ export function destructiveLocked(risk: ToolRiskClass): boolean {
   return risk === 'destructive';
 }
 
+/**
+ * Plan 87d §7.2: the persona resolver's only entitlement input. The policy
+ * engine stays authoritative for kill switch, grants, risk and approvals; the
+ * persona layer may narrow this and never grants anything.
+ */
+export function isPersonaEntitled(
+  policy: Pick<ToolPolicyEngine, 'isDisabled'> | undefined | null,
+  toolName: string
+): boolean {
+  return !(policy?.isDisabled(toolName) ?? false);
+}
+
 function asNumber(value: unknown): number | null {
   if (typeof value === 'number' && Number.isFinite(value)) {
     return value;
