@@ -1,0 +1,16 @@
+# Lifecycle inventory (dev/guidelines/data-model.md §7).
+# table :: class (record | operational | transient).
+# Desktop starts this inventory with plan 87d; pre-existing tables are not yet
+# classified (covered by a follow-up sweep). Every table added from here on
+# lands with its row in the same commit.
+Persona :: record
+PersonaVersion :: record
+PersonaLocale :: record
+PersonaToolRule :: record
+PersonaSkillDefault :: record
+PersonaDefault :: record
+# Plan 87d: the conversation pin and the turn attribution columns are
+# record-class data on existing tables; the audit ledgers stay operational and
+# outlive persona/version rows.
+AiCall :: operational
+ToolCall :: operational

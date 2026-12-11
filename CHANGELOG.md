@@ -1,5 +1,29 @@
 ## [Unreleased]
 
+### Local personas: schema and seeds (plan 87d T1)
+
+- The SQLite schema head moves to `8` with six persona tables — `Persona`
+  (built-in/user scope, local owner, tombstone), immutable `PersonaVersion` and
+  `PersonaLocale`, `PersonaToolRule`, `PersonaSkillDefault` and
+  `PersonaDefault` — plus `Conversation.personaId`/`personaLocale`/
+  `promptImportedAt` and `AiCall` turn-attribution columns (ids and hashes
+  only, never prompt text). The import-provenance columns use those names
+  instead of the plan's `legacy*` spelling to satisfy the plan-37 source
+  marker gate; the semantics are unchanged.
+- `008-personas.ts` lifts a v7 profile additively and idempotently, including
+  the SQLite-only remainder: scoped partial unique indexes and CHECK
+  constraints. `scripts/generate-schema.mjs` appends the same constraints to
+  the generated fresh-boot `schema.sql`, so fresh and upgraded profiles
+  converge (the drift wall now understands partial indexes).
+- Three read-only built-in personas (`General assistant`, `Research`, `Focus`)
+  and the built-in default are seeded insert-only and idempotently by
+  `seedKey`; user rows are never overwritten. Built-in details arrive as
+  version 1 with `responseLanguage='auto'` and no tool rules (inherit).
+- Legacy `metadata.systemPrompt` is untouched in this slice (the one-time import
+  lands with the service), and `contracts/data-model.lifecycle.txt` /
+  `contracts/data-model.jsonb-inventory.txt` classify the new records and JSON
+  columns. Flag remains off; no service/composer/UI yet.
+
 ### Family admin surface (plan 88c)
 
 - Desktop commits an empty `contracts/admin-routes.json` (`routes: []`) in

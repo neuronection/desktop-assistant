@@ -1,0 +1,11 @@
+# JSONB inventory (dev/guidelines/data-model.md §5).
+# table.column :: verdict (keep-open | typed-out) — verdict, optional note.
+# Desktop starts this inventory with plan 87d; pre-existing JSONB columns are
+# not yet classified (covered by a follow-up sweep). Every column added from
+# here on lands with its row in the same commit.
+PersonaVersion.variablesSchema :: typed-out server projection of the code allowlist (additionalProperties false)
+PersonaVersion.generationConfig :: typed-out bounded generation schema (reserved in v1 — stored, never applied)
+PersonaSkillDefault.variables :: typed-out scalar map validated by the skill's variables schema
+AiCall.skillVersionIds :: typed-out list[text] skill version ids that served the turn
+AiCall.boundToolKeys :: typed-out list[text] sorted bound-tool set
+Message.metadata :: typed-out persona attribution fields on turnMetadata (id/version/locale/name/hashes; ids and hashes only, never prompt text)

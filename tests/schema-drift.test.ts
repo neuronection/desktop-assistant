@@ -25,7 +25,10 @@ function parseSchema(sql: string): ParsedSchema {
     tables.set(match[1], columns);
   }
   const indexes = new Map<string, { table: string; columns: string[]; unique: boolean }>();
-  for (const match of sql.matchAll(/CREATE (UNIQUE )?INDEX "([^"]+)" ON "([^"]+)"\(([^)]*)\);/g)) {
+  // Plan 87d: the partial indexes carry a `WHERE ...` predicate Prisma's
+  // generated DDL cannot express; ignore the predicate for the structural
+  // comparison (runtime `PRAGMA index_info` lists only key columns either way).
+  for (const match of sql.matchAll(/CREATE (UNIQUE )?INDEX "([^"]+)" ON "([^"]+)"\(([^)]*)\)(?: WHERE [^;]*)?;/g)) {
     indexes.set(match[2], {
       table: match[3],
       unique: Boolean(match[1]),
