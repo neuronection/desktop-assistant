@@ -3,12 +3,14 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import {
   MAX_RENDERED_BYTES,
-  render,
-  renderSafe,
-  renderWithFallback,
+  renderPersona,
+  renderPersonaSafe,
+  renderPersonaWithFallback,
   runCorpus,
   TemplateError,
+  type PersonaVersion,
 } from '@main/ai/personas/render';
+import { renderPersonaVersionSafe } from '@main/ai/personas/service';
 import { DESKTOP_PERSONA_VARIABLES } from '@main/ai/personas/types';
 
 interface CorpusCase {
@@ -18,7 +20,9 @@ interface CorpusCase {
   template_repeat?: { text: string; times: number };
   context?: string;
   context_repeat?: { path: string; text: string; times: number };
+  context_number?: { path: string; literal: string };
   allowed?: string[] | string;
+  required?: string[];
   expect: {
     output?: string;
     output_bytes?: number;
@@ -60,7 +64,16 @@ function allowedFor(testCase: CorpusCase): string[] {
   return corpus.allowed_variables;
 }
 
-describe('plan 87d restricted persona renderer', () => {
+function versionFor(template: string, allowed: string[] = [], required: string[] = []): PersonaVersion {
+  return {
+    prompt_template: template,
+    variables_schema: Object.fromEntries(
+      allowed.map((key) => [key, required.includes(key) ? { required: true } : {}])
+    ),
+  };
+}
+
+describe('plan 87d restricted persona renderer (hardened contract)', () => {
   it('passes the vendored cross-language corpus exactly', () => {
     const payload = runCorpus(corpus);
     expect(payload.results).toHaveLength(corpus.cases.length);
@@ -92,17 +105,22 @@ describe('plan 87d restricted persona renderer', () => {
       user: { display_name: 'Alex Doe' },
     };
     expect(
-      render(
-        '{{device.os}} in {{workspace.name}} for {{user.display_name}}',
+      renderPersona(
+        versionFor('{{device.os}} in {{workspace.name}} for {{user.display_name}}', [
+          'device.os',
+          'workspace.name',
+          'user.display_name',
+        ]),
         context,
-        DESKTOP_PERSONA_VARIABLES
+        [...DESKTOP_PERSONA_VARIABLES]
       )
     ).toBe('Linux in neuronection for Alex Doe');
 
-    expect(() => render('{{tenant.name}}', { tenant: { name: 'x' } }, DESKTOP_PERSONA_VARIABLES)).toThrow(
+    // The pack schema cannot widen the code allowlist.
+    expect(() => renderPersona(versionFor('{{tenant.name}}', ['tenant.name']), { tenant: { name: 'x' } }, [...DESKTOP_PERSONA_VARIABLES])).toThrow(
       TemplateError
     );
-    expect(() => render('{{env.SECRET}}', { env: { SECRET: 'x' } }, DESKTOP_PERSONA_VARIABLES)).toThrow(
+    expect(() => renderPersona(versionFor('{{env.SECRET}}', ['env.SECRET']), { env: { SECRET: 'x' } }, [...DESKTOP_PERSONA_VARIABLES])).toThrow(
       TemplateError
     );
   });
@@ -116,27 +134,54 @@ describe('plan 87d restricted persona renderer', () => {
       '{% include "other.html" %}',
     ];
     for (const template of malicious) {
-      const outcome = renderSafe(template, {}, DESKTOP_PERSONA_VARIABLES);
+      const outcome = renderPersonaSafe(versionFor(template), {}, [...DESKTOP_PERSONA_VARIABLES]);
       expect(outcome.ok, template).toBe(false);
       expect(outcome.error?.code).toBe('unsupported_syntax');
     }
   });
 
-  it('rejects jinja_sandboxed and unavailable engines at the seam', () => {
-    const jinja = renderSafe('hi', {}, DESKTOP_PERSONA_VARIABLES, 'jinja_sandboxed');
+  it('refuses the non-server-assigned engine before rendering', () => {
+    const jinja = renderPersonaVersionSafe(
+      { promptTemplate: 'hi', variablesSchema: {}, templateEngine: 'jinja_sandboxed' },
+      {}
+    );
     expect(jinja.ok).toBe(false);
     expect(jinja.error?.code).toBe('engine_unavailable');
-    const unknown = renderSafe('hi', {}, DESKTOP_PERSONA_VARIABLES, 'nunjucks');
+    const unknown = renderPersonaVersionSafe(
+      { promptTemplate: 'hi', variablesSchema: {}, templateEngine: 'nunjucks' },
+      {}
+    );
     expect(unknown.ok).toBe(false);
-    expect(unknown.error?.code).toBe('invalid_engine');
+    expect(unknown.error?.code).toBe('engine_unavailable');
+  });
+
+  it('surfaces a missing required value as a typed result', () => {
+    const outcome = renderPersonaSafe(
+      versionFor('Hi {{user.first_name}}', ['user.first_name'], ['user.first_name']),
+      {},
+      [...DESKTOP_PERSONA_VARIABLES]
+    );
+    expect(outcome.ok).toBe(false);
+    expect(outcome.error?.code).toBe('missing_value');
+    expect(outcome.error?.token).toBe('user.first_name');
+  });
+
+  it('rejects an unpaired surrogate as a typed encoding error', () => {
+    const outcome = renderPersonaSafe(
+      versionFor('bad \ud800 value'),
+      {},
+      [...DESKTOP_PERSONA_VARIABLES]
+    );
+    expect(outcome.ok).toBe(false);
+    expect(outcome.error?.code).toBe('invalid_encoding');
   });
 
   it('falls back to the same persona last-good template, never empty', () => {
-    const outcome = renderWithFallback(
-      '{{nope}}',
+    const outcome = renderPersonaWithFallback(
+      versionFor('{{nope}}'),
       {},
-      DESKTOP_PERSONA_VARIABLES,
-      'You are a careful assistant.'
+      [...DESKTOP_PERSONA_VARIABLES],
+      versionFor('You are a careful assistant.')
     );
     expect(outcome.ok).toBe(true);
     expect(outcome.output).toBe('You are a careful assistant.');

@@ -76,6 +76,7 @@ import { HubService } from '@main/hub/HubService';
 import type { HubBusy, HubResult } from '@shared/hub';
 import { registerMemoryIpc } from '@main/ipc/memory';
 import { registerMessagesIpc } from '@main/ipc/messages';
+import { registerPersonasIpc } from '@main/ipc/personas';
 import { registerProviderIpc } from '@main/ipc/providers';
 import { registerSchedulesIpc } from '@main/ipc/schedules';
 import { registerSearchIpc } from '@main/ipc/search';
@@ -713,7 +714,22 @@ export function setupIpcHandlers(
     .pruneOnModelChange()
     .catch((error) => console.error('Embedding prune failed:', error));
 
-  const personaService = new PersonaService(() => databaseService.getClient());
+  const personaService = new PersonaService(() => databaseService.getClient(), {
+    toolCatalog: () =>
+      toolRegistry.list().map((def) => {
+        const metadata = resolveToolMetadata(def);
+        return {
+          key: def.name,
+          category: metadata.category,
+          risk: def.risk,
+          internal: metadata.internal,
+          personaSelectable: metadata.personaSelectable,
+          alwaysOn: metadata.alwaysOn,
+          defaultEnabled: metadata.defaultEnabled,
+        };
+      }),
+    isEntitled: (key) => !toolPolicy.isDisabled(key),
+  });
   const turnManager = new TurnManager({
     conversations: {
       createConversation: (title, metadata) => conversationService.createConversation(title, metadata),
@@ -751,6 +767,8 @@ export function setupIpcHandlers(
     }),
     policy: toolPolicy,
     personas: personaService,
+    ensureConversationPersona: (conversationId, config, now) =>
+      personaService.ensureConversationPersona(conversationId, config, now),
     captureFile,
     budgetCheck: async () => {
       const budget = configService.getConfig().usage?.budget;
@@ -1337,6 +1355,25 @@ export function setupIpcHandlers(
   registerConfigIpc({ configService, windowManager, hotkeyService, trayManager });
   registerProviderIpc({ configService });
   registerConversationsIpc({ conversationService, messageService });
+  registerPersonasIpc({
+    personaService,
+    conversationService,
+    configService,
+    toolCatalog: () =>
+      toolRegistry.list().map((def) => {
+        const metadata = resolveToolMetadata(def);
+        return {
+          key: def.name,
+          category: metadata.category,
+          risk: def.risk,
+          personaSelectable: metadata.personaSelectable,
+          alwaysOn: metadata.alwaysOn,
+          defaultEnabled: metadata.defaultEnabled,
+          entitled: !toolPolicy.isDisabled(def.name),
+        };
+      }),
+    hasPendingApproval: () => turnManager.isApprovalPending(),
+  });
   registerMessagesIpc({ messageService, turnManager });
   registerHotkeysIpc({ hotkeyService });
   registerToolsIpc({ configService, toolPolicy, appService, mcpManager, windowManager });

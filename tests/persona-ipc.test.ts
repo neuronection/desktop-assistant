@@ -1,0 +1,339 @@
+import { describe, it, expect, afterEach, vi } from 'vitest';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import type { PrismaClient } from 'generated/prisma/client';
+import { bootDatabase, openDatabase } from '@main/db';
+import { seedBuiltIns, normalizePersonaName } from '@main/ai/personas/seed';
+import { PersonaService } from '@main/services/PersonaService';
+import { ConversationService } from '@main/services/ConversationService';
+import { createIpcRegistrar, scopeFromUrl } from '@main/ipc/register';
+import { registerPersonasIpc } from '@main/ipc/personas';
+import { IPC } from '@shared/ipc/registry';
+import type { AppConfig } from '@shared/config/AppConfig';
+
+vi.mock('electron', () => ({
+  app: { isPackaged: false, getPath: () => '/tmp', getAppPath: () => process.cwd() },
+  ipcMain: { handle: () => undefined, on: () => undefined, removeHandler: () => undefined, removeAllListeners: () => undefined },
+}));
+
+const SCHEMA_SQL = await readFile(path.resolve(__dirname, '../src/main/resources/schema.sql'), 'utf8');
+const NOW = new Date('2026-12-11T10:00:00.000Z');
+
+type Listener = (event: unknown, ...args: unknown[]) => unknown;
+
+function fakeIpc(): {
+  ipc: {
+    handle: (channel: string, listener: Listener) => void;
+    on: (channel: string, listener: Listener) => void;
+    removeHandler: (channel: string) => void;
+    removeAllListeners: (channel: string) => void;
+  };
+  handlers: Map<string, Listener>;
+} {
+  const handlers = new Map<string, Listener>();
+  return {
+    ipc: {
+      handle: (channel, listener) => handlers.set(channel, listener),
+      on: (channel, listener) => handlers.set(channel, listener),
+      removeHandler: (channel) => handlers.delete(channel),
+      removeAllListeners: (channel) => handlers.delete(channel),
+    },
+    handlers,
+  };
+}
+
+const settingsEvent = { sender: { getURL: () => 'http://localhost:3300/settings.html' } };
+const launcherEvent = { sender: { getURL: () => 'http://localhost:3300/' } };
+
+let dir: string | null = null;
+afterEach(async () => {
+  vi.restoreAllMocks();
+  if (dir) {
+    await rm(dir, { recursive: true, force: true });
+    dir = null;
+  }
+});
+
+interface Harness {
+  client: PrismaClient;
+  service: PersonaService;
+  conversations: ConversationService;
+  handlers: Map<string, Listener>;
+  config: { language: string; personas: { enabled: boolean; defaultPersonaId: string | null } };
+}
+
+async function harness(enabled = true): Promise<Harness> {
+  dir = await mkdtemp(path.join(tmpdir(), 'persona-ipc-'));
+  const dbPath = path.join(dir, 'conversations.db');
+  const client = await openDatabase(dbPath);
+  await bootDatabase(client, SCHEMA_SQL, dbPath);
+  await seedBuiltIns(client);
+  const config = {
+    language: 'en',
+    personas: { enabled, defaultPersonaId: null as string | null },
+  };
+  const service = new PersonaService(() => client);
+  const conversations = new ConversationService({ getClient: () => client } as never);
+  const { ipc, handlers } = fakeIpc();
+  const registrar = createIpcRegistrar({
+    ipc,
+    scopeOf: (event) =>
+      scopeFromUrl(
+        (event as { sender?: { getURL?: () => string } })?.sender?.getURL?.() ?? ''
+      ),
+  });
+  registerPersonasIpc(
+    {
+      personaService: service,
+      conversationService: conversations,
+      configService: { getConfig: () => config as unknown as AppConfig },
+    },
+    registrar.register
+  );
+  return { client, service, conversations, handlers, config };
+}
+
+function invoke(
+  handlers: Map<string, Listener>,
+  descriptor: { channel: string },
+  event: unknown,
+  ...args: unknown[]
+): unknown {
+  const handler = handlers.get(descriptor.channel);
+  expect(handler, descriptor.channel).toBeTruthy();
+  return handler!(event, ...args);
+}
+
+async function createConversation(client: PrismaClient, prompt?: string): Promise<string> {
+  const row = await client.conversation.create({
+    data: {
+      title: 'Chat',
+      metadata: prompt === undefined ? {} : { systemPrompt: prompt },
+      createdAt: NOW,
+      updatedAt: NOW,
+    },
+    select: { id: true },
+  });
+  return row.id;
+}
+
+describe('plan 87d persona IPC (T3)', () => {
+  it('creates, reads and lists through the real registry boundary', async () => {
+    const h = await harness();
+    const created = (await invoke(h.handlers, IPC['personas:create'], settingsEvent, {
+      name: 'My analyst',
+      description: 'Short answers',
+      promptTemplate: 'You are an analyst. Use {{today}}.',
+    })) as { ok: true; persona: { id: string; name: string; promptTemplate: string } };
+    expect(created.ok).toBe(true);
+    expect(created.persona.name).toBe('My analyst');
+    expect(created.persona.promptTemplate).toContain('{{today}}');
+
+    const detail = (await invoke(h.handlers, IPC['personas:get'], settingsEvent, created.persona.id)) as {
+      ok: true;
+      persona: { id: string };
+    };
+    expect(detail.ok).toBe(true);
+    const list = (await invoke(h.handlers, IPC['personas:list'], settingsEvent)) as Array<{ id: string }>;
+    expect(list.map((row) => row.id)).toContain(created.persona.id);
+  });
+
+  it('rejects bad payloads at the zod boundary and unknown ids with typed results', async () => {
+    const h = await harness();
+    await expect(
+      invoke(h.handlers, IPC['personas:create'], settingsEvent, { name: '', promptTemplate: 'x' })
+    ).rejects.toThrow(/ipc:invalid_args/);
+    await expect(
+      invoke(h.handlers, IPC['personas:create'], settingsEvent, { name: 'x', promptTemplate: 'x', extra: true })
+    ).rejects.toThrow(/ipc:invalid_args/);
+    await expect(
+      invoke(h.handlers, IPC['personas:get'], settingsEvent, 'foreign-persona-id')
+    ).resolves.toEqual({ ok: false, error: 'not_found' });
+    await expect(
+      invoke(h.handlers, IPC['personas:delete'], settingsEvent, 'foreign-persona-id')
+    ).resolves.toEqual({ ok: false, error: 'not_found' });
+  });
+
+  it('keeps built-in and imported rows read-only', async () => {
+    const h = await harness();
+    const builtIn = await h.client.persona.findFirstOrThrow({ where: { seedKey: 'desktop-general' } });
+    await expect(
+      invoke(h.handlers, IPC['personas:update'], settingsEvent, builtIn.id, { name: 'Renamed' })
+    ).resolves.toEqual({ ok: false, error: 'read_only' });
+    await expect(
+      invoke(h.handlers, IPC['personas:delete'], settingsEvent, builtIn.id)
+    ).resolves.toEqual({ ok: false, error: 'read_only' });
+  });
+
+  it('refuses duplicate names and copyable=false duplication with typed results', async () => {
+    const h = await harness();
+    await invoke(h.handlers, IPC['personas:create'], settingsEvent, {
+      name: 'Twin',
+      promptTemplate: 'one',
+    });
+    await expect(
+      invoke(h.handlers, IPC['personas:create'], settingsEvent, { name: 'twin', promptTemplate: 'two' })
+    ).resolves.toEqual({ ok: false, error: 'duplicate_name' });
+
+    const row = await h.client.persona.create({
+      data: {
+        key: 'user-locked',
+        scope: 'user',
+        ownerId: 'local',
+        name: 'Locked',
+        nameNormalized: normalizePersonaName('Locked'),
+        status: 'published',
+        copyable: false,
+        createdAt: NOW,
+        updatedAt: NOW,
+      },
+    });
+    await expect(
+      invoke(h.handlers, IPC['personas:duplicate'], settingsEvent, row.id, {})
+    ).resolves.toEqual({ ok: false, error: 'copyable_false' });
+  });
+
+  it('sets a user default and resolves the T2 service through the same boundary', async () => {
+    const h = await harness();
+    const created = (await invoke(h.handlers, IPC['personas:create'], settingsEvent, {
+      name: 'Default me',
+      promptTemplate: 'Be terse.',
+    })) as { ok: true; persona: { id: string } };
+    await expect(
+      invoke(h.handlers, IPC['personas:set-default'], settingsEvent, { personaId: created.persona.id })
+    ).resolves.toEqual({ ok: true, defaultPersonaId: created.persona.id });
+
+    const conversationId = await createConversation(h.client);
+    const snapshot = await h.service.resolveForTurn({
+      conversation: {
+        id: conversationId,
+        title: 'Chat',
+        personaId: null,
+        personaLocale: null,
+        freeTextPrompt: null,
+      },
+      config: h.config,
+      now: NOW,
+    });
+    expect(snapshot?.personaName).toBe('Default me');
+    expect(snapshot?.overlay).toBe('Be terse.');
+  });
+
+  it('persists a switch as a conversation write and blocks unknown/archived targets', async () => {
+    const h = await harness();
+    const created = (await invoke(h.handlers, IPC['personas:create'], settingsEvent, {
+      name: 'Pinned',
+      promptTemplate: 'Pinned prompt.',
+    })) as { ok: true; persona: { id: string } };
+    const conversationId = await createConversation(h.client);
+    const switched = (await invoke(
+      h.handlers,
+      IPC['personas:set-conversation'],
+      launcherEvent,
+      conversationId,
+      { personaId: created.persona.id, locale: 'el' }
+    )) as { ok: true; pin: { personaId: string; locale: string } };
+    expect(switched).toEqual({
+      ok: true,
+      pin: { conversationId, personaId: created.persona.id, locale: 'el' },
+    });
+    const row = await h.conversations.getConversationById(conversationId);
+    expect(row?.personaId).toBe(created.persona.id);
+    expect(row?.personaLocale).toBe('el');
+
+    await expect(
+      invoke(h.handlers, IPC['personas:set-conversation'], launcherEvent, conversationId, {
+        personaId: 'missing',
+      })
+    ).resolves.toEqual({ ok: false, error: 'persona_unavailable' });
+
+    await h.client.persona.update({
+      where: { id: created.persona.id },
+      data: { status: 'archived' },
+    });
+    await expect(
+      invoke(h.handlers, IPC['personas:set-conversation'], launcherEvent, conversationId, {
+        personaId: created.persona.id,
+      })
+    ).resolves.toEqual({ ok: false, error: 'persona_unavailable' });
+  });
+
+  it('previews a template with sample values only', async () => {
+    const h = await harness();
+    const created = (await invoke(h.handlers, IPC['personas:create'], settingsEvent, {
+      name: 'Previewer',
+      promptTemplate: 'Today is {{today}} for {{user.first_name}}.',
+    })) as { ok: true; persona: { id: string } };
+    const preview = (await invoke(h.handlers, IPC['personas:preview'], settingsEvent, created.persona.id, {
+      today: '2026-12-11',
+      'user.first_name': 'Ada',
+    })) as { ok: true; preview: { rendered: string } };
+    expect(preview.ok).toBe(true);
+    expect(preview.preview.rendered).toBe('Today is 2026-12-11 for Ada.');
+  });
+
+  it('is inert when the flag is off: no reads, no writes, bootstrap reports disabled', async () => {
+    const h = await harness(false);
+    const findMany = vi.spyOn(h.client.persona, 'findMany');
+    await expect(invoke(h.handlers, IPC['personas:list'], settingsEvent)).resolves.toEqual([]);
+    await expect(invoke(h.handlers, IPC['personas:get'], settingsEvent, 'anything')).resolves.toEqual({
+      ok: false,
+      error: 'disabled',
+    });
+    await expect(
+      invoke(h.handlers, IPC['personas:create'], settingsEvent, { name: 'Nope', promptTemplate: 'x' })
+    ).resolves.toEqual({ ok: false, error: 'disabled' });
+    const bootstrap = (await invoke(h.handlers, IPC['personas:bootstrap'], launcherEvent)) as {
+      enabled: boolean;
+      personas: unknown[];
+    };
+    expect(bootstrap.enabled).toBe(false);
+    expect(bootstrap.personas).toEqual([]);
+    expect(findMany).not.toHaveBeenCalled();
+
+    const conversationId = await createConversation(h.client, 'legacy');
+    await expect(
+      invoke(h.handlers, IPC['personas:ensure-conversation'], launcherEvent, conversationId)
+    ).resolves.toEqual({ personaId: null, imported: false, promptImportedAt: null });
+    const row = await h.client.conversation.findUniqueOrThrow({ where: { id: conversationId } });
+    expect(row.personaId).toBeNull();
+    expect(row.promptImportedAt).toBeNull();
+    expect(row.metadata).toEqual({ systemPrompt: 'legacy' });
+  });
+
+  it('never logs prompt text on create or import', async () => {
+    const h = await harness();
+    const secret = 'TOP-SECRET-LEGACY-INSTRUCTIONS';
+    const info = vi.spyOn(console, 'info').mockImplementation(() => undefined);
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    await invoke(h.handlers, IPC['personas:create'], settingsEvent, {
+      name: 'Private',
+      promptTemplate: secret,
+    });
+    const conversationId = await createConversation(h.client, secret);
+    await invoke(h.handlers, IPC['personas:ensure-conversation'], launcherEvent, conversationId);
+    for (const spy of [info, warn, error]) {
+      for (const call of spy.mock.calls) {
+        expect(JSON.stringify(call)).not.toContain(secret);
+      }
+    }
+    expect(await h.client.aiCall.count()).toBe(0);
+  });
+
+  it('rejects a non-settings window for settings-only channels', async () => {
+    const h = await harness();
+    const { ipc, handlers } = fakeIpc();
+    const registrar = createIpcRegistrar({ ipc, scopeOf: () => 'launcher' });
+    registerPersonasIpc(
+      {
+        personaService: h.service,
+        conversationService: h.conversations,
+        configService: { getConfig: () => h.config as unknown as AppConfig },
+      },
+      registrar.register
+    );
+    await expect(invoke(handlers, IPC['personas:list'], launcherEvent)).rejects.toThrow(/scope_denied/);
+  });
+});

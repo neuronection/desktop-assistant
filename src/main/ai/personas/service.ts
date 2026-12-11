@@ -1,5 +1,5 @@
 import type { Persona, PrismaClient } from 'generated/prisma/client';
-import { renderSafe } from './render';
+import { renderPersonaSafe, type RenderOutcome } from './render';
 import {
   buildPersonaVariables,
   loadLatestPublishedVersion,
@@ -41,6 +41,38 @@ function uiLocaleOf(config: unknown): string {
     }
   }
   return 'en';
+}
+
+/**
+ * Adapt the stored version (camelCase + JSON text) to the vendor renderer's
+ * snake_case contract. The engine is server-assigned: the desktop build only
+ * accepts `restricted`; `jinja_sandboxed` is refused before render.
+ */
+export function renderPersonaVersionSafe(
+  version: { promptTemplate: string; variablesSchema: unknown; templateEngine: string },
+  context: Record<string, unknown>
+): RenderOutcome {
+  if (version.templateEngine !== 'restricted') {
+    return {
+      ok: false,
+      output: null,
+      error: {
+        code: 'engine_unavailable',
+        message: 'the desktop renderer only accepts the server-assigned restricted engine',
+      },
+    };
+  }
+  const schema =
+    version.variablesSchema !== null &&
+    typeof version.variablesSchema === 'object' &&
+    !Array.isArray(version.variablesSchema)
+      ? (version.variablesSchema as Record<string, { required?: boolean }>)
+      : {};
+  return renderPersonaSafe(
+    { prompt_template: version.promptTemplate, variables_schema: schema },
+    context,
+    [...DESKTOP_PERSONA_VARIABLES]
+  );
 }
 
 async function loadPersona(prisma: PrismaClient, personaId: string): Promise<Persona | null> {
@@ -147,11 +179,13 @@ function snapshotFromBundle(
     responseLanguage,
     context: input.context,
   });
-  const rendered = renderSafe(
-    bundle.version.promptTemplate,
-    variables,
-    DESKTOP_PERSONA_VARIABLES,
-    bundle.version.templateEngine
+  const rendered = renderPersonaVersionSafe(
+    {
+      promptTemplate: bundle.version.promptTemplate,
+      variablesSchema: bundle.version.variablesSchema,
+      templateEngine: bundle.version.templateEngine,
+    },
+    variables
   );
   const overlay = rendered.ok ? rendered.output : null;
   const renderFallback: PersonaFallback | null = rendered.ok

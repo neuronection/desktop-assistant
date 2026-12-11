@@ -1,5 +1,39 @@
 ## [Unreleased]
 
+### Local personas: IPC, feature flag and legacy import (plan 87d T3)
+
+- Added `config.personas` (`{ enabled, defaultPersonaId }`, default off) to the
+  app config, merge and save envelope. Off is inert: bootstrap reports
+  `enabled:false`, no persona rows are read, and the existing prompt path is
+  byte-identical.
+- Added the typed persona IPC surface and preload/`ElectronAPI` methods:
+  bootstrap, list, get, create, update, delete, duplicate, set-default,
+  preview, ensure-conversation and set-conversation. Request shapes are
+  validated once by the registry (zod); expected refusals are typed results
+  (`read_only`, `duplicate_name`, `copyable_false`, `tool_unavailable`,
+  `persona_unavailable`, `approval_pending`, `disabled`, `not_found`).
+- `ConversationService` now persists `personaId`/`personaLocale` on a switch
+  (and copies the pin on duplicate); list/get already return them. A pending
+  tool approval blocks a switch, and the in-flight turn keeps its snapshot.
+- Legacy `metadata.systemPrompt` imports lazily and once per conversation into
+  a private read-only “Custom (imported)” persona (`importedFromConversationId`,
+  `promptImportedAt`), including the turn-start defensive path. Two windows
+  converge on one persona/version via the unique index; the legacy text stays
+  readable and is never composed alongside the persona. Conversations without
+  a prompt are untouched; the flag off is a no-op.
+- Tests: `persona-ipc` (real registry boundary, foreign ids, bad payloads,
+  flag off, switch persistence, no prompt in logs), `persona-config`, and the
+  expanded `persona-legacy-migration` suite (once/idempotent/two-window/
+  read-only/no-prompt). Docs: `docs/dev/personas.md`.
+- Re-vendored the hardened family persona contract (`persona.schema.json`,
+  `render.ts`, `corpus.json`, `policy-corpus.json`) and adapted the desktop
+  renderer seam to `renderPersona`/`renderPersonaSafe`/
+  `renderPersonaWithFallback`: the allowed set is the pack
+  `variables_schema` ∩ the desktop code allowlist, a non-restricted engine is
+  refused before render, and missing required values/lone surrogates surface as
+  typed results. Persona saves now persist `variablesSchema`; the corpus
+  parity test and `persona-render` cover the new API.
+
 ### Local personas: resolution, composition and tool policy (plan 87d T2)
 
 - `PersonaService` resolves a conversation pin → user default → built-in

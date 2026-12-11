@@ -4,6 +4,13 @@ import { AppConfig } from '@shared/config/AppConfig';
 import { MessageCreate } from "@shared/database-types";
 import type { ApprovalResolution, ToolCatalogEntry, ToolClassDefaults, ToolResultView, ToolVerificationSettings, TurnEvent, TurnStartRequest } from '@shared/turns';
 import type { TurnMetadata } from '@shared/schema/turnMetadata';
+import type {
+  PersonaScope,
+  PersonaStatus,
+  PersonaTemplateEngine,
+  PersonaLocaleStatus,
+  PersonaLocaleSource,
+} from '@shared/schema/vocab';
 import type { BranchMutationResult, BranchSelectionResult, ConversationTreeView, MessageEditInput, MessageRegenerateInput } from './branching';
 import type {
   CaptureAttachmentMeta,
@@ -618,6 +625,161 @@ export interface Conversation {
   personaLocale?: string | null;
 }
 
+// =============================================================================
+// PLAN 87d — LOCAL PERSONAS (typed IPC contract)
+// =============================================================================
+
+export type PersonaErrorCode =
+  | 'disabled'
+  | 'not_found'
+  | 'read_only'
+  | 'duplicate_name'
+  | 'copyable_false'
+  | 'tool_unavailable'
+  | 'activation_unsupported'
+  | 'approval_pending'
+  | 'persona_unavailable'
+  | 'invalid_input';
+
+export interface PersonaToolRuleView {
+  toolKey: string;
+  mode: 'allow' | 'deny';
+}
+
+export interface PersonaSkillDefaultView {
+  skillKey: string;
+  activation: 'always' | 'off';
+  priority: number;
+}
+
+export interface PersonaVersionView {
+  id: string;
+  version: number;
+  promptTemplate: string;
+  variablesSchema: Record<string, { required?: boolean }>;
+  defaultLocale: string;
+  templateEngine: PersonaTemplateEngine;
+  responseLanguage: string;
+  languageNotes: string;
+  contentHash: string;
+  publishedAt: string | null;
+  createdAt: string;
+}
+
+export interface PersonaLocaleView {
+  id: string;
+  locale: string;
+  revision: number;
+  name: string;
+  description: string;
+  languageNotes: string;
+  status: PersonaLocaleStatus;
+  source: PersonaLocaleSource;
+  contentHash: string;
+}
+
+/** List-row projection; prompt text lives only in `PersonaDetailView`. */
+export interface PersonaView {
+  id: string;
+  key: string;
+  scope: PersonaScope;
+  name: string;
+  description: string;
+  icon: string;
+  accent: string;
+  status: PersonaStatus;
+  copyable: boolean;
+  /** Lazy-import provenance: the “Custom (imported)” row. */
+  imported: boolean;
+  isDefault: boolean;
+  currentVersionId: string | null;
+  version: number | null;
+  responseLanguage: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface PersonaDetailView extends PersonaView {
+  promptTemplate: string;
+  defaultLocale: string;
+  languageNotes: string;
+  versions: PersonaVersionView[];
+  locales: PersonaLocaleView[];
+  toolRules: PersonaToolRuleView[];
+  skillDefaults: PersonaSkillDefaultView[];
+}
+
+export interface PersonaToolCatalogEntry {
+  key: string;
+  category: string;
+  risk: string;
+  personaSelectable: boolean;
+  alwaysOn: boolean;
+  defaultEnabled: boolean;
+  entitled: boolean;
+}
+
+export interface PersonaBootstrapView {
+  enabled: boolean;
+  personas: PersonaView[];
+  defaultPersonaId: string | null;
+  pinned: { personaId: string | null; locale: string | null };
+  toolCatalog: PersonaToolCatalogEntry[];
+  unavailableTools: { key: string; reason: string }[];
+}
+
+export interface PersonaCreateInput {
+  name: string;
+  description?: string;
+  icon?: string;
+  accent?: string;
+  promptTemplate: string;
+  /** Pack-declared template variables; the renderer intersects this with the code allowlist. */
+  variablesSchema?: Record<string, { required?: boolean }>;
+  responseLanguage?: string;
+  languageNotes?: string;
+  toolRules?: PersonaToolRuleView[];
+  skillDefaults?: PersonaSkillDefaultView[];
+}
+
+export type PersonaUpdateInput = Partial<PersonaCreateInput>;
+
+export type PersonaOperationResult<T> =
+  | { ok: true; persona: T; droppedTools?: string[] }
+  | { ok: false; error: PersonaErrorCode; key?: string; reason?: string };
+
+export interface PersonaPreviewView {
+  rendered: string;
+  tokenEstimate: number;
+  unknownVariables: string[];
+}
+
+export type PersonaPreviewResult =
+  | { ok: true; preview: PersonaPreviewView }
+  | { ok: false; error: PersonaErrorCode; key?: string; reason?: string; unknownVariables?: string[] };
+
+export interface PersonaDefaultResult {
+  ok: boolean;
+  defaultPersonaId: string | null;
+  error?: PersonaErrorCode;
+}
+
+export interface PersonaConversationPin {
+  conversationId: string;
+  personaId: string;
+  locale: string | null;
+}
+
+export type PersonaSwitchResult =
+  | { ok: true; pin: PersonaConversationPin }
+  | { ok: false; error: PersonaErrorCode };
+
+export interface PersonaEnsureResult {
+  personaId: string | null;
+  imported: boolean;
+  promptImportedAt: string | null;
+}
+
 /** Deep-link payload for `settings:open` / the `settings:navigate` push (plan 27 S2). */
 export interface SettingsOpenTarget {
   tab?: string;
@@ -959,6 +1121,27 @@ export interface ElectronAPI {
   updateConversation: (id: string, title: string) => Promise<any>;
   duplicateConversation: (id: string, title?: string) => Promise<any>;
   setConversationMetadata: (id: string, metadata: ConversationMetadata) => Promise<Conversation | null>;
+  getPersonaBootstrap: (conversationId?: string) => Promise<PersonaBootstrapView>;
+  listPersonas: () => Promise<PersonaView[]>;
+  getPersona: (id: string) => Promise<PersonaOperationResult<PersonaDetailView>>;
+  createPersona: (input: PersonaCreateInput) => Promise<PersonaOperationResult<PersonaDetailView>>;
+  updatePersona: (id: string, input: PersonaUpdateInput) => Promise<PersonaOperationResult<PersonaDetailView>>;
+  deletePersona: (id: string) => Promise<{ ok: true } | { ok: false; error: PersonaErrorCode }>;
+  duplicatePersona: (
+    id: string,
+    input?: { name?: string }
+  ) => Promise<PersonaOperationResult<PersonaDetailView>>;
+  setPersonaDefault: (personaId: string) => Promise<PersonaDefaultResult>;
+  setConversationPersonaId: (
+    conversationId: string,
+    personaId: string,
+    locale?: string | null
+  ) => Promise<PersonaSwitchResult>;
+  ensureConversationPersona: (conversationId: string) => Promise<PersonaEnsureResult>;
+  previewPersona: (
+    id: string,
+    sample?: Record<string, unknown>
+  ) => Promise<PersonaPreviewResult>;
   deleteConversation: (id: string) => Promise<void>;
   createMessage: (payload: MessageCreate) => Promise<any>;
   getMessagesByConversation: (conversationId: string) => Promise<any[]>;

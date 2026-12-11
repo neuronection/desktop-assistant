@@ -58,7 +58,7 @@ const ref = (conversation: { id: string; title: string }, legacyPrompt: string |
   freeTextPrompt: legacyPrompt,
 });
 
-describe('plan 87d legacy metadata.systemPrompt (T2 no-op)', () => {
+describe('plan 87d legacy metadata.systemPrompt (T2 resolution no-op)', () => {
   it('flag off reads the legacy path and never resolves a persona', async () => {
     const { client, service } = await openFresh();
     const conversation = await conversationWithLegacy(client, 'Be extremely terse.');
@@ -104,6 +104,106 @@ describe('plan 87d legacy metadata.systemPrompt (T2 no-op)', () => {
     expect(await client.persona.count()).toBe(before);
     const row = await client.conversation.findUniqueOrThrow({ where: { id: conversation.id } });
     expect(row.personaId).toBeNull();
+    expect(row.promptImportedAt).toBeNull();
+  });
+});
+
+describe('plan 87d legacy prompt import (T3)', () => {
+  it('imports once into a private read-only “Custom (imported)” persona and keeps the legacy text readable', async () => {
+    const { client, service } = await openFresh();
+    const legacy = '  Use the old custom instructions.\nKeep this line.  ';
+    const conversation = await conversationWithLegacy(client, legacy);
+    const result = await service.ensureConversationPersona(conversation.id, on, NOW);
+    expect(result.imported).toBe(true);
+    expect(result.personaId).toBeTruthy();
+    expect(result.promptImportedAt).toBe(NOW.toISOString());
+
+    const persona = await client.persona.findUniqueOrThrow({
+      where: { id: result.personaId! },
+      include: { versions: true },
+    });
+    expect(persona.scope).toBe('user');
+    expect(persona.ownerId).toBe('local');
+    expect(persona.name).toBe('Custom (imported)');
+    expect(persona.importedFromConversationId).toBe(conversation.id);
+    expect(persona.versions).toHaveLength(1);
+    expect(persona.versions[0].promptTemplate).toBe(legacy);
+    expect(persona.currentVersionId).toBe(persona.versions[0].id);
+
+    const row = await client.conversation.findUniqueOrThrow({ where: { id: conversation.id } });
+    expect(row.personaId).toBe(persona.id);
+    expect(row.promptImportedAt).toEqual(NOW);
+    // The metadata copy is still readable and unchanged.
+    expect(row.metadata).toEqual({ systemPrompt: legacy });
+
+    // Read-only until the explicit cleanup release.
+    await expect(service.update(persona.id, { name: 'Edited' })).resolves.toEqual({
+      ok: false,
+      error: 'read_only',
+    });
+    await expect(service.remove(persona.id)).resolves.toEqual({ ok: false, error: 'read_only' });
+  });
+
+  it('is idempotent: repeated calls create no second persona or version', async () => {
+    const { client, service } = await openFresh();
+    const before = await client.persona.count();
+    const conversation = await conversationWithLegacy(client, 'One prompt.');
+    const first = await service.ensureConversationPersona(conversation.id, on, NOW);
+    const second = await service.ensureConversationPersona(conversation.id, on, NOW);
+    expect(second.imported).toBe(false);
+    expect(second.personaId).toBe(first.personaId);
+    expect(await client.persona.count()).toBe(before + 1);
+    expect(
+      await client.personaVersion.count({ where: { personaId: first.personaId! } })
+    ).toBe(1);
+  });
+
+  it('survives a two-window race with exactly one persona and one version', async () => {
+    const { client, service } = await openFresh();
+    const conversation = await conversationWithLegacy(client, 'Concurrent prompt.');
+    const results = await Promise.all([
+      service.ensureConversationPersona(conversation.id, on, NOW),
+      service.ensureConversationPersona(conversation.id, on, NOW),
+    ]);
+    const personaIds = new Set(results.map((result) => result.personaId));
+    expect(personaIds.size).toBe(1);
+    const personaId = results[0].personaId!;
+    expect(await client.persona.count({ where: { importedFromConversationId: conversation.id } })).toBe(1);
+    expect(await client.personaVersion.count({ where: { personaId } })).toBe(1);
+    expect(await client.persona.count({ where: { name: 'Custom (imported)' } })).toBeGreaterThanOrEqual(1);
+  });
+
+  it('gives two legacy conversations their own imported personas', async () => {
+    const { client, service } = await openFresh();
+    const first = await conversationWithLegacy(client, 'First prompt.');
+    const second = await conversationWithLegacy(client, 'Second prompt.');
+    const one = await service.ensureConversationPersona(first.id, on, NOW);
+    const two = await service.ensureConversationPersona(second.id, on, NOW);
+    expect(one.personaId).not.toBe(two.personaId);
+    expect(await client.persona.count({ where: { importedFromConversationId: { not: null } } })).toBe(2);
+  });
+
+  it('leaves a conversation without a prompt untouched', async () => {
+    const { client, service } = await openFresh();
+    const before = await client.persona.count();
+    const conversation = await conversationWithLegacy(client, null);
+    const result = await service.ensureConversationPersona(conversation.id, on, NOW);
+    expect(result).toEqual({ personaId: null, imported: false, promptImportedAt: null });
+    expect(await client.persona.count()).toBe(before);
+    const row = await client.conversation.findUniqueOrThrow({ where: { id: conversation.id } });
+    expect(row.personaId).toBeNull();
+    expect(row.promptImportedAt).toBeNull();
+  });
+
+  it('does nothing when the flag is off', async () => {
+    const { client, service } = await openFresh();
+    const before = await client.persona.count();
+    const conversation = await conversationWithLegacy(client, 'Legacy text.');
+    const result = await service.ensureConversationPersona(conversation.id, off, NOW);
+    expect(result).toEqual({ personaId: null, imported: false, promptImportedAt: null });
+    expect(await client.persona.count()).toBe(before);
+    const row = await client.conversation.findUniqueOrThrow({ where: { id: conversation.id } });
+    expect(row.metadata).toEqual({ systemPrompt: 'Legacy text.' });
     expect(row.promptImportedAt).toBeNull();
   });
 });

@@ -300,6 +300,87 @@
       "allowed": "health_allowed_variables",
       "template": "Session: {{conversation.title}}",
       "expect": {"error": "unknown_variable", "token": "conversation.title"}
+    },
+    {
+      "name": "health-page-route",
+      "kind": "unknown_variable",
+      "allowed": "health_allowed_variables",
+      "template": "Route: {{page.route}}",
+      "expect": {"error": "unknown_variable", "token": "page.route"}
+    },
+    {
+      "name": "missing-required-value",
+      "kind": "missing_value",
+      "context": "minimal",
+      "template": "Tenant: {{tenant.name}}",
+      "required": ["tenant.name"],
+      "expect": {"error": "missing_value", "token": "tenant.name"}
+    },
+    {
+      "name": "lone-surrogate",
+      "kind": "invalid_encoding",
+      "template": "A\ud800B",
+      "expect": {"error": "invalid_encoding"}
+    },
+    {
+      "name": "unicode-whitespace-001c",
+      "kind": "unsupported_syntax",
+      "template": "A{{\u001cnow}}B",
+      "expect": {"error": "unsupported_syntax"}
+    },
+    {
+      "name": "unicode-whitespace-0085",
+      "kind": "unsupported_syntax",
+      "template": "A{{\u0085now}}B",
+      "expect": {"error": "unsupported_syntax"}
+    },
+    {
+      "name": "unicode-whitespace-feff",
+      "kind": "unsupported_syntax",
+      "template": "A{{\ufeffnow}}B",
+      "expect": {"error": "unsupported_syntax"}
+    },
+    {
+      "name": "number-1e20",
+      "kind": "positive",
+      "context_number": {"path": "product.version", "literal": "1e20"},
+      "template": "{{product.version}}",
+      "expect": {"output": "100000000000000000000"}
+    },
+    {
+      "name": "number-1e-7",
+      "kind": "positive",
+      "context_number": {"path": "product.version", "literal": "1e-7"},
+      "template": "{{product.version}}",
+      "expect": {"output": "1e-7"}
+    },
+    {
+      "name": "number-nan",
+      "kind": "positive",
+      "context_number": {"path": "product.version", "literal": "NaN"},
+      "template": "{{product.version}}",
+      "expect": {"output": "NaN"}
+    },
+    {
+      "name": "number-infinity",
+      "kind": "positive",
+      "context_number": {"path": "product.version", "literal": "Infinity"},
+      "template": "{{product.version}}",
+      "expect": {"output": "Infinity"}
+    },
+    {
+      "name": "number-negative-zero",
+      "kind": "positive",
+      "context_number": {"path": "product.version", "literal": "-0"},
+      "template": "{{product.version}}",
+      "expect": {"output": "0"}
+    },
+    {
+      "name": "rendered-truncation-huge",
+      "kind": "positive",
+      "template": "{{now}}",
+      "context_repeat": {"path": "now", "text": "x", "times": 5000000},
+      "expect": {"output_bytes": 16384}
     }
   ]
 }

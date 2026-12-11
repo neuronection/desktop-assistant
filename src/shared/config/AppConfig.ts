@@ -88,6 +88,13 @@ export interface MemorySettings {
   smartMerge: boolean;
 }
 
+/** Plan 87d local personas. Off is byte-identical to the pre-persona path. */
+export interface PersonaSettings {
+  enabled: boolean;
+  /** Optional config-level default; the PersonaDefault table wins when set. */
+  defaultPersonaId: string | null;
+}
+
 export interface SearchSettings {
   /** Ordered web-search provider instances (array order = priority; keys in the keyring). */
   providers: SearchProviderConfig[];
@@ -239,6 +246,8 @@ export interface AppConfig {
   translation: TranslationSettings;
   decision: DecisionSettings;
   commands: CommandsSettings;
+  /** Plan 87d: local persona overlay/tool narrowing (default off). */
+  personas: PersonaSettings;
   updates: UpdateSettings;
   usage: UsageSettings;
   egress: EgressSettings;
@@ -521,6 +530,10 @@ export const DEFAULT_CONFIG: AppConfig = {
     history: { enabled: true, retentionDays: 90 },
     integrations: [],
     agentCallable: {},
+  },
+  personas: {
+    enabled: false,
+    defaultPersonaId: null,
   },
 };
 
@@ -954,6 +967,12 @@ const appConfigEnvelopeSchema = z.object({
   translation: z.unknown(),
   decision: z.unknown(),
   commands: z.unknown(),
+  personas: z
+    .object({
+      enabled: z.boolean().catch(false),
+      defaultPersonaId: z.string().max(200).nullable().catch(null),
+    })
+    .catch({ enabled: false, defaultPersonaId: null }),
   updates: z.unknown(),
   usage: usageSettingsSchema,
   egress: z
@@ -1078,6 +1097,13 @@ export function mergeWithDefaults(rawConfig: Partial<AppConfig>): AppConfig {  /
       history: { ...DEFAULT_CONFIG.commands.history, ...config.commands?.history },
       integrations: config.commands?.integrations ?? DEFAULT_CONFIG.commands.integrations,
       agentCallable: { ...DEFAULT_CONFIG.commands.agentCallable, ...config.commands?.agentCallable },
+    },
+    personas: {
+      enabled: config.personas?.enabled === true,
+      defaultPersonaId:
+        typeof config.personas?.defaultPersonaId === 'string' && config.personas.defaultPersonaId.trim()
+          ? config.personas.defaultPersonaId
+          : null,
     },
     providers,
     defaultProviderId,

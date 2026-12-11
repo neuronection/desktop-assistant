@@ -183,6 +183,12 @@ export interface TurnManagerDeps {
   policy?: ToolPolicyEngine;
   /** Plan 87d persona resolution; absent or flag-off → old prompt path. */
   personas?: Pick<PersonaService, 'resolveForTurn' | 'resolveOverride'>;
+  /** Plan 87d lazy import, called defensively before a pre-persona conversation's first persona turn. */
+  ensureConversationPersona?: (
+    conversationId: string,
+    config: AppConfig,
+    now: Date
+  ) => Promise<{ personaId: string | null; imported: boolean; promptImportedAt: string | null }>;
   /** Native-tool host enabling slash-command direct invocation. */
   tools?: TurnManagerTools;
   /** Snapshot-before-write hook for file tools (plan 79 phase 2b). */
@@ -314,6 +320,11 @@ export class TurnManager {
 
   isActive(): boolean {
     return this.locked || this.queued.length > 0;
+  }
+
+  /** Plan 87d: a pending tool approval blocks a persona switch. */
+  isApprovalPending(): boolean {
+    return this.approval.isPending();
   }
 
   /**
@@ -747,13 +758,38 @@ export class TurnManager {
       return null;
     }
     const config = this.deps.getConfig();
+    let pinnedPersonaId = conversation?.personaId ?? null;
+    let freeTextPrompt = conversation?.metadata?.systemPrompt ?? null;
+    // §6.6 defensive trigger: a pre-persona conversation with free-text
+    // instructions imports once before its first persona turn. Any failure
+    // keeps the old prompt path (never a silent prompt change).
+    if (
+      config.personas?.enabled === true &&
+      conversation?.id &&
+      !pinnedPersonaId &&
+      freeTextPrompt?.trim() &&
+      this.deps.ensureConversationPersona
+    ) {
+      try {
+        const ensured = await this.deps.ensureConversationPersona(conversation.id, config, now);
+        if (ensured.personaId) {
+          pinnedPersonaId = ensured.personaId;
+          freeTextPrompt = null;
+        }
+      } catch (error) {
+        console.warn(
+          '[personas] pre-persona import failed; keeping the old prompt path:',
+          error instanceof Error ? error.message : 'unknown error'
+        );
+      }
+    }
     const input = {
       conversation: {
         id: conversation?.id ?? '',
         title: conversation?.title ?? '',
-        personaId: conversation?.personaId ?? null,
+        personaId: pinnedPersonaId,
         personaLocale: conversation?.personaLocale ?? null,
-        freeTextPrompt: conversation?.metadata?.systemPrompt ?? null,
+        freeTextPrompt,
       },
       config,
       now,

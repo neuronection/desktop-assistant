@@ -622,6 +622,80 @@
         },
         "warnings": []
       }
+    },
+    {
+      "name": "not-entitled-read-only",
+      "overrides": {
+        "entitlement": {
+          "granted": ["web_search", "update_cv", "memory_save", "plan"]
+        }
+      },
+      "expect": {
+        "bound": ["ask_user", "delete_cv", "load_skill", "update_cv", "web_search"],
+        "dropped": {
+          "broken_tool": "unavailable",
+          "memory_save": "default_disabled",
+          "plan": "default_disabled",
+          "read_profile": "not_entitled"
+        },
+        "warnings": []
+      }
+    },
+    {
+      "name": "not-persona-selectable",
+      "overrides": {
+        "registry_append": [
+          {
+            "tool_key": "internal_only",
+            "category": "system",
+            "risk_class": "read-only",
+            "internal": true,
+            "persona_selectable": false,
+            "always_on": false,
+            "requires_deferred": false,
+            "default_enabled": true,
+            "available": true
+          }
+        ]
+      },
+      "expect": {
+        "bound": ["ask_user", "delete_cv", "load_skill", "read_profile", "update_cv", "web_search"],
+        "dropped": {
+          "broken_tool": "unavailable",
+          "internal_only": "not_persona_selectable",
+          "memory_save": "default_disabled",
+          "plan": "default_disabled"
+        },
+        "warnings": []
+      }
+    }
+  ],
+  "malformed": [
+    {
+      "name": "always-on-state-changing-rejected",
+      "document": {
+        "schema_version": 1,
+        "kind": "tool-policy",
+        "registry": [
+          {
+            "tool_key": "dangerous_always_on",
+            "category": "system",
+            "risk_class": "state-changing",
+            "internal": true,
+            "persona_selectable": false,
+            "always_on": true,
+            "requires_deferred": false,
+            "default_enabled": true,
+            "available": true
+          }
+        ],
+        "entitlement": {"granted": []},
+        "scope_policies": [],
+        "persona": {"tool_rules": []},
+        "disabled_infrastructure": [],
+        "deferred_tools": false
+      },
+      "error": "always_on tool"
     }
   ]
 }

@@ -29,6 +29,11 @@ export class ApprovalGate {
     return true;
   }
 
+  /** True while a switch must be blocked (plan 87d §9.2). */
+  isPending(): boolean {
+    return this.pending !== null;
+  }
+
   clear(): void {
     this.pending = null;
   }

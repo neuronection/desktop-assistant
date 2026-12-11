@@ -13,8 +13,10 @@ tool, a model, a provider or a secret.
    `config.personas.defaultPersonaId`), else
 3. the built-in default (`desktop-general`).
 
-A conversation with free-text `metadata.systemPrompt` and no pin stays on the
-existing prompt path until T3 imports it into a persona. The flag
+A conversation with free-text `metadata.systemPrompt` and no pin is imported
+once into the private “Custom (imported)” persona on first enabled use (T3;
+`personas:ensure-conversation`, the settings/IPC chapter below). Without
+import it would stay on the existing prompt path. The flag
 `config.personas.enabled` defaults off; off is byte-identical to the previous
 prompt composition and reads `metadata.systemPrompt` exactly as before.
 
@@ -41,10 +43,18 @@ The agent path and the non-agent stream path both use this composer.
 
 Only the vendored restricted `{{variable}}` renderer is used
 (`src/main/ai/personas/render.ts`, corpus at `contracts/personas/corpus.json`).
-Caps: 8 KiB template, 16 KiB rendered, 100 substitutions. Unknown variables and
-unsafe syntax are rejected at save; a render-time failure falls back to the
-same persona's last published version, then the code base prompt — never an
-empty prompt and never another persona.
+The production API is `renderPersona(version, context, codeAllowlist)` (and
+`renderPersonaSafe` / `renderPersonaWithFallback`); the stored version is
+adapted from `promptTemplate`/`variablesSchema` to the contract's
+`prompt_template`/`variables_schema`. The allowed set is the pack schema ∩ the
+desktop code allowlist, so a persona cannot widen the trusted variable surface;
+missing required values and unpaired surrogates surface as typed results. The
+engine is server-assigned: the desktop service refuses `jinja_sandboxed` and
+unknown engines with `engine_unavailable` before rendering. Caps: 8 KiB
+template, 16 KiB rendered, 100 substitutions. Unknown variables and unsafe
+syntax are rejected at save; a render-time failure falls back to the same
+persona's last published version, then the code base prompt — never an empty
+prompt and never another persona.
 
 ## Tools
 
@@ -64,6 +74,42 @@ Each turn records `personaId`, `personaVersionId`, `personaLocale`,
 plus the resolved model. No prompt text is stored in either. Selection,
 denial and fallback emit a bounded `[personas]` log line with ids/reasons only.
 
+## Settings IPC and the feature flag (T3)
+
+`config.personas` is `{ enabled: boolean; defaultPersonaId: string | null }`,
+default `{ enabled: false, defaultPersonaId: null }`. The typed channels live in
+`src/shared/ipc/registry.ts` and `src/main/ipc/personas.ts`; every request is
+validated once by the registry's zod schema before a handler runs.
+
+| Channel | Scope | Purpose |
+|---|---|---|
+| `personas:bootstrap` | launcher, desktop, settings | one-round-trip rows/default/pin/catalog |
+| `personas:list` / `personas:get` | settings | list rows / full detail |
+| `personas:create` / `:update` / `:delete` / `:duplicate` | settings | local user CRUD (new version per save) |
+| `personas:set-default` | settings | owner default, else built-in fallback |
+| `personas:preview` | settings | render with sample values only |
+| `personas:ensure-conversation` | launcher, desktop | lazy legacy import |
+| `personas:set-conversation` | launcher, desktop | switch the conversation pin |
+
+Expected refusals are typed results (`read_only`, `duplicate_name`,
+`copyable_false`, `tool_unavailable`, `persona_unavailable`,
+`approval_pending`, `disabled`, `not_found`), not stack traces. The flag off
+short-circuits before a persona read; `bootstrap` returns `enabled: false` and
+the writes return `disabled`.
+
+## Legacy prompt import (§6.6)
+
+On the first enabled use of a conversation whose `metadata.systemPrompt` is
+non-empty and whose `personaId`/`promptImportedAt` are NULL, one transaction
+creates a `scope='user'`, `ownerId='local'`, `copyable=true` persona named
+“Custom (imported)” (suffixed if a prior import holds that name), one immutable
+version carrying the exact legacy text, and pins the conversation with
+`promptImportedAt`. The unique `importedFromConversationId` index makes two
+windows converge on one persona/version; the metadata copy stays readable and
+unchanged and is never composed alongside the persona. Imported rows are
+read-only for update/delete until the later cleanup release. A conversation
+without a prompt is untouched; the flag off is a no-op.
+
 ## Tests
 
 - `tests/persona-render.test.ts` — corpus parity, malicious templates
@@ -71,5 +117,9 @@ denial and fallback emit a bounded `[personas]` log line with ids/reasons only.
 - `tests/persona-composition.test.ts` — order, one message, flag-off identity
 - `tests/persona-tools.test.ts` — resolver truth table, three re-checks
 - `tests/persona-lifecycle.test.ts` — archive/tombstone/cache
-- `tests/persona-legacy-migration.test.ts` — T2 no-op import behaviour
+- `tests/persona-legacy-migration.test.ts` — one-time import, idempotency,
+  two-window race, read-only imported row, untouched no-prompt conversation
 - `tests/persona-switch.test.ts` — turn integration and attribution
+- `tests/persona-ipc.test.ts` — real registry boundary: zod, scope, typed
+  refusals, flag-off inertness, switch persistence, no prompt in logs
+- `tests/persona-config.test.ts` — `personas.enabled` default/merge/save

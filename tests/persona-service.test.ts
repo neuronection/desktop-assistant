@@ -42,6 +42,14 @@ function hash(text: string): string {
   return createHash('sha256').update(text, 'utf8').digest('hex');
 }
 
+function schemaFor(prompt: string): Record<string, { required?: boolean }> {
+  return Object.fromEntries(
+    [...prompt.matchAll(/\{\{\s*([A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*)\s*\}\}/g)].map(
+      (match) => [match[1], {}]
+    )
+  );
+}
+
 async function createUserPersona(
   client: PrismaClient,
   options: {
@@ -80,7 +88,7 @@ async function createUserPersona(
       defaultLocale: 'en',
       promptTemplate: prompt,
       templateEngine: 'restricted',
-      variablesSchema: {},
+      variablesSchema: schemaFor(prompt),
       responseLanguage: options.responseLanguage ?? 'auto',
       languageNotes: options.languageNotes ?? '',
       generationConfig: {},
@@ -132,7 +140,7 @@ async function addVersion(
       defaultLocale: 'en',
       promptTemplate: prompt,
       templateEngine: 'restricted',
-      variablesSchema: {},
+      variablesSchema: schemaFor(prompt),
       responseLanguage: 'auto',
       languageNotes: '',
       generationConfig: {},

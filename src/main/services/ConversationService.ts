@@ -228,6 +228,8 @@ export class ConversationService {
             metadata: originalConv.metadata
               ? (originalConv.metadata as unknown as Prisma.InputJsonValue)
               : undefined,
+            personaId: originalConv.personaId ?? null,
+            personaLocale: originalConv.personaLocale ?? null,
           },
         });
 
@@ -497,6 +499,41 @@ export class ConversationService {
       console.error('Failed to set conversation metadata:', error);
       throw new Error(`Failed to set conversation metadata: ${error}`);
     }
+  }
+
+  /**
+   * Plan 87d §6.1 — switching personas is a conversation write. The next turn
+   * resolves the new pin; an in-flight turn keeps its frozen snapshot.
+   */
+  async setConversationPersona(
+    id: string,
+    personaId: string,
+    locale: string | null = null
+  ): Promise<Conversation> {
+    const conversation = await this.db.conversation.update({
+      where: { id },
+      data: {
+        personaId,
+        personaLocale: locale,
+        updatedAt: new Date(),
+      },
+      include: {
+        messages: {
+          orderBy: {
+            createdAt: 'asc'
+          }
+        }
+      }
+    });
+    return this.mapConversation(conversation as PrismaConversationWithMessages);
+  }
+
+  /** Lazy pre-persona import bookkeeping; never rewrites `metadata.systemPrompt`. */
+  async markPromptImported(id: string, at: Date = new Date()): Promise<void> {
+    await this.db.conversation.update({
+      where: { id },
+      data: { promptImportedAt: at, updatedAt: at },
+    });
   }
 
   private mapConversation(dbConversation: PrismaConversationWithMessages): Conversation {
