@@ -1,5 +1,13 @@
 ## [Unreleased]
 
+### Family admin surface (plan 88c)
+
+- Desktop commits an empty `contracts/admin-routes.json` (`routes: []`) and
+  `tests/adminSurface.test.ts` proves there is no user-management/admin
+  surface: no `/settings/users`, no admin nav, no admin user table and no
+  fabricated admin route, while the shipped settings nav still matches the
+  `contracts/settings-map.json` desktop tabs. No accounts are added.
+
 ### Release automation
 
 - **Release tags are created by CI after the release PR merges.** A new

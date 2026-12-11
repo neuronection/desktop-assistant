@@ -106,6 +106,14 @@ proven by `tsc` + build with an unchanged IPC surface.
   on the app origin (`file://`, or the dev server in dev) is granted;
   camera-carrying media and every other permission are denied.
   `secrets.json` is written owner-only (`0600`).
+- **No admin surface (plan 88c):** desktop is identity class L — the OS user
+  is the identity, so it has no accounts, user tables, tenant/system menus or
+  admin routes. `contracts/admin-routes.json` is the committed empty manifest
+  (`schema: 1`, `product: "desktop-assistant"`, `routes: []`), and
+  `tests/adminSurface.test.ts` proves there is no `/settings/users`, no admin
+  nav entry, no admin user table and no fabricated admin route, while the
+  shipped settings nav still equals the `settings-map` desktop tabs. Local
+  settings remain the offline-capable surface.
 
 ## Persistence
 
