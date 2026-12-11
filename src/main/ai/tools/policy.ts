@@ -88,6 +88,24 @@ export function isPersonaEntitled(
   return !(policy?.isDisabled(toolName) ?? false);
 }
 
+/**
+ * Plan 87d D2: a persona may only advertise tools the user can actually run
+ * under the current policy. State-changing tools need a real grant (session or
+ * persistent) or a policy that runs them; an ungranted one is dropped instead
+ * of merely approval-gated. Destructive tools stay bound because the policy
+ * always raises its per-call approval card, and read-only tools run by design.
+ */
+export function isPersonaGranted(
+  policy: Pick<ToolPolicyEngine, 'decision'> | undefined | null,
+  toolName: string,
+  risk: ToolRiskClass | undefined
+): boolean {
+  if (risk !== 'state-changing') {
+    return true;
+  }
+  return policy?.decision(toolName, risk) === 'run';
+}
+
 function asNumber(value: unknown): number | null {
   if (typeof value === 'number' && Number.isFinite(value)) {
     return value;

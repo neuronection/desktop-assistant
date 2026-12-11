@@ -201,8 +201,12 @@ export type PersonaAuditEvent =
   | {
       type: 'denial';
       personaId?: string;
-      reason: 'not_found' | 'hidden_tool' | 'not_entitled';
+      reason: 'not_found' | 'hidden_tool' | 'not_entitled' | 'catalog_unavailable';
       toolKey?: string;
+    }
+  | {
+      type: 'catalog_unavailable';
+      personaId: string;
     }
   | {
       type: 'fallback';

@@ -13,6 +13,7 @@ import { aiDebugCallbacks } from '../debug';
 import { createAgentModel, supportsProviderToolSearch, type ModelOverrides } from '../chat-models';
 import { contentToString, toLcMessages } from '../gateway';
 import { composePersonaSystemPrompt, TOOL_SUBSET_HONESTY } from '../personas/compose';
+import { personaPromptHash } from '../personas/hash';
 import type { PersonaTurnSnapshot } from '../personas/types';
 import type { TurnPersonaAttribution } from '@shared/schema/turnMetadata';
 import { formatWithTokens, localZone } from '../tools/native/datetime';
@@ -799,6 +800,16 @@ export function createAssistantRunner(deps: AssistantRunnerDeps): AssistantRunne
             input.memoryContext,
             now
           );
+
+      // D3: the ledger hash covers the ordered composed message list, not the
+      // persona version content hash (kept separately on the attribution).
+      if (input.persona && input.personaAttribution) {
+        input.personaAttribution.promptHash = personaPromptHash([
+          { role: 'system', content: systemPrompt },
+          ...(input.history ?? []),
+        ]);
+        input.personaAttribution.personaContentHash = input.persona.contentHash;
+      }
 
       const deferredToolNames = selection.decisions
         .filter((decision) => decision.reason === 'deferred')

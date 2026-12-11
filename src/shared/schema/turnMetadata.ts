@@ -10,6 +10,8 @@ export interface TurnPersonaAttribution {
   personaLocale: string;
   personaName: string;
   promptHash: string;
+  /** SHA-256 of the persona version content (the overlay template), not the composed prompt. */
+  personaContentHash?: string;
   boundToolKeys: string[];
   toolPolicyHash: string;
   fallbackFrom?: string;
@@ -133,6 +135,7 @@ const personaAttributionSchema = z
     personaLocale: z.string(),
     personaName: z.string(),
     promptHash: z.string(),
+    personaContentHash: z.string().optional(),
     boundToolKeys: z.array(z.string()),
     toolPolicyHash: z.string(),
     fallbackFrom: z.string().optional(),

@@ -76,6 +76,8 @@ export interface PersonaServiceOptions {
   /** Native tool catalog + entitlement for save-time narrowing validation. */
   toolCatalog?: () => PersonaToolCandidate[];
   isEntitled?: (key: string) => boolean;
+  /** D2: grant/risk-aware bind predicate; missing means "granted". */
+  isGranted?: (key: string, risk: string) => boolean;
   /** Injectable clock; the production callers use `new Date()`. */
   now?: () => Date;
 }
@@ -193,11 +195,13 @@ export class PersonaService {
     const prisma = this.getClient();
     const [rows, defaults] = await Promise.all([
       prisma.persona.findMany({
-        where: { deletedAt: null },
+        where: this.ownerScopeWhere({ deletedAt: null }),
         include: { versions: { orderBy: { version: 'desc' } } },
         orderBy: [{ scope: 'asc' }, { nameNormalized: 'asc' }],
       }),
-      prisma.personaDefault.findMany(),
+      prisma.personaDefault.findMany({
+        where: { OR: [{ scope: 'built-in' }, { scope: 'user', ownerId: USER_OWNER }] },
+      }),
     ]);
     const defaultIds = this.defaultIds(defaults, configDefaultPersonaId);
     const defaultId = this.effectiveDefaultId(defaultIds);
@@ -210,8 +214,10 @@ export class PersonaService {
   ): Promise<PersonaOperationResult<PersonaDetailView>> {
     const prisma = this.getClient();
     const [row, defaults] = await Promise.all([
-      prisma.persona.findFirst({ where: { id, deletedAt: null }, include: DETAIL_INCLUDE }),
-      prisma.personaDefault.findMany(),
+      prisma.persona.findFirst({ where: this.ownerScopeWhere({ id, deletedAt: null }), include: DETAIL_INCLUDE }),
+      prisma.personaDefault.findMany({
+        where: { OR: [{ scope: 'built-in' }, { scope: 'user', ownerId: USER_OWNER }] },
+      }),
     ]);
     if (!row) {
       return { ok: false, error: 'not_found' };
@@ -323,7 +329,7 @@ export class PersonaService {
     input: PersonaUpdateInput
   ): Promise<PersonaOperationResult<PersonaDetailView>> {
     const prisma = this.getClient();
-    const row = await prisma.persona.findFirst({ where: { id, deletedAt: null }, include: DETAIL_INCLUDE });
+    const row = await prisma.persona.findFirst({ where: this.ownerScopeWhere({ id, deletedAt: null }), include: DETAIL_INCLUDE });
     if (!row) {
       return { ok: false, error: 'not_found' };
     }
@@ -467,7 +473,7 @@ export class PersonaService {
   /** Tombstone; conversations keep the pin and show “Deleted persona”. */
   async remove(id: string): Promise<{ ok: true } | { ok: false; error: PersonaErrorCode }> {
     const prisma = this.getClient();
-    const row = await prisma.persona.findFirst({ where: { id, deletedAt: null } });
+    const row = await prisma.persona.findFirst({ where: this.ownerScopeWhere({ id, deletedAt: null }) });
     if (!row) {
       return { ok: false, error: 'not_found' };
     }
@@ -491,7 +497,7 @@ export class PersonaService {
     input: { name?: string } = {}
   ): Promise<PersonaOperationResult<PersonaDetailView>> {
     const prisma = this.getClient();
-    const row = await prisma.persona.findFirst({ where: { id, deletedAt: null }, include: DETAIL_INCLUDE });
+    const row = await prisma.persona.findFirst({ where: this.ownerScopeWhere({ id, deletedAt: null }), include: DETAIL_INCLUDE });
     if (!row) {
       return { ok: false, error: 'not_found' };
     }
@@ -623,12 +629,14 @@ export class PersonaService {
 
   async setDefault(personaId: string): Promise<PersonaDefaultResult> {
     const prisma = this.getClient();
-    const persona = await prisma.persona.findFirst({ where: { id: personaId, deletedAt: null } });
+    const persona = await prisma.persona.findFirst({ where: this.ownerScopeWhere({ id: personaId, deletedAt: null }) });
     if (!persona || persona.status !== 'published') {
       return { ok: false, defaultPersonaId: null, error: 'persona_unavailable' };
     }
     if (persona.scope === 'user') {
-      const existing = await prisma.personaDefault.findFirst({ where: { scope: 'user' } });
+      const existing = await prisma.personaDefault.findFirst({
+        where: { scope: 'user', ownerId: USER_OWNER },
+      });
       if (existing) {
         await prisma.personaDefault.update({
           where: { id: existing.id },
@@ -647,9 +655,11 @@ export class PersonaService {
       }
     } else {
       // A built-in selection is the fallback, not an owner default row.
-      await prisma.personaDefault.deleteMany({ where: { scope: 'user' } });
+      await prisma.personaDefault.deleteMany({ where: { scope: 'user', ownerId: USER_OWNER } });
     }
-    const defaults = await prisma.personaDefault.findMany();
+    const defaults = await prisma.personaDefault.findMany({
+      where: { OR: [{ scope: 'built-in' }, { scope: 'user', ownerId: USER_OWNER }] },
+    });
     return { ok: true, defaultPersonaId: this.effectiveDefaultId(this.defaultIds(defaults, null)) };
   }
 
@@ -803,8 +813,12 @@ export class PersonaService {
       return { personaId: null, imported: false, promptImportedAt: null };
     }
 
-    const existing = await prisma.persona.findUnique({
-      where: { importedFromConversationId: conversationId },
+    const existing = await prisma.persona.findFirst({
+      where: {
+        importedFromConversationId: conversationId,
+        scope: 'user',
+        ownerId: USER_OWNER,
+      },
     });
     if (existing) {
       await prisma.conversation.update({
@@ -874,8 +888,12 @@ export class PersonaService {
           throw error;
         }
         // A concurrent window may have won the import race.
-        const winner = await prisma.persona.findUnique({
-          where: { importedFromConversationId: conversationId },
+        const winner = await prisma.persona.findFirst({
+          where: {
+            importedFromConversationId: conversationId,
+            scope: 'user',
+            ownerId: USER_OWNER,
+          },
         });
         if (winner) {
           await prisma.conversation.update({
@@ -943,6 +961,7 @@ export class PersonaService {
     }
     const catalog = this.options.toolCatalog?.();
     const entitled = this.options.isEntitled ?? (() => true);
+    const granted = this.options.isGranted ?? (() => true);
     const seen = new Set<string>();
     const resolved: PersonaToolRuleInput[] = [];
     const dropped: string[] = [];
@@ -960,7 +979,9 @@ export class PersonaService {
             ? 'not_selectable'
             : !entitled(key)
               ? 'not_entitled'
-              : null;
+              : !granted(key, candidate.risk)
+                ? 'grant_missing'
+                : null;
         if (reason) {
           if (options.dropUnavailable) {
             dropped.push(key);
@@ -1116,6 +1137,20 @@ export class PersonaService {
     );
   }
 
+  /**
+   * D5: the visible set is built-ins + the local owner's rows. Single-owner
+   * today, but every read carries the predicates so a future owner column is
+   * already scoped.
+   */
+  private ownerScopeWhere(
+    extra: Prisma.PersonaWhereInput = {}
+  ): Prisma.PersonaWhereInput {
+    return {
+      ...extra,
+      OR: [{ scope: 'built-in' }, { scope: 'user', ownerId: USER_OWNER }],
+    };
+  }
+
   private async nameTaken(
     prisma: PrismaClient,
     normalized: string,
@@ -1124,6 +1159,7 @@ export class PersonaService {
     const row = await prisma.persona.findFirst({
       where: {
         scope: 'user',
+        ownerId: USER_OWNER,
         deletedAt: null,
         nameNormalized: normalized,
         ...(exceptId ? { id: { not: exceptId } } : {}),

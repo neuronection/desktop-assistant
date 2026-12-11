@@ -39,7 +39,7 @@ import { ScheduleService } from '@main/services/ScheduleService';
 import { createCommandHotkeyRunner } from '@main/services/commandHotkeyRunner';
 import { createAssistantRunner } from '@main/ai/graphs/assistant';
 import { createResearchRunner } from '@main/ai/graphs/research';
-import { ToolPolicyEngine, defaultPolicySnapshot } from '@main/ai/tools/policy';
+import { ToolPolicyEngine, defaultPolicySnapshot, isPersonaGranted } from '@main/ai/tools/policy';
 import { McpManager } from '@main/ai/tools/mcp';
 import { PrismaCheckpointSaver } from '@main/ai/checkpointer';
 import { ToolAppService, type ToolAppServiceDeps } from '@main/services/ToolAppService';
@@ -729,6 +729,7 @@ export function setupIpcHandlers(
         };
       }),
     isEntitled: (key) => !toolPolicy.isDisabled(key),
+    isGranted: (key, risk) => isPersonaGranted(toolPolicy, key, risk as ToolRiskClass),
   });
   const turnManager = new TurnManager({
     conversations: {
@@ -801,6 +802,8 @@ export function setupIpcHandlers(
           };
         }),
         isEntitled: (key: string) => !toolPolicy.isDisabled(key),
+        isGranted: (key: string, risk?: ToolRiskClass) =>
+          isPersonaGranted(toolPolicy, key, risk),
       }),
       executeDirect: async (name, args, ctx) =>
         toolRegistry.has(name)

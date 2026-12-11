@@ -15,6 +15,7 @@ export type PersonaToolDropReason =
   | 'unavailable'
   | 'not_persona_selectable'
   | 'not_entitled'
+  | 'grant_missing'
   | 'persona_deny'
   | 'persona_allowlist_closed'
   | 'default_disabled';
@@ -36,7 +37,9 @@ export interface ResolvePersonaToolsInput {
   candidates: readonly PersonaToolCandidate[];
   rules: readonly PersonaToolRuleInput[];
   /** Existing policy entitlement; a missing predicate means "not disabled". */
-  isEntitled?: (toolKey: string) => boolean;
+  isEntitled?: (toolKey: string, candidate: PersonaToolCandidate) => boolean;
+  /** D2: grant/risk-aware bind predicate; missing means "granted". */
+  isGranted?: (toolKey: string, candidate: PersonaToolCandidate) => boolean;
 }
 
 function policyHash(bound: readonly string[], rules: readonly PersonaToolRuleInput[]): string {
@@ -51,6 +54,7 @@ export function resolvePersonaTools(input: ResolvePersonaToolsInput): PersonaToo
   const candidates = new Map(input.candidates.map((candidate) => [candidate.key, candidate]));
   const rules = new Map(input.rules.map((rule) => [rule.toolKey, rule.mode]));
   const isEntitled = input.isEntitled ?? (() => true);
+  const isGranted = input.isGranted ?? (() => true);
   const bound = new Set<string>();
   const dropped: PersonaToolDrop[] = [];
   const warnings: string[] = [];
@@ -79,7 +83,7 @@ export function resolvePersonaTools(input: ResolvePersonaToolsInput): PersonaToo
     if (!candidate.alwaysOn) {
       continue;
     }
-    if (!isEntitled(candidate.key)) {
+    if (!isEntitled(candidate.key, candidate)) {
       dropped.push({ toolKey: candidate.key, reason: 'not_entitled' });
       continue;
     }
@@ -94,8 +98,12 @@ export function resolvePersonaTools(input: ResolvePersonaToolsInput): PersonaToo
       dropped.push({ toolKey: candidate.key, reason: 'not_persona_selectable' });
       continue;
     }
-    if (!isEntitled(candidate.key)) {
+    if (!isEntitled(candidate.key, candidate)) {
       dropped.push({ toolKey: candidate.key, reason: 'not_entitled' });
+      continue;
+    }
+    if (!isGranted(candidate.key, candidate)) {
+      dropped.push({ toolKey: candidate.key, reason: 'grant_missing' });
       continue;
     }
     const mode = rules.get(candidate.key);

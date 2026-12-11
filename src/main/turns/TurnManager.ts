@@ -26,6 +26,7 @@ import type { AssistantRunner, AssistantTurnInput } from '@main/ai/graphs/assist
 import { AGENT_LIMITS, buildSystemPrompt, limitKindOf, staticLimitText } from '@main/ai/graphs/assistant';
 import { composePersonaSystemPrompt, TOOL_SUBSET_HONESTY } from '@main/ai/personas/compose';
 import { resolvePersonaTools } from '@main/ai/personas/policy';
+import { personaPromptHash } from '@main/ai/personas/hash';
 import type {
   PersonaResolveOverride,
   PersonaToolCandidate,
@@ -34,7 +35,7 @@ import type {
 } from '@main/ai/personas/types';
 import { PersonaUnavailableError } from '@main/ai/personas/types';
 import type { PersonaService } from '@main/services/PersonaService';
-import { isPersonaEntitled } from '@main/ai/tools/policy';
+import { isPersonaEntitled, isPersonaGranted } from '@main/ai/tools/policy';
 import type { TurnPersonaAttribution } from '@shared/schema/turnMetadata';
 import { parseTurnMetadata } from '@shared/schema/turnMetadata';
 import type { ToolPolicyEngine } from '@main/ai/tools/policy';
@@ -88,7 +89,12 @@ export interface TurnManagerTools {
   /** Roots (outside the granted set) this call would need — drives HITL access requests. */
   requestedRoots?(name: string, args: unknown): string[] | Promise<string[]>;
   /** Plan 87d: native candidates + policy entitlement for the persona bound set. */
-  personaTools?(): { candidates: PersonaToolCandidate[]; isEntitled(key: string): boolean };
+  personaTools?(): {
+    candidates: PersonaToolCandidate[];
+    isEntitled(key: string, risk?: ToolRiskClass): boolean;
+    /** D2: grant/risk-aware bind predicate; missing = only entitlement applies. */
+    isGranted?(key: string, risk?: ToolRiskClass): boolean;
+  };
   executeDirect(
     name: string,
     args: unknown,
@@ -813,37 +819,51 @@ export class TurnManager {
     }
 
     const access = this.deps.tools?.personaTools?.();
+    if (!access) {
+      // D1: a persona-on turn must fail closed when the native catalog is
+      // missing, never silently lift the restriction.
+      recordPersonaEvent({ type: 'catalog_unavailable', personaId: snapshot.personaId });
+    }
     const isEntitled =
-      access?.isEntitled ?? ((key: string) => isPersonaEntitled(this.deps.policy, key));
+      access?.isEntitled ??
+      ((key: string, _risk?: ToolRiskClass) => isPersonaEntitled(this.deps.policy, key));
+    const isGranted =
+      access?.isGranted ??
+      ((key: string, risk?: ToolRiskClass) => isPersonaGranted(this.deps.policy, key, risk));
     const candidates = access?.candidates ?? [];
     const resolution = resolvePersonaTools({
       candidates,
       rules: snapshot.toolRules,
-      isEntitled,
+      isEntitled: (key, candidate) => isEntitled(key, candidate.risk as ToolRiskClass),
+      isGranted: (key, candidate) => isGranted(key, candidate.risk as ToolRiskClass),
     });
     const nativeToolKeys = candidates
       .filter((candidate) => candidate.alwaysOn || (candidate.personaSelectable && !candidate.internal))
-      .filter((candidate) => isEntitled(candidate.key))
+      .filter(
+        (candidate) =>
+          isEntitled(candidate.key, candidate.risk as ToolRiskClass) &&
+          isGranted(candidate.key, candidate.risk as ToolRiskClass)
+      )
       .map((candidate) => candidate.key)
       .sort();
-    // Without a registry catalog (unit doubles) we cannot narrow safely:
-    // treat it as no restriction rather than silently hiding every tool.
-    const bound = access ? resolution.bound : null;
+    // D1: without a registry catalog there is no safe default set — bind [].
+    const bound = access ? resolution.bound : [];
     const attribution: TurnPersonaAttribution = {
       personaId: snapshot.personaId,
       personaVersionId: snapshot.versionId,
       personaLocale: snapshot.locale,
       personaName: snapshot.personaName,
       promptHash: snapshot.contentHash,
-      boundToolKeys: bound ?? nativeToolKeys,
-      toolPolicyHash: bound ? resolution.policyHash : 'unbound',
+      personaContentHash: snapshot.contentHash,
+      boundToolKeys: bound,
+      toolPolicyHash: resolution.policyHash,
       ...(snapshot.fallback
         ? { fallbackFrom: snapshot.fallback.from, fallbackTo: snapshot.fallback.to }
         : {}),
     };
     return {
       snapshot,
-      boundToolKeys: bound ? new Set(bound) : null,
+      boundToolKeys: new Set(bound),
       nativeToolKeys: new Set(nativeToolKeys),
       attribution,
     };
@@ -1790,6 +1810,10 @@ export class TurnManager {
           ...history,
         ]
       : this.withMemoryContext(ctx, history);
+
+    if (ctx.persona) {
+      ctx.persona.attribution.promptHash = personaPromptHash(messages);
+    }
 
     const stream = this.deps.gateway.chatStream({
       provider: ctx.provider,

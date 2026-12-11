@@ -64,15 +64,24 @@ chat tool is selectable and on). `resolvePersonaTools` is a deterministic
 filter over the native registry; `ToolPolicyEngine` remains authoritative for
 the kill switch, grants, risk and approvals. The frozen bound set is re-checked
 at `ToolRegistry.buildTools`, `executeDirect` and the runner `toolFilter`.
-MCP/command tools are not persona-selectable in v1.
+MCP/command tools are not persona-selectable in v1: they stay governed by
+the Apps tab and the existing command/app-layer policy. A persona never
+narrows or widens them — the persona matrix only covers native chat tools, and
+the always-on set is empty in v1 (Q2). This is a deliberate, recorded desktop
+cut (D4), not a silent hole: the resolver intersects only native candidates and
+the three execution sites re-check the same frozen native bound set.
 
 ## Attribution
 
 Each turn records `personaId`, `personaVersionId`, `personaLocale`,
 `personaName`, `promptHash`, `boundToolKeys` and `toolPolicyHash` in
 `Message.metadata.persona`; the `AiCall` ledger carries the same ids/hashes
-plus the resolved model. No prompt text is stored in either. Selection,
-denial and fallback emit a bounded `[personas]` log line with ids/reasons only.
+plus the resolved model. `promptHash` is SHA-256 over the ordered
+`role\x1fcontent` message list the model receives (`persona-prompt-v1`); the
+persona version content hash is stored separately as `personaContentHash`.
+No prompt text is stored in either. Selection, denial and fallback emit a
+bounded `[personas]` log line with ids/reasons only; a missing native catalog
+emits a typed `catalog_unavailable` and binds the empty set (fail closed).
 
 ## Settings IPC and the feature flag (T3)
 

@@ -8,12 +8,13 @@ import { createAssistantRunner } from '@main/ai/graphs/assistant';
 import { resolvePersonaTools } from '@main/ai/personas/policy';
 import type { PersonaToolCandidate } from '@main/ai/personas/types';
 import { ToolRegistry } from '@main/ai/tools/registry';
-import { ToolPolicyEngine, destructiveLocked, isPersonaEntitled } from '@main/ai/tools/policy';
+import { ToolPolicyEngine, destructiveLocked, isPersonaEntitled, isPersonaGranted } from '@main/ai/tools/policy';
 import type { NativeToolDefinition } from '@main/ai/tools/types';
 import { resolveToolMetadata } from '@main/ai/tools/types';
 import { buildDefaultToolRegistry } from '@main/ai/tools/native';
 import { setAuditSink } from '@main/ai/audit';
 import type { LLMProvider } from '@shared/types';
+import type { ToolRiskClass } from '@shared/turns';
 
 const provider = { id: 'p1', systemPrompt: '' } as unknown as LLMProvider;
 
@@ -127,7 +128,7 @@ describe('plan 87d persona tool metadata', () => {
     expect(result.bound).toEqual(expected);
   });
 
-  it('delegates entitlement to the policy kill switch only', () => {
+  it('delegates entitlement to the kill switch and grants to the policy decision', () => {
     const reader = () => ({
       toolGrants: {},
       disabledTools: ['echo'],
@@ -139,6 +140,18 @@ describe('plan 87d persona tool metadata', () => {
     expect(isPersonaEntitled(policy, 'echo')).toBe(false);
     expect(isPersonaEntitled(policy, 'web_fetch')).toBe(true);
     expect(isPersonaEntitled(undefined, 'echo')).toBe(true);
+    expect(isPersonaGranted(policy, 'update_file', 'state-changing')).toBe(false);
+    expect(isPersonaGranted(policy, 'web_fetch', 'read-only')).toBe(true);
+    expect(isPersonaGranted(policy, 'delete_file', 'destructive')).toBe(true);
+
+    const granted = new ToolPolicyEngine(() => ({
+      toolGrants: { update_file: 'always' },
+      disabledTools: [],
+      grantedRoots: [],
+      toolSettings: {},
+      classDefaults: {},
+    }));
+    expect(isPersonaGranted(granted, 'update_file', 'state-changing')).toBe(true);
     expect(destructiveLocked('destructive')).toBe(true);
   });
 });
@@ -304,7 +317,7 @@ describe('plan 87d persona re-checks at every execution site', () => {
     expect(model.boundNames).not.toContain('web_fetch');
   });
 
-  it('a persona cannot unlock a grant that the policy does not have', () => {
+  it('drops an ungranted state-changing tool instead of merely approval-gating it', () => {
     const reader = () => ({
       toolGrants: {},
       disabledTools: [],
@@ -317,10 +330,12 @@ describe('plan 87d persona re-checks at every execution site', () => {
       candidates: [candidate({ key: 'update_file', risk: 'state-changing' })],
       rules: [{ toolKey: 'update_file', mode: 'allow' }],
       isEntitled: (key) => isPersonaEntitled(policy, key),
+      isGranted: (_key, entry) => isPersonaGranted(policy, entry.key, entry.risk as ToolRiskClass),
     });
-    // The persona keeps the tool candidate but the policy still demands
-    // approval; the resolver never writes a grant.
-    expect(resolution.bound).toEqual(['update_file']);
+    // The persona cannot advertise/bind a state-changing tool the user has not
+    // granted; the policy still owns the approval decision when it is granted.
+    expect(resolution.bound).toEqual([]);
+    expect(resolution.dropped).toContainEqual({ toolKey: 'update_file', reason: 'grant_missing' });
     expect(policy.decision('update_file', 'state-changing')).toBe('approve');
     expect(policy.snapshot().toolGrants).toEqual({});
   });

@@ -4,6 +4,7 @@ import type { AssistantEvent, AssistantRunner, AssistantTurnInput } from '@main/
 import type { PersonaTurnSnapshot } from '@main/ai/personas/types';
 import type { PersonaService } from '@main/services/PersonaService';
 import { MessageRole } from '@shared/database-types';
+import { personaPromptHash } from '@main/ai/personas/hash';
 import type { Message } from '@shared/database-types';
 import type { LLMProvider } from '@shared/types';
 import type { TurnEvent } from '@shared/turns';
@@ -199,6 +200,7 @@ describe('plan 87d turn integration', () => {
       personaVersionId: 'version-1',
       personaLocale: 'en',
       promptHash: 'a'.repeat(64),
+      personaContentHash: 'a'.repeat(64),
       boundToolKeys,
     });
 
@@ -209,9 +211,50 @@ describe('plan 87d turn integration', () => {
       personaVersionId: 'version-1',
       personaLocale: 'en',
       personaName: 'General assistant',
+      promptHash: 'a'.repeat(64),
+      personaContentHash: 'a'.repeat(64),
       boundToolKeys,
       toolPolicyHash: expect.stringMatching(/^[a-f0-9]{64}$/),
     });
+  });
+
+  it('fails closed with an empty bound set when the native persona catalog is missing', async () => {
+    const personas = fakePersonas(snapshot());
+    const captured: AssistantTurnInput[] = [];
+    const runner = scriptRunner([{ type: 'final', text: 'done' }], captured);
+    const { deps, events } = makeDeps({ agent: runner, personas: personas.asDeps });
+    delete deps.tools?.personaTools;
+
+    const info = vi.spyOn(console, 'info').mockImplementation(() => undefined);
+    try {
+      const manager = new TurnManager(deps);
+      await manager.start(request);
+      await waitForFinished(events);
+
+      expect(captured[0].boundToolKeys).toEqual([]);
+      expect(captured[0].personaAttribution?.boundToolKeys).toEqual([]);
+      expect(info.mock.calls.flat().join('\n')).toContain('"type":"catalog_unavailable"');
+    } finally {
+      info.mockRestore();
+    }
+  });
+
+  it('hashes the composed message list, not only the version content hash', () => {
+    const first = personaPromptHash([
+      { role: 'system', content: 'You are concise.' },
+      { role: 'user', content: 'hello' },
+    ]);
+    const changed = personaPromptHash([
+      { role: 'system', content: 'You are verbose.' },
+      { role: 'user', content: 'hello' },
+    ]);
+    const reordered = personaPromptHash([
+      { role: 'user', content: 'hello' },
+      { role: 'system', content: 'You are concise.' },
+    ]);
+    expect(changed).not.toBe(first);
+    expect(reordered).not.toBe(first);
+    expect(first).toMatch(/^[a-f0-9]{64}$/);
   });
 
   it('uses the pinned conversation persona, not the default chain', async () => {

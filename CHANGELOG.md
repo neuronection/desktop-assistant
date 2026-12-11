@@ -1,5 +1,21 @@
 ## [Unreleased]
 
+### Local personas: security follow-ups (plan 87d T3 review)
+
+- A persona-on turn now fails closed when the native tool catalog is missing:
+  the bound set is empty and a typed `catalog_unavailable` event is logged,
+  instead of treating the missing catalog as no restriction.
+- Persona tool binding is grant/risk-aware: an ungranted state-changing tool is
+  dropped (`grant_missing`) rather than advertised and merely approval-gated;
+  `ToolPolicyEngine` still owns the approval decision when the tool is granted,
+  and destructive tools keep their per-call card.
+- `promptHash` is now SHA-256 over the ordered `role\x1fcontent` composed
+  message list (`persona-prompt-v1`); the persona version content hash is kept
+  separately as `personaContentHash`.
+- Persona reads/writes carry `scope`/`ownerId` predicates for future owners.
+- Docs record the explicit v1 decision that MCP/command tools are not
+  persona-narrowed (Apps-tab/app-layer policy owns them).
+
 ### Local personas: IPC, feature flag and legacy import (plan 87d T3)
 
 - Added `config.personas` (`{ enabled, defaultPersonaId }`, default off) to the
