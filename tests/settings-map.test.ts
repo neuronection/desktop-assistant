@@ -42,7 +42,7 @@ describe('desktop settings map — personas placement', () => {
     expect(domain?.group).toBe('tools');
     expect(domain?.home).toEqual({ tab: 'tools', section: 'personas' });
     expect(domain?.adopters['desktop-assistant']).toMatch(/^aligned/);
-    expect(domain?.adopters['career-assistant']).toBe('pending');
+    expect(domain?.adopters['career-assistant']).toMatch(/^aligned/);
   });
 
   it('ships a personas tab in the tools group and lists it in target_tabs', () => {
@@ -54,7 +54,7 @@ describe('desktop settings map — personas placement', () => {
       expect.objectContaining({
         id: 'personas',
         group: 'tools',
-        domains: ['tools.personas'],
+        sections: [{ id: 'personas', domains: ['tools.personas'] }],
       })
     );
     expect(tab?.admin).toBeUndefined();
