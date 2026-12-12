@@ -1068,7 +1068,10 @@
               ]
             }
           ],
-          "note": "personal personas (plan 87a); the admin instance surface is personas-admin"
+          "note": "personal personas (plan 87a); the admin instance surface is personas-admin",
+          "domains": [
+            "tools.personas"
+          ]
         },
         {
           "id": "personas-admin",
@@ -1083,7 +1086,10 @@
               ]
             }
           ],
-          "note": "instance personas (plan 87a); declared as tools.personas"
+          "note": "instance personas (plan 87a); declared as tools.personas",
+          "domains": [
+            "tools.personas"
+          ]
         },
         {
           "id": "automations",
