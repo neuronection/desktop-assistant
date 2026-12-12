@@ -336,4 +336,37 @@ describe('plan 87d persona IPC (T3)', () => {
     );
     await expect(invoke(handlers, IPC['personas:list'], launcherEvent)).rejects.toThrow(/scope_denied/);
   });
+
+describe('PersonaService branch edges', () => {
+  it('handles missing, built-in and unavailable targets', async () => {
+    const h = await harness();
+    expect(await h.service.get('missing')).toMatchObject({ ok: false, error: 'not_found' });
+    const builtin = (await h.service.list()).find((p) => p.scope === 'built-in');
+    expect(builtin).toBeDefined();
+    expect(await h.service.update(builtin!.id, { name: 'x' })).toMatchObject({ ok: false, error: 'read_only' });
+    expect(await h.service.remove(builtin!.id)).toMatchObject({ ok: false, error: 'read_only' });
+    expect(await h.service.duplicate('missing')).toMatchObject({ ok: false, error: 'not_found' });
+    expect(await h.service.setDefault('missing')).toMatchObject({ ok: false, error: 'persona_unavailable' });
+    expect(await h.service.preview('missing')).toMatchObject({ ok: false, error: 'not_found' });
+  });
+
+  it('creates, defaults, updates and removes a user persona', async () => {
+    const h = await harness();
+    const created = await h.service.create({ name: 'Mine', promptTemplate: 'Hi' });
+    expect(created.ok).toBe(true);
+    const id = (created as { persona: { id: string } }).persona.id;
+    expect((await h.service.setDefault(id)).ok).toBe(true);
+    expect((await h.service.update(id, { name: 'Mine 2' })).ok).toBe(true);
+    expect((await h.service.remove(id)).ok).toBe(true);
+    expect(await h.service.get(id)).toMatchObject({ ok: false });
+  });
+
+  it('bootstraps an enabled runtime with a pinned conversation', async () => {
+    const h = await harness();
+    const conversationId = await createConversation(h.client);
+    const boot = await h.service.bootstrap(conversationId, h.config, []);
+    expect(boot.enabled).toBe(true);
+    expect(boot.personas.length).toBeGreaterThan(0);
+  });
+});
 });
