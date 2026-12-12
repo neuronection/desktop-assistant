@@ -1,5 +1,30 @@
 ## [Unreleased]
 
+### Local personas: Settings tab and editor (plan 87d T5)
+
+- Added **Settings → Personas** (tools group, local only): a
+  `SettingsPageHeader` + `AdminResourceTable` list with search, scope/status
+  filters, default/scope/status badges and Edit, Duplicate, Make default and
+  Delete actions, plus explicit loading, empty, filter-empty and error/Retry
+  states. The tab is absent when `personas.enabled` is off.
+- Added the full-page persona editor: name/description, curated icon and token
+  accent, `TemplatePromptField` instructions with variable chips and a
+  sample-only preview, reply language (Auto + the six shipped locales),
+  language notes, the native `ToolAccessMatrix` (narrow-only; destructive rows
+  still approve), app-skill `Always`/`Off`, six read-only locale-metadata
+  rows, the personal default switch and version history/diff.
+- Built-in and imported rows are read-only; Duplicate opens the copy. A save
+  error preserves the draft; Back/dirty, `beforeunload` and Ctrl/Cmd+S are
+  guarded. Validation covers empty/duplicate/over-long names, over-budget or
+  unknown/unclosed templates and an empty restricted tool set.
+- Vendored `contracts/settings-map.json` declares the `personas` tab and the
+  `tools.personas` domain; `contracts/admin-surface.json` stays `n/a` and
+  `contracts/admin-routes.json` stays empty. Tests:
+  `personasSettings`, `personaEditor`, `settings-map`, `adminSurface`.
+- Docs: `docs/dev/personas.md`, `docs/user/settings.md`; the demo config
+  enables personas and the capture story gains `settings-personas` (880 and
+  320 px).
+
 ### Local personas: security follow-ups (plan 87d T3 review)
 
 - A persona-on turn now fails closed when the native tool catalog is missing:

@@ -1,5 +1,8 @@
 import type { PersonaScope, PersonaStatus, PersonaTemplateEngine } from '@shared/schema/vocab';
 import type { TurnPersonaAttribution } from '@shared/schema/turnMetadata';
+import { DESKTOP_PERSONA_VARIABLES } from '@shared/personas';
+
+export { DESKTOP_PERSONA_VARIABLES };
 
 /**
  * Plan 87d T2: the desktop persona runtime contract.
@@ -34,25 +37,6 @@ export function readPersonaConfig(config: unknown): PersonaRuntimeConfig {
         : null,
   };
 }
-
-/** The desktop projection of the family render allowlist (§8). */
-export const DESKTOP_PERSONA_VARIABLES = [
-  'now',
-  'today',
-  'time',
-  'timezone',
-  'day_of_week',
-  'locale',
-  'ui_locale',
-  'user.display_name',
-  'user.first_name',
-  'product.name',
-  'product.version',
-  'conversation.title',
-  'response_language',
-  'device.os',
-  'workspace.name',
-] as const;
 
 export type PersonaToolMode = 'allow' | 'deny';
 

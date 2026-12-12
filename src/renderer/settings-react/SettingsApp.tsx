@@ -14,6 +14,7 @@ import { ApiTab, type ApiSection } from './tabs/ApiTab';
 import { VoiceTab } from './tabs/VoiceTab';
 import { HotkeysTab } from './tabs/HotkeysTab';
 import { ToolsTab } from './tabs/ToolsTab';
+import { PersonasTab } from './tabs/PersonasTab';
 import { AppsTab } from './tabs/AppsTab';
 import type { SettingsDetailRoute } from './apps/route';
 import { AutomationTab } from './tabs/AutomationTab';
@@ -37,6 +38,7 @@ export function settingsNavItems(): SettingsNavItem[] {
     { id: 'voice', label: TEXT.SETTINGS_NAV_VOICE, description: TEXT.SETTINGS_NAV_VOICE_DESCRIPTION },
     { id: 'hub', label: TEXT.SETTINGS_NAV_HUB, description: TEXT.SETTINGS_NAV_HUB_DESCRIPTION },
     { id: 'tools', label: TEXT.SETTINGS_NAV_TOOLS, description: TEXT.SETTINGS_NAV_TOOLS_DESCRIPTION },
+    { id: 'personas', label: TEXT.PERSONA_SETTINGS_TITLE, description: TEXT.PERSONA_SETTINGS_DESCRIPTION },
     { id: 'data', label: TEXT.SETTINGS_NAV_DATA, description: TEXT.SETTINGS_NAV_DATA_DESCRIPTION },
     { id: 'apps', label: TEXT.SETTINGS_NAV_APPS, description: TEXT.SETTINGS_NAV_APPS_DESCRIPTION },
     { id: 'notifications', label: TEXT.SETTINGS_NAV_NOTIFICATIONS, description: TEXT.SETTINGS_NAV_NOTIFICATIONS_DESCRIPTION },
@@ -148,19 +150,27 @@ export function SettingsApp({ onThemeChange }: SettingsAppProps): JSX.Element {
     };
   }, []);
 
-  const nav: SettingsNavItem[] = settingsNavItems().map((item) =>
-    item.id === 'about' && updateAvailable
-      ? {
-          ...item,
-          trailing: (
-            <span
-              aria-hidden
-              className="inline-block size-1.5 rounded-full bg-primary-600"
-            />
-          ),
-        }
-      : item,
-  );
+  const nav: SettingsNavItem[] = settingsNavItems()
+    .filter((item) => item.id !== 'personas' || config?.personas.enabled === true)
+    .map((item) =>
+      item.id === 'about' && updateAvailable
+        ? {
+            ...item,
+            trailing: (
+              <span
+                aria-hidden
+                className="inline-block size-1.5 rounded-full bg-primary-600"
+              />
+            ),
+          }
+        : item,
+    );
+
+  useEffect(() => {
+    if (config && !config.personas.enabled && activeTab === 'personas') {
+      setActiveTab('general');
+    }
+  }, [config, activeTab]);
 
   const adoptMainConfig = useCallback(async () => {
     try {
@@ -342,6 +352,9 @@ export function SettingsApp({ onThemeChange }: SettingsAppProps): JSX.Element {
           )}
           {activeTab === 'hub' && config && <HubTab config={config} onChange={updateConfig} />}
           {activeTab === 'tools' && config && <ToolsTab config={config} updateConfig={updateConfig} />}
+          {activeTab === 'personas' && config?.personas.enabled === true && (
+            <PersonasTab enabled />
+          )}
           {activeTab === 'apps' && config && (
             <AppsTab
               miniAppRunFocus={miniAppRunFocus}

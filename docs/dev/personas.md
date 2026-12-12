@@ -106,6 +106,36 @@ Expected refusals are typed results (`read_only`, `duplicate_name`,
 short-circuits before a persona read; `bootstrap` returns `enabled: false` and
 the writes return `disabled`.
 
+## Settings UI (T5)
+
+Settings → **Personas** is a `tools`-group tab, enabled only while
+`config.personas.enabled` is true; off means no nav item, no route and no
+persona read. The shipped nav and the vendored `contracts/settings-map.json`
+declare the same `personas` tab and `tools.personas` domain.
+
+- **List**: `SettingsPageHeader` + `AdminResourceTable` over
+  `personas:list`, with name/description/reply-language search, scope/status
+  filters, default/scope/archived badges and Edit, Duplicate, Make default and
+  Delete row actions. Loading, empty, filter-empty and load-error/Retry are
+  explicit states; a failed action reports inline without hiding the list.
+- **Editor**: a full page (`PersonasTab` → `PersonaEditor`), not a modal:
+  name (unique per user, 1–40), description (≤120), curated icon + token accent,
+  `TemplatePromptField` instructions (variable chips, 4,000-byte soft warning,
+  8 KiB hard cap, unknown/unclosed tokens named, sample-only preview),
+  reply language (`Auto` + the six shipped locales), language notes (≤500),
+  native `ToolAccessMatrix` (the persona narrows `personaSelectable` tools; it
+  never grants; destructive rows still approve), app-skill `Always`/`Off`,
+  six read-only locale-metadata rows, personal default switch and version
+  history with `TextDiffView`.
+- **Write path**: create/update through the typed `personas:*` IPC; built-in
+  and imported rows are read-only; a save error keeps the draft; dirty edits
+  guard Back, `beforeunload` and Ctrl/Cmd+S. Locale metadata is displayed
+  read-only because the T3 write surface versions instructions only.
+- **A11y/i18n**: fieldsets/legends for icon, accent and tool groups, labelled
+  fields, `role=alert` inline errors, no colour-only signal, every string in
+  `TEXT` across the six dictionaries, and persona names/descriptions rendered
+  as data (never `t()`).
+
 ## Legacy prompt import (§6.6)
 
 On the first enabled use of a conversation whose `metadata.systemPrompt` is
@@ -132,3 +162,8 @@ without a prompt is untouched; the flag off is a no-op.
 - `tests/persona-ipc.test.ts` — real registry boundary: zod, scope, typed
   refusals, flag-off inertness, switch persistence, no prompt in logs
 - `tests/persona-config.test.ts` — `personas.enabled` default/merge/save
+- `tests/personasSettings.test.tsx` — list states, search/filters, row actions
+- `tests/personaEditor.test.tsx` — fields, validation, tools/skills/locale,
+  dirty guard, Ctrl/Cmd+S, save-error draft, axe
+- `tests/settings-map.test.ts` — `tools.personas` + the `personas` tab arrays
+- `tests/adminSurface.test.ts` — empty route manifest, `n/a`, no persona admin config

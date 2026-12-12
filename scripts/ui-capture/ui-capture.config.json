@@ -35,7 +35,8 @@
       "palette": { "width": 650, "height": "auto", "deviceScaleFactor": 1 },
       "launcher-calc": { "width": 650, "height": "auto", "deviceScaleFactor": 1 },
       "launcher-translate": { "width": 650, "height": "auto", "deviceScaleFactor": 1 },
-      "settings": { "width": 880, "height": 780, "deviceScaleFactor": 2 }
+      "settings": { "width": 880, "height": 780, "deviceScaleFactor": 2 },
+      "settings-320": { "width": 320, "height": 780, "deviceScaleFactor": 1 }
     }
   },
   "gallery": {

@@ -408,6 +408,40 @@ export const scenes = [
       },
     ],
   },
+  {
+    name: "settings-personas",
+    group: "Settings",
+    caption: "Settings → Personas — built-in and personal behavior presets, each with a narrow-only tool matrix.",
+    narration: "Personas change tone, role and the tools an assistant may use — never the trust boundary. The list shows built-in and personal rows; the editor keeps the tool matrix honest and the draft safe.",
+    path: "/settings.html",
+    viewports: ["settings", "settings-320"],
+    waitForSelector: "#settings-root",
+    beats: [
+      {
+        id: "list",
+        caption: "Personas — built-in defaults plus your own, with scope, status and default badges.",
+        actions: [
+          { action: "click", selector: "text=Personas" },
+          { action: "wait", ms: 900 },
+        ],
+        waitForSelector: "[data-capture='personas-list']",
+        settleMs: 400,
+        holdMs: 2400,
+        still: true,
+      },
+      {
+        id: "editor",
+        caption: "New persona — name, instructions, reply language and the narrow-only tool matrix.",
+        actions: [
+          { action: "click", selector: "text=New persona" },
+          { action: "wait", ms: 700 },
+        ],
+        waitForSelector: "[data-capture='persona-editor']",
+        settleMs: 400,
+        holdMs: 2600,
+      },
+    ],
+  },
   // ---- Component captures (plan 48) — element crops for the hub feature rows.
   // `tour: false` keeps them out of the manifest/GIF; `outDir: "components"`
   // writes docs/images/components/<capability-id>.png.

@@ -147,6 +147,30 @@ Segmented sections: **Tools**, **Folders**, **Memories**, **Usage**,
   card into API settings where decision models are assigned. See
   [decisions](decisions.md).
 
+## Personas
+
+Behavior presets for a conversation. The tab appears only when local personas
+are enabled (Settings → Personas, in the tools group). It holds your personal
+rows plus the read-only **Built-in** rows; there is no tenant or admin surface
+and no per-persona model.
+
+- **List** — search by name, description or reply language; filter by scope
+  and status; each row shows Yours/Built-in, published/archived and the
+  default badge. Row actions: Edit, Duplicate, Make default, Delete.
+- **Editor** — name, one-line description, icon and token accent, instructions
+  with `{{variable}}` chips and a sample preview, reply language (Auto plus the
+  six shipped languages), language notes, the native tool matrix, app-skill
+  `Always`/`Off`, read-only localized metadata, the personal default switch
+  and version history/diff.
+- **Tools stay narrow** — a persona can only hide tools you already have; it
+  cannot unlock a new tool, widen a grant or skip an approval. Destructive
+  tools still show their approval card.
+- **Built-in and imported rows are read-only** — Duplicate to customize a
+  built-in. The private “Custom (imported)” persona comes from old free-text
+  instructions and stays read-only until the cleanup release.
+- **Saving** — every save creates a new version; unsaved edits guard Back,
+  window close and `Ctrl/Cmd+S`, and a failed save keeps your draft.
+
 ## Integrations
 
 **Integrations** is the umbrella for everything the assistant can invoke

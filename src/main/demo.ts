@@ -217,6 +217,10 @@ interface DemoConfigService {
     tools?: {
       classDefaults?: ToolClassDefaults;
     };
+    personas?: {
+      enabled?: boolean;
+      defaultPersonaId?: string | null;
+    };
   };
   updateConfig(updates: Record<string, unknown>): Promise<void>;
 }
@@ -325,6 +329,14 @@ export async function applyDemoConfig(config: DemoConfigService): Promise<void> 
       classDefaults: { ...(current.tools?.classDefaults ?? {}), stateChanging: 'always_ask' },
     };
     console.log('Demo config: state-changing tools ask for approval (always_ask)');
+  }
+
+  if (current.personas?.enabled !== true) {
+    updates.personas = {
+      enabled: true,
+      defaultPersonaId: current.personas?.defaultPersonaId ?? null,
+    };
+    console.log('Demo config: local personas enabled');
   }
 
   if (Object.keys(updates).length > 0) {
