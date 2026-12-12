@@ -9,10 +9,13 @@ npm run verify   # prisma generate + lint + typecheck + named contract gates + t
 
 The named gates are `verify:ext-contract` (hash-stamped vendored
 extension-contract manifest, byte-identical to the dev canonical when the
-sibling exists), `verify:app-pack-contract` (generated pack module +
-manifest schema drift) and `verify:extension-conformance` (the vendored
-charter/fixture walls). CI without a `../dev` sibling still proves
-byte-identity through `contracts/extension-contract.sync.json`.
+sibling exists), `verify:admin-routes` (the committed empty
+`contracts/admin-routes.json` matches the dev generator's sorted output;
+falls back to the canonical shape when the dev checkout is absent),
+`verify:app-pack-contract` (generated pack module + manifest schema drift)
+and `verify:extension-conformance` (the vendored charter/fixture walls). CI
+without a `../dev` sibling still proves byte-identity through
+`contracts/extension-contract.sync.json`.
 
 Run just the tests with `npm run test` (or `npx vitest run`).
 
