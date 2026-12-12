@@ -29,6 +29,8 @@
     "viewports": {
       "desktop": { "width": 1080, "height": 720, "deviceScaleFactor": 2 },
       "launcher-ask": { "width": 650, "height": "auto", "deviceScaleFactor": 1 },
+      "launcher-personas": { "width": 650, "height": "auto", "deviceScaleFactor": 1 },
+      "launcher-personas-320": { "width": 320, "height": "auto", "deviceScaleFactor": 1 },
       "launcher-search": { "width": 650, "height": "auto", "deviceScaleFactor": 1 },
       "palette": { "width": 650, "height": "auto", "deviceScaleFactor": 1 },
       "launcher-calc": { "width": 650, "height": "auto", "deviceScaleFactor": 1 },
