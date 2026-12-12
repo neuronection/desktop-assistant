@@ -169,6 +169,22 @@ export function makeDetailMap(personas: PersonaView[] = PERSONA_ROWS): Record<st
   return Object.fromEntries(personas.map((persona) => [persona.id, detailFor(persona)]));
 }
 
+function localeViews(
+  input: Parameters<typeof window.electronAPI.createPersona>[0]['locales'] = []
+): PersonaDetailView['locales'] {
+  return (input ?? []).map((row, index) => ({
+    id: `locale-${row.locale}-${index}`,
+    locale: row.locale,
+    revision: 1,
+    name: row.name ?? '',
+    description: row.description ?? '',
+    languageNotes: row.languageNotes ?? '',
+    status: 'published',
+    source: 'authored',
+    contentHash: `hash-${row.locale}`,
+  }));
+}
+
 export function installSettingsApi(options: SettingsApiOptions = {}): SettingsApi {
   const personas = options.personas ?? PERSONA_ROWS;
   const details = options.details ?? makeDetailMap(personas);
@@ -203,6 +219,7 @@ export function installSettingsApi(options: SettingsApiOptions = {}): SettingsAp
     const detail = detailFor(persona, {
       promptTemplate: input.promptTemplate,
       languageNotes: input.languageNotes ?? '',
+      locales: localeViews(input.locales),
       toolRules: input.toolRules ?? [],
       skillDefaults: input.skillDefaults ?? [],
     });
@@ -228,6 +245,7 @@ export function installSettingsApi(options: SettingsApiOptions = {}): SettingsAp
       promptTemplate: input.promptTemplate ?? base.promptTemplate,
       responseLanguage: input.responseLanguage ?? base.responseLanguage,
       languageNotes: input.languageNotes ?? base.languageNotes,
+      locales: input.locales === undefined ? base.locales : localeViews(input.locales),
       toolRules: input.toolRules ?? base.toolRules,
       skillDefaults: input.skillDefaults ?? base.skillDefaults,
     };

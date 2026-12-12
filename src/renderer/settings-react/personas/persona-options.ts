@@ -138,9 +138,13 @@ export function replyLanguageName(code: string | undefined): string | null {
 export interface PersonaLocaleRow {
   code: string;
   label: string;
+  /** Editable variant value (empty means inherit from the source persona). */
   name: string;
   description: string;
   languageNotes: string;
+  /** Read-only fallback shown as the placeholder for an inherited row. */
+  inheritedName: string;
+  inheritedDescription: string;
   localized: boolean;
   isSource: boolean;
   status: string | null;
@@ -150,21 +154,29 @@ export interface PersonaLocaleRow {
 /**
  * The six shipped locale rows. The source locale falls back to the persona's
  * own name/description; any other missing variant is shown as not localized
- * (never as a raw key). Locale metadata is read-only in this release because
- * the persona write surface versions instructions only.
+ * (never as a raw key). Rows are editable in v1 (name/description/notes);
+ * instructions stay shared and English-only.
  */
-export function localeRows(detail: PersonaDetailView): PersonaLocaleRow[] {
+export function localeRows(
+  detail: Pick<PersonaDetailView, 'name' | 'description' | 'defaultLocale' | 'locales'> | null,
+  fallback: { name?: string; description?: string } = {}
+): PersonaLocaleRow[] {
+  const defaultLocale = detail?.defaultLocale || 'en';
+  const sourceName = detail?.name || fallback.name || '';
+  const sourceDescription = detail?.description || fallback.description || '';
   return SHIPPED_LOCALES.map((code) => {
-    const variant = detail.locales
+    const variant = (detail?.locales ?? [])
       .filter((entry) => entry.locale.toLowerCase() === code.toLowerCase())
       .sort((a, b) => b.revision - a.revision)[0];
-    const isSource = code.toLowerCase() === (detail.defaultLocale || 'en').toLowerCase();
+    const isSource = code.toLowerCase() === defaultLocale.toLowerCase();
     return {
       code,
       label: localeLabel(code)?.label ?? code,
-      name: variant?.name || detail.name,
-      description: variant?.description || detail.description,
+      name: variant?.name ?? '',
+      description: variant?.description ?? '',
       languageNotes: variant?.languageNotes ?? '',
+      inheritedName: sourceName,
+      inheritedDescription: sourceDescription,
       localized: isSource || Boolean(variant),
       isSource,
       status: variant?.status ?? null,

@@ -102,9 +102,12 @@ validated once by the registry's zod schema before a handler runs.
 
 Expected refusals are typed results (`read_only`, `duplicate_name`,
 `copyable_false`, `tool_unavailable`, `persona_unavailable`,
-`approval_pending`, `disabled`, `not_found`), not stack traces. The flag off
-short-circuits before a persona read; `bootstrap` returns `enabled: false` and
-the writes return `disabled`.
+`approval_pending`, `disabled`, `not_found`, `invalid_locale`,
+`duplicate_locale`, `prompt_unsupported`), not stack traces. Locale rows accept
+only the canonical set (`en/el/es/de/fr/zh-Hans`), are validated for BCP-47 and
+field lengths in the main process, and are returned in both the detail view and
+list rows. The flag off short-circuits before a persona read; `bootstrap`
+returns `enabled: false` and the writes return `disabled`.
 
 ## Settings UI (T5)
 
@@ -125,12 +128,17 @@ declare the same `personas` tab and `tools.personas` domain.
   reply language (`Auto` + the six shipped locales), language notes (≤500),
   native `ToolAccessMatrix` (the persona narrows `personaSelectable` tools; it
   never grants; destructive rows still approve), app-skill `Always`/`Off`,
-  six read-only locale-metadata rows, personal default switch and version
-  history with `TextDiffView`.
+  six locale-metadata rows (editable name/description/language notes for
+  `en/el/es/de/fr/zh-Hans`; an empty row inherits the source text and an empty
+  name with content is blocked), personal default switch and version history
+  with `TextDiffView`.
 - **Write path**: create/update through the typed `personas:*` IPC; built-in
   and imported rows are read-only; a save error keeps the draft; dirty edits
-  guard Back, `beforeunload` and Ctrl/Cmd+S. Locale metadata is displayed
-  read-only because the T3 write surface versions instructions only.
+  guard Back, `beforeunload` and Ctrl/Cmd+S. Locale metadata is written with
+  the persona version: `PersonaLocale` rows are immutable per version with
+  `revision = 1` and a SHA-256 over `locale:name:description:languageNotes`.
+  Instructions stay shared and English-only in v1; a localized prompt field is
+  refused with the typed `prompt_unsupported` error.
 - **A11y/i18n**: fieldsets/legends for icon, accent and tool groups, labelled
   fields, `role=alert` inline errors, no colour-only signal, every string in
   `TEXT` across the six dictionaries, and persona names/descriptions rendered
@@ -160,7 +168,8 @@ without a prompt is untouched; the flag off is a no-op.
   two-window race, read-only imported row, untouched no-prompt conversation
 - `tests/persona-switch.test.ts` — turn integration and attribution
 - `tests/persona-ipc.test.ts` — real registry boundary: zod, scope, typed
-  refusals, flag-off inertness, switch persistence, no prompt in logs
+  refusals, locale metadata validation/errors, flag-off inertness, switch
+  persistence, no prompt in logs
 - `tests/persona-config.test.ts` — `personas.enabled` default/merge/save
 - `tests/personasSettings.test.tsx` — list states, search/filters, row actions
 - `tests/personaEditor.test.tsx` — fields, validation, tools/skills/locale,

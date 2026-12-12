@@ -59,6 +59,21 @@ const MAX_NAME = 40;
 const MAX_DESCRIPTION = 120;
 const MAX_NOTES = 500;
 
+interface LocaleDraft {
+  locale: string;
+  name: string;
+  description: string;
+  languageNotes: string;
+}
+
+interface LocaleFieldError {
+  name?: string;
+  description?: string;
+  languageNotes?: string;
+}
+
+type LocaleErrors = Record<string, LocaleFieldError>;
+
 interface Draft {
   name: string;
   description: string;
@@ -67,12 +82,25 @@ interface Draft {
   promptTemplate: string;
   responseLanguage: string;
   languageNotes: string;
+  locales: LocaleDraft[];
   toolRules: PersonaToolRuleView[];
   skillDefaults: PersonaSkillDefaultView[];
 }
 
 type FieldKey = 'name' | 'description' | 'prompt' | 'languageNotes' | 'tools' | 'skills' | 'form';
 type FieldErrors = Partial<Record<FieldKey, string>>;
+
+function localeDraftRows(
+  detail: Pick<PersonaDetailView, 'name' | 'description' | 'defaultLocale' | 'locales'> | null,
+  fallback: { name?: string; description?: string } = {}
+): LocaleDraft[] {
+  return localeRows(detail, fallback).map((row) => ({
+    locale: row.code,
+    name: row.name,
+    description: row.description,
+    languageNotes: row.languageNotes,
+  }));
+}
 
 function blankDraft(): Draft {
   return {
@@ -83,6 +111,7 @@ function blankDraft(): Draft {
     promptTemplate: '',
     responseLanguage: 'auto',
     languageNotes: '',
+    locales: localeDraftRows(null),
     toolRules: [],
     skillDefaults: [],
   };
@@ -99,6 +128,7 @@ function draftFromDetail(detail: PersonaDetailView): Draft {
       ? detail.responseLanguage || 'auto'
       : 'auto',
     languageNotes: detail.languageNotes,
+    locales: localeDraftRows(detail),
     toolRules: detail.toolRules.map((rule) => ({ ...rule })),
     skillDefaults: detail.skillDefaults.map((skill) => ({ ...skill })),
   };
@@ -128,6 +158,17 @@ function toInput(draft: Draft): PersonaCreateInput {
     promptTemplate: draft.promptTemplate,
     responseLanguage: draft.responseLanguage,
     languageNotes: draft.languageNotes.trim(),
+    locales: draft.locales
+      .filter(
+        (locale) =>
+          locale.name.trim() || locale.description.trim() || locale.languageNotes.trim()
+      )
+      .map((locale) => ({
+        locale: locale.locale,
+        name: locale.name.trim(),
+        description: locale.description.trim(),
+        languageNotes: locale.languageNotes.trim(),
+      })),
     toolRules: draft.toolRules,
     skillDefaults: draft.skillDefaults,
   };
@@ -162,6 +203,7 @@ export function PersonaEditor(props: PersonaEditorProps): JSX.Element {
   const [saving, setSaving] = useState(false);
   const [savedOnce, setSavedOnce] = useState(false);
   const [errors, setErrors] = useState<FieldErrors>({});
+  const [localeErrors, setLocaleErrors] = useState<LocaleErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
@@ -206,6 +248,7 @@ export function PersonaEditor(props: PersonaEditorProps): JSX.Element {
       setDraft(next);
       setInitialKey(draftKey(next));
       setErrors({});
+      setLocaleErrors({});
       setFormError(null);
     } catch {
       if (loadSeq.current === seq) {
@@ -241,7 +284,16 @@ export function PersonaEditor(props: PersonaEditorProps): JSX.Element {
     [props.apps, detail?.skillDefaults]
   );
   const showSkills = skillRows.length > 1 || draft.skillDefaults.some((skill) => skill.activation === 'always');
-  const locales = useMemo(() => (detail ? localeRows(detail) : []), [detail]);
+  const localeMeta = useMemo(
+    () =>
+      new Map(
+        localeRows(detail, {
+          name: draft.name,
+          description: draft.description,
+        }).map((row) => [row.code, row])
+      ),
+    [detail, draft.name, draft.description]
+  );
   const preview = useMemo(() => renderSamplePreview(draft.promptTemplate), [draft.promptTemplate]);
 
   const userPersonas = useMemo(
@@ -258,8 +310,22 @@ export function PersonaEditor(props: PersonaEditorProps): JSX.Element {
     setNotice(null);
   }, []);
 
-  const validate = useCallback((): FieldErrors => {
+  const setLocaleField = useCallback(
+    (locale: string, key: keyof LocaleDraft, value: string) => {
+      setDraft((prev) => ({
+        ...prev,
+        locales: prev.locales.map((row) =>
+          row.locale === locale ? { ...row, [key]: value } : row
+        ),
+      }));
+      setNotice(null);
+    },
+    []
+  );
+
+  const validate = useCallback((): { fields: FieldErrors; locales: LocaleErrors } => {
     const next: FieldErrors = {};
+    const localeNext: LocaleErrors = {};
     const name = draft.name.trim();
     if (!name) {
       next.name = TEXT.PERSONA_FIELD_NAME_REQUIRED;
@@ -280,7 +346,28 @@ export function PersonaEditor(props: PersonaEditorProps): JSX.Element {
     if (restricted && selectedToolKeys.length === 0) {
       next.tools = TEXT.PERSONA_TOOLS_SELECT_ONE;
     }
-    return next;
+    for (const locale of draft.locales) {
+      const row: LocaleFieldError = {};
+      const hasContent =
+        Boolean(locale.name.trim()) ||
+        Boolean(locale.description.trim()) ||
+        Boolean(locale.languageNotes.trim());
+      if (hasContent && !locale.name.trim()) {
+        row.name = TEXT.PERSONA_FIELD_NAME_REQUIRED;
+      } else if (locale.name.trim().length > MAX_NAME) {
+        row.name = TEXT.PERSONA_FIELD_NAME_TOO_LONG;
+      }
+      if (locale.description.length > MAX_DESCRIPTION) {
+        row.description = interpolate(TEXT.PERSONA_CHAR_LIMIT, { max: MAX_DESCRIPTION });
+      }
+      if (locale.languageNotes.length > MAX_NOTES) {
+        row.languageNotes = interpolate(TEXT.PERSONA_CHAR_LIMIT, { max: MAX_NOTES });
+      }
+      if (Object.keys(row).length > 0) {
+        localeNext[locale.locale] = row;
+      }
+    }
+    return { fields: next, locales: localeNext };
   }, [analysis, draft, restricted, selectedToolKeys.length, userPersonas]);
 
   const focusFirstError = useCallback((next: FieldErrors) => {
@@ -297,11 +384,12 @@ export function PersonaEditor(props: PersonaEditorProps): JSX.Element {
     if (saving || readOnly) {
       return;
     }
-    const next = validate();
+    const { fields: next, locales: nextLocaleErrors } = validate();
     setErrors(next);
+    setLocaleErrors(nextLocaleErrors);
     setFormError(null);
     setNotice(null);
-    if (Object.keys(next).length > 0) {
+    if (Object.keys(next).length > 0 || Object.keys(nextLocaleErrors).length > 0) {
       setNotice(TEXT.PERSONA_SAVE_BLOCKED);
       focusFirstError(next);
       return;
@@ -807,7 +895,6 @@ export function PersonaEditor(props: PersonaEditorProps): JSX.Element {
           </section>
         )}
 
-        {detail && (
         <section className="space-y-3 border-t border-[var(--as-border)] pt-4" aria-labelledby="persona-locales-heading">
           <div className="space-y-1">
             <h2 id="persona-locales-heading" className="text-sm font-semibold">
@@ -815,45 +902,78 @@ export function PersonaEditor(props: PersonaEditorProps): JSX.Element {
             </h2>
             <p className="text-xs opacity-60">{TEXT.PERSONA_LOCALES_HINT}</p>
           </div>
-          <div className="overflow-x-auto rounded-md border border-[var(--as-border)]">
-            <table className="w-full text-sm">
-              <caption className="sr-only">{TEXT.PERSONA_LOCALES_TITLE}</caption>
-              <thead className="bg-[var(--as-muted)] text-start text-xs opacity-70">
-                <tr>
-                  <th scope="col" className="px-3 py-2 text-start">{TEXT.PERSONA_FIELD_RESPONSE_LANGUAGE}</th>
-                  <th scope="col" className="px-3 py-2 text-start">{TEXT.PERSONA_FIELD_NAME}</th>
-                  <th scope="col" className="px-3 py-2 text-start">{TEXT.PERSONA_FIELD_DESCRIPTION}</th>
-                  <th scope="col" className="px-3 py-2 text-start">{TEXT.PERSONA_STATUS}</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[var(--as-border)]">
-                {locales.map((locale) => (
-                  <tr key={locale.code}>
-                    <td className="whitespace-nowrap px-3 py-2"><bdi>{locale.label}</bdi></td>
-                    <td className="px-3 py-2"><bdi>{locale.name}</bdi></td>
-                    <td className="px-3 py-2 text-xs opacity-80">{locale.description || '—'}</td>
-                    <td className="px-3 py-2">
-                      {locale.isSource ? (
-                        <Badge variant="outline">{TEXT.PERSONA_LOCALES_SOURCE}</Badge>
-                      ) : locale.localized ? (
-                        <span className="flex flex-wrap gap-1">
-                          <Badge variant="outline">{TEXT.PERSONA_LOCALES_LOCALIZED}</Badge>
-                          {locale.source === 'machine' && (
-                            <Badge variant="outline">{TEXT.PERSONA_LOCALES_MACHINE}</Badge>
-                          )}
-                        </span>
-                      ) : (
-                        <Badge variant="secondary">{TEXT.PERSONA_LOCALES_NOT_LOCALIZED}</Badge>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+          <div className="space-y-3">
+            {draft.locales.map((locale) => {
+              const meta = localeMeta.get(locale.locale);
+              const label = meta?.label ?? locale.locale;
+              const localized =
+                Boolean(locale.name.trim()) ||
+                Boolean(locale.description.trim()) ||
+                Boolean(locale.languageNotes.trim());
+              const errorsForRow = localeErrors[locale.locale];
+              return (
+                <fieldset
+                  key={locale.locale}
+                  className="space-y-2 rounded-md border border-[var(--as-border)] p-3"
+                >
+                  <legend className="flex flex-wrap items-center gap-2 px-1 text-sm font-medium">
+                    <bdi>{label}</bdi>
+                    {meta?.isSource ? (
+                      <Badge variant="outline">{TEXT.PERSONA_LOCALES_SOURCE}</Badge>
+                    ) : localized ? (
+                      <span className="flex flex-wrap gap-1">
+                        <Badge variant="outline">{TEXT.PERSONA_LOCALES_LOCALIZED}</Badge>
+                        {meta?.source === 'machine' && (
+                          <Badge variant="outline">{TEXT.PERSONA_LOCALES_MACHINE}</Badge>
+                        )}
+                      </span>
+                    ) : (
+                      <Badge variant="secondary">{TEXT.PERSONA_LOCALES_NOT_LOCALIZED}</Badge>
+                    )}
+                  </legend>
+                  <Input
+                    id={`persona-locale-${locale.locale}-name`}
+                    label={`${label} ${TEXT.PERSONA_FIELD_NAME}`}
+                    value={locale.name}
+                    onChange={(event) =>
+                      setLocaleField(locale.locale, 'name', event.target.value)
+                    }
+                    placeholder={meta?.inheritedName || undefined}
+                    maxLength={MAX_NAME}
+                    error={errorsForRow?.name}
+                    disabled={readOnly}
+                    autoComplete="off"
+                  />
+                  <Input
+                    id={`persona-locale-${locale.locale}-description`}
+                    label={`${label} ${TEXT.PERSONA_FIELD_DESCRIPTION}`}
+                    value={locale.description}
+                    onChange={(event) =>
+                      setLocaleField(locale.locale, 'description', event.target.value)
+                    }
+                    placeholder={meta?.inheritedDescription || undefined}
+                    maxLength={MAX_DESCRIPTION}
+                    error={errorsForRow?.description}
+                    disabled={readOnly}
+                    autoComplete="off"
+                  />
+                  <Textarea
+                    id={`persona-locale-${locale.locale}-notes`}
+                    label={`${label} ${TEXT.PERSONA_FIELD_LANGUAGE_NOTES}`}
+                    value={locale.languageNotes}
+                    onChange={(event) =>
+                      setLocaleField(locale.locale, 'languageNotes', event.target.value)
+                    }
+                    maxLength={MAX_NOTES}
+                    rows={2}
+                    error={errorsForRow?.languageNotes}
+                    disabled={readOnly}
+                  />
+                </fieldset>
+              );
+            })}
           </div>
-          <p className="text-xs opacity-60">{TEXT.PERSONA_LOCALES_READ_ONLY}</p>
         </section>
-        )}
 
         {detail && (
           <section className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--as-border)] pt-4">
@@ -1012,6 +1132,11 @@ function applyOperationError(
         }));
         return;
       }
+      setFormError(TEXT.PERSONA_SAVE_FAILED);
+      return;
+    case 'invalid_locale':
+    case 'duplicate_locale':
+    case 'prompt_unsupported':
       setFormError(TEXT.PERSONA_SAVE_FAILED);
       return;
     case 'read_only':

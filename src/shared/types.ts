@@ -639,7 +639,10 @@ export type PersonaErrorCode =
   | 'activation_unsupported'
   | 'approval_pending'
   | 'persona_unavailable'
-  | 'invalid_input';
+  | 'invalid_input'
+  | 'invalid_locale'
+  | 'duplicate_locale'
+  | 'prompt_unsupported';
 
 export interface PersonaToolRuleView {
   toolKey: string;
@@ -678,6 +681,21 @@ export interface PersonaLocaleView {
   contentHash: string;
 }
 
+/**
+ * Locale metadata editable in v1. Prompts stay English-only; a localized
+ * prompt field is refused with the typed `prompt_unsupported` error.
+ */
+export interface PersonaLocaleInput {
+  locale: string;
+  name?: string;
+  description?: string;
+  languageNotes?: string;
+  /** Reserved: localized prompt forks are not authored in v1. */
+  promptTemplate?: string;
+  /** Alias used by older pack/import shapes. */
+  prompt?: string;
+}
+
 /** List-row projection; prompt text lives only in `PersonaDetailView`. */
 export interface PersonaView {
   id: string;
@@ -695,6 +713,8 @@ export interface PersonaView {
   currentVersionId: string | null;
   version: number | null;
   responseLanguage: string;
+  /** Latest locale metadata rows for the current version (list + detail). */
+  locales: PersonaLocaleView[];
   createdAt: string;
   updatedAt: string;
 }
@@ -704,7 +724,6 @@ export interface PersonaDetailView extends PersonaView {
   defaultLocale: string;
   languageNotes: string;
   versions: PersonaVersionView[];
-  locales: PersonaLocaleView[];
   toolRules: PersonaToolRuleView[];
   skillDefaults: PersonaSkillDefaultView[];
 }
@@ -738,6 +757,8 @@ export interface PersonaCreateInput {
   variablesSchema?: Record<string, { required?: boolean }>;
   responseLanguage?: string;
   languageNotes?: string;
+  /** Localized name/description/notes rows for the canonical locale set. */
+  locales?: PersonaLocaleInput[];
   toolRules?: PersonaToolRuleView[];
   skillDefaults?: PersonaSkillDefaultView[];
 }

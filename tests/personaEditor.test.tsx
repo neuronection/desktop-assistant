@@ -58,6 +58,8 @@ async function openNew(): Promise<void> {
   await screen.findByLabelText(TEXT.PERSONA_FIELD_NAME);
 }
 
+const greekLabel = (label: string): RegExp => new RegExp(`Ελληνικά ${label}`);
+
 function nameInput(): HTMLInputElement {
   return screen.getByLabelText(TEXT.PERSONA_FIELD_NAME) as HTMLInputElement;
 }
@@ -260,14 +262,127 @@ describe('Persona editor', () => {
     );
   });
 
-  it('shows six locale metadata rows, marking missing translations', async () => {
+  it('shows six editable locale rows, marking missing translations', async () => {
     installSettingsApi();
-    await openEditor('General assistant');
+    await openEditor('My analyst');
 
     expect(screen.getAllByText(TEXT.PERSONA_LOCALES_TITLE).length).toBeGreaterThan(0);
     expect(screen.getAllByText(TEXT.PERSONA_LOCALES_NOT_LOCALIZED)).toHaveLength(5);
     expect(screen.getByText(TEXT.PERSONA_LOCALES_SOURCE)).toBeTruthy();
-    expect(screen.getByText(TEXT.PERSONA_LOCALES_READ_ONLY)).toBeTruthy();
+    const greekName = screen.getByLabelText(greekLabel(TEXT.PERSONA_FIELD_NAME)) as HTMLInputElement;
+    const greekDescription = screen.getByLabelText(
+      greekLabel(TEXT.PERSONA_FIELD_DESCRIPTION)
+    ) as HTMLInputElement;
+    const greekNotes = screen.getByLabelText(
+      greekLabel(TEXT.PERSONA_FIELD_LANGUAGE_NOTES)
+    ) as HTMLTextAreaElement;
+    expect(greekName.disabled).toBe(false);
+    expect(greekName.value).toBe('');
+    expect(greekName.placeholder).toBe('My analyst');
+    expect(greekDescription.disabled).toBe(false);
+    expect(greekNotes.disabled).toBe(false);
+  });
+
+  it('saves edited locale metadata and omits the empty rows', async () => {
+    const harness = installSettingsApi();
+    await openEditor('My analyst');
+
+    fireEvent.change(screen.getByLabelText(greekLabel(TEXT.PERSONA_FIELD_NAME)), {
+      target: { value: 'Αναλυτής' },
+    });
+    fireEvent.change(screen.getByLabelText(greekLabel(TEXT.PERSONA_FIELD_DESCRIPTION)), {
+      target: { value: 'Σύντομες απαντήσεις' },
+    });
+    fireEvent.change(screen.getByLabelText(greekLabel(TEXT.PERSONA_FIELD_LANGUAGE_NOTES)), {
+      target: { value: 'Να απαντά στα ελληνικά.' },
+    });
+    save();
+
+    await waitFor(() =>
+      expect(harness.api.updatePersona).toHaveBeenCalledWith(
+        MINE.id,
+        expect.objectContaining({
+          locales: [
+            {
+              locale: 'el',
+              name: 'Αναλυτής',
+              description: 'Σύντομες απαντήσεις',
+              languageNotes: 'Να απαντά στα ελληνικά.',
+            },
+          ],
+        })
+      )
+    );
+  });
+
+  it('treats an empty locale row as inherited and can clear a variant', async () => {
+    const details = makeDetailMap();
+    details[MINE.id] = {
+      ...details[MINE.id],
+      locales: [
+        {
+          id: 'locale-el',
+          locale: 'el',
+          revision: 1,
+          name: 'Αναλυτής',
+          description: '',
+          languageNotes: '',
+          status: 'published',
+          source: 'authored',
+          contentHash: 'hash-el',
+        },
+      ],
+    };
+    const harness = installSettingsApi({ details });
+    await openEditor('My analyst');
+
+    expect((screen.getByLabelText(greekLabel(TEXT.PERSONA_FIELD_NAME)) as HTMLInputElement).value).toBe(
+      'Αναλυτής'
+    );
+    fireEvent.change(screen.getByLabelText(greekLabel(TEXT.PERSONA_FIELD_NAME)), {
+      target: { value: '' },
+    });
+    save();
+    await waitFor(() =>
+      expect(harness.api.updatePersona).toHaveBeenCalledWith(
+        MINE.id,
+        expect.objectContaining({ locales: [] })
+      )
+    );
+  });
+
+  it('blocks Save for a partial or over-long locale row', async () => {
+    const harness = installSettingsApi();
+    await openEditor('My analyst');
+
+    fireEvent.change(screen.getByLabelText(greekLabel(TEXT.PERSONA_FIELD_DESCRIPTION)), {
+      target: { value: 'Description without a name' },
+    });
+    save();
+    expect(screen.getByText(TEXT.PERSONA_FIELD_NAME_REQUIRED)).toBeTruthy();
+    expect(harness.api.updatePersona).not.toHaveBeenCalled();
+
+    fireEvent.change(screen.getByLabelText(greekLabel(TEXT.PERSONA_FIELD_NAME)), {
+      target: { value: 'x'.repeat(41) },
+    });
+    save();
+    expect(screen.getByText(TEXT.PERSONA_FIELD_NAME_TOO_LONG)).toBeTruthy();
+    expect(harness.api.updatePersona).not.toHaveBeenCalled();
+  });
+
+  it('sends empty rows when creating, so inherited locales stay unset', async () => {
+    const harness = installSettingsApi();
+    await openNew();
+
+    fireEvent.change(nameInput(), { target: { value: 'New localized' } });
+    fireEvent.change(instructions(), { target: { value: 'Be helpful.' } });
+    save();
+
+    await waitFor(() =>
+      expect(harness.api.createPersona).toHaveBeenCalledWith(
+        expect.objectContaining({ locales: [] })
+      )
+    );
   });
 
   it('lays out at 320 px without a fixed-width editor panel', async () => {
@@ -284,7 +399,8 @@ describe('Persona editor', () => {
     const editor = container.querySelector('[data-capture="persona-editor"]') as HTMLElement;
     expect(editor).toBeTruthy();
     expect(editor.className).not.toMatch(/\bw-\[|\bmin-w-\[/);
-    expect(container.querySelector('.overflow-x-auto')).not.toBeNull();
+    expect(screen.getByLabelText(greekLabel(TEXT.PERSONA_FIELD_NAME))).toBeTruthy();
+    expect(container.querySelectorAll('[data-capture="persona-editor"] fieldset').length).toBeGreaterThan(1);
   });
 
   it('has no axe violations with the editor open', async () => {

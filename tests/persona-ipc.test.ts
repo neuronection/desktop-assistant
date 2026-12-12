@@ -337,6 +337,58 @@ describe('plan 87d persona IPC (T3)', () => {
     await expect(invoke(handlers, IPC['personas:list'], launcherEvent)).rejects.toThrow(/scope_denied/);
   });
 
+  it('validates and persists locale metadata through the registry boundary', async () => {
+    const h = await harness();
+    const created = (await invoke(h.handlers, IPC['personas:create'], settingsEvent, {
+      name: 'Localized IPC',
+      promptTemplate: 'Reply briefly.',
+      locales: [{ locale: 'el', name: 'Ελληνικό', languageNotes: 'Σημειώσεις' }],
+    })) as {
+      ok: true;
+      persona: { id: string; locales: Array<{ locale: string; contentHash: string }> };
+    };
+    expect(created.ok).toBe(true);
+    expect(created.persona.locales).toEqual([
+      expect.objectContaining({ locale: 'el', revision: 1 }),
+    ]);
+    expect(created.persona.locales[0].contentHash).toMatch(/^[a-f0-9]{64}$/);
+
+    const detail = (await invoke(
+      h.handlers,
+      IPC['personas:get'],
+      settingsEvent,
+      created.persona.id
+    )) as { ok: true; persona: { locales: Array<{ locale: string }> } };
+    expect(detail.ok).toBe(true);
+    expect(detail.persona.locales).toHaveLength(1);
+
+    await expect(
+      invoke(h.handlers, IPC['personas:update'], settingsEvent, created.persona.id, {
+        locales: [{ locale: 'ja', name: 'Japanese' }],
+      })
+    ).resolves.toEqual({ ok: false, error: 'invalid_locale', key: 'ja' });
+    await expect(
+      invoke(h.handlers, IPC['personas:update'], settingsEvent, created.persona.id, {
+        locales: [
+          { locale: 'de', name: 'Deutsch' },
+          { locale: 'DE', name: 'Deutsch 2' },
+        ],
+      })
+    ).resolves.toEqual({ ok: false, error: 'duplicate_locale', key: 'de' });
+    await expect(
+      invoke(h.handlers, IPC['personas:update'], settingsEvent, created.persona.id, {
+        locales: [{ locale: 'fr', name: 'Français', promptTemplate: 'Interdit' }],
+      })
+    ).resolves.toEqual({ ok: false, error: 'prompt_unsupported' });
+    await expect(
+      invoke(h.handlers, IPC['personas:create'], settingsEvent, {
+        name: 'Too long',
+        promptTemplate: 'x',
+        locales: [{ locale: 'el', name: 'x'.repeat(41) }],
+      })
+    ).rejects.toThrow(/ipc:invalid_args/);
+  });
+
 describe('PersonaService branch edges', () => {
   it('handles missing, built-in and unavailable targets', async () => {
     const h = await harness();

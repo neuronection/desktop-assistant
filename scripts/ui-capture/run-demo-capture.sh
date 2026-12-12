@@ -107,12 +107,12 @@ sleep 1
 
 echo "→ Launching the demo app (fresh workspace) on :$CDP_PORT"
 if command -v setsid >/dev/null 2>&1; then
-  setsid env DESKTOP_ASSISTANT_OPAQUE="${DESKTOP_ASSISTANT_OPAQUE:-1}" \
+  setsid env NODE_ENV=development DESKTOP_ASSISTANT_OPAQUE="${DESKTOP_ASSISTANT_OPAQUE:-1}" \
     npx electron . --remote-debugging-port="$CDP_PORT" --demo --demo-fresh >/tmp/desktop-assistant-demo.log 2>&1 &
   ELECTRON_PID=$!
   ELECTRON_GROUP="$ELECTRON_PID"
 else
-  DESKTOP_ASSISTANT_OPAQUE="${DESKTOP_ASSISTANT_OPAQUE:-1}" \
+  NODE_ENV=development DESKTOP_ASSISTANT_OPAQUE="${DESKTOP_ASSISTANT_OPAQUE:-1}" \
     npx electron . --remote-debugging-port="$CDP_PORT" --demo --demo-fresh >/tmp/desktop-assistant-demo.log 2>&1 &
   ELECTRON_PID=$!
 fi

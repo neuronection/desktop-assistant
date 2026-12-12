@@ -18,6 +18,15 @@ import { applyRendererLocale } from '@renderer/shared/i18nBootstrap';
 
 const isDesktopMode = new URLSearchParams(window.location.search).get('mode') === 'desktop';
 
+/** Deterministic capture override (mirrors the speech-overlay `capTheme`). */
+function captureTheme(): ThemeType | null {
+  const value = new URLSearchParams(window.location.search).get('capTheme');
+  if (!value) {
+    return null;
+  }
+  return Object.values(ThemeType).find((theme) => theme.toLowerCase() === value.toLowerCase()) ?? null;
+}
+
 function applyOverlayTheme(themeType: ThemeType): void {
   applyTheme(themeType);
 }
@@ -55,9 +64,10 @@ async function bootstrap(): Promise<void> {
     console.warn('Failed to load theme preference, using default:', error);
   }
   await applyRendererLocale(config);
-  applyOverlayTheme(initialTheme);
+  const pinnedTheme = captureTheme();
+  applyOverlayTheme(pinnedTheme ?? initialTheme);
 
-  if (window.electronAPI?.onConfigUpdate) {
+  if (!pinnedTheme && window.electronAPI?.onConfigUpdate) {
     window.electronAPI.onConfigUpdate((newConfig: Partial<AppConfig>) => {
       if (newConfig.theme && newConfig.theme !== ThemeManager.getInstance().getCurrentThemeType()) {
         applyOverlayTheme(newConfig.theme);
