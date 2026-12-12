@@ -74,8 +74,8 @@ pre-flatten schema snapshot are historical snapshots used by the lift tests.
 `PersonaSkillDefault`, `PersonaDefault`; `Conversation.personaId`,
 `personaLocale`, `promptImportedAt`; `AiCall` persona/version/locale,
 prompt hash, skill versions, bound tools, policy hash and fallback columns.
-(The plan's `legacySourceConversationId`/`legacyPromptMigratedAt` names are
-spelled `importedFromConversationId`/`promptImportedAt`: plan 37's source
+(The design's `legacySourceConversationId`/`legacyPromptMigratedAt` names are
+spelled `importedFromConversationId`/`promptImportedAt`: the source
 marker gate bans the marker word in `src`, and the semantics are identical.)
 The legacy `Conversation.metadata.systemPrompt` is **not** migrated here (the
 import is lazy in T2). Partial uniques are scope-scoped and ignore tombstones;
