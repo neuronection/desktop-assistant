@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import type { Persona, Prisma, PrismaClient } from 'generated/prisma/client';
 import { seedBuiltIns, normalizePersonaName, personaContentHash } from '@main/ai/personas/seed';
 import {
@@ -24,6 +24,8 @@ import type {
   PersonaDetailView,
   PersonaEnsureResult,
   PersonaErrorCode,
+  PersonaLocaleInput,
+  PersonaLocaleView,
   PersonaOperationResult,
   PersonaPreviewResult,
   PersonaToolCatalogEntry,
@@ -52,6 +54,35 @@ const MAX_TOOL_RULES = 200;
 const MAX_SKILL_DEFAULTS = 20;
 const IMPORTED_PERSONA_NAME = 'Custom (imported)';
 const USER_OWNER = 'local';
+
+/** Canonical locale set the desktop ships (plan 87d D2). */
+export const PERSONA_LOCALES = ['en', 'el', 'es', 'de', 'fr', 'zh-Hans'] as const;
+export type PersonaLocaleCode = (typeof PERSONA_LOCALES)[number];
+
+const CANONICAL_LOCALE_BY_LOWER = new Map(
+  PERSONA_LOCALES.map((locale) => [locale.toLowerCase(), locale])
+);
+
+const BCP47_LOCALE_RE = /^[a-z]{2,3}(?:-[A-Za-z]{2,4})?$/i;
+
+interface NormalizedLocale {
+  locale: PersonaLocaleCode;
+  name: string;
+  description: string;
+  languageNotes: string;
+  contentHash: string;
+}
+
+export function personaLocaleContentHash(
+  locale: string,
+  name: string,
+  description: string,
+  languageNotes: string
+): string {
+  return createHash('sha256')
+    .update(`${locale}:${name}:${description}:${languageNotes}`, 'utf8')
+    .digest('hex');
+}
 
 type VersionWithChildren = Prisma.PersonaVersionGetPayload<{
   include: { locales: true; toolRules: true; skillDefaults: true };
@@ -196,7 +227,9 @@ export class PersonaService {
     const [rows, defaults] = await Promise.all([
       prisma.persona.findMany({
         where: this.ownerScopeWhere({ deletedAt: null }),
-        include: { versions: { orderBy: { version: 'desc' } } },
+        include: {
+          versions: { orderBy: { version: 'desc' }, include: { locales: true } },
+        },
         orderBy: [{ scope: 'asc' }, { nameNormalized: 'asc' }],
       }),
       prisma.personaDefault.findMany({
@@ -246,6 +279,10 @@ export class PersonaService {
     if (!skills.ok) {
       return skills;
     }
+    const locales = this.resolveLocaleInputs(input.locales);
+    if (!locales.ok) {
+      return locales;
+    }
 
     const prisma = this.getClient();
     if (await this.nameTaken(prisma, normalized)) {
@@ -285,6 +322,23 @@ export class PersonaService {
             contentHash: personaContentHash(prompt),
             publishedAt: now,
             createdAt: now,
+            ...(locales.rows.length
+              ? {
+                  locales: {
+                    create: locales.rows.map((locale) => ({
+                      locale: locale.locale,
+                      revision: 1,
+                      name: locale.name,
+                      description: locale.description,
+                      languageNotes: locale.languageNotes,
+                      status: 'published',
+                      source: 'authored',
+                      sourceHash: locale.contentHash,
+                      contentHash: locale.contentHash,
+                    })),
+                  },
+                }
+              : {}),
             ...(toolRules.rules.length
               ? {
                   toolRules: {
@@ -378,6 +432,16 @@ export class PersonaService {
     if (!skills.ok) {
       return skills;
     }
+    // `undefined` keeps the current rows; an array replaces the set, so an
+    // empty row (or []) clears that locale on the new version.
+    let nextLocales: NormalizedLocale[] | null = null;
+    if (input.locales !== undefined) {
+      const resolved = this.resolveLocaleInputs(input.locales);
+      if (!resolved.ok) {
+        return resolved;
+      }
+      nextLocales = resolved.rows;
+    }
 
     const now = this.options.now?.() ?? new Date();
     const nextVersion = (current?.version ?? 0) + 1;
@@ -400,26 +464,44 @@ export class PersonaService {
             contentHash: personaContentHash(prompt),
             publishedAt: now,
             createdAt: now,
-            ...(current?.locales.length
-              ? {
-                  locales: {
-                    create: current.locales.map((locale) => ({
-                      locale: locale.locale,
-                      revision: locale.revision,
-                      name: locale.name,
-                      description: locale.description,
-                      languageNotes: locale.languageNotes,
-                      promptTemplate: locale.promptTemplate,
-                      status: locale.status,
-                      source: locale.source,
-                      sourceHash: locale.sourceHash,
-                      reviewedBy: locale.reviewedBy,
-                      reviewedAt: locale.reviewedAt,
-                      contentHash: locale.contentHash,
-                    })),
-                  },
-                }
-              : {}),
+            ...(nextLocales !== null
+              ? nextLocales.length
+                ? {
+                    locales: {
+                      create: nextLocales.map((locale) => ({
+                        locale: locale.locale,
+                        revision: 1,
+                        name: locale.name,
+                        description: locale.description,
+                        languageNotes: locale.languageNotes,
+                        status: 'published',
+                        source: 'authored',
+                        sourceHash: locale.contentHash,
+                        contentHash: locale.contentHash,
+                      })),
+                    },
+                  }
+                : {}
+              : current?.locales.length
+                ? {
+                    locales: {
+                      create: current.locales.map((locale) => ({
+                        locale: locale.locale,
+                        revision: locale.revision,
+                        name: locale.name,
+                        description: locale.description,
+                        languageNotes: locale.languageNotes,
+                        promptTemplate: locale.promptTemplate,
+                        status: locale.status,
+                        source: locale.source,
+                        sourceHash: locale.sourceHash,
+                        reviewedBy: locale.reviewedBy,
+                        reviewedAt: locale.reviewedAt,
+                        contentHash: locale.contentHash,
+                      })),
+                    },
+                  }
+                : {}),
             ...(toolRules.rules.length
               ? {
                   toolRules: {
@@ -947,6 +1029,65 @@ export class PersonaService {
   }
 
   /**
+   * Validate and normalize localized metadata. Rows whose name, description
+   * and notes are all empty are the editor's "inherit from source" state and
+   * are dropped (which is also how a locale is cleared). Prompts stay
+   * English-only in v1: a localized prompt field is a typed refusal.
+   */
+  private resolveLocaleInputs(
+    inputs: PersonaLocaleInput[] | undefined
+  ):
+    | { ok: true; rows: NormalizedLocale[] }
+    | { ok: false; error: PersonaErrorCode; reason?: string; key?: string } {
+    if (!inputs?.length) {
+      return { ok: true, rows: [] };
+    }
+    const seen = new Set<string>();
+    const rows: NormalizedLocale[] = [];
+    for (const input of inputs) {
+      if (input.promptTemplate !== undefined || input.prompt !== undefined) {
+        return { ok: false, error: 'prompt_unsupported' };
+      }
+      const rawLocale = typeof input.locale === 'string' ? input.locale.trim() : '';
+      const canonical = CANONICAL_LOCALE_BY_LOWER.get(rawLocale.toLowerCase());
+      if (!canonical || !BCP47_LOCALE_RE.test(rawLocale)) {
+        return { ok: false, error: 'invalid_locale', key: rawLocale };
+      }
+      if (seen.has(canonical)) {
+        return { ok: false, error: 'duplicate_locale', key: canonical };
+      }
+      seen.add(canonical);
+      const name = trimText(input.name, MAX_NAME);
+      const description = trimText(input.description, MAX_DESCRIPTION);
+      const languageNotes = trimText(input.languageNotes, MAX_LANGUAGE_NOTES);
+      if (!name && !description && !languageNotes) {
+        continue;
+      }
+      if (!name) {
+        return { ok: false, error: 'invalid_input', reason: 'locale_name', key: canonical };
+      }
+      if (
+        (input.name ?? '').trim().length > MAX_NAME ||
+        (input.description ?? '').trim().length > MAX_DESCRIPTION ||
+        (input.languageNotes ?? '').trim().length > MAX_LANGUAGE_NOTES
+      ) {
+        return { ok: false, error: 'invalid_input', reason: 'locale_length', key: canonical };
+      }
+      rows.push({
+        locale: canonical,
+        name,
+        description,
+        languageNotes,
+        contentHash: personaLocaleContentHash(canonical, name, description, languageNotes),
+      });
+    }
+    rows.sort(
+      (a, b) => PERSONA_LOCALES.indexOf(a.locale) - PERSONA_LOCALES.indexOf(b.locale)
+    );
+    return { ok: true, rows };
+  }
+
+  /**
    * Validate a draft against the current native catalog. With no catalog wired
    * (unit doubles) only the shape matters; the turn path still re-checks.
    */
@@ -1046,7 +1187,22 @@ export class PersonaService {
 
   private mapView(
     row: Persona,
-    versions: Array<{ id: string; version: number; responseLanguage: string }>,
+    versions: Array<{
+      id: string;
+      version: number;
+      responseLanguage: string;
+      locales?: Array<{
+        id: string;
+        locale: string;
+        revision: number;
+        name: string;
+        description: string;
+        languageNotes: string;
+        status: string;
+        source: string;
+        contentHash: string;
+      }>;
+    }>,
     defaultId: string | null
   ): PersonaView {
     const current =
@@ -1068,8 +1224,33 @@ export class PersonaService {
       currentVersionId: row.currentVersionId ?? null,
       version: current?.version ?? null,
       responseLanguage: current?.responseLanguage ?? 'auto',
+      locales: (current?.locales ?? []).map((locale) => this.mapLocaleView(locale)),
       createdAt: row.createdAt.toISOString(),
       updatedAt: row.updatedAt.toISOString(),
+    };
+  }
+
+  private mapLocaleView(locale: {
+    id: string;
+    locale: string;
+    revision: number;
+    name: string;
+    description: string;
+    languageNotes: string;
+    status: string;
+    source: string;
+    contentHash: string;
+  }): PersonaLocaleView {
+    return {
+      id: locale.id,
+      locale: locale.locale,
+      revision: locale.revision,
+      name: locale.name,
+      description: locale.description,
+      languageNotes: locale.languageNotes,
+      status: locale.status as PersonaLocaleView['status'],
+      source: locale.source as PersonaLocaleView['source'],
+      contentHash: locale.contentHash,
     };
   }
 
@@ -1098,19 +1279,7 @@ export class PersonaService {
         publishedAt: iso(version.publishedAt),
         createdAt: version.createdAt.toISOString(),
       })),
-      locales: current
-        ? current.locales.map((locale) => ({
-            id: locale.id,
-            locale: locale.locale,
-            revision: locale.revision,
-            name: locale.name,
-            description: locale.description,
-            languageNotes: locale.languageNotes,
-            status: locale.status as PersonaDetailView['locales'][number]['status'],
-            source: locale.source as PersonaDetailView['locales'][number]['source'],
-            contentHash: locale.contentHash,
-          }))
-        : [],
+      locales: current ? current.locales.map((locale) => this.mapLocaleView(locale)) : [],
       toolRules: current
         ? current.toolRules
             .filter((rule) => rule.mode === 'allow' || rule.mode === 'deny')

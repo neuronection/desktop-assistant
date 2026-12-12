@@ -160,8 +160,10 @@ and no per-persona model.
 - **Editor** — name, one-line description, icon and token accent, instructions
   with `{{variable}}` chips and a sample preview, reply language (Auto plus the
   six shipped languages), language notes, the native tool matrix, app-skill
-  `Always`/`Off`, read-only localized metadata, the personal default switch
-  and version history/diff.
+  `Always`/`Off`, editable localized metadata (name, description and language
+  notes for each shipped language; leave a row empty to inherit the source
+  text), the personal default switch and version history/diff. Instructions
+  stay shared and English-only.
 - **Tools stay narrow** — a persona can only hide tools you already have; it
   cannot unlock a new tool, widen a grant or skip an approval. Destructive
   tools still show their approval card.

@@ -1,5 +1,26 @@
 ## [Unreleased]
 
+### Local personas: editable locale metadata and capture scene (plan 87d follow-ups)
+
+- The persona create/update IPC payload and `PersonaService` now accept
+  localized name/description/language notes for the canonical set
+  (`en/el/es/de/fr/zh-Hans`). Rows are validated (BCP-47 membership and field
+  lengths) and written as immutable per-version `PersonaLocale` rows with
+  `revision = 1` and a SHA-256 content hash; detail and list projections return
+  them. Empty rows inherit the source text and clear a variant; localized
+  prompts are refused with typed `prompt_unsupported` (`invalid_locale` and
+  `duplicate_locale` cover the other cases).
+- Settings → Personas now renders the six locale rows as editable
+  name/description/notes fields with inherited/empty states, dirty tracking,
+  inline validation and save; the draft still keeps the source text when a row
+  is empty.
+- Added persona capture scenes for the launcher (650 and 320 px), desktop
+  window, and settings editor in the Classic and Dark themes, with regenerated
+  gallery/manifest artifacts. The demo launcher export now sets
+  `NODE_ENV=development` (the dev-server navigation guard otherwise aborts the
+  capture), and the capture runner gained post-navigation `resize` and
+  `force` click actions for the desktop/settings windows.
+
 ### Local personas: Settings tab and editor (plan 87d T5)
 
 - Added **Settings → Personas** (tools group, local only): a

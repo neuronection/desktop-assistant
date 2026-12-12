@@ -297,10 +297,45 @@ export const scenes = [
     beats: [
       {
         id: "open",
-        caption: "Open the persona picker from the conversation header.",
+        caption: "Expand the launcher and open the persona picker from the conversation header.",
         actions: [
-          { action: "click", selector: "text=Conversation" },
+          { action: "click", selector: "[data-mode-menu]" },
           { action: "wait", ms: 400 },
+          { action: "click", selector: "text=Expanded" },
+          { action: "waitFor", selector: "[data-as='persona-trigger']" },
+          { action: "click", selector: "[data-as='persona-trigger']" },
+        ],
+        settleMs: 400,
+        holdMs: 2200,
+        still: true,
+      },
+      {
+        id: "pick",
+        caption: "Built-in and personal personas, with the current one marked.",
+        waitForSelector: "[data-as='persona-picker']",
+        settleMs: 400,
+        holdMs: 2400,
+      },
+    ],
+  },
+  {
+    name: "launcher-personas-dark",
+    group: "Launcher",
+    caption: "Personas in the dark theme — the same picker, 650 and 320 px.",
+    narration: "The persona picker reads the same in the dark theme, including the narrow 320 px rail.",
+    path: "/?capTheme=Dark",
+    fullPage: false,
+    viewports: ["launcher-personas", "launcher-personas-320"],
+    waitForSelector: "#app",
+    beats: [
+      {
+        id: "open",
+        caption: "The persona picker in the dark theme.",
+        actions: [
+          { action: "click", selector: "[data-mode-menu]" },
+          { action: "wait", ms: 400 },
+          { action: "click", selector: "text=Expanded" },
+          { action: "waitFor", selector: "[data-as='persona-trigger']" },
           { action: "click", selector: "[data-as='persona-trigger']" },
         ],
         settleMs: 400,
@@ -328,7 +363,10 @@ export const scenes = [
       {
         id: "open",
         caption: "Open the persona picker beside the conversation title.",
-        actions: [{ action: "click", selector: "[data-as='persona-trigger']" }],
+        actions: [
+          { action: "resize", width: "viewport", height: "viewport" },
+          { action: "click", selector: "[data-as='persona-trigger']", force: true },
+        ],
         settleMs: 400,
         holdMs: 2200,
         still: true,
@@ -336,8 +374,44 @@ export const scenes = [
       {
         id: "pending",
         caption: "The chosen persona waits as Pending until the next message.",
-        waitForSelector: "[data-as='persona-picker']",
-        actions: [{ action: "click", selector: "[data-persona-row]:not([disabled])" }],
+        actions: [
+          { action: "wait", ms: 800 },
+          { action: "click", selector: "text=Focus", force: true },
+          { action: "wait", ms: 600 },
+        ],
+        settleMs: 400,
+        holdMs: 2400,
+      },
+    ],
+  },
+  {
+    name: "desktop-personas-dark",
+    group: "Desktop",
+    caption: "Personas in the dark theme — the desktop header trigger and picker.",
+    narration: "The desktop window keeps the same persona identity and picker in the dark theme.",
+    path: "/?mode=desktop&capTheme=Dark",
+    viewports: ["desktop"],
+    waitForSelector: "#app",
+    beats: [
+      {
+        id: "open",
+        caption: "Open the persona picker beside the conversation title.",
+        actions: [
+          { action: "resize", width: "viewport", height: "viewport" },
+          { action: "click", selector: "[data-as='persona-trigger']", force: true },
+        ],
+        settleMs: 400,
+        holdMs: 2200,
+        still: true,
+      },
+      {
+        id: "pending",
+        caption: "The chosen persona waits as Pending until the next message.",
+        actions: [
+          { action: "wait", ms: 800 },
+          { action: "click", selector: "text=Focus", force: true },
+          { action: "wait", ms: 600 },
+        ],
         settleMs: 400,
         holdMs: 2400,
       },
@@ -421,6 +495,7 @@ export const scenes = [
         id: "list",
         caption: "Personas — built-in defaults plus your own, with scope, status and default badges.",
         actions: [
+          { action: "resize", width: "viewport", height: "viewport" },
           { action: "click", selector: "text=Personas" },
           { action: "wait", ms: 900 },
         ],
@@ -433,6 +508,43 @@ export const scenes = [
         id: "editor",
         caption: "New persona — name, instructions, reply language and the narrow-only tool matrix.",
         actions: [
+          { action: "resize", width: "viewport", height: "viewport" },
+          { action: "click", selector: "text=New persona" },
+          { action: "wait", ms: 700 },
+        ],
+        waitForSelector: "[data-capture='persona-editor']",
+        settleMs: 400,
+        holdMs: 2600,
+      },
+    ],
+  },
+  {
+    name: "settings-personas-dark",
+    group: "Settings",
+    caption: "Settings → Personas in the dark theme — list and editor at 880 and 320 px.",
+    narration: "The persona settings surface keeps its list, editor and locale rows readable in the dark theme.",
+    path: "/settings.html?capTheme=Dark",
+    viewports: ["settings", "settings-320"],
+    waitForSelector: "#settings-root",
+    beats: [
+      {
+        id: "list",
+        caption: "Personas — built-in defaults plus your own, in the dark theme.",
+        actions: [
+          { action: "resize", width: "viewport", height: "viewport" },
+          { action: "click", selector: "text=Personas" },
+          { action: "wait", ms: 900 },
+        ],
+        waitForSelector: "[data-capture='personas-list']",
+        settleMs: 400,
+        holdMs: 2400,
+        still: true,
+      },
+      {
+        id: "editor",
+        caption: "New persona — the editor and its locale rows in the dark theme.",
+        actions: [
+          { action: "resize", width: "viewport", height: "viewport" },
           { action: "click", selector: "text=New persona" },
           { action: "wait", ms: 700 },
         ],

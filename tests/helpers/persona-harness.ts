@@ -21,6 +21,7 @@ export function makePersona(overrides: Partial<PersonaView> = {}): PersonaView {
     currentVersionId: 'version-general-1',
     version: 1,
     responseLanguage: 'auto',
+    locales: [],
     createdAt: NOW.toISOString(),
     updatedAt: NOW.toISOString(),
     ...overrides,

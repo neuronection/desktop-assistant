@@ -304,6 +304,248 @@
           "still": true
         }
       ]
+    },
+    {
+      "name": "launcher-personas",
+      "group": "Launcher",
+      "caption": "Personas — choose how the assistant replies without leaving the conversation.",
+      "narration": "Personas are behavior presets, not permissions. Pick one and it applies from your next message; your history and draft stay exactly where they are.",
+      "viewports": [
+        "launcher-personas",
+        "launcher-personas-320"
+      ],
+      "files": {
+        "launcher-personas": "launcher-personas-launcher-personas--open.png",
+        "launcher-personas-320": "launcher-personas-launcher-personas-320--open.png"
+      },
+      "frames": [
+        {
+          "viewport": "launcher-personas",
+          "id": "open",
+          "file": "launcher-personas-launcher-personas--open.png",
+          "caption": "Expand the launcher and open the persona picker from the conversation header.",
+          "holdMs": 2200,
+          "still": true
+        },
+        {
+          "viewport": "launcher-personas",
+          "id": "pick",
+          "file": "launcher-personas-launcher-personas--pick.png",
+          "caption": "Built-in and personal personas, with the current one marked.",
+          "holdMs": 2400
+        },
+        {
+          "viewport": "launcher-personas-320",
+          "id": "open",
+          "file": "launcher-personas-launcher-personas-320--open.png",
+          "caption": "Expand the launcher and open the persona picker from the conversation header.",
+          "holdMs": 2200,
+          "still": true
+        },
+        {
+          "viewport": "launcher-personas-320",
+          "id": "pick",
+          "file": "launcher-personas-launcher-personas-320--pick.png",
+          "caption": "Built-in and personal personas, with the current one marked.",
+          "holdMs": 2400
+        }
+      ]
+    },
+    {
+      "name": "launcher-personas-dark",
+      "group": "Launcher",
+      "caption": "Personas in the dark theme — the same picker, 650 and 320 px.",
+      "narration": "The persona picker reads the same in the dark theme, including the narrow 320 px rail.",
+      "viewports": [
+        "launcher-personas",
+        "launcher-personas-320"
+      ],
+      "files": {
+        "launcher-personas": "launcher-personas-dark-launcher-personas--open.png",
+        "launcher-personas-320": "launcher-personas-dark-launcher-personas-320--open.png"
+      },
+      "frames": [
+        {
+          "viewport": "launcher-personas",
+          "id": "open",
+          "file": "launcher-personas-dark-launcher-personas--open.png",
+          "caption": "The persona picker in the dark theme.",
+          "holdMs": 2200,
+          "still": true
+        },
+        {
+          "viewport": "launcher-personas",
+          "id": "pick",
+          "file": "launcher-personas-dark-launcher-personas--pick.png",
+          "caption": "Built-in and personal personas, with the current one marked.",
+          "holdMs": 2400
+        },
+        {
+          "viewport": "launcher-personas-320",
+          "id": "open",
+          "file": "launcher-personas-dark-launcher-personas-320--open.png",
+          "caption": "The persona picker in the dark theme.",
+          "holdMs": 2200,
+          "still": true
+        },
+        {
+          "viewport": "launcher-personas-320",
+          "id": "pick",
+          "file": "launcher-personas-dark-launcher-personas-320--pick.png",
+          "caption": "Built-in and personal personas, with the current one marked.",
+          "holdMs": 2400
+        }
+      ]
+    },
+    {
+      "name": "desktop-personas",
+      "group": "Desktop",
+      "caption": "Personas — the desktop header keeps the conversation title and adds the behavior identity.",
+      "narration": "The conversation keeps its own title. The persona trigger beside it changes tone and tool set from the next message, never the transcript you already have.",
+      "viewports": [
+        "desktop"
+      ],
+      "files": {
+        "desktop": "desktop-personas-desktop--open.png"
+      },
+      "frames": [
+        {
+          "viewport": "desktop",
+          "id": "open",
+          "file": "desktop-personas-desktop--open.png",
+          "caption": "Open the persona picker beside the conversation title.",
+          "holdMs": 2200,
+          "still": true
+        },
+        {
+          "viewport": "desktop",
+          "id": "pending",
+          "file": "desktop-personas-desktop--pending.png",
+          "caption": "The chosen persona waits as Pending until the next message.",
+          "holdMs": 2400
+        }
+      ]
+    },
+    {
+      "name": "desktop-personas-dark",
+      "group": "Desktop",
+      "caption": "Personas in the dark theme — the desktop header trigger and picker.",
+      "narration": "The desktop window keeps the same persona identity and picker in the dark theme.",
+      "viewports": [
+        "desktop"
+      ],
+      "files": {
+        "desktop": "desktop-personas-dark-desktop--open.png"
+      },
+      "frames": [
+        {
+          "viewport": "desktop",
+          "id": "open",
+          "file": "desktop-personas-dark-desktop--open.png",
+          "caption": "Open the persona picker beside the conversation title.",
+          "holdMs": 2200,
+          "still": true
+        },
+        {
+          "viewport": "desktop",
+          "id": "pending",
+          "file": "desktop-personas-dark-desktop--pending.png",
+          "caption": "The chosen persona waits as Pending until the next message.",
+          "holdMs": 2400
+        }
+      ]
+    },
+    {
+      "name": "settings-personas",
+      "group": "Settings",
+      "caption": "Settings → Personas — built-in and personal behavior presets, each with a narrow-only tool matrix.",
+      "narration": "Personas change tone, role and the tools an assistant may use — never the trust boundary. The list shows built-in and personal rows; the editor keeps the tool matrix honest and the draft safe.",
+      "viewports": [
+        "settings",
+        "settings-320"
+      ],
+      "files": {
+        "settings": "settings-personas-settings--list.png",
+        "settings-320": "settings-personas-settings-320--list.png"
+      },
+      "frames": [
+        {
+          "viewport": "settings",
+          "id": "list",
+          "file": "settings-personas-settings--list.png",
+          "caption": "Personas — built-in defaults plus your own, with scope, status and default badges.",
+          "holdMs": 2400,
+          "still": true
+        },
+        {
+          "viewport": "settings",
+          "id": "editor",
+          "file": "settings-personas-settings--editor.png",
+          "caption": "New persona — name, instructions, reply language and the narrow-only tool matrix.",
+          "holdMs": 2600
+        },
+        {
+          "viewport": "settings-320",
+          "id": "list",
+          "file": "settings-personas-settings-320--list.png",
+          "caption": "Personas — built-in defaults plus your own, with scope, status and default badges.",
+          "holdMs": 2400,
+          "still": true
+        },
+        {
+          "viewport": "settings-320",
+          "id": "editor",
+          "file": "settings-personas-settings-320--editor.png",
+          "caption": "New persona — name, instructions, reply language and the narrow-only tool matrix.",
+          "holdMs": 2600
+        }
+      ]
+    },
+    {
+      "name": "settings-personas-dark",
+      "group": "Settings",
+      "caption": "Settings → Personas in the dark theme — list and editor at 880 and 320 px.",
+      "narration": "The persona settings surface keeps its list, editor and locale rows readable in the dark theme.",
+      "viewports": [
+        "settings",
+        "settings-320"
+      ],
+      "files": {
+        "settings": "settings-personas-dark-settings--list.png",
+        "settings-320": "settings-personas-dark-settings-320--list.png"
+      },
+      "frames": [
+        {
+          "viewport": "settings",
+          "id": "list",
+          "file": "settings-personas-dark-settings--list.png",
+          "caption": "Personas — built-in defaults plus your own, in the dark theme.",
+          "holdMs": 2400,
+          "still": true
+        },
+        {
+          "viewport": "settings",
+          "id": "editor",
+          "file": "settings-personas-dark-settings--editor.png",
+          "caption": "New persona — the editor and its locale rows in the dark theme.",
+          "holdMs": 2600
+        },
+        {
+          "viewport": "settings-320",
+          "id": "list",
+          "file": "settings-personas-dark-settings-320--list.png",
+          "caption": "Personas — built-in defaults plus your own, in the dark theme.",
+          "holdMs": 2400,
+          "still": true
+        },
+        {
+          "viewport": "settings-320",
+          "id": "editor",
+          "file": "settings-personas-dark-settings-320--editor.png",
+          "caption": "New persona — the editor and its locale rows in the dark theme.",
+          "holdMs": 2600
+        }
+      ]
     }
   ]
 }

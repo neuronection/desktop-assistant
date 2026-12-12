@@ -42,6 +42,42 @@ _5 frames in order._
 
 ![launcher-ask — Done — the answer, the conversation meta and the composer stay in one place.](images/launcher-ask-launcher-ask--answer.png)
 
+### launcher-personas
+
+_Personas — choose how the assistant replies without leaving the conversation._
+
+![launcher-personas — Personas — choose how the assistant replies without leaving the conversation.](images/launcher-personas-launcher-personas--open.png)
+
+#### Storyboard
+
+_2 frames in order._
+
+**Expand the launcher and open the persona picker from the conversation header.**
+
+![launcher-personas — Expand the launcher and open the persona picker from the conversation header.](images/launcher-personas-launcher-personas--open.png)
+
+**Built-in and personal personas, with the current one marked.**
+
+![launcher-personas — Built-in and personal personas, with the current one marked.](images/launcher-personas-launcher-personas--pick.png)
+
+### launcher-personas-dark
+
+_Personas in the dark theme — the same picker, 650 and 320 px._
+
+![launcher-personas-dark — Personas in the dark theme — the same picker, 650 and 320 px.](images/launcher-personas-dark-launcher-personas--open.png)
+
+#### Storyboard
+
+_2 frames in order._
+
+**The persona picker in the dark theme.**
+
+![launcher-personas-dark — The persona picker in the dark theme.](images/launcher-personas-dark-launcher-personas--open.png)
+
+**Built-in and personal personas, with the current one marked.**
+
+![launcher-personas-dark — Built-in and personal personas, with the current one marked.](images/launcher-personas-dark-launcher-personas--pick.png)
+
 ## Tools
 
 ### launcher-search
@@ -158,6 +194,42 @@ _2 frames in order._
 
 ![desktop-branching — Open the branch tree — every variant is inspectable.](images/desktop-branching-desktop--tree.png)
 
+### desktop-personas
+
+_Personas — the desktop header keeps the conversation title and adds the behavior identity._
+
+![desktop-personas — Personas — the desktop header keeps the conversation title and adds the behavior identity.](images/desktop-personas-desktop--open.png)
+
+#### Storyboard
+
+_2 frames in order._
+
+**Open the persona picker beside the conversation title.**
+
+![desktop-personas — Open the persona picker beside the conversation title.](images/desktop-personas-desktop--open.png)
+
+**The chosen persona waits as Pending until the next message.**
+
+![desktop-personas — The chosen persona waits as Pending until the next message.](images/desktop-personas-desktop--pending.png)
+
+### desktop-personas-dark
+
+_Personas in the dark theme — the desktop header trigger and picker._
+
+![desktop-personas-dark — Personas in the dark theme — the desktop header trigger and picker.](images/desktop-personas-dark-desktop--open.png)
+
+#### Storyboard
+
+_2 frames in order._
+
+**Open the persona picker beside the conversation title.**
+
+![desktop-personas-dark — Open the persona picker beside the conversation title.](images/desktop-personas-dark-desktop--open.png)
+
+**The chosen persona waits as Pending until the next message.**
+
+![desktop-personas-dark — The chosen persona waits as Pending until the next message.](images/desktop-personas-dark-desktop--pending.png)
+
 ## Settings
 
 ### settings-integrations
@@ -195,3 +267,39 @@ _2 frames in order._
 **Add a provider — presets for every supported service, hosted or local.**
 
 ![settings-ai — Add a provider — presets for every supported service, hosted or local.](images/settings-ai-settings--add-provider.png)
+
+### settings-personas
+
+_Settings → Personas — built-in and personal behavior presets, each with a narrow-only tool matrix._
+
+![settings-personas — Settings → Personas — built-in and personal behavior presets, each with a narrow-only tool matrix.](images/settings-personas-settings--list.png)
+
+#### Storyboard
+
+_2 frames in order._
+
+**Personas — built-in defaults plus your own, with scope, status and default badges.**
+
+![settings-personas — Personas — built-in defaults plus your own, with scope, status and default badges.](images/settings-personas-settings--list.png)
+
+**New persona — name, instructions, reply language and the narrow-only tool matrix.**
+
+![settings-personas — New persona — name, instructions, reply language and the narrow-only tool matrix.](images/settings-personas-settings--editor.png)
+
+### settings-personas-dark
+
+_Settings → Personas in the dark theme — list and editor at 880 and 320 px._
+
+![settings-personas-dark — Settings → Personas in the dark theme — list and editor at 880 and 320 px.](images/settings-personas-dark-settings--list.png)
+
+#### Storyboard
+
+_2 frames in order._
+
+**Personas — built-in defaults plus your own, in the dark theme.**
+
+![settings-personas-dark — Personas — built-in defaults plus your own, in the dark theme.](images/settings-personas-dark-settings--list.png)
+
+**New persona — the editor and its locale rows in the dark theme.**
+
+![settings-personas-dark — New persona — the editor and its locale rows in the dark theme.](images/settings-personas-dark-settings--editor.png)

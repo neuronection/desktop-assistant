@@ -409,3 +409,169 @@ describe('plan 87d persona service resolution', () => {
     expect(await client.persona.count()).toBe(before);
   });
 });
+
+describe('plan 87d localized metadata', () => {
+  const localeHash = (locale: string, name: string, description: string, notes: string) =>
+    createHash('sha256')
+      .update(`${locale}:${name}:${description}:${notes}`, 'utf8')
+      .digest('hex');
+
+  it('creates locale variants, exposes them in detail and list rows, and hashes them', async () => {
+    const { service } = await openFresh();
+    const created = await service.create({
+      name: 'Localized',
+      description: 'Source description',
+      promptTemplate: 'Reply briefly.',
+      locales: [
+        {
+          locale: 'el',
+          name: 'Ελληνικό',
+          description: 'Ελληνική περιγραφή',
+          languageNotes: 'Σημειώσεις',
+        },
+        { locale: 'de', name: '', description: '', languageNotes: '' },
+      ],
+    });
+    expect(created.ok).toBe(true);
+    if (!created.ok) {
+      return;
+    }
+    expect(created.persona.locales).toHaveLength(1);
+    const greek = created.persona.locales[0];
+    expect(greek).toMatchObject({
+      locale: 'el',
+      revision: 1,
+      name: 'Ελληνικό',
+      description: 'Ελληνική περιγραφή',
+      languageNotes: 'Σημειώσεις',
+      status: 'published',
+      source: 'authored',
+      contentHash: localeHash('el', 'Ελληνικό', 'Ελληνική περιγραφή', 'Σημειώσεις'),
+    });
+    const rows = await service.list();
+    expect(rows.find((row) => row.id === created.persona.id)?.locales).toEqual(
+      created.persona.locales
+    );
+  });
+
+  it('refuses an invalid, duplicate or localized-prompt row with typed errors', async () => {
+    const { service } = await openFresh();
+    await expect(
+      service.create({
+        name: 'Bad locale',
+        promptTemplate: 'x',
+        locales: [{ locale: 'ja', name: 'Japanese' }],
+      })
+    ).resolves.toEqual({ ok: false, error: 'invalid_locale', key: 'ja' });
+    await expect(
+      service.create({
+        name: 'Duplicate locale',
+        promptTemplate: 'x',
+        locales: [
+          { locale: 'el', name: 'One' },
+          { locale: 'EL', name: 'Two' },
+        ],
+      })
+    ).resolves.toEqual({ ok: false, error: 'duplicate_locale', key: 'el' });
+    await expect(
+      service.create({
+        name: 'Localized prompt',
+        promptTemplate: 'x',
+        locales: [{ locale: 'el', name: 'One', promptTemplate: 'Κείμενο' }],
+      })
+    ).resolves.toEqual({ ok: false, error: 'prompt_unsupported' });
+    await expect(
+      service.create({
+        name: 'Partial row',
+        promptTemplate: 'x',
+        locales: [{ locale: 'el', name: '', description: 'Only a description' }],
+      })
+    ).resolves.toEqual({
+      ok: false,
+      error: 'invalid_input',
+      reason: 'locale_name',
+      key: 'el',
+    });
+  });
+
+  it('writes an immutable locale row per version and clears empty rows', async () => {
+    const { client, service } = await openFresh();
+    const created = await service.create({
+      name: 'Versions',
+      promptTemplate: 'v1',
+      locales: [{ locale: 'el', name: 'Πρώτη έκδοση' }],
+    });
+    expect(created.ok).toBe(true);
+    if (!created.ok) {
+      return;
+    }
+    const updated = await service.update(created.persona.id, {
+      promptTemplate: 'v2',
+      locales: [
+        { locale: 'el', name: 'Δεύτερη έκδοση' },
+        { locale: 'fr', name: 'Version française' },
+        { locale: 'de', name: '   ', description: '', languageNotes: '' },
+      ],
+    });
+    expect(updated.ok).toBe(true);
+    if (!updated.ok) {
+      return;
+    }
+    const current = updated.persona.versions.find(
+      (version) => version.id === updated.persona.currentVersionId
+    );
+    expect(current?.version).toBe(2);
+    const rows = updated.persona.locales;
+    expect(rows.map((row) => row.locale)).toEqual(['el', 'fr']);
+    const greek = rows.find((row) => row.locale === 'el');
+    expect(greek).toMatchObject({
+      revision: 1,
+      name: 'Δεύτερη έκδοση',
+      contentHash: localeHash('el', 'Δεύτερη έκδοση', '', ''),
+    });
+    expect(greek?.contentHash).not.toBe(
+      created.persona.locales.find((row) => row.locale === 'el')?.contentHash
+    );
+    const older = await service.get(created.persona.id);
+    expect(older.ok).toBe(true);
+    if (older.ok) {
+      const firstVersion = older.persona.versions.find((version) => version.version === 1);
+      const firstLocale = await client.personaLocale.findFirst({
+        where: { versionId: firstVersion?.id, locale: 'el' },
+      });
+      expect(firstLocale?.name).toBe('Πρώτη έκδοση');
+    }
+
+    const cleared = await service.update(created.persona.id, {
+      promptTemplate: 'v3',
+      locales: [],
+    });
+    expect(cleared.ok).toBe(true);
+    if (cleared.ok) {
+      expect(cleared.persona.locales).toEqual([]);
+    }
+  });
+
+  it('keeps the current locale rows when an update omits the field', async () => {
+    const { service } = await openFresh();
+    const created = await service.create({
+      name: 'Preserve',
+      promptTemplate: 'v1',
+      locales: [{ locale: 'el', name: 'Ελληνικό' }],
+    });
+    expect(created.ok).toBe(true);
+    if (!created.ok) {
+      return;
+    }
+    const updated = await service.update(created.persona.id, { description: 'Changed' });
+    expect(updated.ok).toBe(true);
+    if (updated.ok) {
+      expect(updated.persona.locales).toHaveLength(1);
+      expect(updated.persona.locales[0]).toMatchObject({
+        locale: 'el',
+        revision: 1,
+        name: 'Ελληνικό',
+      });
+    }
+  });
+});

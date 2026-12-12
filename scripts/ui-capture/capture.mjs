@@ -489,7 +489,7 @@ async function buildSessionStore(opts, tokens) {
 
 /* ---------------- capture ---------------- */
 
-async function runStep(page, step, base, strict, issues = null) {
+async function runStep(page, step, base, strict, issues = null, viewport = null) {
   const tryRun = async (fn, label) => {
     try {
       await fn();
@@ -503,8 +503,35 @@ async function runStep(page, step, base, strict, issues = null) {
   };
   switch (step.action) {
     case "click":
-      await tryRun(() => page.click(step.selector, { timeout: step.timeout ?? 10000 }), `click ${step.selector}`);
+      await tryRun(
+        () => page.click(step.selector, { timeout: step.timeout ?? 10000, force: step.force === true }),
+        `click ${step.selector}`
+      );
       break;
+    case "resize": {
+      const width = step.width === "viewport" ? viewport?.width : step.width;
+      const height = step.height === "viewport" ? viewport?.height : step.height;
+      if (!width || !height || height === "auto") {
+        break;
+      }
+      await tryRun(async () => {
+        const resized = await page
+          .evaluate(
+            async ({ width, height }) => {
+              if (!window.electronAPI?.resizeWindow) return false;
+              await window.electronAPI.resizeWindow(width, height);
+              return true;
+            },
+            { width, height }
+          )
+          .catch(() => false);
+        if (!resized) {
+          await page.setViewportSize({ width, height });
+        }
+        await page.waitForTimeout(step.ms ?? 300);
+      }, `resize ${width}x${height}`);
+      break;
+    }
     case "fill":
       await tryRun(() => page.fill(step.selector, step.value, { timeout: step.timeout ?? 10000 }), `fill ${step.selector}`);
       break;
@@ -599,8 +626,11 @@ async function captureOnPage(page, scene, vpName, opts, tokens, issues) {
     await probeSession(page, scene, vpName, opts, tokens, issues);
   }
 
+  const vp = (opts.cfg.capture?.viewports ?? {})[vpName] ?? DEFAULT_VIEWPORTS[vpName];
   if (scene.interactions) {
-    for (const step of scene.interactions) await runStep(page, step, opts.base, opts.strict, issues);
+    for (const step of scene.interactions) {
+      await runStep(page, step, opts.base, opts.strict, issues, vp);
+    }
   }
 
   if (scene.waitForSelector) {
@@ -613,7 +643,6 @@ async function captureOnPage(page, scene, vpName, opts, tokens, issues) {
     }
   }
 
-  const vp = (opts.cfg.capture?.viewports ?? {})[vpName] ?? DEFAULT_VIEWPORTS[vpName];
   const settleMs = scene.settleMs ?? opts.cfg.capture?.settleMs ?? 800;
   const captured = [];
 
@@ -629,7 +658,9 @@ async function captureOnPage(page, scene, vpName, opts, tokens, issues) {
 
   for (const { beat, index } of beats) {
     if (beat.actions) {
-      for (const step of beat.actions) await runStep(page, step, opts.base, opts.strict, issues);
+      for (const step of beat.actions) {
+        await runStep(page, step, opts.base, opts.strict, issues, vp);
+      }
     }
     if (beat.waitForSelector) {
       const found = await page

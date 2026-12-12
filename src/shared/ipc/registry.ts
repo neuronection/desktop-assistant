@@ -53,6 +53,23 @@ export const personaSkillDefaultSchema = z.object({
   priority: z.number().int().min(-1000).max(1000).optional(),
 });
 
+/**
+ * Locale metadata. The canonical-locale, BCP-47 and empty-row rules live in
+ * the main-process service so the renderer and tests get typed refusals
+ * (`invalid_locale`, `duplicate_locale`, `prompt_unsupported`); zod enforces
+ * the shape and length ceiling at the single IPC boundary.
+ */
+export const personaLocaleSchema = z
+  .object({
+    locale: z.string().trim().min(2).max(35),
+    name: z.string().max(40).optional(),
+    description: z.string().max(120).optional(),
+    languageNotes: z.string().max(500).optional(),
+    promptTemplate: z.string().max(8192).optional(),
+    prompt: z.string().max(8192).optional(),
+  })
+  .strict();
+
 export const personaCreateSchema = z
   .object({
     name: personaNameSchema,
@@ -65,6 +82,7 @@ export const personaCreateSchema = z
       .optional(),
     responseLanguage: z.string().max(35).optional(),
     languageNotes: z.string().max(500).optional(),
+    locales: z.array(personaLocaleSchema).max(6).optional(),
     toolRules: z.array(personaToolRuleSchema).max(200).optional(),
     skillDefaults: z.array(personaSkillDefaultSchema).max(20).optional(),
   })
@@ -122,8 +140,8 @@ export const IPC_REGISTRY: readonly IpcDescriptor[] = [
   descriptor({ channel: 'personas:bootstrap', direction: 'invoke', scope: ['launcher', 'desktop', 'settings'], group: 'personas', request: z.tuple([conversationIdSchema.optional()]), bridge: { method: 'getPersonaBootstrap', kind: 'invoke' }, summary: "one-round-trip persona view for a header: `{ enabled, personas[], defaultPersonaId, pinned, toolCatalog[], unavailableTools[] }`; `enabled:false` with empty rows when `personas.enabled` is off (no persona read)" }),
   descriptor({ channel: 'personas:list', direction: 'invoke', scope: ['settings'], group: 'personas', request: z.tuple([]), bridge: { method: 'listPersonas', kind: 'invoke' }, summary: "built-in + user persona list rows (prompt text omitted), archived/tombstoned state included as a badge; empty when the flag is off" }),
   descriptor({ channel: 'personas:get', direction: 'invoke', scope: ['settings'], group: 'personas', request: z.tuple([personaIdSchema]), bridge: { method: 'getPersona', kind: 'invoke' }, summary: "full persona detail (versions, locales, tool rules, skill defaults); unknown/deleted → typed `not_found`, flag off → typed `disabled`" }),
-  descriptor({ channel: 'personas:create', direction: 'invoke', scope: ['settings'], group: 'personas', request: z.tuple([personaCreateSchema]), bridge: { method: 'createPersona', kind: 'invoke' }, summary: "create a local user persona (scope `user`, owner `local`); zod is the single boundary and duplicate names → typed `duplicate_name`; tool rules may only narrow the current catalog" }),
-  descriptor({ channel: 'personas:update', direction: 'invoke', scope: ['settings'], group: 'personas', request: z.tuple([personaIdSchema, personaUpdateSchema]), bridge: { method: 'updatePersona', kind: 'invoke' }, summary: "save a new immutable persona version; built-in and imported rows → typed `read_only`, duplicate name → `duplicate_name`, unavailable tool key → `tool_unavailable`" }),
+  descriptor({ channel: 'personas:create', direction: 'invoke', scope: ['settings'], group: 'personas', request: z.tuple([personaCreateSchema]), bridge: { method: 'createPersona', kind: 'invoke' }, summary: "create a local user persona (scope `user`, owner `local`) with optional canonical locale metadata (`en/el/es/de/fr/zh-Hans`); zod is the single boundary, duplicate names → typed `duplicate_name`, localized prompts → `prompt_unsupported`; tool rules may only narrow the current catalog" }),
+  descriptor({ channel: 'personas:update', direction: 'invoke', scope: ['settings'], group: 'personas', request: z.tuple([personaIdSchema, personaUpdateSchema]), bridge: { method: 'updatePersona', kind: 'invoke' }, summary: "save a new immutable persona version including canonical locale metadata (empty rows clear a variant); built-in and imported rows → typed `read_only`, duplicate name → `duplicate_name`, invalid/duplicate locale → `invalid_locale`/`duplicate_locale`, unavailable tool key → `tool_unavailable`" }),
   descriptor({ channel: 'personas:delete', direction: 'invoke', scope: ['settings'], group: 'personas', request: z.tuple([personaIdSchema]), bridge: { method: 'deletePersona', kind: 'invoke' }, summary: "tombstone a user persona (`status='archived'`, `deletedAt` set); conversations keep the pin; built-in/imported → `read_only`" }),
   descriptor({ channel: 'personas:duplicate', direction: 'invoke', scope: ['settings'], group: 'personas', request: z.tuple([personaIdSchema, z.object({ name: personaNameSchema.optional() }).strict().optional()]), bridge: { method: 'duplicatePersona', kind: 'invoke' }, summary: "copy a built-in/user persona (prompt, locales, rules); unavailable tools are dropped and named, `copyable=false` → typed `copyable_false`, duplicate name → `duplicate_name`" }),
   descriptor({ channel: 'personas:set-default', direction: 'invoke', scope: ['settings'], group: 'personas', request: z.tuple([z.object({ personaId: personaIdSchema }).strict()]), bridge: { method: 'setPersonaDefault', kind: 'invoke' }, summary: "set the owner default (user row) or clear it so the built-in default applies; returns the effective `defaultPersonaId`" }),
