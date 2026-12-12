@@ -4,6 +4,20 @@ import type { FileArtifact } from '../artifacts';
 import type { DecisionProvenance } from '../ai/decisions';
 import type { MiniAppRunMessageMetadata } from '../app-pack';
 
+export interface TurnPersonaAttribution {
+  personaId: string;
+  personaVersionId: string;
+  personaLocale: string;
+  personaName: string;
+  promptHash: string;
+  /** SHA-256 of the persona version content (the overlay template), not the composed prompt. */
+  personaContentHash?: string;
+  boundToolKeys: string[];
+  toolPolicyHash: string;
+  fallbackFrom?: string;
+  fallbackTo?: string;
+}
+
 export interface TurnMetadata {
   /**
    * The assistant-turn lifecycle outcome. Absent on assistant-table
@@ -21,6 +35,8 @@ export interface TurnMetadata {
   limitNotice?: TurnLimitKind;
   decision?: DecisionProvenance;
   miniAppRun?: MiniAppRunMessageMetadata;
+  /** Plan 87d: the persona/version/tool policy this turn ran under. */
+  persona?: TurnPersonaAttribution;
   /** Branch provenance: the message this row branched from (plan 40). */
   branchedFrom?: string;
 }
@@ -112,6 +128,21 @@ const miniAppRunSchema = z
   })
   .passthrough();
 
+const personaAttributionSchema = z
+  .object({
+    personaId: z.string(),
+    personaVersionId: z.string(),
+    personaLocale: z.string(),
+    personaName: z.string(),
+    promptHash: z.string(),
+    personaContentHash: z.string().optional(),
+    boundToolKeys: z.array(z.string()),
+    toolPolicyHash: z.string(),
+    fallbackFrom: z.string().optional(),
+    fallbackTo: z.string().optional(),
+  })
+  .passthrough();
+
 export const turnMetadataSchema: z.ZodType<TurnMetadata> = z
   .object({
     outcome: z.enum(['ok', 'failed', 'cancelled']).optional(),
@@ -125,6 +156,7 @@ export const turnMetadataSchema: z.ZodType<TurnMetadata> = z
     limitNotice: z.enum(['step-budget', 'token-budget', 'time-budget']).optional(),
     decision: decisionSchema.optional(),
     miniAppRun: miniAppRunSchema.optional(),
+    persona: personaAttributionSchema.optional(),
     branchedFrom: z.string().optional(),
   })
   .passthrough();

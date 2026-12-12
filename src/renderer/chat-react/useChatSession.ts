@@ -2,7 +2,15 @@ import { parseModelSelection } from '@shared/ai/tasks';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { BranchTree, ChatMessageView, buildBranchTree, useChatStream } from '@neuronection/assistant-ui/chat-core';
 import { AppConfig } from '@shared/config/AppConfig';
-import { Message, MessageRole, Attachment, RecordingState } from '@shared/types';
+import {
+  Message,
+  MessageRole,
+  Attachment,
+  RecordingState,
+  type PersonaBootstrapView,
+  type PersonaErrorCode,
+  type PersonaView,
+} from '@shared/types';
 import type { CaptureOutcome } from '@shared/capture';
 import type { CaptureTextState } from './CaptureTextPanel';
 import { replaceEditedAttachment } from '@shared/viewer';
@@ -45,6 +53,25 @@ export interface UseChatSessionOptions {
   onMiniAppExit?: () => void;
   /** When a mini app is active: which command ids remain executable (plan 14 §9 focus). */
   miniContext?: () => { active: boolean; allowedIds: string[]; appName: string } | null;
+}
+
+function personaFailureText(error: PersonaErrorCode | undefined): string {
+  switch (error) {
+    case 'approval_pending':
+      return TEXT.PERSONA_SWITCH_BLOCKED_APPROVAL;
+    case 'persona_unavailable':
+    case 'not_found':
+      return TEXT.PERSONA_PERSONA_UNAVAILABLE;
+    case 'disabled':
+    case 'invalid_input':
+    case 'read_only':
+    case 'duplicate_name':
+    case 'copyable_false':
+    case 'tool_unavailable':
+    case 'activation_unsupported':
+    default:
+      return TEXT.PERSONA_SWITCH_FAILED;
+  }
 }
 
 export function useChatSession(options: UseChatSessionOptions = {}) {
@@ -119,6 +146,41 @@ export function useChatSession(options: UseChatSessionOptions = {}) {
   const traceStoreRef = useRef(createTurnTraceStore());
   const trace = useSyncExternalStore(traceStoreRef.current.subscribe, traceStoreRef.current.getSnapshot);
 
+  // Plan 87d: local-persona UX state. Persona rows carry no prompt text, so
+  // the picker/Inspector can never surface a cached system prompt.
+  const [personaBootstrap, setPersonaBootstrap] = useState<PersonaBootstrapView | null>(null);
+  const [personaLoading, setPersonaLoading] = useState(false);
+  const [personaError, setPersonaError] = useState<string | null>(null);
+  const [personaPendingId, setPersonaPendingId] = useState<string | null>(null);
+  const [personaNotice, setPersonaNotice] = useState<string | null>(null);
+  const [personaPickerOpen, setPersonaPickerOpen] = useState(false);
+  const [personaPromptImporting, setPersonaPromptImporting] = useState(false);
+  const pendingApprovalRef = useRef(false);
+  pendingApprovalRef.current = trace.interrupt !== null;
+
+  const personaEnabled = config?.personas?.enabled === true;
+  const personaRows = personaBootstrap?.personas ?? [];
+  const personaPinnedId = personaBootstrap?.pinned.personaId ?? null;
+  const personaDefaultId = personaBootstrap?.defaultPersonaId ?? null;
+  const personaCurrentId = personaPinnedId ?? personaDefaultId;
+  const personaCurrent = personaCurrentId
+    ? personaRows.find((persona) => persona.id === personaCurrentId) ?? null
+    : null;
+  const personaPending = personaPendingId
+    ? personaRows.find((persona) => persona.id === personaPendingId) ?? null
+    : null;
+  const personaPinnedMissing =
+    personaBootstrap !== null && Boolean(personaPinnedId) && personaCurrent === null;
+  const personaUsingDefault = personaBootstrap !== null && personaPinnedId === null;
+  const personaBlockedReason =
+    personaEnabled && personaPinnedMissing && !personaPendingId
+      ? TEXT.PERSONA_SEND_BLOCKED_DELETED
+      : null;
+  /** Only a pending pin or a tombstoned pin needs an async IPC round trip. */
+  const personaNeedsCommit = personaEnabled && (personaPendingId !== null || personaPinnedMissing);
+  const personaPromptText = manager.getActiveConversation()?.metadata?.systemPrompt ?? null;
+  const personaPromptImported = personaCurrent?.imported === true;
+
   const refreshMessages = useCallback(async () => {
     const active = manager.getActiveMessages();
     setMessages(active.map((m: Message) => ({
@@ -180,6 +242,39 @@ export function useChatSession(options: UseChatSessionOptions = {}) {
     setActiveId(active?.id ?? null);
   }, [manager]);
 
+  /** One round trip for the header, picker and Inspector. No prompt text. */
+  const refreshPersonas = useCallback(
+    async (conversationId: string | null | undefined = activeId): Promise<void> => {
+      if (config?.personas?.enabled !== true) {
+        setPersonaBootstrap(null);
+        setPersonaError(null);
+        setPersonaLoading(false);
+        setPersonaPendingId(null);
+        return;
+      }
+      if (typeof window.electronAPI.getPersonaBootstrap !== 'function') {
+        return;
+      }
+      const target =
+        conversationId && !conversationId.startsWith('temp-') ? conversationId : undefined;
+      setPersonaLoading(true);
+      setPersonaError(null);
+      try {
+        const next = await window.electronAPI.getPersonaBootstrap(target);
+        setPersonaBootstrap(next);
+      } catch {
+        setPersonaError(TEXT.PERSONA_LOAD_FAILED);
+      } finally {
+        setPersonaLoading(false);
+      }
+    },
+    [activeId, config?.personas?.enabled]
+  );
+
+  useEffect(() => {
+    void refreshPersonas(activeId);
+  }, [activeId, refreshPersonas]);
+
   useEffect(() => {
     (async () => {
       const loaded: AppConfig = await window.electronAPI.loadConfig();
@@ -188,6 +283,169 @@ export function useChatSession(options: UseChatSessionOptions = {}) {
       await Promise.all([refreshConversations(), refreshMessages(), refreshBranchTree()]);
     })();
   }, [manager, refreshConversations, refreshMessages, refreshBranchTree]);
+
+  const switchPersona = useCallback(
+    (persona: PersonaView): void => {
+      if (personaBootstrap?.enabled !== true || persona.status !== 'published') {
+        return;
+      }
+      if (pendingApprovalRef.current) {
+        setPersonaNotice(TEXT.PERSONA_SWITCH_BLOCKED_APPROVAL);
+        return;
+      }
+      if (persona.id === personaCurrentId) {
+        setPersonaPendingId(null);
+        setPersonaNotice(null);
+        return;
+      }
+      // Applies from the next message: the trigger keeps the active persona and
+      // shows this one as Pending until the next send commits the pin.
+      setPersonaPendingId(persona.id);
+      setPersonaNotice(null);
+    },
+    [personaBootstrap?.enabled, personaCurrentId]
+  );
+
+  const undoPersonaSwitch = useCallback((): void => {
+    setPersonaPendingId(null);
+    setPersonaNotice(null);
+  }, []);
+
+  const openPersonaPicker = useCallback((): void => {
+    setPersonaNotice(null);
+    setPersonaPickerOpen(true);
+  }, []);
+
+  const closePersonaPicker = useCallback((): void => {
+    setPersonaPickerOpen(false);
+  }, []);
+
+  const dismissPersonaNotice = useCallback((): void => {
+    setPersonaNotice(null);
+  }, []);
+
+  const openPersonaSettings = useCallback((): void => {
+    void window.electronAPI.onSettingsOpen({ tab: 'personas' });
+  }, []);
+
+  const setPersonaDefault = useCallback(
+    async (persona: PersonaView): Promise<void> => {
+      if (personaBootstrap?.enabled !== true) {
+        return;
+      }
+      const result = await window.electronAPI.setPersonaDefault(persona.id).catch(() => null);
+      if (result?.ok) {
+        setPersonaNotice(TEXT.PERSONA_DEFAULT_SET);
+        await refreshPersonas(activeId);
+      } else {
+        setPersonaNotice(TEXT.PERSONA_DEFAULT_FAILED);
+      }
+    },
+    [activeId, personaBootstrap?.enabled, refreshPersonas]
+  );
+
+  const duplicatePersona = useCallback(
+    async (persona: PersonaView): Promise<void> => {
+      if (personaBootstrap?.enabled !== true) {
+        return;
+      }
+      const result = await window.electronAPI.duplicatePersona(persona.id).catch(() => null);
+      if (result?.ok) {
+        setPersonaNotice(TEXT.PERSONA_DUPLICATED);
+        await refreshPersonas(activeId);
+      } else {
+        setPersonaNotice(TEXT.PERSONA_DUPLICATE_FAILED);
+      }
+    },
+    [activeId, personaBootstrap?.enabled, refreshPersonas]
+  );
+
+  const importPersonaPrompt = useCallback(async (): Promise<void> => {
+    const active = manager.getActiveConversation();
+    if (personaBootstrap?.enabled !== true || !active || active.id.startsWith('temp-')) {
+      return;
+    }
+    setPersonaPromptImporting(true);
+    setPersonaNotice(null);
+    try {
+      const result = await window.electronAPI.ensureConversationPersona(active.id);
+      if (result.personaId || result.imported) {
+        await refreshPersonas(active.id);
+      }
+    } catch {
+      setPersonaNotice(TEXT.PERSONA_IMPORT_FAILED);
+    } finally {
+      setPersonaPromptImporting(false);
+    }
+  }, [manager, personaBootstrap?.enabled, refreshPersonas]);
+
+  /**
+   * Commit a pending persona before the next turn. New (temp) conversations are
+   * created first so the very first request can carry the chosen pin; an
+   * in-flight turn already froze its snapshot, so this never rewrites history.
+   */
+  const preparePersonaForSend = useCallback(async (): Promise<{ ok: true } | { ok: false; notice: string }> => {
+    if (config?.personas?.enabled !== true) {
+      return { ok: true };
+    }
+    if (personaPinnedMissing && !personaPendingId) {
+      return { ok: false, notice: TEXT.PERSONA_SEND_BLOCKED_DELETED };
+    }
+    if (!personaPendingId) {
+      return { ok: true };
+    }
+    const active = manager.getActiveConversation();
+    if (!active) {
+      return { ok: false, notice: TEXT.PERSONA_SEND_FAILED };
+    }
+    let targetId = active.id;
+    if (targetId.startsWith('temp-')) {
+      const created = await window.electronAPI
+        .createConversation(active.title || TEXT.LAUNCHER_CONVERSATION_TITLE)
+        .catch(() => null);
+      if (!created?.id) {
+        return { ok: false, notice: TEXT.PERSONA_SWITCH_FAILED };
+      }
+      targetId = created.id;
+      await manager.loadAndSetActiveConversation(targetId);
+      await refreshConversations();
+    }
+    const result = await window.electronAPI
+      .setConversationPersonaId(targetId, personaPendingId, null)
+      .catch(() => null);
+    if (!result?.ok) {
+      return { ok: false, notice: personaFailureText(result?.error) };
+    }
+    const current = manager.getActiveConversation();
+    if (current) {
+      current.personaId = personaPendingId;
+      current.personaLocale = null;
+    }
+    setPersonaBootstrap((prev) =>
+      prev ? { ...prev, pinned: { personaId: personaPendingId, locale: null } } : prev
+    );
+    setPersonaPendingId(null);
+    setPersonaNotice(null);
+    return { ok: true };
+  }, [
+    config?.personas?.enabled,
+    manager,
+    personaPendingId,
+    personaPinnedMissing,
+    refreshConversations,
+  ]);
+
+  const stopAndSwitchPersona = useCallback(async (): Promise<void> => {
+    await window.electronAPI.cancelTurn().catch(() => undefined);
+    const prepared = await preparePersonaForSend();
+    if (!prepared.ok) {
+      setPersonaNotice(prepared.notice);
+    }
+  }, [preparePersonaForSend]);
+
+  const retryPersonas = useCallback((): void => {
+    void refreshPersonas(activeId);
+  }, [activeId, refreshPersonas]);
 
   useEffect(() => {
     const terminalRunEvents = new Set(['run:finished', 'run:failed', 'run:canceled']);
@@ -413,9 +671,12 @@ export function useChatSession(options: UseChatSessionOptions = {}) {
         }
       }
       await refreshConversations();
+      // A first turn on a pre-persona conversation may have imported its prompt, and
+      // a queued send may have changed the pin.
+      await refreshPersonas(conversationId);
       turnSourceIdRef.current = null;
     },
-    [manager, refreshConversations, refreshMessages, refreshBranchTree, applyConversationMetadata]
+    [manager, refreshConversations, refreshMessages, refreshBranchTree, applyConversationMetadata, refreshPersonas]
   );
 
   const [speechState, setSpeechState] = useState<SpeechState>('idle');
@@ -582,6 +843,13 @@ export function useChatSession(options: UseChatSessionOptions = {}) {
   /** Starts a named-flow turn (the prompt is the flow input, e.g. the research topic). */
   const sendFlowTurn = useCallback(
     async (prompt: string, flow: TurnStartRequest['flow']) => {
+      if (personaNeedsCommit) {
+        const prepared = await preparePersonaForSend();
+        if (!prepared.ok) {
+          setPersonaNotice(prepared.notice);
+          return;
+        }
+      }
       if (flow) {
         pendingFlowRef.current = flow;
       }
@@ -589,7 +857,7 @@ export function useChatSession(options: UseChatSessionOptions = {}) {
       await live.send(prompt);
       setInput('');
     },
-    [beginTurn, live]
+    [beginTurn, live, personaNeedsCommit, preparePersonaForSend]
   );
 
   const selectConversation = useCallback(
@@ -659,10 +927,24 @@ export function useChatSession(options: UseChatSessionOptions = {}) {
         return;
       }
       const leading = text.trimStart();
+      if (leading.trim() === '/persona') {
+        setInput('');
+        if (personaEnabled) {
+          openPersonaPicker();
+        }
+        return;
+      }
       if (!leading.startsWith('/') && parsePalettePrefix(leading).kind !== 'none') {
         return;
       }
       if (live.live?.status === 'pending' || live.live?.status === 'streaming') {
+        if (personaNeedsCommit) {
+          const prepared = await preparePersonaForSend();
+          if (!prepared.ok) {
+            setPersonaNotice(prepared.notice);
+            return;
+          }
+        }
         const queuedRequest = buildTurnRequest(text);
         if (!queuedRequest) {
           NotificationService.showError(TEXT.COMMAND_TURN_IN_PROGRESS);
@@ -758,12 +1040,26 @@ export function useChatSession(options: UseChatSessionOptions = {}) {
             return;
           }
           if (outcome.prompt) {
+            if (personaNeedsCommit) {
+              const prepared = await preparePersonaForSend();
+              if (!prepared.ok) {
+                setPersonaNotice(prepared.notice);
+                return;
+              }
+            }
             beginTurn();
             await live.send(outcome.prompt);
             setInput('');
             return;
           }
           if (outcome.direct) {
+            if (personaNeedsCommit) {
+              const prepared = await preparePersonaForSend();
+              if (!prepared.ok) {
+                setPersonaNotice(prepared.notice);
+                return;
+              }
+            }
             pendingDirectRef.current = { ...outcome.direct, commandId: resolved.entry.id };
             beginTurn();
             await live.send(text);
@@ -817,11 +1113,36 @@ export function useChatSession(options: UseChatSessionOptions = {}) {
           pendingDirectRef.current = resolved.direct;
         }
       }
+      if (personaNeedsCommit) {
+        const prepared = await preparePersonaForSend();
+        if (!prepared.ok) {
+          setPersonaNotice(prepared.notice);
+          return;
+        }
+      }
       beginTurn();
-      await live.send(text);
-      setInput('');
+      try {
+        await live.send(text);
+        setInput('');
+      } catch (error) {
+        NotificationService.showError(
+          interpolate(TEXT.SESSION_TURN_ERROR, { error: (error as Error).message })
+        );
+      }
     },
-    [attachments.length, beginTurn, buildTurnRequest, config, live, runBuiltinCommand, newConversation]
+    [
+      attachments.length,
+      beginTurn,
+      buildTurnRequest,
+      config,
+      live,
+      runBuiltinCommand,
+      newConversation,
+      openPersonaPicker,
+      personaEnabled,
+      personaNeedsCommit,
+      preparePersonaForSend,
+    ]
   );
 
   /**
@@ -906,6 +1227,13 @@ export function useChatSession(options: UseChatSessionOptions = {}) {
         return;
       }
       if (outcome.status === 'turn' && outcome.direct) {
+        if (personaNeedsCommit) {
+          const prepared = await preparePersonaForSend();
+          if (!prepared.ok) {
+            setPersonaNotice(prepared.notice);
+            return;
+          }
+        }
         pendingDirectRef.current = { ...outcome.direct, commandId: entry.id };
         beginTurn();
         await live.send(formatSlashEntry(entry, argv) || entry.title);
@@ -929,7 +1257,16 @@ export function useChatSession(options: UseChatSessionOptions = {}) {
         }
       }
     },
-    [beginTurn, sendFlowTurn, submit, newConversation, selectConversation, insertSnippet]
+    [
+      beginTurn,
+      sendFlowTurn,
+      submit,
+      newConversation,
+      selectConversation,
+      insertSnippet,
+      personaNeedsCommit,
+      preparePersonaForSend,
+    ]
   );
 
   const maybeAutoSend = useCallback(
@@ -1828,6 +2165,34 @@ export function useChatSession(options: UseChatSessionOptions = {}) {
     setConversationModel,
     setConversationPersona,
     setConversationSpeak,
+    personaEnabled,
+    personaBootstrap,
+    personaRows,
+    personaCurrentId,
+    personaCurrent,
+    personaPendingId,
+    personaPending,
+    personaPinnedMissing,
+    personaUsingDefault,
+    personaBlockedReason,
+    personaPromptText: personaEnabled ? personaPromptText : null,
+    personaPromptImported,
+    personaPromptImporting,
+    personaLoading,
+    personaError,
+    personaNotice,
+    personaPickerOpen,
+    switchPersona,
+    undoPersonaSwitch,
+    stopAndSwitchPersona,
+    openPersonaPicker,
+    closePersonaPicker,
+    dismissPersonaNotice,
+    openPersonaSettings,
+    setPersonaDefault,
+    duplicatePersona,
+    importPersonaPrompt,
+    retryPersonas,
     refreshConversations,
     refreshMessages,
     pendingApproval,

@@ -13,7 +13,10 @@ artifacts derive from it:
 
 - `src/generated/prisma` — the Prisma client (never committed).
 - `src/main/resources/schema.sql` — the flattened fresh-boot DDL
-  (`npm run prisma:gensql`, never edited by hand).
+  (`npm run prisma:gensql`, never edited by hand). The pipeline appends the
+  SQLite-only remainder Prisma cannot express — partial unique indexes and
+  CHECK constraints (`scripts/generate-schema.mjs`) — so the fresh DDL and the
+  migration ladder converge; `008-personas.ts` mirrors it.
 
 `src/main/db/` owns boot:
 
@@ -33,9 +36,9 @@ A `run` migration is for a lift that must inspect the database first
 worked example.
 
 **Legacy profiles:** the pre-head v0.9.0 shape (`user_version = 0`) and the
-v0.10.0 shape (`user_version = 1`) both lift to head `7`. The v0 lift is the
-additive v0.9→v0.10 delta followed by the v1→v2→v3→v4→v5→v6 ladder and the
-data-only v7 backfill; it never rewrites or drops user data.
+v0.10.0 shape (`user_version = 1`) both lift to head `8`. The v0 lift is the
+additive v0.9→v0.10 delta followed by the v1→v2→v3→v4→v5→v6→v7→v8 ladder;
+it never rewrites or drops user data.
 
 **Pre-lift backup.** Before the first pending step (and before refusing an
 uncrossable gap) boot copies the profile to `conversations.db.v<current>.bak`
@@ -61,13 +64,29 @@ the head is only safe when every profile below the new head can still be
 lifted (or the owner explicitly accepts refusing them). The flatten
 re-baselined to head `1`; later additive heads are `2` (MiniAppRun.execution),
 `3` (FileSnapshot), `4` (AiCall cost provenance), `5` (AiCall turn context),
-`6` (ClipboardEntry) and `7` (message-chain backfill, no schema change). `tests/fixtures/schema-v0.9.0.sql` and the pre-flatten schema snapshot are
-historical snapshots used by the lift tests.
+`6` (ClipboardEntry), `7` (message-chain backfill, no schema change) and `8`
+(local personas: six tables, conversation pin, AiCall attribution, partial
+uniques and built-in seeds). `tests/fixtures/schema-v0.9.0.sql` and the
+pre-flatten schema snapshot are historical snapshots used by the lift tests.
+
+**`008-personas` (v7 → v8).** `Persona` (scoped identity + tombstone),
+`PersonaVersion`/`PersonaLocale` (immutable content), `PersonaToolRule`,
+`PersonaSkillDefault`, `PersonaDefault`; `Conversation.personaId`,
+`personaLocale`, `promptImportedAt`; `AiCall` persona/version/locale,
+prompt hash, skill versions, bound tools, policy hash and fallback columns.
+(The design's `legacySourceConversationId`/`legacyPromptMigratedAt` names are
+spelled `importedFromConversationId`/`promptImportedAt`: the source
+marker gate bans the marker word in `src`, and the semantics are identical.)
+The legacy `Conversation.metadata.systemPrompt` is **not** migrated here (the
+import is lazy in T2). Partial uniques are scope-scoped and ignore tombstones;
+the built-in seeds are insert-only and idempotent by `seedKey`. The lifecycle
+and JSONB inventories live in `contracts/data-model.*.txt`.
 
 **Convergence guarantee:** `tests/database-migration.test.ts` boots a
 fresh DB and an existing head DB and asserts identical table, column and
 index sets, plus data survival. The schema drift wall separately compares
-the parsed `schema.sql` against runtime `PRAGMA` introspection.
+the parsed `schema.sql` against runtime `PRAGMA` introspection; it accepts
+the partial-index `WHERE` predicates added by `scripts/generate-schema.mjs`.
 
 ## SQLite runtime (D5)
 

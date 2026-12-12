@@ -13,6 +13,9 @@ import { RESPONSE_PANEL_CHROME_PX, compactWindowHeight, desiredResponsePanelHeig
 import { useLauncherResize } from './useLauncherResize';
 import { scrollTranscriptToResponseStart, type TranscriptResponseTarget } from './transcriptScroll';
 import { Composer } from './Composer';
+import { PersonaHeaderIdentity } from './PersonaHeaderIdentity';
+import { PersonaPickerDialog } from './PersonaSwitcher';
+import { PersonaSwitchStrip } from './PersonaSwitchStrip';
 import { useChatSession } from './useChatSession';
 import { usePushToTalk } from './usePushToTalk';
 import { useLatestRef } from './useLatestRef';
@@ -216,6 +219,26 @@ export function ChatApp(_props: ChatAppProps): JSX.Element {
     clearConversation,
     pendingApproval,
     resolveApproval,
+    personaEnabled,
+    personaRows,
+    personaCurrentId,
+    personaPendingId,
+    personaPending,
+    personaBlockedReason,
+    personaLoading,
+    personaError,
+    personaNotice,
+    personaPickerOpen,
+    switchPersona,
+    undoPersonaSwitch,
+    stopAndSwitchPersona,
+    openPersonaPicker,
+    closePersonaPicker,
+    dismissPersonaNotice,
+    openPersonaSettings,
+    setPersonaDefault,
+    duplicatePersona,
+    retryPersonas,
   } = session;
   const [notice, setNotice] = useState<NoticeState | null>(null);
   const [updateVersion, setUpdateVersion] = useState<string | null>(null);
@@ -974,6 +997,18 @@ export function ChatApp(_props: ChatAppProps): JSX.Element {
       onSpeakSelection={speakSelection}
       clipboardOffer={clipboardOffer}
       onInsertClipboard={insertContext}
+      suggestions={
+        personaEnabled ? (
+          <PersonaSwitchStrip
+            pendingName={personaPending?.name ?? null}
+            sending={sending}
+            onUndo={undoPersonaSwitch}
+            onStopAndSwitch={() => void stopAndSwitchPersona()}
+            notice={personaBlockedReason ?? personaNotice}
+            onDismissNotice={personaBlockedReason ? undefined : dismissPersonaNotice}
+          />
+        ) : undefined
+      }
       textareaRef={composerRef}
       placeholder={miniApps.miniApp?.placeholder}
       toolbarEnd={launcher.ui === 'expanded' ? undefined : launcherToolbar}
@@ -1117,7 +1152,27 @@ export function ChatApp(_props: ChatAppProps): JSX.Element {
           <div className="min-w-0 flex-1" onPointerDown={onHeaderPointerDown}>
             <ChatPanel
               variant="bubble"
-              title={<span className="text-sm font-semibold opacity-80">{TEXT.LAUNCHER_CONVERSATION_TITLE}</span>}
+              title={
+                <div className="flex min-w-0 items-center gap-2">
+                  <span className="truncate text-sm font-semibold opacity-80">{TEXT.LAUNCHER_CONVERSATION_TITLE}</span>
+                  {personaEnabled && (
+                    <PersonaHeaderIdentity
+                      personas={personaRows}
+                      currentId={personaCurrentId}
+                      pendingId={personaPendingId}
+                      loading={personaLoading}
+                      error={personaError}
+                      onSelect={switchPersona}
+                      onSetDefault={(persona) => void setPersonaDefault(persona)}
+                      onManage={openPersonaSettings}
+                      onCreate={openPersonaSettings}
+                      onDuplicate={(persona) => void duplicatePersona(persona)}
+                      onRetry={retryPersonas}
+                      size="sm"
+                    />
+                  )}
+                </div>
+              }
               actions={
                 <div className="flex items-center gap-1">
                   <Button
@@ -1179,6 +1234,8 @@ export function ChatApp(_props: ChatAppProps): JSX.Element {
                   onEdit={session.editMessage}
                   onRegenerate={session.regenerateMessage}
                   onSelectVariant={session.selectVariant}
+                  personaEnabled={personaEnabled}
+                  personaCurrentId={personaCurrentId}
                   onOpenRunReport={(packId, runId) => void openRunReport(packId, runId)}
                 />
               }
@@ -1305,6 +1362,23 @@ export function ChatApp(_props: ChatAppProps): JSX.Element {
       )}
       <ResizeHandle corner="bottom-right" onResizeStart={enterManualResize} />
       <ResizeHandle corner="bottom-left" onResizeStart={enterManualResize} />
+      {personaEnabled && (
+        <PersonaPickerDialog
+          open={personaPickerOpen}
+          onOpenChange={(open) => (open ? openPersonaPicker() : closePersonaPicker())}
+          personas={personaRows}
+          currentId={personaCurrentId}
+          pendingId={personaPendingId}
+          loading={personaLoading}
+          error={personaError}
+          onSelect={switchPersona}
+          onSetDefault={(persona) => void setPersonaDefault(persona)}
+          onManage={openPersonaSettings}
+          onCreate={openPersonaSettings}
+          onDuplicate={(persona) => void duplicatePersona(persona)}
+          onRetry={retryPersonas}
+        />
+      )}
       <ConfirmationModal
         open={confirmClear}
         onOpenChange={setConfirmClear}

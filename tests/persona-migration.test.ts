@@ -1,0 +1,438 @@
+import { describe, it, expect, afterEach, vi } from 'vitest';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import type { PrismaClient } from 'generated/prisma/client';
+import { bootDatabase, openDatabase, readUserVersion, SCHEMA_VERSION } from '@main/db';
+import { downMigration008 } from '@main/db/migrations/008-personas';
+import {
+  BUILTIN_DEFAULT_SEED_KEY,
+  BUILTIN_PERSONAS,
+  normalizePersonaName,
+  seedBuiltIns,
+} from '@main/ai/personas/seed';
+
+vi.mock('electron', () => ({
+  app: { isPackaged: false, getPath: () => '/tmp', getAppPath: () => process.cwd() },
+}));
+
+const SCHEMA_SQL = await readFile(path.resolve(__dirname, '../src/main/resources/schema.sql'), 'utf8');
+
+const PERSONA_TABLES = [
+  'Persona',
+  'PersonaVersion',
+  'PersonaLocale',
+  'PersonaToolRule',
+  'PersonaSkillDefault',
+  'PersonaDefault',
+] as const;
+
+const PARTIAL_INDEXES = [
+  'Persona_scoped_builtin_key_key',
+  'Persona_scoped_user_key_key',
+  'Persona_scoped_builtin_name_key',
+  'Persona_scoped_user_name_key',
+  'PersonaDefault_builtin_scope_key',
+  'PersonaDefault_user_owner_key',
+] as const;
+
+const now = (): Date => new Date('2026-12-11T10:00:00.000Z');
+
+async function tableNames(client: PrismaClient): Promise<string[]> {
+  const rows = await client.$queryRawUnsafe<Array<{ name: string }>>(
+    `SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name;`
+  );
+  return rows.map((row) => row.name);
+}
+
+async function columnNames(client: PrismaClient, table: string): Promise<string[]> {
+  const rows = await client.$queryRawUnsafe<Array<{ name: string }>>(`PRAGMA table_info("${table}");`);
+  return rows.map((row) => row.name);
+}
+
+async function indexSql(client: PrismaClient, name: string): Promise<string | null> {
+  const rows = await client.$queryRawUnsafe<Array<{ sql: string | null }>>(
+    `SELECT sql FROM sqlite_master WHERE type='index' AND name = ?;`,
+    name
+  );
+  return rows[0]?.sql ?? null;
+}
+
+let dir: string | null = null;
+
+afterEach(async () => {
+  if (dir) {
+    await rm(dir, { recursive: true, force: true });
+    dir = null;
+  }
+});
+
+async function openFresh(): Promise<{ client: PrismaClient; dbPath: string }> {
+  dir = await mkdtemp(path.join(tmpdir(), 'persona-migration-'));
+  const dbPath = path.join(dir, 'conversations.db');
+  const client = await openDatabase(dbPath);
+  await bootDatabase(client, SCHEMA_SQL, dbPath);
+  return { client, dbPath };
+}
+
+async function createPersona(
+  client: PrismaClient,
+  overrides: Partial<{
+    key: string;
+    seedKey: string | null;
+    scope: string;
+    ownerId: string | null;
+    name: string;
+    status: string;
+    deletedAt: Date | null;
+  }> = {}
+): Promise<{ id: string; key: string; name: string }> {
+  const name = overrides.name ?? `Persona ${Math.random().toString(36).slice(2)}`;
+  const row = await client.persona.create({
+    data: {
+      key: overrides.key ?? `user-${Math.random().toString(36).slice(2)}`,
+      seedKey: overrides.seedKey ?? null,
+      scope: overrides.scope ?? 'user',
+      // `null` is meaningful for built-in rows, so do not coalesce it away.
+      ownerId: 'ownerId' in overrides ? (overrides.ownerId ?? null) : 'local',
+      name,
+      nameNormalized: normalizePersonaName(name),
+      status: overrides.status ?? 'published',
+      deletedAt: overrides.deletedAt ?? null,
+      createdAt: now(),
+      updatedAt: now(),
+    },
+  });
+  return { id: row.id, key: row.key, name: row.name };
+}
+
+describe('plan 87d persona migration (v7 -> v8)', () => {
+  it('creates the six persona tables, pin/attribution columns and partial uniques', async () => {
+    const { client } = await openFresh();
+    try {
+      expect(await readUserVersion(client)).toBe(SCHEMA_VERSION);
+      expect(SCHEMA_VERSION).toBe(8);
+      expect(await tableNames(client)).toEqual(expect.arrayContaining([...PERSONA_TABLES]));
+
+      expect(await columnNames(client, 'Conversation')).toEqual(
+        expect.arrayContaining(['personaId', 'personaLocale', 'promptImportedAt'])
+      );
+      expect(await columnNames(client, 'AiCall')).toEqual(
+        expect.arrayContaining([
+          'personaId',
+          'personaVersionId',
+          'personaLocale',
+          'promptHash',
+          'skillVersionIds',
+          'boundToolKeys',
+          'toolPolicyHash',
+          'fallbackFrom',
+          'fallbackTo',
+        ])
+      );
+
+      for (const name of PARTIAL_INDEXES) {
+        const sql = await indexSql(client, name);
+        expect(sql, name).toContain('WHERE');
+      }
+    } finally {
+      await client.$disconnect();
+    }
+  });
+
+  it('lifts a v7 profile (down + re-up) and keeps existing conversation rows byte-for-byte', async () => {
+    const { client, dbPath } = await openFresh();
+    const metadata = JSON.stringify({ systemPrompt: 'Legacy custom instructions', model: 'gpt-x' });
+    await client.$executeRawUnsafe(
+      `INSERT INTO "Conversation" ("id","title","updatedAt","metadata") VALUES ('conv-legacy','Legacy',CURRENT_TIMESTAMP,?);`,
+      metadata
+    );
+    await client.$executeRawUnsafe(
+      `INSERT INTO "Message" ("id","content","role","conversationId") VALUES ('msg-legacy','hello','user','conv-legacy');`
+    );
+    await client.$executeRawUnsafe(
+      `INSERT INTO "AiCall" ("id","task","model","durationMs","outcome") VALUES ('call-legacy','chat','gpt-x',12,'ok');`
+    );
+
+    await downMigration008(client);
+    await client.$executeRawUnsafe('PRAGMA user_version = 7;');
+    await client.$disconnect();
+
+    const reopened = await openDatabase(dbPath);
+    try {
+      expect(await readUserVersion(reopened)).toBe(7);
+      expect(await bootDatabase(reopened, SCHEMA_SQL, dbPath)).toBe('upgraded');
+      expect(await readUserVersion(reopened)).toBe(SCHEMA_VERSION);
+
+      const conversation = await reopened.conversation.findUnique({ where: { id: 'conv-legacy' } });
+      expect(conversation).toMatchObject({
+        title: 'Legacy',
+        metadata: { systemPrompt: 'Legacy custom instructions', model: 'gpt-x' },
+        personaId: null,
+        personaLocale: null,
+        promptImportedAt: null,
+      });
+      expect(await reopened.message.count({ where: { id: 'msg-legacy' } })).toBe(1);
+      const call = await reopened.aiCall.findUnique({ where: { id: 'call-legacy' } });
+      expect(call).toMatchObject({ task: 'chat', personaId: null, promptHash: null });
+
+      // Upgrades seed inside the migration; a fresh boot seeds through the service.
+      expect(await reopened.persona.count()).toBe(BUILTIN_PERSONAS.length);
+      expect(await reopened.personaVersion.count()).toBe(BUILTIN_PERSONAS.length);
+      expect(await reopened.personaDefault.count({ where: { scope: 'built-in' } })).toBe(1);
+    } finally {
+      await reopened.$disconnect();
+    }
+  });
+
+  it('fresh boot seeds the built-ins through DatabaseService', async () => {
+    dir = await mkdtemp(path.join(tmpdir(), 'persona-fresh-boot-'));
+    process.env.DESKTOP_ASSISTANT_DATA_DIR = dir;
+    aux.push(() => delete process.env.DESKTOP_ASSISTANT_DATA_DIR);
+    const { DatabaseService } = await import('@main/services/DatabaseService');
+    const service = new DatabaseService();
+    try {
+      await service.initialize();
+      const client = service.getClient();
+      expect(await client.persona.count()).toBe(3);
+      expect(await client.personaVersion.count()).toBe(3);
+      const defaults = await client.personaDefault.findMany();
+      expect(defaults).toHaveLength(1);
+      expect(defaults[0]).toMatchObject({ scope: 'built-in', ownerId: null });
+      const general = await client.persona.findUnique({ where: { seedKey: 'desktop-general' } });
+      expect(defaults[0].personaId).toBe(general?.id);
+    } finally {
+      await service.cleanup();
+    }
+  });
+});
+
+const aux: Array<() => void> = [];
+afterEach(() => {
+  while (aux.length) {
+    aux.pop()?.();
+  }
+});
+
+describe('plan 87d schema constraints', () => {
+  it('enforces the scope/owner CHECK and the closed vocabularies', async () => {
+    const { client } = await openFresh();
+    try {
+      await expect(
+        client.persona.create({
+          data: {
+            key: 'bad-scope',
+            scope: 'system',
+            ownerId: null,
+            name: 'Bad',
+            nameNormalized: 'bad',
+            createdAt: now(),
+            updatedAt: now(),
+          },
+        })
+      ).rejects.toThrow();
+
+      await expect(
+        createPersona(client, { scope: 'built-in', ownerId: 'local', name: 'Owned built-in' })
+      ).rejects.toThrow();
+      await expect(
+        createPersona(client, { scope: 'user', ownerId: null, name: 'Unowned user' })
+      ).rejects.toThrow();
+      await expect(
+        createPersona(client, { scope: 'user', ownerId: 'local', name: 'Bad status', status: 'live' })
+      ).rejects.toThrow();
+    } finally {
+      await client.$disconnect();
+    }
+  });
+
+  it('enforces the child-table closed vocabularies and version uniqueness', async () => {
+    const { client } = await openFresh();
+    try {
+      const persona = await createPersona(client, { name: 'Vocab' });
+      await expect(
+        client.personaVersion.create({
+          data: {
+            personaId: persona.id,
+            version: 1,
+            templateEngine: 'nunjucks',
+            contentHash: 'hash',
+            createdAt: now(),
+          },
+        })
+      ).rejects.toThrow();
+      const version = await client.personaVersion.create({
+        data: {
+          personaId: persona.id,
+          version: 1,
+          templateEngine: 'restricted',
+          contentHash: 'hash',
+          createdAt: now(),
+        },
+      });
+      await expect(
+        client.personaVersion.create({
+          data: { personaId: persona.id, version: 1, contentHash: 'other', createdAt: now() },
+        })
+      ).rejects.toThrow();
+      await expect(
+        client.personaLocale.create({
+          data: { versionId: version.id, locale: 'en', name: 'Vocab', status: 'live', contentHash: 'hash' },
+        })
+      ).rejects.toThrow();
+      await expect(
+        client.personaToolRule.create({
+          data: { versionId: version.id, toolKey: 'screenshot', mode: 'grant' },
+        })
+      ).rejects.toThrow();
+      await expect(
+        client.personaSkillDefault.create({
+          data: { versionId: version.id, skillKey: 'chat', activation: 'auto' },
+        })
+      ).rejects.toThrow();
+    } finally {
+      await client.$disconnect();
+    }
+  });
+
+  it('enforces the scoped partial uniques (keys, names) and frees a name after a tombstone', async () => {
+    const { client } = await openFresh();
+    try {
+      await createPersona(client, {
+        scope: 'built-in',
+        ownerId: null,
+        key: 'same-key',
+        name: 'First built-in',
+      });
+      await expect(
+        createPersona(client, { scope: 'built-in', ownerId: null, key: 'same-key', name: 'Second built-in' })
+      ).rejects.toThrow();
+
+      const first = await createPersona(client, { scope: 'user', ownerId: 'local', name: 'Work' });
+      await expect(createPersona(client, { scope: 'user', ownerId: 'local', name: ' work ' })).rejects.toThrow();
+
+      await client.persona.update({ where: { id: first.id }, data: { deletedAt: now() } });
+      await expect(
+        createPersona(client, { scope: 'user', ownerId: 'local', name: 'Work' })
+      ).resolves.toBeTruthy();
+    } finally {
+      await client.$disconnect();
+    }
+  });
+
+  it('allows one default per scope/owner', async () => {
+    const { client } = await openFresh();
+    try {
+      const a = await createPersona(client, { name: 'A' });
+      const b = await createPersona(client, { name: 'B' });
+      await client.personaDefault.create({
+        data: { scope: 'user', ownerId: 'local', personaId: a.id, createdAt: now() },
+      });
+      await expect(
+        client.personaDefault.create({
+          data: { scope: 'user', ownerId: 'local', personaId: b.id, createdAt: now() },
+        })
+      ).rejects.toThrow();
+
+      await client.personaDefault.create({
+        data: { scope: 'built-in', ownerId: null, personaId: a.id, createdAt: now() },
+      });
+      await expect(
+        client.personaDefault.create({
+          data: { scope: 'built-in', ownerId: null, personaId: b.id, createdAt: now() },
+        })
+      ).rejects.toThrow();
+    } finally {
+      await client.$disconnect();
+    }
+  });
+
+  it('cascades child rows and the default when a persona is deleted', async () => {
+    const { client } = await openFresh();
+    try {
+      const persona = await createPersona(client, { name: 'Cascade' });
+      const version = await client.personaVersion.create({
+        data: {
+          personaId: persona.id,
+          version: 1,
+          promptTemplate: 'P',
+          contentHash: 'hash',
+          createdAt: now(),
+        },
+      });
+      await client.personaLocale.create({
+        data: { versionId: version.id, locale: 'en', name: 'Cascade', contentHash: 'hash' },
+      });
+      await client.personaToolRule.create({
+        data: { versionId: version.id, toolKey: 'screenshot', mode: 'allow' },
+      });
+      await client.personaSkillDefault.create({
+        data: { versionId: version.id, skillKey: 'chat', activation: 'off' },
+      });
+      await client.personaDefault.create({
+        data: { scope: 'user', ownerId: 'local', personaId: persona.id, createdAt: now() },
+      });
+
+      await client.persona.delete({ where: { id: persona.id } });
+      expect(await client.personaVersion.count()).toBe(0);
+      expect(await client.personaLocale.count()).toBe(0);
+      expect(await client.personaToolRule.count()).toBe(0);
+      expect(await client.personaSkillDefault.count()).toBe(0);
+      expect(await client.personaDefault.count()).toBe(0);
+    } finally {
+      await client.$disconnect();
+    }
+  });
+});
+
+describe('plan 87d built-in seed', () => {
+  it('is idempotent and never overwrites an existing built-in row', async () => {
+    const { client } = await openFresh();
+    try {
+      expect(await seedBuiltIns(client)).toBe(3);
+      expect(await seedBuiltIns(client)).toBe(0);
+      expect(await client.persona.count()).toBe(3);
+
+      const general = await client.persona.findUniqueOrThrow({ where: { seedKey: BUILTIN_DEFAULT_SEED_KEY } });
+      await client.persona.update({ where: { id: general.id }, data: { name: 'Owner renamed' } });
+      expect(await seedBuiltIns(client)).toBe(0);
+      const after = await client.persona.findUniqueOrThrow({ where: { id: general.id } });
+      expect(after.name).toBe('Owner renamed');
+
+      const versions = await client.personaVersion.findMany();
+      expect(versions.map((row) => row.version)).toEqual([1, 1, 1]);
+      expect(versions.every((row) => row.templateEngine === 'restricted')).toBe(true);
+      expect(versions.every((row) => row.responseLanguage === 'auto')).toBe(true);
+      expect(versions.every((row) => row.contentHash.length === 64)).toBe(true);
+
+      const defaults = await client.personaDefault.findMany();
+      expect(defaults).toHaveLength(1);
+      expect(defaults[0]).toMatchObject({
+        scope: 'built-in',
+        ownerId: null,
+        locked: false,
+        personaId: general.id,
+      });
+    } finally {
+      await client.$disconnect();
+    }
+  });
+
+  it('seeds exactly the three named personas with no tool rules', async () => {
+    const { client } = await openFresh();
+    try {
+      await seedBuiltIns(client);
+      const personas = await client.persona.findMany({ orderBy: { seedKey: 'asc' } });
+      expect(personas.map((row) => row.seedKey)).toEqual([
+        'desktop-focus',
+        'desktop-general',
+        'desktop-research',
+      ]);
+      expect(personas.every((row) => row.scope === 'built-in' && row.ownerId === null)).toBe(true);
+      expect(await client.personaToolRule.count()).toBe(0);
+      expect(await client.personaSkillDefault.count()).toBe(0);
+    } finally {
+      await client.$disconnect();
+    }
+  });
+});

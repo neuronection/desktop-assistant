@@ -1,6 +1,7 @@
 import { useEffect, useState, type JSX } from 'react';
 import { Badge } from '@neuronection/assistant-ui/badge';
 import { Button } from '@neuronection/assistant-ui/button';
+import { PersonaScopeBadge } from '@neuronection/assistant-ui/persona-switcher';
 import { ModelPicker, type ModelPickerProvider } from '@neuronection/assistant-ui/model-picker';
 import { ChatToolsCatalog, type ChatToolCatalogEntry } from '@neuronection/assistant-ui/chat-tools-catalog';
 import { ChatBranchTree } from '@neuronection/assistant-ui/chat-branch-tree';
@@ -34,11 +35,23 @@ export interface InspectorProps {
   savedModelId?: string | null;
   modelProviders: ModelPickerProvider[];
   onModelChange: (modelId: string | null) => void;
-  /** Per-conversation persona (system-prompt override; plan 12 §7). */
+  /** Flag off: keep the pre-persona free-text editor byte-identical. */
   persona?: string;
   /** Changes when the active conversation switches — resets the draft. */
   personaKey?: string;
   onPersonaChange?: (persona: string) => void;
+  /** Flag on: read-only persona status, never prompt text. */
+  personaEnabled?: boolean;
+  personaCurrent?: import('@shared/types').PersonaView | null;
+  personaPending?: import('@shared/types').PersonaView | null;
+  personaPinnedMissing?: boolean;
+  personaUsingDefault?: boolean;
+  personaPromptText?: string | null;
+  personaPromptImported?: boolean;
+  personaPromptImporting?: boolean;
+  onOpenPersonaPicker?: () => void;
+  onEditPersona?: () => void;
+  onImportPersonaPrompt?: () => void;
   /** Per-conversation speak toggle (plan 24 S5 follow-up). */
   speak?: boolean;
   onSpeakChange?: (speak: boolean | null) => void;
@@ -97,6 +110,7 @@ function StepRow({ step }: { step: TurnTraceStep }): JSX.Element {
 
 export function Inspector(props: InspectorProps): JSX.Element {
   const [toolsOpen, setToolsOpen] = useState(false);
+  const [personaPromptOpen, setPersonaPromptOpen] = useState(false);
   const [personaDraft, setPersonaDraft] = useState(props.persona ?? '');
   useEffect(() => {
     setPersonaDraft(props.persona ?? '');
@@ -217,22 +231,119 @@ export function Inspector(props: InspectorProps): JSX.Element {
           )}
         </section>
 
-        <section className="space-y-1">
-          <h3 className="text-[10px] font-semibold uppercase tracking-wider opacity-50">{TEXT.INSPECTOR_PERSONA}</h3>
-          <textarea
-            id="inspector-persona"
-            rows={3}
-            className="w-full resize-y rounded-md border border-[var(--as-border)] bg-transparent p-2 text-xs outline-none focus:border-[var(--as-primary)]"
-            placeholder={TEXT.INSPECTOR_PERSONA_PLACEHOLDER}
-            value={personaDraft}
-            onChange={(event) => setPersonaDraft(event.target.value)}
-            onBlur={() => {
-              if (personaDraft !== (props.persona ?? '')) {
-                props.onPersonaChange?.(personaDraft);
-              }
-            }}
-          />
-          <p className="text-[10px] opacity-50">{TEXT.INSPECTOR_PERSONA_HINT}</p>
+        <section className="space-y-1" aria-labelledby="inspector-persona-heading">
+          <h3 id="inspector-persona-heading" className="text-[10px] font-semibold uppercase tracking-wider opacity-50">
+            {TEXT.INSPECTOR_PERSONA}
+          </h3>
+          {props.personaEnabled ? (
+            <>
+              {props.personaCurrent ? (
+                <div className="space-y-1">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <bdi className="min-w-0 truncate text-xs font-medium">{props.personaCurrent.name}</bdi>
+                    <PersonaScopeBadge
+                      scope={props.personaCurrent.scope === 'built-in' ? 'builtin' : 'user'}
+                      label={
+                        props.personaCurrent.scope === 'built-in'
+                          ? TEXT.PERSONA_SCOPE_BUILTIN
+                          : TEXT.PERSONA_SCOPE_USER
+                      }
+                    />
+                    {props.personaCurrent.version !== null && (
+                      <span className="text-[10px] opacity-60">
+                        {interpolate(TEXT.PERSONA_INSPECTOR_VERSION, { version: props.personaCurrent.version })}
+                      </span>
+                    )}
+                  </div>
+                  {props.personaUsingDefault && props.personaCurrent.scope === 'built-in' && (
+                    <p className="text-[10px] opacity-60">{TEXT.PERSONA_INSPECTOR_DEFAULT}</p>
+                  )}
+                  {props.personaCurrent.status === 'archived' && (
+                    <p role="status" className="text-[10px] text-[var(--as-warning)]">
+                      {TEXT.PERSONA_INSPECTOR_ARCHIVED}
+                    </p>
+                  )}
+                  {props.personaCurrent.imported && (
+                    <button
+                      type="button"
+                      className="text-[10px] font-medium text-[var(--as-primary)] underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--as-focus-ring)]"
+                      onClick={props.onEditPersona}
+                    >
+                      {TEXT.PERSONA_IMPORTED_BADGE}
+                    </button>
+                  )}
+                  {props.personaPending && (
+                    <p role="status" className="text-[10px] opacity-70">
+                      {interpolate(TEXT.PERSONA_PENDING_STRIP, { name: props.personaPending.name })}
+                    </p>
+                  )}
+                  <div className="flex gap-1">
+                    <Button variant="outline" size="sm" className="h-7 text-[11px]" onClick={props.onEditPersona}>
+                      {TEXT.PERSONA_INSPECTOR_EDIT}
+                    </Button>
+                    <Button variant="outline" size="sm" className="h-7 text-[11px]" onClick={props.onOpenPersonaPicker}>
+                      {TEXT.PERSONA_INSPECTOR_CHANGE}
+                    </Button>
+                  </div>
+                </div>
+              ) : props.personaPinnedMissing ? (
+                <p role="status" className="text-[10px] text-[var(--as-danger)]">
+                  {TEXT.PERSONA_SEND_BLOCKED_DELETED}
+                </p>
+              ) : (
+                <p className="text-[10px] opacity-60">{TEXT.PERSONA_INSPECTOR_LOADING}</p>
+              )}
+              {props.personaPromptText && (
+                <div className="space-y-1 rounded-md border border-[var(--as-border)] p-2">
+                  <p className="text-[10px] opacity-70">{TEXT.PERSONA_IMPORTED_NOTE}</p>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="h-6 px-1 text-[10px]"
+                    aria-expanded={personaPromptOpen}
+                    onClick={() => setPersonaPromptOpen((open) => !open)}
+                  >
+                    {personaPromptOpen ? TEXT.PERSONA_IMPORTED_HIDE : TEXT.PERSONA_IMPORTED_SHOW}
+                  </Button>
+                  {personaPromptOpen && (
+                    <pre className="max-h-32 overflow-auto whitespace-pre-wrap break-words text-[10px] leading-snug opacity-70">
+                      {props.personaPromptText}
+                    </pre>
+                  )}
+                  {!props.personaPromptImported && props.onImportPersonaPrompt && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="h-7 text-[11px]"
+                      disabled={props.personaPromptImporting === true}
+                      onClick={props.onImportPersonaPrompt}
+                    >
+                      {props.personaPromptImporting ? TEXT.PERSONA_IMPORTING : TEXT.PERSONA_IMPORT_ACTION}
+                    </Button>
+                  )}
+                  <p className="text-[10px] opacity-50">{TEXT.PERSONA_IMPORTED_HINT}</p>
+                </div>
+              )}
+              <p className="text-[10px] opacity-50">{TEXT.PERSONA_INSPECTOR_HINT}</p>
+            </>
+          ) : (
+            <>
+              <textarea
+                id="inspector-persona"
+                rows={3}
+                className="w-full resize-y rounded-md border border-[var(--as-border)] bg-transparent p-2 text-xs outline-none focus:border-[var(--as-primary)]"
+                placeholder={TEXT.INSPECTOR_PERSONA_PLACEHOLDER}
+                value={personaDraft}
+                onChange={(event) => setPersonaDraft(event.target.value)}
+                onBlur={() => {
+                  if (personaDraft !== (props.persona ?? '')) {
+                    props.onPersonaChange?.(personaDraft);
+                  }
+                }}
+              />
+              <p className="text-[10px] opacity-50">{TEXT.INSPECTOR_PERSONA_HINT}</p>
+            </>
+          )}
         </section>
 
         <section className="space-y-1">

@@ -27,6 +27,9 @@ import type { TurnMetadata } from '@shared/schema/turnMetadata';
 import { Composer } from './Composer';
 import { MessageAttachments } from './MessageAttachments';
 import { Inspector } from './Inspector';
+import { PersonaHeaderIdentity, PersonaTurnChip } from './PersonaHeaderIdentity';
+import { PersonaPickerDialog } from './PersonaSwitcher';
+import { PersonaSwitchStrip } from './PersonaSwitchStrip';
 import { SCROLL_STICK_THRESHOLD_PX } from './launcherLayout';
 import { ApprovalCard } from './ApprovalCard';
 import { DownloadCard, findActiveDownload } from './DownloadCard';
@@ -194,6 +197,33 @@ export function DesktopApp(): JSX.Element {
     setLiveFullDuplex,
     setConversationPersona,
     setConversationSpeak,
+    personaEnabled,
+    personaRows,
+    personaCurrentId,
+    personaCurrent,
+    personaPendingId,
+    personaPending,
+    personaPinnedMissing,
+    personaUsingDefault,
+    personaBlockedReason,
+    personaPromptText,
+    personaPromptImported,
+    personaPromptImporting,
+    personaLoading,
+    personaError,
+    personaNotice,
+    personaPickerOpen,
+    switchPersona,
+    undoPersonaSwitch,
+    stopAndSwitchPersona,
+    openPersonaPicker,
+    closePersonaPicker,
+    dismissPersonaNotice,
+    openPersonaSettings,
+    setPersonaDefault,
+    duplicatePersona,
+    importPersonaPrompt,
+    retryPersonas,
     handleFiles,
     captureChoice,
     openAttachment,
@@ -468,7 +498,28 @@ export function DesktopApp(): JSX.Element {
       >
         <ChatPanel
           variant="bubble"
-          title={<span className="text-sm font-semibold opacity-80">{activeTitle}</span>}
+          title={
+            <div className="flex min-w-0 items-center gap-2">
+              <span className="truncate text-sm font-semibold opacity-80">{activeTitle}</span>
+              {personaEnabled && (
+                <PersonaHeaderIdentity
+                  personas={personaRows}
+                  currentId={personaCurrentId}
+                  pendingId={personaPendingId}
+                  loading={personaLoading}
+                  error={personaError}
+                  onSelect={switchPersona}
+                  onSetDefault={(persona) => void setPersonaDefault(persona)}
+                  onManage={openPersonaSettings}
+                  onCreate={openPersonaSettings}
+                  onDuplicate={(persona) => void duplicatePersona(persona)}
+                  onRetry={retryPersonas}
+                  size="md"
+                  className="max-w-48"
+                />
+              )}
+            </div>
+          }
           actions={
             <div className="flex gap-1">
               <Button
@@ -561,6 +612,13 @@ export function DesktopApp(): JSX.Element {
                     >
                       {message.role === 'assistant' ? (
                         <>
+                          {personaEnabled && (
+                            <PersonaTurnChip
+                              attribution={(message.meta as unknown as TurnMetadata | undefined)?.persona}
+                              currentId={personaCurrentId}
+                              className="mt-1"
+                            />
+                          )}
                           {config?.behavior?.traceDetails ? (
                             <TraceTimeline meta={message.meta as unknown as TurnMetadata | undefined} className="mt-1" />
                           ) : (
@@ -725,6 +783,18 @@ export function DesktopApp(): JSX.Element {
                 onInsertSelection={insertSelection ?? undefined}
                 selection={selection}
                 onSpeakSelection={speakSelection}
+                suggestions={
+                  personaEnabled ? (
+                    <PersonaSwitchStrip
+                      pendingName={personaPending?.name ?? null}
+                      sending={sending}
+                      onUndo={undoPersonaSwitch}
+                      onStopAndSwitch={() => void stopAndSwitchPersona()}
+                      notice={personaBlockedReason ?? personaNotice}
+                      onDismissNotice={personaBlockedReason ? undefined : dismissPersonaNotice}
+                    />
+                  ) : undefined
+                }
                 textareaRef={composerRef}
               />
             </div>
@@ -747,6 +817,17 @@ export function DesktopApp(): JSX.Element {
             persona={manager.getActiveConversation()?.metadata?.systemPrompt}
             personaKey={activeId ?? undefined}
             onPersonaChange={(persona) => void setConversationPersona(persona)}
+            personaEnabled={personaEnabled}
+            personaCurrent={personaCurrent}
+            personaPending={personaPending}
+            personaPinnedMissing={personaPinnedMissing}
+            personaUsingDefault={personaUsingDefault}
+            personaPromptText={personaPromptText}
+            personaPromptImported={personaPromptImported}
+            personaPromptImporting={personaPromptImporting}
+            onOpenPersonaPicker={openPersonaPicker}
+            onEditPersona={openPersonaSettings}
+            onImportPersonaPrompt={() => void importPersonaPrompt()}
             speak={manager.getActiveConversation()?.metadata?.speakReplies}
             onSpeakChange={(speak) => void setConversationSpeak(speak)}
             onExport={(format) => void exportConversation(undefined, format)}
@@ -762,6 +843,23 @@ export function DesktopApp(): JSX.Element {
             {TEXT.DESKTOP_DROP_FILES}
           </div>
         </div>
+      )}
+      {personaEnabled && (
+        <PersonaPickerDialog
+          open={personaPickerOpen}
+          onOpenChange={(open) => (open ? openPersonaPicker() : closePersonaPicker())}
+          personas={personaRows}
+          currentId={personaCurrentId}
+          pendingId={personaPendingId}
+          loading={personaLoading}
+          error={personaError}
+          onSelect={switchPersona}
+          onSetDefault={(persona) => void setPersonaDefault(persona)}
+          onManage={openPersonaSettings}
+          onCreate={openPersonaSettings}
+          onDuplicate={(persona) => void duplicatePersona(persona)}
+          onRetry={retryPersonas}
+        />
       )}
       <ConfirmationModal
         open={confirmClear}

@@ -69,6 +69,8 @@ export interface ComposerProps {
   textareaRef: React.RefObject<HTMLTextAreaElement | null>;
   toolbarEnd?: React.ReactNode;
   placeholder?: string;
+  /** Persona switch strip and other composer-level suggestions. */
+  suggestions?: React.ReactNode;
 }
 
 export function Composer(props: ComposerProps): JSX.Element {
@@ -231,6 +233,7 @@ export function Composer(props: ComposerProps): JSX.Element {
         textareaRef={props.textareaRef}
         placeholder={props.placeholder ?? TEXT.COMPOSER_PLACEHOLDER}
         onAttachFiles={props.onAttachFiles}
+        suggestions={props.suggestions}
         labels={{ dropFiles: TEXT.DESKTOP_DROP_FILES, stop: TEXT.COMPOSER_STOP_STREAM }}
         attachments={
           props.attachments.length > 0 ? (

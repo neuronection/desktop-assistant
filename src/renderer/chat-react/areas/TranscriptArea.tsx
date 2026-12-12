@@ -8,6 +8,7 @@ import { ArtifactChips } from '../ArtifactChips';
 import { MessageAttachments } from '../MessageAttachments';
 import { StreamedContent } from '../StreamedContent';
 import { MessageBubble } from '../MessageBubble';
+import { PersonaTurnChip } from '../PersonaHeaderIdentity';
 import { MiniAppRunCard } from '../MiniAppRunCard';
 import { SetupEmptyStateCta } from '../SetupEmptyStateCta';
 import { OnboardingCard } from '../OnboardingCard';
@@ -28,6 +29,9 @@ interface TranscriptAreaProps {
   onEdit: (messageId: string, content: string) => void;
   onRegenerate: (userMessageId: string) => void;
   onSelectVariant: (messageId: string) => void;
+  /** Persona attribution chips for historical turns (plan 87d). */
+  personaEnabled?: boolean;
+  personaCurrentId?: string | null;
   /** Opens a run's report — the host picks the window host or the settings deep-link (plan 53 follow-up). */
   onOpenRunReport?: (packId: string, runId: string) => void;
 }
@@ -45,6 +49,8 @@ export function TranscriptArea({
   onEdit,
   onRegenerate,
   onSelectVariant,
+  personaEnabled,
+  personaCurrentId,
   onOpenRunReport,
 }: TranscriptAreaProps): JSX.Element {
   return (
@@ -84,6 +90,13 @@ export function TranscriptArea({
             >
               {message.role === 'assistant' ? (
                 <>
+                  {personaEnabled && (
+                    <PersonaTurnChip
+                      attribution={(message.meta as unknown as TurnMetadata | undefined)?.persona}
+                      currentId={personaCurrentId ?? null}
+                      className="mt-1"
+                    />
+                  )}
                   {traceDetails ? (
                     <TraceTimeline meta={message.meta as unknown as TurnMetadata | undefined} className="mt-1" />
                   ) : (

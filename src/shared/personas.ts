@@ -1,0 +1,50 @@
+/**
+ * Plan 87d — the shared persona projection.
+ *
+ * The variable allowlist is the desktop projection of the family contract
+ * (`dev/contracts/personas/README.md`). The main process is authoritative;
+ * the settings editor imports the same list to validate a draft and to offer
+ * variable chips, so the two can never drift.
+ *
+ * `PERSONA_PREVIEW_SAMPLES` are fixed, non-personal example values. Preview
+ * text is display-only and is never sent to a provider or persisted.
+ */
+
+export const DESKTOP_PERSONA_VARIABLES = [
+  'now',
+  'today',
+  'time',
+  'timezone',
+  'day_of_week',
+  'locale',
+  'ui_locale',
+  'user.display_name',
+  'user.first_name',
+  'product.name',
+  'product.version',
+  'conversation.title',
+  'response_language',
+  'device.os',
+  'workspace.name',
+] as const;
+
+export type DesktopPersonaVariable = (typeof DESKTOP_PERSONA_VARIABLES)[number];
+
+/** Stable sample values shown in the editor preview (never real user data). */
+export const PERSONA_PREVIEW_SAMPLES: Record<DesktopPersonaVariable, string> = {
+  now: '12 December 2026, 10:30',
+  today: '12 December 2026',
+  time: '10:30',
+  timezone: 'UTC',
+  day_of_week: 'Friday',
+  locale: 'en',
+  ui_locale: 'en',
+  'user.display_name': 'Alex Example',
+  'user.first_name': 'Alex',
+  'product.name': 'Desktop Assistant',
+  'product.version': '0.13.1',
+  'conversation.title': 'Weekly planning',
+  response_language: 'English',
+  'device.os': 'Linux',
+  'workspace.name': 'Documents',
+};

@@ -228,6 +228,8 @@ export class ConversationService {
             metadata: originalConv.metadata
               ? (originalConv.metadata as unknown as Prisma.InputJsonValue)
               : undefined,
+            personaId: originalConv.personaId ?? null,
+            personaLocale: originalConv.personaLocale ?? null,
           },
         });
 
@@ -499,6 +501,41 @@ export class ConversationService {
     }
   }
 
+  /**
+   * Plan 87d §6.1 — switching personas is a conversation write. The next turn
+   * resolves the new pin; an in-flight turn keeps its frozen snapshot.
+   */
+  async setConversationPersona(
+    id: string,
+    personaId: string,
+    locale: string | null = null
+  ): Promise<Conversation> {
+    const conversation = await this.db.conversation.update({
+      where: { id },
+      data: {
+        personaId,
+        personaLocale: locale,
+        updatedAt: new Date(),
+      },
+      include: {
+        messages: {
+          orderBy: {
+            createdAt: 'asc'
+          }
+        }
+      }
+    });
+    return this.mapConversation(conversation as PrismaConversationWithMessages);
+  }
+
+  /** Lazy pre-persona import bookkeeping; never rewrites `metadata.systemPrompt`. */
+  async markPromptImported(id: string, at: Date = new Date()): Promise<void> {
+    await this.db.conversation.update({
+      where: { id },
+      data: { promptImportedAt: at, updatedAt: at },
+    });
+  }
+
   private mapConversation(dbConversation: PrismaConversationWithMessages): Conversation {
     const rows = dbConversation.messages ?? [];
     const decoration = decorateBranchRows(rows);
@@ -510,6 +547,8 @@ export class ConversationService {
       updatedAt: dbConversation.updatedAt,
       isArchived: dbConversation.isArchived,
       metadata: parseConversationMetadata(dbConversation.metadata),
+      personaId: dbConversation.personaId ?? null,
+      personaLocale: dbConversation.personaLocale ?? null,
       messages: visible.map((msg): Message => ({
         id: msg.id,
         content: msg.content,

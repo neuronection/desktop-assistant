@@ -6,6 +6,7 @@ import { migration004 } from './004-ai-call-cost';
 import { migration005 } from './005-ai-call-turn';
 import { migration006 } from './006-clipboard';
 import { migration007 } from './007-message-chain';
+import { migration008 } from './008-personas';
 
 export interface Migration {
   version: number;
@@ -26,13 +27,15 @@ export interface Migration {
  *   v4 → v5: AiCall turn context (conversationId, messageId)
  *   v5 → v6: ClipboardEntry (encrypted history)
  *   v6 → v7: pre-branching message chains (data only — no schema change)
- *   v0 (v0.9.0, no head) → v7: the v0.9→v0.10 additive delta, then the ladder
+ *   v7 → v8: local personas (tables, conversation pin, AiCall attribution,
+ *            partial uniques, built-in seeds)
+ *   v0 (v0.9.0, no head) → v8: the v0.9→v0.10 additive delta, then the ladder
  *
  * The v0.9 lift is additive (tables, nullable/defaulted columns, indexes)
  * and idempotent, so a partially applied lift can be retried. A database
  * above the head is still refused.
  */
-export const SCHEMA_VERSION = 7;
+export const SCHEMA_VERSION = 8;
 
 export const MIGRATIONS: readonly Migration[] = [
   migration001,
@@ -42,4 +45,5 @@ export const MIGRATIONS: readonly Migration[] = [
   migration005,
   migration006,
   migration007,
+  migration008,
 ];

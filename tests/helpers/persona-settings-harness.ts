@@ -1,0 +1,306 @@
+import { vi } from 'vitest';
+import type { ToolAppView } from '@shared/apps';
+import type {
+  PersonaDetailView,
+  PersonaOperationResult,
+  PersonaToolCatalogEntry,
+  PersonaView,
+} from '@shared/types';
+import type { ToolCatalogEntry } from '@shared/turns';
+import { GENERAL, IMPORTED, MINE, RESEARCH, makePersona } from './persona-harness';
+
+export { GENERAL, IMPORTED, MINE, RESEARCH };
+
+const NOW = new Date('2026-12-11T10:00:00.000Z');
+
+export const FOCUS = makePersona({
+  id: 'persona-focus',
+  key: 'desktop-focus',
+  name: 'Focus',
+  description: 'Terse, no side-quests',
+  icon: 'focus',
+  accent: 'success',
+  isDefault: false,
+});
+
+export const PERSONA_ROWS: PersonaView[] = [GENERAL, RESEARCH, FOCUS, MINE, IMPORTED];
+
+export function detailFor(persona: PersonaView, overrides: Partial<PersonaDetailView> = {}): PersonaDetailView {
+  return {
+    ...persona,
+    promptTemplate:
+      persona.scope === 'built-in'
+        ? 'You are a general desktop assistant. Be concise.'
+        : 'Answer briefly and cite what you used.',
+    defaultLocale: 'en',
+    languageNotes: '',
+    versions: [
+      {
+        id: `${persona.id}-v1`,
+        version: 1,
+        promptTemplate: 'You are a general desktop assistant. Be concise.',
+        variablesSchema: {},
+        defaultLocale: 'en',
+        templateEngine: 'restricted',
+        responseLanguage: persona.responseLanguage,
+        languageNotes: '',
+        contentHash: 'hash-v1',
+        publishedAt: NOW.toISOString(),
+        createdAt: NOW.toISOString(),
+      },
+    ],
+    locales: [],
+    toolRules: [],
+    skillDefaults: [],
+    ...overrides,
+  };
+}
+
+export const TOOL_CATALOG: PersonaToolCatalogEntry[] = [
+  {
+    key: 'read_file',
+    category: 'files',
+    risk: 'read-only',
+    personaSelectable: true,
+    alwaysOn: false,
+    defaultEnabled: true,
+    entitled: true,
+  },
+  {
+    key: 'run_shell',
+    category: 'system',
+    risk: 'destructive',
+    personaSelectable: true,
+    alwaysOn: false,
+    defaultEnabled: true,
+    entitled: true,
+  },
+  {
+    key: 'screen_capture',
+    category: 'desktop',
+    risk: 'read-only',
+    personaSelectable: true,
+    alwaysOn: false,
+    defaultEnabled: true,
+    entitled: false,
+  },
+  {
+    key: 'memory_search',
+    category: 'memory',
+    risk: 'read-only',
+    personaSelectable: false,
+    alwaysOn: false,
+    defaultEnabled: true,
+    entitled: true,
+  },
+];
+
+function toolRow(
+  name: string,
+  description: string,
+  risk: ToolCatalogEntry['risk'],
+  category: ToolCatalogEntry['category']
+): ToolCatalogEntry {
+  return {
+    name,
+    description,
+    risk,
+    category,
+    editableArgs: false,
+    enabled: true,
+    granted: true,
+    source: 'native',
+    parameters: [],
+    verification: { mode: 'standard' },
+    verificationCustom: false,
+  };
+}
+
+export const TOOL_ROWS: ToolCatalogEntry[] = [
+  toolRow('read_file', 'Read a text file.', 'read-only', 'files'),
+  toolRow('run_shell', 'Run a shell command.', 'destructive', 'system'),
+  toolRow('screen_capture', 'Capture the screen.', 'read-only', 'desktop'),
+  toolRow('memory_search', 'Search memories.', 'read-only', 'memory'),
+];
+
+function appView(id: string, name: string, skill: string): ToolAppView {
+  return {
+    app: {
+      id,
+      name,
+      description: `${name} skill`,
+      enabled: true,
+      sources: [],
+      toolState: {},
+      exposure: 'relevance',
+      skill,
+    },
+    status: null,
+    envKeys: [],
+    headerKeys: [],
+    knownTools: [],
+    resourceCount: 0,
+    promptCount: 0,
+  };
+}
+
+export const APP_VIEWS: ToolAppView[] = [
+  appView('app-notes', 'Notes', 'Summarize notes before answering.'),
+  appView('app-mail', 'Mail', 'Check the inbox when asked about email.'),
+  appView('app-single', 'Solo', 'Only one skill.'),
+];
+
+export interface SettingsApiOptions {
+  personas?: PersonaView[];
+  details?: Record<string, PersonaDetailView>;
+  listError?: Error | null;
+  createResult?: PersonaOperationResult<PersonaDetailView>;
+  updateResult?: PersonaOperationResult<PersonaDetailView>;
+  duplicateResult?: PersonaOperationResult<PersonaDetailView>;
+}
+
+export interface SettingsApi {
+  api: typeof window.electronAPI;
+  details: Record<string, PersonaDetailView>;
+  options: Required<Pick<SettingsApiOptions, 'personas'>> & SettingsApiOptions;
+}
+
+export function makeDetailMap(personas: PersonaView[] = PERSONA_ROWS): Record<string, PersonaDetailView> {
+  return Object.fromEntries(personas.map((persona) => [persona.id, detailFor(persona)]));
+}
+
+export function installSettingsApi(options: SettingsApiOptions = {}): SettingsApi {
+  const personas = options.personas ?? PERSONA_ROWS;
+  const details = options.details ?? makeDetailMap(personas);
+  const created: PersonaDetailView[] = [];
+  let currentRows = personas;
+
+  const listPersonas = vi.fn(async () => {
+    if (options.listError) {
+      throw options.listError;
+    }
+    return currentRows;
+  });
+  const getPersona = vi.fn(async (id: string): Promise<PersonaOperationResult<PersonaDetailView>> => {
+    const found = details[id] ?? created.find((row) => row.id === id);
+    return found ? { ok: true, persona: found } : { ok: false, error: 'not_found' };
+  });
+  const createPersona = vi.fn(async (input: Parameters<typeof window.electronAPI.createPersona>[0]) => {
+    if (options.createResult) {
+      return options.createResult;
+    }
+    const persona = makePersona({
+      id: 'persona-created',
+      key: 'user-created',
+      scope: 'user',
+      name: input.name,
+      description: input.description ?? '',
+      icon: input.icon ?? 'sparkles',
+      accent: input.accent ?? 'neutral',
+      isDefault: false,
+      responseLanguage: input.responseLanguage ?? 'auto',
+    });
+    const detail = detailFor(persona, {
+      promptTemplate: input.promptTemplate,
+      languageNotes: input.languageNotes ?? '',
+      toolRules: input.toolRules ?? [],
+      skillDefaults: input.skillDefaults ?? [],
+    });
+    created.push(detail);
+    details[persona.id] = detail;
+    currentRows = [...currentRows, persona];
+    return { ok: true as const, persona: detail };
+  });
+  const updatePersona = vi.fn(async (id: string, input: Parameters<typeof window.electronAPI.updatePersona>[1]) => {
+    if (options.updateResult) {
+      return options.updateResult;
+    }
+    const base = details[id];
+    if (!base) {
+      return { ok: false as const, error: 'not_found' as const };
+    }
+    const next: PersonaDetailView = {
+      ...base,
+      name: input.name ?? base.name,
+      description: input.description ?? base.description,
+      icon: input.icon ?? base.icon,
+      accent: input.accent ?? base.accent,
+      promptTemplate: input.promptTemplate ?? base.promptTemplate,
+      responseLanguage: input.responseLanguage ?? base.responseLanguage,
+      languageNotes: input.languageNotes ?? base.languageNotes,
+      toolRules: input.toolRules ?? base.toolRules,
+      skillDefaults: input.skillDefaults ?? base.skillDefaults,
+    };
+    details[id] = next;
+    return { ok: true as const, persona: next };
+  });
+  const deletePersona = vi.fn(async () => ({ ok: true as const }));
+  const duplicatePersona = vi.fn(async (id: string) => {
+    if (options.duplicateResult) {
+      return options.duplicateResult;
+    }
+    const source = details[id];
+    if (!source) {
+      return { ok: false as const, error: 'not_found' as const };
+    }
+    const copy = makePersona({
+      id: 'persona-copy',
+      key: 'user-copy',
+      scope: 'user',
+      name: `${source.name} copy`,
+      description: source.description,
+      icon: source.icon,
+      accent: source.accent,
+      isDefault: false,
+    });
+    const detail = detailFor(copy, {
+      promptTemplate: source.promptTemplate,
+      toolRules: source.toolRules,
+      skillDefaults: source.skillDefaults,
+    });
+    details[copy.id] = detail;
+    currentRows = [...currentRows, copy];
+    return { ok: true as const, persona: detail };
+  });
+  const setPersonaDefault = vi.fn(async (personaId: string) => ({
+    ok: true,
+    defaultPersonaId: personaId,
+  }));
+  const previewPersona = vi.fn(async () => ({
+    ok: true as const,
+    preview: { rendered: 'rendered', tokenEstimate: 2, unknownVariables: [] },
+  }));
+
+  const api = {
+    listPersonas,
+    getPersonaBootstrap: vi.fn(async () => ({
+      enabled: true,
+      personas: currentRows,
+      defaultPersonaId: GENERAL.id,
+      pinned: { personaId: null, locale: null },
+      toolCatalog: TOOL_CATALOG,
+      unavailableTools: TOOL_CATALOG.filter((entry) => !entry.entitled).map((entry) => ({
+        key: entry.key,
+        reason: 'not_entitled',
+      })),
+    })),
+    getToolCatalog: vi.fn(async () => TOOL_ROWS),
+    getToolApps: vi.fn(async () => ({ apps: APP_VIEWS, deferredSupported: false, nativeToolCount: 0 })),
+    getPersona,
+    createPersona,
+    updatePersona,
+    deletePersona,
+    duplicatePersona,
+    setPersonaDefault,
+    previewPersona,
+    onSettingsOpen: vi.fn(async () => {}),
+  } as unknown as typeof window.electronAPI;
+
+  window.electronAPI = api;
+
+  return {
+    api,
+    details,
+    options: { ...options, personas },
+  };
+}

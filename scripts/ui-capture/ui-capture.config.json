@@ -29,11 +29,14 @@
     "viewports": {
       "desktop": { "width": 1080, "height": 720, "deviceScaleFactor": 2 },
       "launcher-ask": { "width": 650, "height": "auto", "deviceScaleFactor": 1 },
+      "launcher-personas": { "width": 650, "height": "auto", "deviceScaleFactor": 1 },
+      "launcher-personas-320": { "width": 320, "height": "auto", "deviceScaleFactor": 1 },
       "launcher-search": { "width": 650, "height": "auto", "deviceScaleFactor": 1 },
       "palette": { "width": 650, "height": "auto", "deviceScaleFactor": 1 },
       "launcher-calc": { "width": 650, "height": "auto", "deviceScaleFactor": 1 },
       "launcher-translate": { "width": 650, "height": "auto", "deviceScaleFactor": 1 },
-      "settings": { "width": 880, "height": 780, "deviceScaleFactor": 2 }
+      "settings": { "width": 880, "height": 780, "deviceScaleFactor": 2 },
+      "settings-320": { "width": 320, "height": 780, "deviceScaleFactor": 1 }
     }
   },
   "gallery": {

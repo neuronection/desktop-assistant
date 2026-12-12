@@ -4,6 +4,7 @@ import { ChatModelLike, ModelFactory, ModelOverrides, createChatModel } from './
 import { recordAiCall, AuditSink, AiCallRecord } from './audit';
 import { embedTexts } from './embeddings';
 import { extractUsage, mergeUsage } from './usage';
+import type { TurnPersonaAttribution } from '@shared/schema/turnMetadata';
 
 export function toLcMessages(messages: AppMessage[]): BaseMessage[] {
   return messages.map((m) => {
@@ -40,6 +41,8 @@ export interface ChatRequest {
   overrides?: ModelOverrides;
   /** Cancels the provider call (a vision/OCR read must not run forever). */
   signal?: AbortSignal;
+  /** Plan 87d attribution for the AiCall ledger (ids/hashes only). */
+  persona?: TurnPersonaAttribution;
 }
 
 export interface EmbedRequest {
@@ -49,6 +52,22 @@ export interface EmbedRequest {
   texts: string[];
   /** Audit task label; defaults to the family `embed` task. */
   task?: string;
+}
+
+function personaAuditFields(persona: TurnPersonaAttribution | undefined): Partial<AiCallRecord> {
+  if (!persona) {
+    return {};
+  }
+  return {
+    personaId: persona.personaId,
+    personaVersionId: persona.personaVersionId,
+    personaLocale: persona.personaLocale,
+    promptHash: persona.promptHash,
+    boundToolKeys: [...persona.boundToolKeys],
+    toolPolicyHash: persona.toolPolicyHash,
+    fallbackFrom: persona.fallbackFrom ?? null,
+    fallbackTo: persona.fallbackTo ?? null,
+  };
 }
 
 export class AiGateway {
@@ -61,7 +80,7 @@ export class AiGateway {
   }
 
   async chat(request: ChatRequest): Promise<string> {
-    const { provider, modelId, apiKey, messages, task, overrides, signal } = request;
+    const { provider, modelId, apiKey, messages, task, overrides, signal, persona } = request;
     const startedAt = Date.now();
     try {
       const model: ChatModelLike = this.createModel(provider, modelId, apiKey, overrides);
@@ -73,6 +92,7 @@ export class AiGateway {
         model: modelId,
         durationMs: Date.now() - startedAt,
         outcome: 'ok',
+        ...personaAuditFields(persona),
         ...(extractUsage(response) ?? {}),
       });
       return text;
@@ -80,6 +100,7 @@ export class AiGateway {
       await this.auditRecord({
         task, providerId: provider.id, model: modelId,
         durationMs: Date.now() - startedAt, outcome: 'error',
+        ...personaAuditFields(persona),
         error: (error as Error).message,
       });
       throw new Error(`AI request failed for model ${modelId}: ${(error as Error).message}`);
@@ -109,7 +130,7 @@ export class AiGateway {
   }
 
   async *chatStream(request: ChatRequest): AsyncGenerator<string> {
-    const { provider, modelId, apiKey, messages, task, overrides } = request;
+    const { provider, modelId, apiKey, messages, task, overrides, persona } = request;
     const startedAt = Date.now();
     let usage = null as Awaited<ReturnType<typeof extractUsage>>;
     let completed = false;
@@ -139,6 +160,7 @@ export class AiGateway {
         durationMs: Date.now() - startedAt,
         outcome: completed ? 'ok' : 'error',
         ...(completed ? {} : { error: failure?.message ?? 'cancelled' }),
+        ...personaAuditFields(persona),
         ...(usage ?? {}),
       });
     }

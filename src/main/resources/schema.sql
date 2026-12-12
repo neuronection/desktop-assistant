@@ -6,7 +6,10 @@ CREATE TABLE "Conversation" (
     "updatedAt" DATETIME NOT NULL,
     "isArchived" BOOLEAN NOT NULL DEFAULT false,
     "metadata" JSONB,
-    "activeRootId" TEXT
+    "activeRootId" TEXT,
+    "personaId" TEXT,
+    "personaLocale" TEXT,
+    "promptImportedAt" DATETIME
 );
 
 -- CreateTable
@@ -43,6 +46,15 @@ CREATE TABLE "AiCall" (
     "priceVersion" TEXT,
     "conversationId" TEXT,
     "messageId" TEXT,
+    "personaId" TEXT,
+    "personaVersionId" TEXT,
+    "personaLocale" TEXT,
+    "promptHash" TEXT,
+    "skillVersionIds" JSONB,
+    "boundToolKeys" JSONB,
+    "toolPolicyHash" TEXT,
+    "fallbackFrom" TEXT,
+    "fallbackTo" TEXT,
     "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
@@ -393,6 +405,114 @@ CREATE TABLE "ConnectorAudit" (
     "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
+-- CreateTable
+CREATE TABLE "Persona" (
+    "id" TEXT NOT NULL PRIMARY KEY,
+    "key" TEXT NOT NULL,
+    "seedKey" TEXT,
+    "scope" TEXT NOT NULL,
+    "ownerId" TEXT,
+    "name" TEXT NOT NULL,
+    "nameNormalized" TEXT NOT NULL,
+    "description" TEXT NOT NULL DEFAULT '',
+    "icon" TEXT NOT NULL DEFAULT 'sparkles',
+    "accent" TEXT NOT NULL DEFAULT 'neutral',
+    "status" TEXT NOT NULL DEFAULT 'published',
+    "deletedAt" DATETIME,
+    "currentVersionId" TEXT,
+    "forkedFromId" TEXT,
+    "copyable" BOOLEAN NOT NULL DEFAULT true,
+    "importedFromConversationId" TEXT,
+    "createdBy" TEXT,
+    "updatedBy" TEXT,
+    "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" DATETIME NOT NULL,
+    CHECK ("scope" IN ('built-in', 'user')),
+    CHECK ("status" IN ('draft', 'published', 'archived')),
+    CHECK (("scope" = 'built-in' AND "ownerId" IS NULL) OR ("scope" = 'user' AND "ownerId" IS NOT NULL))
+);
+
+-- CreateTable
+CREATE TABLE "PersonaVersion" (
+    "id" TEXT NOT NULL PRIMARY KEY,
+    "personaId" TEXT NOT NULL,
+    "version" INTEGER NOT NULL,
+    "defaultLocale" TEXT NOT NULL DEFAULT 'en',
+    "promptTemplate" TEXT NOT NULL DEFAULT '',
+    "templateEngine" TEXT NOT NULL DEFAULT 'restricted',
+    "variablesSchema" JSONB NOT NULL DEFAULT '{}',
+    "responseLanguage" TEXT NOT NULL DEFAULT 'auto',
+    "languageNotes" TEXT NOT NULL DEFAULT '',
+    "generationConfig" JSONB NOT NULL DEFAULT '{}',
+    "contentHash" TEXT NOT NULL,
+    "publishedAt" DATETIME,
+    "createdBy" TEXT,
+    "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT "PersonaVersion_personaId_fkey" FOREIGN KEY ("personaId") REFERENCES "Persona" ("id") ON DELETE CASCADE ON UPDATE CASCADE,
+    CHECK ("templateEngine" IN ('restricted', 'jinja_sandboxed'))
+);
+
+-- CreateTable
+CREATE TABLE "PersonaLocale" (
+    "id" TEXT NOT NULL PRIMARY KEY,
+    "versionId" TEXT NOT NULL,
+    "locale" TEXT NOT NULL,
+    "revision" INTEGER NOT NULL DEFAULT 1,
+    "name" TEXT NOT NULL,
+    "description" TEXT NOT NULL DEFAULT '',
+    "languageNotes" TEXT NOT NULL DEFAULT '',
+    "promptTemplate" TEXT,
+    "status" TEXT NOT NULL DEFAULT 'published',
+    "source" TEXT NOT NULL DEFAULT 'authored',
+    "sourceHash" TEXT,
+    "reviewedBy" TEXT,
+    "reviewedAt" DATETIME,
+    "contentHash" TEXT NOT NULL,
+    CONSTRAINT "PersonaLocale_versionId_fkey" FOREIGN KEY ("versionId") REFERENCES "PersonaVersion" ("id") ON DELETE CASCADE ON UPDATE CASCADE,
+    CHECK ("status" IN ('draft', 'published', 'superseded')),
+    CHECK ("source" IN ('authored', 'machine'))
+);
+
+-- CreateTable
+CREATE TABLE "PersonaToolRule" (
+    "id" TEXT NOT NULL PRIMARY KEY,
+    "versionId" TEXT NOT NULL,
+    "toolKey" TEXT NOT NULL,
+    "mode" TEXT NOT NULL DEFAULT 'inherit',
+    "configProfileId" TEXT,
+    CONSTRAINT "PersonaToolRule_versionId_fkey" FOREIGN KEY ("versionId") REFERENCES "PersonaVersion" ("id") ON DELETE CASCADE ON UPDATE CASCADE,
+    CHECK ("mode" IN ('inherit', 'allow', 'deny'))
+);
+
+-- CreateTable
+CREATE TABLE "PersonaSkillDefault" (
+    "id" TEXT NOT NULL PRIMARY KEY,
+    "versionId" TEXT NOT NULL,
+    "skillKey" TEXT NOT NULL,
+    "skillVersionId" TEXT,
+    "activation" TEXT NOT NULL DEFAULT 'off',
+    "variables" JSONB NOT NULL DEFAULT '{}',
+    "priority" INTEGER NOT NULL DEFAULT 0,
+    CONSTRAINT "PersonaSkillDefault_versionId_fkey" FOREIGN KEY ("versionId") REFERENCES "PersonaVersion" ("id") ON DELETE CASCADE ON UPDATE CASCADE,
+    CHECK ("activation" IN ('always', 'available', 'manual', 'off'))
+);
+
+-- CreateTable
+CREATE TABLE "PersonaDefault" (
+    "id" TEXT NOT NULL PRIMARY KEY,
+    "scope" TEXT NOT NULL,
+    "ownerId" TEXT,
+    "personaId" TEXT NOT NULL,
+    "locked" BOOLEAN NOT NULL DEFAULT false,
+    "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT "PersonaDefault_personaId_fkey" FOREIGN KEY ("personaId") REFERENCES "Persona" ("id") ON DELETE CASCADE ON UPDATE CASCADE,
+    CHECK ("scope" IN ('built-in', 'user')),
+    CHECK (("scope" = 'built-in' AND "ownerId" IS NULL) OR ("scope" = 'user' AND "ownerId" IS NOT NULL))
+);
+
+-- CreateIndex
+CREATE INDEX "Conversation_personaId_idx" ON "Conversation"("personaId");
+
 -- CreateIndex
 CREATE INDEX "Message_conversationId_idx" ON "Message"("conversationId");
 
@@ -504,3 +624,36 @@ CREATE INDEX "ConnectorAudit_accountId_idx" ON "ConnectorAudit"("accountId");
 -- CreateIndex
 CREATE INDEX "ConnectorAudit_createdAt_idx" ON "ConnectorAudit"("createdAt");
 
+-- CreateIndex
+CREATE UNIQUE INDEX "Persona_seedKey_key" ON "Persona"("seedKey");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "Persona_importedFromConversationId_key" ON "Persona"("importedFromConversationId");
+
+-- CreateIndex
+CREATE INDEX "Persona_scope_status_idx" ON "Persona"("scope", "status");
+
+-- CreateIndex
+CREATE INDEX "Persona_ownerId_status_idx" ON "Persona"("ownerId", "status");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "PersonaVersion_personaId_version_key" ON "PersonaVersion"("personaId", "version");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "PersonaLocale_versionId_locale_revision_key" ON "PersonaLocale"("versionId", "locale", "revision");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "PersonaToolRule_versionId_toolKey_key" ON "PersonaToolRule"("versionId", "toolKey");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "PersonaSkillDefault_versionId_skillKey_key" ON "PersonaSkillDefault"("versionId", "skillKey");
+
+-- Plan 87d: partial uniques (Prisma @@unique cannot express the scope filter).
+-- SQLite allows multiple NULLs in a unique index, so seedKey/legacySource...
+-- already use their generated @unique indexes as partial uniques.
+CREATE UNIQUE INDEX "Persona_scoped_builtin_key_key" ON "Persona"("key") WHERE "scope" = 'built-in' AND "deletedAt" IS NULL;
+CREATE UNIQUE INDEX "Persona_scoped_user_key_key" ON "Persona"("ownerId", "key") WHERE "scope" = 'user' AND "deletedAt" IS NULL;
+CREATE UNIQUE INDEX "Persona_scoped_builtin_name_key" ON "Persona"("nameNormalized") WHERE "scope" = 'built-in' AND "deletedAt" IS NULL;
+CREATE UNIQUE INDEX "Persona_scoped_user_name_key" ON "Persona"("ownerId", "nameNormalized") WHERE "scope" = 'user' AND "deletedAt" IS NULL;
+CREATE UNIQUE INDEX "PersonaDefault_builtin_scope_key" ON "PersonaDefault"("scope") WHERE "scope" = 'built-in';
+CREATE UNIQUE INDEX "PersonaDefault_user_owner_key" ON "PersonaDefault"("ownerId") WHERE "scope" = 'user';

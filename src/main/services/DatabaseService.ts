@@ -6,6 +6,7 @@ import { setAiAuditClientProvider } from '@main/ai/audit';
 import { setMemoryClientProvider } from '@main/services/MemoryService';
 import { setDocsIndexClientProvider } from '@main/services/DocsIndexService';
 import { setToolResultClientProvider } from '@main/services/ToolResultService';
+import { PersonaService } from '@main/services/PersonaService';
 import { existsSync, mkdirSync } from 'fs';
 import * as path from 'path';
 import { promises as fs } from 'fs';
@@ -37,6 +38,11 @@ export class DatabaseService {
         : path.join(app.getAppPath(), 'src/main/resources/schema.sql');
       const schemaSql = await fs.readFile(schemaSqlPath, 'utf-8');
       const bootPath = await bootDatabase(this.prisma, schemaSql, this.databasePath);
+
+      // Plan 87d §5.4: fresh profiles boot at head from schema.sql (so the
+      // v8 migration never runs) — seed the built-ins here; an upgraded
+      // profile already seeded them inside migration 008, and this is a no-op.
+      await new PersonaService(() => this.prisma!).seedBuiltIns();
 
       this.isInitialized = true;
       setAiAuditClientProvider(() => this.prisma);

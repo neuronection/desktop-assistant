@@ -382,6 +382,22 @@ main→renderer push exposed as an `on*` bridge subscription.
 | `onboarding:reset` | invoke | settings | `[]` | `unknown` | resetOnboarding (invoke) | show the first-run card again |
 | `onboarding:status` | invoke | all | `[]` | `unknown` | getOnboardingStatus (invoke) | first-run status (`{ platform, hotkey, permissions, clipboardEnabled, providerConfigured, completed }`): hotkey, OS permission states, clipboard opt-in and provider setup; no file paths or secrets |
 
+### personas
+
+| Channel | Direction | Scope | Request | Response | Bridge | Summary |
+|---|---|---|---|---|---|---|
+| `personas:bootstrap` | invoke | launcher, desktop, settings | `[string?]` | `unknown` | getPersonaBootstrap (invoke) | one-round-trip persona view for a header: `{ enabled, personas[], defaultPersonaId, pinned, toolCatalog[], unavailableTools[] }`; `enabled:false` with empty rows when `personas.enabled` is off (no persona read) |
+| `personas:create` | invoke | settings | `[object]` | `unknown` | createPersona (invoke) | create a local user persona (scope `user`, owner `local`); zod is the single boundary and duplicate names → typed `duplicate_name`; tool rules may only narrow the current catalog |
+| `personas:delete` | invoke | settings | `[string]` | `unknown` | deletePersona (invoke) | tombstone a user persona (`status='archived'`, `deletedAt` set); conversations keep the pin; built-in/imported → `read_only` |
+| `personas:duplicate` | invoke | settings | `[string, object?]` | `unknown` | duplicatePersona (invoke) | copy a built-in/user persona (prompt, locales, rules); unavailable tools are dropped and named, `copyable=false` → typed `copyable_false`, duplicate name → `duplicate_name` |
+| `personas:ensure-conversation` | invoke | launcher, desktop | `[string]` | `unknown` | ensureConversationPersona (invoke) | the lazy pre-persona import: on the first enabled use of a conversation with `metadata.systemPrompt`, create (once) the private read-only “Custom (imported)” persona, pin the conversation and set `promptImportedAt`; idempotent, no-op without a prompt, no-op when the flag is off |
+| `personas:get` | invoke | settings | `[string]` | `unknown` | getPersona (invoke) | full persona detail (versions, locales, tool rules, skill defaults); unknown/deleted → typed `not_found`, flag off → typed `disabled` |
+| `personas:list` | invoke | settings | `[]` | `unknown` | listPersonas (invoke) | built-in + user persona list rows (prompt text omitted), archived/tombstoned state included as a badge; empty when the flag is off |
+| `personas:preview` | invoke | settings | `[string, Record<string, unknown>?]` | `unknown` | previewPersona (invoke) | render the restricted `{{variable}}` template with sample values only; returns `{ rendered, tokenEstimate, unknownVariables }` — never executes or persists the sample |
+| `personas:set-conversation` | invoke | launcher, desktop | `[string, object]` | `unknown` | setConversationPersonaId (invoke) | switch the conversation pin (a conversation write; the next turn applies it): `{ ok, pin }` or typed `persona_unavailable` / `approval_pending` / `not_found`; the in-flight turn keeps its frozen snapshot |
+| `personas:set-default` | invoke | settings | `[object]` | `unknown` | setPersonaDefault (invoke) | set the owner default (user row) or clear it so the built-in default applies; returns the effective `defaultPersonaId` |
+| `personas:update` | invoke | settings | `[string, object]` | `unknown` | updatePersona (invoke) | save a new immutable persona version; built-in and imported rows → typed `read_only`, duplicate name → `duplicate_name`, unavailable tool key → `tool_unavailable` |
+
 ### providers
 
 | Channel | Direction | Scope | Request | Response | Bridge | Summary |
@@ -542,4 +558,4 @@ main→renderer push exposed as an `on*` bridge subscription.
 | `window:ui-state` | invoke | all | `[]` | `unknown` | getUiState (invoke) | chrome visibility persisted in the window-state file (history rail, inspector) — state, not a settings knob |
 | `window:ui-state-save` | invoke | all | `[object]` | `unknown` | saveUiState (invoke) | persist the chrome-visibility patch (launcher/desktop history rail, inspector) |
 
-**Channels:** 336 (270 invoke, 26 send, 40 event).
+**Channels:** 347 (281 invoke, 26 send, 40 event).

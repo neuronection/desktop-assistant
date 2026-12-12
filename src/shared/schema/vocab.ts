@@ -41,3 +41,33 @@ export type ConnectorKind = z.infer<typeof connectorKindSchema>;
 export const CONNECTOR_AUTH_KINDS = ['oauth2', 'app-password', 'token'] as const;
 export const connectorAuthKindSchema = z.enum(CONNECTOR_AUTH_KINDS);
 export type ConnectorAuthKind = z.infer<typeof connectorAuthKindSchema>;
+
+// Plan 87d local personas. Desktop has no tenant/system scope: the UI badge
+// reads "Built-in" and user-owned rows use 'user'.
+export const PERSONA_SCOPES = ['built-in', 'user'] as const;
+export const personaScopeSchema = z.enum(PERSONA_SCOPES);
+export type PersonaScope = z.infer<typeof personaScopeSchema>;
+
+export const PERSONA_STATUSES = ['draft', 'published', 'archived'] as const;
+export const personaStatusSchema = z.enum(PERSONA_STATUSES);
+export type PersonaStatus = z.infer<typeof personaStatusSchema>;
+
+export const PERSONA_TEMPLATE_ENGINES = ['restricted', 'jinja_sandboxed'] as const;
+export const personaTemplateEngineSchema = z.enum(PERSONA_TEMPLATE_ENGINES);
+export type PersonaTemplateEngine = z.infer<typeof personaTemplateEngineSchema>;
+
+export const PERSONA_LOCALE_STATUSES = ['draft', 'published', 'superseded'] as const;
+export const personaLocaleStatusSchema = z.enum(PERSONA_LOCALE_STATUSES);
+export type PersonaLocaleStatus = z.infer<typeof personaLocaleStatusSchema>;
+
+export const PERSONA_LOCALE_SOURCES = ['authored', 'machine'] as const;
+export const personaLocaleSourceSchema = z.enum(PERSONA_LOCALE_SOURCES);
+export type PersonaLocaleSource = z.infer<typeof personaLocaleSourceSchema>;
+
+export const PERSONA_TOOL_MODES = ['inherit', 'allow', 'deny'] as const;
+export const personaToolModeSchema = z.enum(PERSONA_TOOL_MODES);
+export type PersonaToolMode = z.infer<typeof personaToolModeSchema>;
+
+export const PERSONA_SKILL_ACTIVATIONS = ['always', 'available', 'manual', 'off'] as const;
+export const personaSkillActivationSchema = z.enum(PERSONA_SKILL_ACTIVATIONS);
+export type PersonaSkillActivation = z.infer<typeof personaSkillActivationSchema>;

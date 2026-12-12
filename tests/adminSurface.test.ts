@@ -22,6 +22,23 @@ interface AdminRouteManifest {
   routes: unknown[];
 }
 
+interface AdminSurface {
+  products: Record<
+    string,
+    {
+      status?: string;
+      implemented_scopes?: string[];
+      permission_source?: string;
+      user_management?: boolean;
+      route_manifest?: string | null;
+    }
+  >;
+  resources: Array<{
+    id: string;
+    product_configs?: Record<string, unknown>;
+  }>;
+}
+
 function readJson<T>(relativePath: string): T {
   return JSON.parse(readFileSync(join(repo, relativePath), 'utf8')) as T;
 }
@@ -106,5 +123,22 @@ describe('desktop admin surface (plan 88c)', () => {
     );
     const kinds = [...routeSource.matchAll(/kind:\s*'([^']+)'/g)].map((match) => match[1]);
     expect(kinds.sort()).toEqual(['app-detail', 'pack-config', 'pack-runs', 'sources']);
+  });
+
+  it('keeps the desktop product and its persona rows out of the admin surface', () => {
+    const surface = readJson<AdminSurface>('contracts/admin-surface.json');
+    expect(surface.products['desktop-assistant']).toEqual(
+      expect.objectContaining({
+        status: 'n/a',
+        implemented_scopes: [],
+        permission_source: 'n/a',
+        user_management: false,
+        route_manifest: null,
+      }),
+    );
+    const personas = surface.resources.find((resource) => resource.id === 'tools.personas');
+    expect(personas).toBeDefined();
+    expect(personas?.product_configs?.['desktop-assistant']).toBeUndefined();
+    expect(personas?.product_configs?.['career-assistant']).toBeDefined();
   });
 });

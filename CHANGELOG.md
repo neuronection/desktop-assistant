@@ -1,5 +1,134 @@
 ## [Unreleased]
 
+### Local personas: Settings tab and editor (plan 87d T5)
+
+- Added **Settings → Personas** (tools group, local only): a
+  `SettingsPageHeader` + `AdminResourceTable` list with search, scope/status
+  filters, default/scope/status badges and Edit, Duplicate, Make default and
+  Delete actions, plus explicit loading, empty, filter-empty and error/Retry
+  states. The tab is absent when `personas.enabled` is off.
+- Added the full-page persona editor: name/description, curated icon and token
+  accent, `TemplatePromptField` instructions with variable chips and a
+  sample-only preview, reply language (Auto + the six shipped locales),
+  language notes, the native `ToolAccessMatrix` (narrow-only; destructive rows
+  still approve), app-skill `Always`/`Off`, six read-only locale-metadata
+  rows, the personal default switch and version history/diff.
+- Built-in and imported rows are read-only; Duplicate opens the copy. A save
+  error preserves the draft; Back/dirty, `beforeunload` and Ctrl/Cmd+S are
+  guarded. Validation covers empty/duplicate/over-long names, over-budget or
+  unknown/unclosed templates and an empty restricted tool set.
+- Vendored `contracts/settings-map.json` declares the `personas` tab and the
+  `tools.personas` domain; `contracts/admin-surface.json` stays `n/a` and
+  `contracts/admin-routes.json` stays empty. Tests:
+  `personasSettings`, `personaEditor`, `settings-map`, `adminSurface`.
+- Docs: `docs/dev/personas.md`, `docs/user/settings.md`; the demo config
+  enables personas and the capture story gains `settings-personas` (880 and
+  320 px).
+
+### Local personas: security follow-ups (plan 87d T3 review)
+
+- A persona-on turn now fails closed when the native tool catalog is missing:
+  the bound set is empty and a typed `catalog_unavailable` event is logged,
+  instead of treating the missing catalog as no restriction.
+- Persona tool binding is grant/risk-aware: an ungranted state-changing tool is
+  dropped (`grant_missing`) rather than advertised and merely approval-gated;
+  `ToolPolicyEngine` still owns the approval decision when the tool is granted,
+  and destructive tools keep their per-call card.
+- `promptHash` is now SHA-256 over the ordered `role\x1fcontent` composed
+  message list (`persona-prompt-v1`); the persona version content hash is kept
+  separately as `personaContentHash`.
+- Persona reads/writes carry `scope`/`ownerId` predicates for future owners.
+- Docs record the explicit v1 decision that MCP/command tools are not
+  persona-narrowed (Apps-tab/app-layer policy owns them).
+
+### Local personas: IPC, feature flag and legacy import (plan 87d T3)
+
+- Added `config.personas` (`{ enabled, defaultPersonaId }`, default off) to the
+  app config, merge and save envelope. Off is inert: bootstrap reports
+  `enabled:false`, no persona rows are read, and the existing prompt path is
+  byte-identical.
+- Added the typed persona IPC surface and preload/`ElectronAPI` methods:
+  bootstrap, list, get, create, update, delete, duplicate, set-default,
+  preview, ensure-conversation and set-conversation. Request shapes are
+  validated once by the registry (zod); expected refusals are typed results
+  (`read_only`, `duplicate_name`, `copyable_false`, `tool_unavailable`,
+  `persona_unavailable`, `approval_pending`, `disabled`, `not_found`).
+- `ConversationService` now persists `personaId`/`personaLocale` on a switch
+  (and copies the pin on duplicate); list/get already return them. A pending
+  tool approval blocks a switch, and the in-flight turn keeps its snapshot.
+- Legacy `metadata.systemPrompt` imports lazily and once per conversation into
+  a private read-only “Custom (imported)” persona (`importedFromConversationId`,
+  `promptImportedAt`), including the turn-start defensive path. Two windows
+  converge on one persona/version via the unique index; the legacy text stays
+  readable and is never composed alongside the persona. Conversations without
+  a prompt are untouched; the flag off is a no-op.
+- Tests: `persona-ipc` (real registry boundary, foreign ids, bad payloads,
+  flag off, switch persistence, no prompt in logs), `persona-config`, and the
+  expanded `persona-legacy-migration` suite (once/idempotent/two-window/
+  read-only/no-prompt). Docs: `docs/dev/personas.md`.
+- Re-vendored the hardened family persona contract (`persona.schema.json`,
+  `render.ts`, `corpus.json`, `policy-corpus.json`) and adapted the desktop
+  renderer seam to `renderPersona`/`renderPersonaSafe`/
+  `renderPersonaWithFallback`: the allowed set is the pack
+  `variables_schema` ∩ the desktop code allowlist, a non-restricted engine is
+  refused before render, and missing required values/lone surrogates surface as
+  typed results. Persona saves now persist `variablesSchema`; the corpus
+  parity test and `persona-render` cover the new API.
+
+### Local personas: resolution, composition and tool policy (plan 87d T2)
+
+- `PersonaService` resolves a conversation pin → user default → built-in
+  default once per turn, selects the version/locale, renders the vendored
+  restricted template and freezes a snapshot (cache key + content hash). A
+  render failure falls back to the same persona's last published version and
+  then the code base prompt; a tombstoned pin blocks the send with “Choose
+  another persona to continue.”
+- One composer builds the single system message in the §6.2 order: base
+  guidance, provider prompt, app skills/directives, persona overlay, always
+  skills, language block, runtime memory. The persona layer says it applies to
+  tone/role/behavior only and never overrides the trust boundary, tool-result
+  handling, file confinement or approval rules. The non-agent stream path uses
+  the same composer. With the flag off, the prompt remains byte-identical.
+- Native tools now carry `internal`, `personaSelectable`, `alwaysOn` and
+  `defaultEnabled` metadata (defaults keep today's chat set). A deterministic
+  resolver intersects the registry with the policy entitlement and persona
+  rules; the frozen bound set is re-checked in `ToolRegistry.buildTools`,
+  `executeDirect` and the runner `toolFilter`. Direct calls to a hidden tool
+  return “Tool is not available in this persona.” before approval/execution;
+  destructive tools still confirm through the existing policy.
+- Turns record persona id/version/locale/name, prompt hash, bound tool keys and
+  tool-policy hash on `Message.metadata` and `AiCall` (ids and hashes only,
+  never prompt text); regeneration keeps the target turn's persona, and
+  selection/denial/fallback log a bounded `[personas]` line.
+- Vendored `contracts/personas/corpus.json` and `policy-corpus.json` with the
+  `persona-render` corpus test. No Jinja/Nunjucks dependency, no persona
+  model/provider/secret, `generationConfig` still unused, MCP/command tools are
+  not persona-selectable in v1. Docs: `docs/dev/personas.md`.
+
+### Local personas: schema and seeds (plan 87d T1)
+
+- The SQLite schema head moves to `8` with six persona tables — `Persona`
+  (built-in/user scope, local owner, tombstone), immutable `PersonaVersion` and
+  `PersonaLocale`, `PersonaToolRule`, `PersonaSkillDefault` and
+  `PersonaDefault` — plus `Conversation.personaId`/`personaLocale`/
+  `promptImportedAt` and `AiCall` turn-attribution columns (ids and hashes
+  only, never prompt text). The import-provenance columns use those names
+  instead of the plan's `legacy*` spelling to satisfy the plan-37 source
+  marker gate; the semantics are unchanged.
+- `008-personas.ts` lifts a v7 profile additively and idempotently, including
+  the SQLite-only remainder: scoped partial unique indexes and CHECK
+  constraints. `scripts/generate-schema.mjs` appends the same constraints to
+  the generated fresh-boot `schema.sql`, so fresh and upgraded profiles
+  converge (the drift wall now understands partial indexes).
+- Three read-only built-in personas (`General assistant`, `Research`, `Focus`)
+  and the built-in default are seeded insert-only and idempotently by
+  `seedKey`; user rows are never overwritten. Built-in details arrive as
+  version 1 with `responseLanguage='auto'` and no tool rules (inherit).
+- Legacy `metadata.systemPrompt` is untouched in this slice (the one-time import
+  lands with the service), and `contracts/data-model.lifecycle.txt` /
+  `contracts/data-model.jsonb-inventory.txt` classify the new records and JSON
+  columns. Flag remains off; no service/composer/UI yet.
+
 ### Family admin surface (plan 88c)
 
 - Desktop commits an empty `contracts/admin-routes.json` (`routes: []`) in

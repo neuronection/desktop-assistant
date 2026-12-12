@@ -141,10 +141,15 @@ describe('demo config provisioning', () => {
 
     expect(config.updateConfig).toHaveBeenCalledTimes(1);
     const updates = config.updateConfig.mock.calls[0][0] as Record<string, unknown>;
-    expect(Object.keys(updates)).toEqual(['tools']);
-    const current = config.current() as { providers: Array<{ id: string }>; tools: { classDefaults: { stateChanging: string } } };
+    expect(Object.keys(updates)).toEqual(['tools', 'personas']);
+    const current = config.current() as {
+      providers: Array<{ id: string }>;
+      tools: { classDefaults: { stateChanging: string } };
+      personas: { enabled: boolean };
+    };
     expect(current.providers.some((row) => row.id === DEMO_PROVIDER_ID)).toBe(false);
     expect(current.tools.classDefaults.stateChanging).toBe('always_ask');
+    expect(current.personas.enabled).toBe(true);
   });
 
   it('is idempotent: the second boot writes nothing', async () => {

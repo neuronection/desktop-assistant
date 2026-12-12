@@ -23,11 +23,26 @@ import type {
 } from '@shared/turns';
 import type { AiGateway } from '@main/ai/gateway';
 import type { AssistantRunner, AssistantTurnInput } from '@main/ai/graphs/assistant';
-import { AGENT_LIMITS, limitKindOf, staticLimitText } from '@main/ai/graphs/assistant';
+import { AGENT_LIMITS, buildSystemPrompt, limitKindOf, staticLimitText } from '@main/ai/graphs/assistant';
+import { composePersonaSystemPrompt, TOOL_SUBSET_HONESTY } from '@main/ai/personas/compose';
+import { resolvePersonaTools } from '@main/ai/personas/policy';
+import { personaPromptHash } from '@main/ai/personas/hash';
+import type {
+  PersonaResolveOverride,
+  PersonaToolCandidate,
+  PersonaTurnResolution,
+  PersonaTurnSnapshot,
+} from '@main/ai/personas/types';
+import { PersonaUnavailableError } from '@main/ai/personas/types';
+import type { PersonaService } from '@main/services/PersonaService';
+import { isPersonaEntitled, isPersonaGranted } from '@main/ai/tools/policy';
+import type { TurnPersonaAttribution } from '@shared/schema/turnMetadata';
+import { parseTurnMetadata } from '@shared/schema/turnMetadata';
 import type { ToolPolicyEngine } from '@main/ai/tools/policy';
 import type { ToolApprovalSource } from '@main/ai/audit';
 import { hashToolArgs, truncateText } from '@main/ai/tools/registry';
 import { recordToolCall, recordGraphNodeRun } from '@main/ai/audit';
+import { recordPersonaEvent } from '@main/ai/audit';
 import { downloads } from '@main/ai/tools/downloads';
 import { DOWNLOAD_TOOL_NAME } from '@main/ai/tools/native/download-file';
 import { TurnEventLog } from './turnEvents';
@@ -73,10 +88,17 @@ export interface TurnManagerTools {
   editableArgs(name: string): boolean | Promise<boolean>;
   /** Roots (outside the granted set) this call would need — drives HITL access requests. */
   requestedRoots?(name: string, args: unknown): string[] | Promise<string[]>;
+  /** Plan 87d: native candidates + policy entitlement for the persona bound set. */
+  personaTools?(): {
+    candidates: PersonaToolCandidate[];
+    isEntitled(key: string, risk?: ToolRiskClass): boolean;
+    /** D2: grant/risk-aware bind predicate; missing = only entitlement applies. */
+    isGranted?(key: string, risk?: ToolRiskClass): boolean;
+  };
   executeDirect(
     name: string,
     args: unknown,
-    ctx: { grantedRoots?: string[] }
+    ctx: { grantedRoots?: string[]; boundToolKeys?: ReadonlySet<string> | null }
   ): Promise<{ ok: boolean; text: string; images?: string[]; durationMs: number }>;
 }
 
@@ -100,7 +122,13 @@ export interface TurnManagerMessages {
 export interface TurnManagerConversations {
   createConversation(title: string, metadata?: ConversationMetadata): Promise<{ id: string }>;
   conversationExists(id: string): Promise<boolean>;
-  getConversationById?(id: string): Promise<{ id: string; title: string; metadata?: ConversationMetadata } | null>;
+  getConversationById?(id: string): Promise<{
+    id: string;
+    title: string;
+    metadata?: ConversationMetadata;
+    personaId?: string | null;
+    personaLocale?: string | null;
+  } | null>;
   updateConversation(id: string, data: { title?: string }): Promise<unknown>;
   /** Persist a decision-rule tag on the conversation (plan 24 S7). */
   setConversationMetadata?(id: string, metadata: ConversationMetadata): Promise<unknown>;
@@ -159,6 +187,14 @@ export interface TurnManagerDeps {
   researchRunner?: AssistantRunner;
   /** Grants/approval policy for the agent path; absent → tools auto-run. */
   policy?: ToolPolicyEngine;
+  /** Plan 87d persona resolution; absent or flag-off → old prompt path. */
+  personas?: Pick<PersonaService, 'resolveForTurn' | 'resolveOverride'>;
+  /** Plan 87d lazy import, called defensively before a pre-persona conversation's first persona turn. */
+  ensureConversationPersona?: (
+    conversationId: string,
+    config: AppConfig,
+    now: Date
+  ) => Promise<{ personaId: string | null; imported: boolean; promptImportedAt: string | null }>;
   /** Native-tool host enabling slash-command direct invocation. */
   tools?: TurnManagerTools;
   /** Snapshot-before-write hook for file tools (plan 79 phase 2b). */
@@ -219,6 +255,10 @@ export interface TurnContext {
   model: Model | null;
   apiKey: string;
   history: Message[];
+  /** Frozen turn clock (persona variables + base prompt). */
+  now: Date;
+  /** Plan 87d frozen persona state; absent when the flag is off / old path. */
+  persona?: PersonaTurnResolution | null;
   /** Memories recalled for this turn (empty when disabled or none matched). */
   recalledMemories: string[];
   /** Decision-engine dispatch provenance (plan 20 S3 fast path). */
@@ -286,6 +326,11 @@ export class TurnManager {
 
   isActive(): boolean {
     return this.locked || this.queued.length > 0;
+  }
+
+  /** Plan 87d: a pending tool approval blocks a persona switch. */
+  isApprovalPending(): boolean {
+    return this.approval.isPending();
   }
 
   /**
@@ -465,12 +510,34 @@ export class TurnManager {
           ? regenerateThreadKey(conversationId, tree.nodes, anchor)
           : branchThreadKey(conversationId, tree.nodes, anchor)
         : conversationId;
+    const now = new Date();
+    const regenerated =
+      request.branch?.kind === 'regenerate'
+        ? (history.find((message) => message.id === request.branch!.branchedFrom) ??
+          tree?.nodes.find((message) => message.id === request.branch!.branchedFrom))
+        : undefined;
+    const inheritedPersona = regenerated?.metadata
+      ? parseTurnMetadata(regenerated.metadata)?.persona
+      : undefined;
+    const persona = await this.resolvePersonaTurn(
+      conversation,
+      now,
+      inheritedPersona
+        ? {
+            personaId: inheritedPersona.personaId,
+            versionId: inheritedPersona.personaVersionId,
+            locale: inheritedPersona.personaLocale,
+          }
+        : undefined
+    );
     const base = {
       tempMessageId,
       conversationId,
       request,
       userMessageId,
       threadId,
+      now,
+      ...(persona ? { persona } : {}),
       ...(request.branch?.branchedFrom ? { branchedFrom: request.branch.branchedFrom } : {}),
       provider: provider as LLMProvider,
       modelId: model?.id ?? overrideModelId ?? '',
@@ -675,6 +742,133 @@ export class TurnManager {
     return buildRecallIndex(ctx);
   }
 
+  /**
+   * Plan 87d §6.1: resolve the persona once and freeze it. Returns null when
+   * the feature flag is off or the conversation stays on its existing prompt.
+   * The persona tool bound is computed here so all three execution sites share
+   * the same frozen set.
+   */
+  private async resolvePersonaTurn(
+    conversation: {
+      id: string;
+      title: string;
+      metadata?: ConversationMetadata;
+      personaId?: string | null;
+      personaLocale?: string | null;
+    } | null,
+    now: Date,
+    override?: PersonaResolveOverride
+  ): Promise<PersonaTurnResolution | null> {
+    const service = this.deps.personas;
+    if (!service) {
+      return null;
+    }
+    const config = this.deps.getConfig();
+    let pinnedPersonaId = conversation?.personaId ?? null;
+    let freeTextPrompt = conversation?.metadata?.systemPrompt ?? null;
+    // §6.6 defensive trigger: a pre-persona conversation with free-text
+    // instructions imports once before its first persona turn. Any failure
+    // keeps the old prompt path (never a silent prompt change).
+    if (
+      config.personas?.enabled === true &&
+      conversation?.id &&
+      !pinnedPersonaId &&
+      freeTextPrompt?.trim() &&
+      this.deps.ensureConversationPersona
+    ) {
+      try {
+        const ensured = await this.deps.ensureConversationPersona(conversation.id, config, now);
+        if (ensured.personaId) {
+          pinnedPersonaId = ensured.personaId;
+          freeTextPrompt = null;
+        }
+      } catch (error) {
+        console.warn(
+          '[personas] pre-persona import failed; keeping the old prompt path:',
+          error instanceof Error ? error.message : 'unknown error'
+        );
+      }
+    }
+    const input = {
+      conversation: {
+        id: conversation?.id ?? '',
+        title: conversation?.title ?? '',
+        personaId: pinnedPersonaId,
+        personaLocale: conversation?.personaLocale ?? null,
+        freeTextPrompt,
+      },
+      config,
+      now,
+      context: {
+        uiLocale: config.language,
+      },
+    };
+    let snapshot: PersonaTurnSnapshot | null;
+    try {
+      snapshot = override
+        ? await service.resolveOverride({ ...input, override })
+        : await service.resolveForTurn(input);
+    } catch (error) {
+      if (error instanceof PersonaUnavailableError) {
+        recordPersonaEvent({ type: 'denial', personaId: error.personaId, reason: 'not_found' });
+      }
+      throw error;
+    }
+    if (!snapshot) {
+      return null;
+    }
+
+    const access = this.deps.tools?.personaTools?.();
+    if (!access) {
+      // D1: a persona-on turn must fail closed when the native catalog is
+      // missing, never silently lift the restriction.
+      recordPersonaEvent({ type: 'catalog_unavailable', personaId: snapshot.personaId });
+    }
+    const isEntitled =
+      access?.isEntitled ??
+      ((key: string, _risk?: ToolRiskClass) => isPersonaEntitled(this.deps.policy, key));
+    const isGranted =
+      access?.isGranted ??
+      ((key: string, risk?: ToolRiskClass) => isPersonaGranted(this.deps.policy, key, risk));
+    const candidates = access?.candidates ?? [];
+    const resolution = resolvePersonaTools({
+      candidates,
+      rules: snapshot.toolRules,
+      isEntitled: (key, candidate) => isEntitled(key, candidate.risk as ToolRiskClass),
+      isGranted: (key, candidate) => isGranted(key, candidate.risk as ToolRiskClass),
+    });
+    const nativeToolKeys = candidates
+      .filter((candidate) => candidate.alwaysOn || (candidate.personaSelectable && !candidate.internal))
+      .filter(
+        (candidate) =>
+          isEntitled(candidate.key, candidate.risk as ToolRiskClass) &&
+          isGranted(candidate.key, candidate.risk as ToolRiskClass)
+      )
+      .map((candidate) => candidate.key)
+      .sort();
+    // D1: without a registry catalog there is no safe default set — bind [].
+    const bound = access ? resolution.bound : [];
+    const attribution: TurnPersonaAttribution = {
+      personaId: snapshot.personaId,
+      personaVersionId: snapshot.versionId,
+      personaLocale: snapshot.locale,
+      personaName: snapshot.personaName,
+      promptHash: snapshot.contentHash,
+      personaContentHash: snapshot.contentHash,
+      boundToolKeys: bound,
+      toolPolicyHash: resolution.policyHash,
+      ...(snapshot.fallback
+        ? { fallbackFrom: snapshot.fallback.from, fallbackTo: snapshot.fallback.to }
+        : {}),
+    };
+    return {
+      snapshot,
+      boundToolKeys: new Set(bound),
+      nativeToolKeys: new Set(nativeToolKeys),
+      attribution,
+    };
+  }
+
   private logMemoryMarker(log: TurnEventLog, ctx: TurnContext): void {
     markRecalledMemory(log, ctx);
   }
@@ -827,15 +1021,19 @@ export class TurnManager {
       recallIndex = await this.buildRecallIndex(ctx);
     }
 
-    const conversation = this.deps.conversations.getConversationById
-      ? await this.deps.conversations.getConversationById(ctx.conversationId).catch(() => null)
-      : null;
+    const conversation = ctx.persona
+      ? null
+      : this.deps.conversations.getConversationById
+        ? await this.deps.conversations.getConversationById(ctx.conversationId).catch(() => null)
+        : null;
     const persona = conversation?.metadata?.systemPrompt;
 
     const memoryBlock = ctx.recalledMemories.length ? buildMemoryContextBlock(ctx.recalledMemories) : '';
-    const systemPromptOverride = [persona, ctx.speakOverride ? SPEAK_OVERRIDE_BLOCK : '']
-      .filter(Boolean)
-      .join('\n\n');
+    const systemPromptOverride = ctx.persona
+      ? ''
+      : [persona, ctx.speakOverride ? SPEAK_OVERRIDE_BLOCK : '']
+          .filter(Boolean)
+          .join('\n\n');
 
     const agentInput: AssistantTurnInput = {
       provider: ctx.provider,
@@ -846,9 +1044,20 @@ export class TurnManager {
       threadId: ctx.threadId,
       signal: controller.signal,
       recallIndex,
+      now: ctx.now,
       // Memory context rides the system prompt — a second leading system
       // message in front of the agent prompt is rejected by Gemini.
       ...(memoryBlock ? { memoryContext: memoryBlock } : {}),
+      ...(ctx.persona
+        ? {
+            persona: ctx.persona.snapshot,
+            boundToolKeys: ctx.persona.boundToolKeys
+              ? [...ctx.persona.boundToolKeys]
+              : null,
+            personaAttribution: ctx.persona.attribution,
+            ...(ctx.speakOverride ? { extraInstructions: SPEAK_OVERRIDE_BLOCK } : {}),
+          }
+        : {}),
       ...(systemPromptOverride ? { systemPromptOverride } : {}),
     };
 
@@ -1331,6 +1540,23 @@ export class TurnManager {
         await finalizeFailed(`'${requested.name}' is disabled. Re-enable it in Settings → Tools.`);
         return;
       }
+      // Plan 87d §7.3(2): reject a persona-hidden native tool before the
+      // approval card or schema parsing. MCP/command tools are not in the
+      // native catalog and keep their Apps-tab enablement in v1.
+      if (
+        ctx.persona?.boundToolKeys &&
+        ctx.persona.nativeToolKeys.has(requested.name) &&
+        !ctx.persona.boundToolKeys.has(requested.name)
+      ) {
+        recordPersonaEvent({
+          type: 'denial',
+          personaId: ctx.persona.attribution.personaId,
+          reason: 'hidden_tool',
+          toolKey: requested.name,
+        });
+        await finalizeFailed('Tool is not available in this persona.');
+        return;
+      }
 
       const summary = await tools.summarizeFor(requested.name, requested.args);
       const attributedSummary =
@@ -1401,6 +1627,9 @@ export class TurnManager {
         ? { ok: false, text: 'The request was denied.', durationMs: 0 }
         : await tools.executeDirect(effective.name, effective.args, {
             grantedRoots: this.deps.policy?.grantedRoots() ?? [],
+            ...(ctx.persona?.boundToolKeys
+              ? { boundToolKeys: ctx.persona.boundToolKeys }
+              : {}),
             ...(this.deps.captureFile ? { captureFile: this.deps.captureFile } : {}),
           });
 
@@ -1557,13 +1786,43 @@ export class TurnManager {
     let firstDelta = true;
     let failed: Error | null = null;
 
+    const history = this.fittedHistory(ctx, log);
+    const persona = ctx.persona?.snapshot;
+    const memoryBlock = ctx.recalledMemories.length ? buildMemoryContextBlock(ctx.recalledMemories) : '';
+    const boundIsSubset = Boolean(
+      ctx.persona?.boundToolKeys &&
+        ctx.persona.nativeToolKeys.size > ctx.persona.boundToolKeys.size
+    );
+    const messages = persona
+      ? [
+          {
+            role: 'system' as const,
+            content: composePersonaSystemPrompt({
+              base: buildSystemPrompt('', [], [], undefined, undefined, ctx.now),
+              providerPrompt: ctx.provider.systemPrompt ?? '',
+              personaOverlay: persona.overlay,
+              personaLanguageNotes: persona.languageNotes,
+              responseLanguage: persona.responseLanguage,
+              memoryContext: memoryBlock || null,
+              subsetHonesty: boundIsSubset ? TOOL_SUBSET_HONESTY : null,
+            }),
+          },
+          ...history,
+        ]
+      : this.withMemoryContext(ctx, history);
+
+    if (ctx.persona) {
+      ctx.persona.attribution.promptHash = personaPromptHash(messages);
+    }
+
     const stream = this.deps.gateway.chatStream({
       provider: ctx.provider,
       modelId: ctx.modelId,
       apiKey: ctx.apiKey,
-      messages: this.withMemoryContext(ctx, this.fittedHistory(ctx, log)),
+      messages,
       task: 'chat',
       overrides: ctx.model ? modelTuning(ctx.provider, ctx.model) : undefined,
+      ...(ctx.persona ? { persona: ctx.persona.attribution } : {}),
     })[Symbol.asyncIterator]();
 
     try {
@@ -1644,7 +1903,15 @@ export class TurnManager {
   private async persist(
     ctx: Pick<
       TurnContext,
-      'conversationId' | 'userMessageId' | 'branchedFrom' | 'decision' | 'request' | 'tempMessageId' | 'provider' | 'modelId'
+      | 'conversationId'
+      | 'userMessageId'
+      | 'branchedFrom'
+      | 'decision'
+      | 'request'
+      | 'tempMessageId'
+      | 'provider'
+      | 'modelId'
+      | 'persona'
     >,
     data: { content: string; error?: string; metadata: TurnMetadata }
   ): Promise<void> {

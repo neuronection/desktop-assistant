@@ -1,6 +1,7 @@
 import { tool } from 'langchain';
 import type { StructuredToolInterface } from '@langchain/core/tools';
 import type { NativeToolDefinition, ToolExecContext, ToolResult, ToolResultBlock } from './types';
+import { resolveToolMetadata } from './types';
 import type { ToolPolicyEngine } from './policy';
 
 export const DEFAULT_TOOL_TIMEOUT_MS = 15_000;
@@ -187,7 +188,8 @@ export class ToolRegistry {
     if (this.definitions.has(def.name)) {
       throw new Error(`Tool '${def.name}' is already registered.`);
     }
-    this.definitions.set(def.name, def);
+    const metadata = resolveToolMetadata(def);
+    this.definitions.set(def.name, { ...def, ...metadata });
   }
 
   list(): NativeToolDefinition[] {
@@ -218,7 +220,11 @@ export class ToolRegistry {
     }
   }
 
-  buildTools(policy?: ToolPolicyEngine, captureFile?: (path: string) => Promise<void>): StructuredToolInterface[] {
+  buildTools(
+    policy?: ToolPolicyEngine,
+    captureFile?: (path: string) => Promise<void>,
+    boundToolKeys?: ReadonlySet<string> | null
+  ): StructuredToolInterface[] {
     const baseContext: ToolExecContext = {
       grantedRoots: policy?.grantedRoots() ?? [],
       ...(captureFile ? { captureFile } : {}),
@@ -231,6 +237,9 @@ export class ToolRegistry {
     };
     return this.list()
       .filter((def) => !policy?.isDisabled(def.name))
+      // Plan 87d §7.3: the persona bound set narrows the native bind after the
+      // kill switch. It never widens; null/undefined means "no persona".
+      .filter((def) => !boundToolKeys || boundToolKeys.has(def.name))
       .map((def) =>
         def.risk === 'destructive'
           ? buildLangChainTool(def, baseContext, destructiveGate)
@@ -242,8 +251,19 @@ export class ToolRegistry {
   async executeDirect(
     name: string,
     args: unknown,
-    ctx: ToolExecContext = {}
+    ctx: ToolExecContext = {},
+    boundToolKeys?: ReadonlySet<string> | null
   ): Promise<{ ok: boolean; text: string; images: string[]; durationMs: number }> {
+    // Plan 87d §7.3: the executor re-checks the frozen bound set before schema
+    // parsing/execution; a hidden tool can never be re-enabled by a direct call.
+    if (boundToolKeys && !boundToolKeys.has(name)) {
+      return {
+        ok: false,
+        text: 'Tool is not available in this persona.',
+        images: [],
+        durationMs: 0,
+      };
+    }
     const def = this.definitions.get(name);
     if (!def) {
       return { ok: false, text: `Unknown tool '${name}'.`, images: [], durationMs: 0 };

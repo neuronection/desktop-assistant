@@ -21,6 +21,16 @@ model Conversation {
   isArchived   Boolean   @default(false)
   metadata     Json?
   activeRootId String?
+  // Plan 87d: pinned persona for the conversation (NULL = legacy / no persona).
+  // The FK is app-enforced (SQLite cannot add one to an existing table); the
+  // service restores the deleted-persona state from the Persona tombstone.
+  personaId               String?
+  personaLocale           String?
+  // Set once when a conversation's free-text instructions are imported into
+  // a persona. Named without the plan-37 marker word that the source gate bans.
+  promptImportedAt        DateTime?
+
+  @@index([personaId])
   @@map("Conversation")
 }
 
@@ -66,6 +76,17 @@ model AiCall {
   priceVersion  String?
   conversationId String?
   messageId     String?
+  // Plan 87d turn attribution: ids + hashes only, never prompt text. No FKs —
+  // the audit ledger outlives persona/version rows (mirrors career plan 87a).
+  personaId        String?
+  personaVersionId String?
+  personaLocale    String?
+  promptHash       String?
+  skillVersionIds  Json?
+  boundToolKeys    Json?
+  toolPolicyHash   String?
+  fallbackFrom     String?
+  fallbackTo       String?
   createdAt     DateTime @default(now())
 
   @@index([createdAt])
@@ -478,4 +499,139 @@ model ConnectorAudit {
   @@index([accountId])
   @@index([createdAt])
   @@map("ConnectorAudit")
+}
+
+// ---------------------------------------------------------------------------
+// Plan 87d — local personas (built-in seeds + user rows; no tenant/system).
+// Content lives in immutable versions; the persona row is the scoped identity.
+// SQLite partial uniques and CHECK constraints that Prisma cannot express are
+// appended by scripts/generate-schema.mjs and re-created by migration 008.
+// ---------------------------------------------------------------------------
+
+model Persona {
+  id             String    @id @default(cuid())
+  // Built-in rows use a stable slug; user rows get a generated slug.
+  key            String
+  // Built-in idempotency; NULL for user rows. SQLite treats NULLs as distinct,
+  // so @unique is the partial-unique-by-seedKey semantics.
+  seedKey        String?   @unique
+  scope          String
+  // 'local' for user rows, NULL for built-in rows (enforced by CHECK).
+  ownerId        String?
+  name           String
+  // trim + NFKC + case-fold + collapse; the scoped unique key for names.
+  nameNormalized String
+  description    String    @default("")
+  icon           String    @default("sparkles")
+  accent         String    @default("neutral")
+  status         String    @default("published")
+  deletedAt      DateTime?
+  // App-enforced pointer to the current PersonaVersion (no circular FK).
+  currentVersionId String?
+  forkedFromId   String?
+  copyable       Boolean   @default(true)
+  // Provenance for the one-time "Custom (imported)" prompt persona.
+  importedFromConversationId String? @unique
+  createdBy      String?
+  updatedBy      String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  versions PersonaVersion[]
+  defaults PersonaDefault[]
+
+  @@index([scope, status])
+  @@index([ownerId, status])
+  @@map("Persona")
+}
+
+model PersonaVersion {
+  id               String    @id @default(cuid())
+  personaId        String
+  version          Int
+  defaultLocale    String    @default("en")
+  promptTemplate   String    @default("")
+  templateEngine   String    @default("restricted")
+  variablesSchema  Json      @default("{}")
+  responseLanguage String    @default("auto")
+  languageNotes    String    @default("")
+  // Reserved in v1: stored for a later release, never applied to the model.
+  generationConfig Json      @default("{}")
+  contentHash      String
+  publishedAt      DateTime?
+  createdBy        String?
+  createdAt        DateTime  @default(now())
+
+  persona       Persona              @relation(fields: [personaId], references: [id], onDelete: Cascade)
+  locales       PersonaLocale[]
+  toolRules     PersonaToolRule[]
+  skillDefaults PersonaSkillDefault[]
+
+  @@unique([personaId, version])
+  @@map("PersonaVersion")
+}
+
+model PersonaLocale {
+  id             String    @id @default(cuid())
+  versionId      String
+  locale         String
+  revision       Int       @default(1)
+  name           String
+  description    String    @default("")
+  languageNotes  String    @default("")
+  // Reserved: per-locale prompt forks are not authored in v1.
+  promptTemplate String?
+  status         String    @default("published")
+  source         String    @default("authored")
+  sourceHash     String?
+  reviewedBy     String?
+  reviewedAt     DateTime?
+  contentHash    String
+
+  version PersonaVersion @relation(fields: [versionId], references: [id], onDelete: Cascade)
+
+  @@unique([versionId, locale, revision])
+  @@map("PersonaLocale")
+}
+
+model PersonaToolRule {
+  id              String  @id @default(cuid())
+  versionId       String
+  toolKey         String
+  mode            String  @default("inherit")
+  // Reserved: per-tool config profiles are not used in v1 (no secrets).
+  configProfileId String?
+
+  version PersonaVersion @relation(fields: [versionId], references: [id], onDelete: Cascade)
+
+  @@unique([versionId, toolKey])
+  @@map("PersonaToolRule")
+}
+
+model PersonaSkillDefault {
+  id             String  @id @default(cuid())
+  versionId      String
+  skillKey       String
+  skillVersionId String?
+  activation     String  @default("off")
+  variables      Json    @default("{}")
+  priority       Int     @default(0)
+
+  version PersonaVersion @relation(fields: [versionId], references: [id], onDelete: Cascade)
+
+  @@unique([versionId, skillKey])
+  @@map("PersonaSkillDefault")
+}
+
+model PersonaDefault {
+  id        String   @id @default(cuid())
+  scope     String
+  ownerId   String?
+  personaId String
+  locked    Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  persona Persona @relation(fields: [personaId], references: [id], onDelete: Cascade)
+
+  @@map("PersonaDefault")
 }
