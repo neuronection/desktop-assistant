@@ -28,7 +28,7 @@ import type { PersonaDetailView, PersonaToolCatalogEntry } from '@shared/types';
 import type { ToolCatalogEntry, ToolRiskClass } from '@shared/turns';
 import { categoryMeta } from '../tools/shared';
 
-/** Contract icon vocabulary; unknown legacy keys fall back to sparkles. */
+/** Contract icon vocabulary; unknown historical keys fall back to sparkles. */
 export const PERSONA_ICONS: Record<(typeof PERSONA_ICON_TOKENS)[number], LucideIcon> = {
   sparkles: Sparkles,
   compass: Compass,
