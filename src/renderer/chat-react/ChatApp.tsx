@@ -3,10 +3,11 @@ import { Button } from '@neuronection/assistant-ui/button';
 import { ConfirmationModal } from '@neuronection/assistant-ui/confirmation-modal';
 import { ChatPanel } from '@neuronection/assistant-ui/chat-panel';
 import { ChatSessionList } from '@neuronection/assistant-ui/chat-session-list';
-import { Ellipsis, Heart, History, LayoutGrid, Plus, Settings, X } from 'lucide-react';
+import { Ellipsis, Heart, History, LayoutGrid, Plus, Settings, UserRound, X } from 'lucide-react';
+import { PersonaAvatar } from '@neuronection/assistant-ui/persona-switcher';
 import { ThemeType } from '@shared/constants/themes';
 import { WINDOW_SIZE, getWindowSize } from '@shared/constants/window';
-import { TEXT } from '@shared/constants/text';
+import { TEXT, interpolate } from '@shared/constants/text';
 import { AiTask, WindowState } from '@shared/types';
 import { initialLauncherState, launcherReducer } from './launcherState';
 import { RESPONSE_PANEL_CHROME_PX, compactWindowHeight, desiredResponsePanelHeight } from './launcherLayout';
@@ -14,7 +15,7 @@ import { useLauncherResize } from './useLauncherResize';
 import { scrollTranscriptToResponseStart, type TranscriptResponseTarget } from './transcriptScroll';
 import { Composer } from './Composer';
 import { PersonaHeaderIdentity } from './PersonaHeaderIdentity';
-import { PersonaPickerDialog } from './PersonaSwitcher';
+import { PersonaPickerDialog, PersonaPickerPanel, toPersonaItem } from './PersonaSwitcher';
 import { PersonaSwitchStrip } from './PersonaSwitchStrip';
 import { useChatSession } from './useChatSession';
 import { usePushToTalk } from './usePushToTalk';
@@ -63,6 +64,7 @@ export function ChatApp(_props: ChatAppProps): JSX.Element {
   const [historyVisible, setHistoryVisible] = useState(false);
   const [showSessions, setShowSessions] = useState(false);
   const chromeRef = useRef<HTMLDivElement | null>(null);
+  const launcherPersonaButtonRef = useRef<HTMLButtonElement | null>(null);
   const panelContentRef = useRef<HTMLDivElement | null>(null);
   const panelScrollRef = useRef<HTMLDivElement | null>(null);
   const transcriptRef = useRef<HTMLDivElement | null>(null);
@@ -843,8 +845,61 @@ export function ChatApp(_props: ChatAppProps): JSX.Element {
     }
   }, [responseContent, config]);
 
+  const launcherPersonaCurrent = personaCurrentId
+    ? personaRows.find((persona) => persona.id === personaCurrentId) ?? null
+    : null;
+  const launcherPersona = personaPending ?? launcherPersonaCurrent;
+  const launcherPersonaLabel = [
+    launcherPersona
+      ? interpolate(TEXT.PERSONA_TRIGGER_NAME, { name: launcherPersona.name })
+      : TEXT.PERSONA_TRIGGER_EMPTY,
+    personaPending ? interpolate(TEXT.PERSONA_PENDING_NOTE, { name: personaPending.name }) : null,
+  ]
+    .filter(Boolean)
+    .join(' ');
+
   const launcherToolbar = (
     <>
+      {personaEnabled && (
+        <Button
+          ref={launcherPersonaButtonRef}
+          type="button"
+          variant="ghost"
+          size="icon"
+          data-testid="launcher-persona-button"
+          className={`relative size-7 ${
+            personaPickerOpen
+              ? 'bg-[var(--as-secondary)] opacity-100'
+              : 'opacity-80 hover:opacity-100'
+          }`}
+          title={launcherPersonaLabel}
+          aria-label={launcherPersonaLabel}
+          aria-expanded={personaPickerOpen}
+          aria-controls={personaPickerOpen ? 'compact-persona-picker' : undefined}
+          onClick={() => {
+            setMenuOpen(false);
+            setModeMenuOpen(false);
+            setShortcutsOpen(false);
+            if (personaPickerOpen) {
+              closePersonaPicker();
+              return;
+            }
+            openPersonaPicker();
+          }}
+        >
+          {launcherPersona ? (
+            <PersonaAvatar persona={toPersonaItem(launcherPersona)} size="sm" />
+          ) : (
+            <UserRound className="h-3.5 w-3.5" aria-hidden />
+          )}
+          {personaPendingId && (
+            <span
+              aria-hidden
+              className="absolute right-0.5 top-0.5 size-1.5 rounded-full bg-[var(--as-warning)]"
+            />
+          )}
+        </Button>
+      )}
       <Button
         type="button"
         variant="ghost"
@@ -861,6 +916,7 @@ export function ChatApp(_props: ChatAppProps): JSX.Element {
         aria-haspopup="menu"
         aria-expanded={modeMenuOpen}
         onClick={() => {
+          if (personaPickerOpen) closePersonaPicker();
           setMenuOpen(false);
           setShortcutsOpen(false);
           setModeMenuOpen((open) => !open);
@@ -875,7 +931,10 @@ export function ChatApp(_props: ChatAppProps): JSX.Element {
         className="size-7 opacity-35 transition-opacity hover:opacity-100 hover:text-rose-400"
         title={TEXT.LAUNCHER_SUPPORT_TITLE}
         aria-label={TEXT.LAUNCHER_SUPPORT_TITLE}
-        onClick={() => setFundOpen(true)}
+        onClick={() => {
+          if (personaPickerOpen) closePersonaPicker();
+          setFundOpen(true);
+        }}
       >
         <Heart className="h-3.5 w-3.5" aria-hidden />
       </Button>
@@ -888,6 +947,7 @@ export function ChatApp(_props: ChatAppProps): JSX.Element {
         aria-haspopup="menu"
         aria-expanded={menuOpen}
         onClick={() => {
+          if (personaPickerOpen) closePersonaPicker();
           setShortcutsOpen(false);
           setMenuOpen((open) => !open);
         }}
@@ -948,6 +1008,37 @@ export function ChatApp(_props: ChatAppProps): JSX.Element {
       onNewConversation={() => void newConversation()}
     />
   );
+
+  const closeCompactPersonaPicker = (): void => {
+    closePersonaPicker();
+    launcherPersonaButtonRef.current?.focus();
+  };
+
+  const compactPersonaPicker =
+    personaEnabled && personaPickerOpen ? (
+      <div id="compact-persona-picker" className="da-rise min-w-0">
+        <PersonaPickerPanel
+          personas={personaRows}
+          currentId={personaCurrentId}
+          pendingId={personaPendingId}
+          loading={personaLoading}
+          error={personaError}
+          onSelect={switchPersona}
+          onSetDefault={(persona) => void setPersonaDefault(persona)}
+          onManage={() => {
+            closePersonaPicker();
+            openPersonaSettings();
+          }}
+          onCreate={() => {
+            closePersonaPicker();
+            openPersonaSettings();
+          }}
+          onDuplicate={(persona) => void duplicatePersona(persona)}
+          onRetry={retryPersonas}
+          onClose={closeCompactPersonaPicker}
+        />
+      </div>
+    ) : null;
 
   const composer = (
     <Composer
@@ -1333,6 +1424,7 @@ export function ChatApp(_props: ChatAppProps): JSX.Element {
               onFundClose={() => setFundOpen(false)}
               paletteNode={paletteNode}
               miniAppsSurface={miniApps.surface}
+              personaPicker={compactPersonaPicker}
               conversationMeta={conversationMeta}
             />
             {modeMenuOpen && (
@@ -1362,7 +1454,7 @@ export function ChatApp(_props: ChatAppProps): JSX.Element {
       )}
       <ResizeHandle corner="bottom-right" onResizeStart={enterManualResize} />
       <ResizeHandle corner="bottom-left" onResizeStart={enterManualResize} />
-      {personaEnabled && (
+      {personaEnabled && launcher.ui === 'expanded' && (
         <PersonaPickerDialog
           open={personaPickerOpen}
           onOpenChange={(open) => (open ? openPersonaPicker() : closePersonaPicker())}

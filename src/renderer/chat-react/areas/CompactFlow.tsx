@@ -45,6 +45,7 @@ interface CompactFlowProps {
   onFundClose: () => void;
   paletteNode: ReactNode;
   miniAppsSurface: ReactNode;
+  personaPicker?: ReactNode;
   conversationMeta: ReactNode;
 }
 
@@ -84,6 +85,7 @@ export function CompactFlow({
   onFundClose,
   paletteNode,
   miniAppsSurface,
+  personaPicker,
   conversationMeta,
 }: CompactFlowProps): JSX.Element {
   return (
@@ -150,6 +152,7 @@ export function CompactFlow({
       {shortcutsSheet}
       {paletteNode}
       {miniAppsSurface}
+      {personaPicker}
       {conversationMeta}
     </>
   );

@@ -208,9 +208,9 @@ export interface PersonaPickerDialogProps {
 }
 
 /**
- * Controlled picker used by `/persona`, Inspector → Change and the launcher's
- * inline entry point. It is the same `PersonaPickerScreen` the header popover
- * renders, inside a focus-trapped modal dialog.
+ * Controlled picker used by `/persona` and Inspector → Change in the full
+ * windows. It is the same `PersonaPickerScreen` the header popover renders,
+ * inside a focus-trapped modal dialog.
  */
 export function PersonaPickerDialog(props: PersonaPickerDialogProps): JSX.Element {
   const labels = personaSwitcherLabels();
@@ -264,6 +264,77 @@ export function PersonaPickerDialog(props: PersonaPickerDialogProps): JSX.Elemen
         />
       </ModalContent>
     </Modal>
+  );
+}
+
+export interface PersonaPickerPanelProps {
+  personas: PersonaView[];
+  currentId: string | null;
+  pendingId?: string | null;
+  loading?: boolean;
+  error?: string | null;
+  onSelect: (persona: PersonaView) => void;
+  onSetDefault?: (persona: PersonaView) => void;
+  onManage?: () => void;
+  onCreate?: () => void;
+  onDuplicate?: (persona: PersonaView) => void;
+  onRetry?: () => void;
+  onClose: () => void;
+  className?: string;
+}
+
+/**
+ * Inline picker panel used by the compact launcher's bottom persona button.
+ * Unlike the modal dialog it lives inside the measured launcher chrome, so the
+ * window grows to fit the list instead of clipping the dialog to the 98 px
+ * idle launcher height.
+ */
+export function PersonaPickerPanel(props: PersonaPickerPanelProps): JSX.Element {
+  const labels = personaSwitcherLabels();
+  const items = props.personas.map(toPersonaItem);
+  const byId = new Map(props.personas.map((persona) => [persona.id, persona]));
+  const pick = (item: PersonaItem): void => {
+    const persona = byId.get(item.id);
+    if (persona) {
+      props.onSelect(persona);
+    }
+    props.onClose();
+  };
+  return (
+    <PersonaPickerScreen
+      personas={items}
+      currentId={props.currentId}
+      pendingId={props.pendingId ?? null}
+      onSelect={pick}
+      onSetDefault={
+        props.onSetDefault
+          ? (item) => {
+              const persona = byId.get(item.id);
+              if (persona) {
+                props.onSetDefault?.(persona);
+              }
+            }
+          : undefined
+      }
+      onDuplicate={
+        props.onDuplicate
+          ? (item) => {
+              const persona = byId.get(item.id);
+              if (persona) {
+                props.onDuplicate?.(persona);
+              }
+            }
+          : undefined
+      }
+      onManage={props.onManage}
+      onCreate={props.onCreate}
+      loading={props.loading}
+      error={props.error}
+      onRetry={props.onRetry}
+      onClose={props.onClose}
+      labels={labels}
+      className={['max-h-[320px] shadow-[var(--as-shadow-3)]', props.className].filter(Boolean).join(' ')}
+    />
   );
 }
 
