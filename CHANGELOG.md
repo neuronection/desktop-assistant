@@ -1,5 +1,7 @@
 ## [Unreleased]
 
+## [0.14.0-rc.1] - 2026-12-14
+
 ### Fixed
 
 - **The packaged pack window opens again.** The factory resolved its page one directory too shallow (`dist/main/renderer/pack-window.html`, which the bundle does not contain), so every `ui:window` mini-app surface failed to load in an installed build while dev and the Playwright demo kept working. The path is now a single exported helper (`packWindowHtmlPath`) resolved from the renderer root, and a test asserts the resolved file exists.
