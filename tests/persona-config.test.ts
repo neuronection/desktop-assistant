@@ -6,9 +6,9 @@ import {
 } from '@shared/config/AppConfig';
 
 describe('plan 87d persona feature flag (T3)', () => {
-  it('defaults off with no default persona', () => {
-    expect(DEFAULT_CONFIG.personas).toEqual({ enabled: false, defaultPersonaId: null });
-    expect(mergeWithDefaults({}).personas).toEqual({ enabled: false, defaultPersonaId: null });
+  it('defaults on with no default persona', () => {
+    expect(DEFAULT_CONFIG.personas).toEqual({ enabled: true, defaultPersonaId: null });
+    expect(mergeWithDefaults({}).personas).toEqual({ enabled: true, defaultPersonaId: null });
   });
 
   it('round-trips an enabled flag and default id', () => {
@@ -20,10 +20,21 @@ describe('plan 87d persona feature flag (T3)', () => {
     expect(saved.personas).toEqual({ enabled: true, defaultPersonaId: 'persona-1' });
   });
 
-  it('fails closed on malformed stored values', () => {
+  it('keeps an explicit disabled flag as the rollback kill-switch', () => {
+    const merged = mergeWithDefaults({
+      personas: { enabled: false, defaultPersonaId: 'persona-1' },
+    });
+    expect(merged.personas).toEqual({ enabled: false, defaultPersonaId: 'persona-1' });
+    const saved = sanitizeConfigForSave(merged);
+    expect(saved.personas).toEqual({ enabled: false, defaultPersonaId: 'persona-1' });
+  });
+
+  it('defaults to enabled on malformed stored values', () => {
     const merged = mergeWithDefaults({
       personas: { enabled: 'yes', defaultPersonaId: 42 },
     } as never);
-    expect(merged.personas).toEqual({ enabled: false, defaultPersonaId: null });
+    expect(merged.personas.enabled).toBe(true);
+    const saved = sanitizeConfigForSave(merged);
+    expect(saved.personas).toEqual({ enabled: true, defaultPersonaId: null });
   });
 });

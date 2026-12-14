@@ -88,7 +88,7 @@ export interface MemorySettings {
   smartMerge: boolean;
 }
 
-/** Plan 87d local personas. Off is byte-identical to the pre-persona path. */
+/** Plan 87d local personas. On by default; false is the rollback kill-switch. */
 export interface PersonaSettings {
   enabled: boolean;
   /** Optional config-level default; the PersonaDefault table wins when set. */
@@ -246,7 +246,7 @@ export interface AppConfig {
   translation: TranslationSettings;
   decision: DecisionSettings;
   commands: CommandsSettings;
-  /** Plan 87d: local persona overlay/tool narrowing (default off). */
+  /** Plan 87d: local persona overlay/tool narrowing (default on; false is the rollback kill-switch). */
   personas: PersonaSettings;
   updates: UpdateSettings;
   usage: UsageSettings;
@@ -532,7 +532,7 @@ export const DEFAULT_CONFIG: AppConfig = {
     agentCallable: {},
   },
   personas: {
-    enabled: false,
+    enabled: true,
     defaultPersonaId: null,
   },
 };
@@ -969,10 +969,10 @@ const appConfigEnvelopeSchema = z.object({
   commands: z.unknown(),
   personas: z
     .object({
-      enabled: z.boolean().catch(false),
+      enabled: z.boolean().catch(true),
       defaultPersonaId: z.string().max(200).nullable().catch(null),
     })
-    .catch({ enabled: false, defaultPersonaId: null }),
+    .catch({ enabled: true, defaultPersonaId: null }),
   updates: z.unknown(),
   usage: usageSettingsSchema,
   egress: z
@@ -1099,7 +1099,10 @@ export function mergeWithDefaults(rawConfig: Partial<AppConfig>): AppConfig {  /
       agentCallable: { ...DEFAULT_CONFIG.commands.agentCallable, ...config.commands?.agentCallable },
     },
     personas: {
-      enabled: config.personas?.enabled === true,
+      enabled:
+        typeof config.personas?.enabled === 'boolean'
+          ? config.personas.enabled
+          : DEFAULT_CONFIG.personas.enabled,
       defaultPersonaId:
         typeof config.personas?.defaultPersonaId === 'string' && config.personas.defaultPersonaId.trim()
           ? config.personas.defaultPersonaId
