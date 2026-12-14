@@ -1,6 +1,6 @@
 {
   "name": "desktop-assistant",
-  "version": "0.13.1-rc.1",
+  "version": "0.14.0-rc.1",
   "description": "Neuronection Desktop Assistant — system-tray AI launcher with global hotkey access",
   "author": {
     "name": "Neuronection",
