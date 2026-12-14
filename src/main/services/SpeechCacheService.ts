@@ -7,7 +7,9 @@ import { speechCacheUrl, type SpeechCacheStats } from '@shared/speech';
 import { MainConfigService } from '@main/services/ConfigService';
 import type { TtsAudio } from '@main/ai/tts';
 
-export const SPEECH_CACHE_KEY_VERSION = 'v1';
+// Bump whenever synthesis output for unchanged inputs changes: the key is the
+// cache's only invalidation contract (v2: Gemini container pass-through).
+export const SPEECH_CACHE_KEY_VERSION = 'v2';
 export const SPEECH_CACHE_INDEX_FILE = 'index.json';
 export const SPEECH_CACHE_FILE_RE = /^([a-f0-9]{64})\.([a-z0-9]{1,8})$/;
 
