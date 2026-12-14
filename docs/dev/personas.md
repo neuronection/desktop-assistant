@@ -17,8 +17,11 @@ A conversation with free-text `metadata.systemPrompt` and no pin is imported
 once into the private “Custom (imported)” persona on first enabled use (T3;
 `personas:ensure-conversation`, the settings/IPC chapter below). Without
 import it would stay on the existing prompt path. The flag
-`config.personas.enabled` defaults off; off is byte-identical to the previous
-prompt composition and reads `metadata.systemPrompt` exactly as before.
+`config.personas.enabled` defaults **on**; `false` is the rollback kill-switch,
+where off is byte-identical to the previous prompt composition and reads
+`metadata.systemPrompt` exactly as before. Config schema v3 flips profiles
+that persisted the RC default `false` once; after v3 an explicit `false` is
+respected and never overwritten.
 
 ## Composition
 
@@ -170,7 +173,8 @@ without a prompt is untouched; the flag off is a no-op.
 - `tests/persona-ipc.test.ts` — real registry boundary: zod, scope, typed
   refusals, locale metadata validation/errors, flag-off inertness, switch
   persistence, no prompt in logs
-- `tests/persona-config.test.ts` — `personas.enabled` default/merge/save
+- `tests/persona-config.test.ts` — `personas.enabled` default-on/merge/save and explicit off
+- `tests/configVersion.test.ts` — schema v3 one-time persona flag migration
 - `tests/personasSettings.test.tsx` — list states, search/filters, row actions
 - `tests/personaEditor.test.tsx` — fields, validation, tools/skills/locale,
   dirty guard, Ctrl/Cmd+S, save-error draft, axe

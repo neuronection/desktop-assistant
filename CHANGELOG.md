@@ -1,5 +1,18 @@
 ## [Unreleased]
 
+### Local personas are enabled by default
+
+- Local personas are now **on by default** from this release, so Settings →
+  Personas appears without editing `config.json`. The `personas.enabled` flag
+  remains the rollback kill-switch: setting it to `false` restores the
+  pre-persona prompt path byte-for-byte.
+- Config schema **v3** migrates existing profiles once: any profile that
+  persisted `personas.enabled: false` from the RC (where there was no in-app
+  switch) is flipped to `true`, preserving `defaultPersonaId`. After the
+  upgrade, an explicit `false` is respected and never overwritten.
+- Legacy conversation prompts stored in `metadata.systemPrompt` import once
+  as a read-only **“Custom (imported)”** persona on first open.
+
 ## [0.14.0-rc.1] - 2026-12-14
 
 ### Fixed

@@ -1,4 +1,4 @@
-export const CONFIG_SCHEMA_VERSION = 2;
+export const CONFIG_SCHEMA_VERSION = 3;
 
 type RawConfig = Record<string, unknown>;
 
@@ -66,6 +66,13 @@ function upgradeUsagePricing(raw: unknown): RawConfig {
 const CONFIG_UPGRADES: Record<number, (config: RawConfig) => RawConfig> = {
   1: (config) => config,
   2: (config) => ({ ...config, usage: upgradeUsagePricing(config.usage) }),
+  // v3: personas become the default surface. Profiles persisted `false` from
+  // the RC (no UI toggle, so every false was the old default) flip on once;
+  // after v3 an explicit false is respected and never overwritten.
+  3: (config) => {
+    const personas = isPlainObject(config.personas) ? config.personas : {};
+    return { ...config, personas: { ...personas, enabled: true } };
+  },
 };
 
 export function upgradeConfig(raw: unknown): RawConfig {

@@ -181,9 +181,10 @@ envelope is additive-only without a version field. Writers validate
 
 ### D4 — Config versioning
 
-`config.json` carries `schemaVersion` (currently `2`,
+`config.json` carries `schemaVersion` (currently `3`,
 `src/shared/config/configVersion.ts`; v2 stores price rows as integer
-micros and drops the v1 float keys on load). Load = parse → run pending
+micros and drops the v1 float keys on load; v3 enables `personas.enabled`
+once for profiles persisted before personas were on by default). Load = parse → run pending
 upgrade functions (transient) → strip unknown keys → serve → persist the
 normalized config. Save = `sanitizeConfigForSave` (zod envelope parse +
 shape strip) only; unknown keys never reach disk. Upgrade functions live

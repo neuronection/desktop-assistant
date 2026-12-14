@@ -149,16 +149,16 @@ Segmented sections: **Tools**, **Folders**, **Memories**, **Usage**,
 
 ## Personas
 
-Behavior presets for a conversation. **Local personas are off by default in
-this release**: the tab appears only when `personas.enabled` is true in
-`config.json` under your data directory (see
-[privacy and security](privacy-and-security.md) for the path). While it is off
-nothing changes — the assistant composes the built-in prompt exactly as before
-— and pinning a persona is unavailable. The feature is being finished behind
-the flag; there is no in-app switch yet. When enabled, Settings → Personas (in
-the tools group) holds your personal
-rows plus the read-only **Built-in** rows; there is no tenant or admin surface
-and no per-persona model.
+Behavior presets for a conversation. **Local personas are enabled by
+default**; `personas.enabled: false` in `config.json` under your data directory
+(see [privacy and security](privacy-and-security.md) for the path) is the
+rollback kill-switch. Setting it to false reverts to the pre-persona prompt
+path, and pinning a persona is unavailable; there is no in-app switch yet.
+Settings → Personas (in the tools group) holds your personal rows plus the
+read-only **Built-in** rows; there is no tenant or admin surface and no
+per-persona model. A conversation that still carries pre-persona custom
+instructions imports them once as a read-only **Custom (imported)** persona on
+first open.
 
 - **List** — search by name, description or reply language; filter by scope
   and status; each row shows Yours/Built-in, published/archived and the
