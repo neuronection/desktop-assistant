@@ -1,5 +1,37 @@
 ## [Unreleased]
 
+### Local personas: media hardening, provenance and audit readiness
+
+- Hardened persona media validation in the main process (no new native
+  dependency): pre-decode base64 length checks, decoded caps (avatar ≤ 96 KiB,
+  tag image ≤ 32 KiB, aggregate avatar + tags ≤ 350 KiB per persona), exact
+  MIME/magic matching, dimension (≤ 4096 px) and pixel caps, bounded zlib
+  inflation, animation/SVG/remote-URL rejection, metadata stripping and
+  canonical re-encoding (PNG decoded/re-encoded; JPEG/WebP parsed, dimension
+  checked and re-serialized without EXIF/GPS/XMP/ICC), and rejection when the
+  canonical output exceeds its cap. Tag label uniqueness now uses Unicode NFKC
+  case folding (for example `Straße`/`STRASSE`).
+- Locale provenance and audited review persistence: locale create/update accept
+  only the server-validated `source: 'machine'` declaration, compute
+  `sourceHash` from the source-locale content, return `sourceHash`,
+  `reviewedBy`, `reviewedAt` and `needsReview` on locale views, clear review
+  state when the source changes, and expose `personas:review-locale` (settings
+  scope, content-hash pinned, bounded `[personas]` review audit event).
+  `reviewedBy`/`reviewedAt`/`sourceHash` and explicit `source: 'authored'` are
+  rejected by the strict IPC schema. Existing schema-v8 `PersonaLocale`
+  columns are used — no migration bump.
+- Audit readiness: `workspace.name` now uses the documented `Desktop` fallback
+  (or a real caller-supplied name) instead of `process.cwd()`; a successful
+  persona tombstone broadcasts `personas:deleted` to every window; and the
+  vendored `contracts/personas/policy-corpus.json` is exercised by tests for
+  every desktop-applicable oracle row (scope/admin/deferred dimensions are
+  documented as n/a for desktop v1).
+- Legacy imported persona rows render their stored prompt literally, so
+  pre-persona instructions containing `{{unknown}}`, `{%`, `{#` or > 8 KiB are
+  no longer dropped; flag-off rollback and legacy `metadata.systemPrompt`
+  conversations stay on the raw path. Migration 010 backup/restore and
+  idempotency coverage added.
+
 ### Local personas: blocker fixes and legacy cleanup
 
 - Aligned the persona IPC contract end to end: `setPersonaDefault` takes

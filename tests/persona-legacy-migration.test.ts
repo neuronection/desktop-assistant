@@ -147,4 +147,86 @@ describe('plan 87d legacy metadata.systemPrompt (resolution no-op)', () => {
     });
     await expect(service.remove(imported.id)).resolves.toEqual({ ok: false, error: 'read_only' });
   });
+
+  it('renders legacy imported prompts literally despite template syntax and >8 KiB size', async () => {
+    const { client, service } = await openFresh();
+    const legacyPrompt = [
+      'Legacy instructions that predate personas.',
+      'Keep literal {{unknown_variable}} and {% block %} and {# comment #}.',
+      'A'.repeat(9 * 1024),
+    ].join('\n');
+    expect(new TextEncoder().encode(legacyPrompt).length).toBeGreaterThan(8 * 1024);
+    const conversation = await conversationWithLegacy(client, 'legacy');
+    const imported = await client.persona.create({
+      data: {
+        key: 'imported-legacy-syntax',
+        seedKey: null,
+        scope: 'user',
+        ownerId: 'local',
+        name: 'Custom (imported)',
+        nameNormalized: 'custom (imported)',
+        status: 'published',
+        copyable: true,
+        importedFromConversationId: conversation.id,
+        createdAt: NOW,
+        updatedAt: NOW,
+      },
+    });
+    const version = await client.personaVersion.create({
+      data: {
+        personaId: imported.id,
+        version: 1,
+        promptTemplate: legacyPrompt,
+        templateEngine: 'restricted',
+        variablesSchema: {},
+        contentHash: 'b'.repeat(64),
+        publishedAt: NOW,
+        createdAt: NOW,
+      },
+    });
+    await client.persona.update({
+      where: { id: imported.id },
+      data: { currentVersionId: version.id },
+    });
+
+    const log = vi.spyOn(console, 'info').mockImplementation(() => undefined);
+    try {
+      const snapshot = await service.resolveForTurn({
+        conversation: { ...ref(conversation, null), personaId: imported.id },
+        config: on,
+        now: NOW,
+      });
+      expect(snapshot?.personaId).toBe(imported.id);
+      expect(snapshot?.overlay).toBe(legacyPrompt);
+      expect(snapshot?.fallback).toBeNull();
+      const events = log.mock.calls.map((call) => String(call[1] ?? ''));
+      expect(events.some((line) => line.includes('"type":"selection"'))).toBe(true);
+      expect(events.some((line) => line.includes('"type":"fallback"'))).toBe(false);
+      expect(events.join('\n')).not.toContain('Legacy instructions');
+    } finally {
+      log.mockRestore();
+    }
+
+    // Flag-off rollback still returns null and leaves the raw path in charge.
+    const offSnapshot = await service.resolveForTurn({
+      conversation: { ...ref(conversation, null), personaId: imported.id },
+      config: off,
+      now: NOW,
+    });
+    expect(offSnapshot).toBeNull();
+  });
+
+  it('keeps legacy metadata.systemPrompt conversations on the raw path for tricky prompts', async () => {
+    const { client, service } = await openFresh();
+    const legacyPrompt = '{{unknown}} {% if x %} {# y #}\n' + 'B'.repeat(9 * 1024);
+    const conversation = await conversationWithLegacy(client, legacyPrompt);
+    const snapshot = await service.resolveForTurn({
+      conversation: ref(conversation, legacyPrompt),
+      config: on,
+      now: NOW,
+    });
+    expect(snapshot).toBeNull();
+    const row = await client.conversation.findUniqueOrThrow({ where: { id: conversation.id } });
+    expect(row.metadata).toEqual({ systemPrompt: legacyPrompt });
+  });
 });

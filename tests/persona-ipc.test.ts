@@ -12,6 +12,7 @@ import { registerPersonasIpc } from '@main/ipc/personas';
 import { IPC } from '@shared/ipc/registry';
 import type { AppConfig } from '@shared/config/AppConfig';
 import { createPreloadApi } from '@preload/preload.generated';
+import { makeJpeg, makePng, makeWebp, toDataUrl } from './helpers/image-fixtures';
 
 const electronMock = vi.hoisted(() => ({
   routes: new Map<string, (event: unknown, ...args: unknown[]) => unknown>(),
@@ -84,6 +85,7 @@ interface Harness {
   conversations: ConversationService;
   handlers: Map<string, Listener>;
   config: { language: string; personas: { enabled: boolean; defaultPersonaId: string | null } };
+  deletedPayloads: Array<{ personaId: string }>;
 }
 
 async function harness(enabled = true): Promise<Harness> {
@@ -98,6 +100,7 @@ async function harness(enabled = true): Promise<Harness> {
   };
   const service = new PersonaService(() => client);
   const conversations = new ConversationService({ getClient: () => client } as never);
+  const deletedPayloads: Array<{ personaId: string }> = [];
   const { ipc, handlers } = fakeIpc();
   const registrar = createIpcRegistrar({
     ipc,
@@ -111,6 +114,7 @@ async function harness(enabled = true): Promise<Harness> {
       personaService: service,
       conversationService: conversations,
       configService: { getConfig: () => config as unknown as AppConfig },
+      broadcastPersonaDeleted: (payload) => deletedPayloads.push(payload),
     },
     registrar.register
   );
@@ -118,7 +122,7 @@ async function harness(enabled = true): Promise<Harness> {
   for (const [channel, listener] of handlers) {
     electronMock.routes.set(channel, listener);
   }
-  return { client, service, conversations, handlers, config };
+  return { client, service, conversations, handlers, config, deletedPayloads };
 }
 
 function invoke(
@@ -516,10 +520,9 @@ describe('PersonaService branch edges', () => {
 });
 
 describe('persona media and tags IPC boundary', () => {
-  const pngBytes = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3, 4]);
-  const jpegBytes = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3, 4]);
-  const pngDataUrl = `data:image/png;base64,${pngBytes.toString('base64')}`;
-  const jpegDataUrl = `data:image/jpeg;base64,${jpegBytes.toString('base64')}`;
+  const pngDataUrl = toDataUrl('png', makePng());
+  const jpegDataUrl = toDataUrl('jpeg', makeJpeg());
+  const webpDataUrl = toDataUrl('webp', makeWebp());
 
   it('accepts valid avatar and tags, and clears them through update', async () => {
     const h = await harness();
@@ -537,7 +540,7 @@ describe('persona media and tags IPC boundary', () => {
       };
     };
     expect(created.ok).toBe(true);
-    expect(created.persona.avatar).toEqual({ dataUrl: pngDataUrl });
+    expect(created.persona.avatar?.dataUrl).toBe(pngDataUrl);
     expect(created.persona.tags).toEqual([
       { label: 'Work', icon: 'W', imageUrl: jpegDataUrl },
       { label: 'Local' },
@@ -548,11 +551,24 @@ describe('persona media and tags IPC boundary', () => {
       IPC['personas:update'],
       settingsEvent,
       created.persona.id,
-      { avatar: null, tags: [] }
-    )) as { ok: true; persona: { avatar: null; tags: unknown[] } };
+      { avatar: { dataUrl: webpDataUrl }, tags: [] }
+    )) as {
+      ok: true;
+      persona: { avatar: { dataUrl: string } | null; tags: unknown[] };
+    };
     expect(updated.ok).toBe(true);
-    expect(updated.persona.avatar).toBeNull();
+    expect(updated.persona.avatar?.dataUrl).toBe(webpDataUrl);
     expect(updated.persona.tags).toEqual([]);
+
+    const cleared = (await invoke(
+      h.handlers,
+      IPC['personas:update'],
+      settingsEvent,
+      created.persona.id,
+      { avatar: null }
+    )) as { ok: true; persona: { avatar: null } };
+    expect(cleared.ok).toBe(true);
+    expect(cleared.persona.avatar).toBeNull();
   });
 
   it('surfaces service validation failures as typed results, not throws', async () => {
@@ -561,9 +577,16 @@ describe('persona media and tags IPC boundary', () => {
       invoke(h.handlers, IPC['personas:create'], settingsEvent, {
         name: 'Bad magic IPC',
         promptTemplate: 'x',
-        avatar: { dataUrl: `data:image/png;base64,${jpegBytes.toString('base64')}` },
+        avatar: { dataUrl: toDataUrl('png', makeJpeg()) },
       })
     ).resolves.toMatchObject({ ok: false, error: 'invalid_input', reason: 'avatar_magic' });
+    await expect(
+      invoke(h.handlers, IPC['personas:create'], settingsEvent, {
+        name: 'Remote URL IPC',
+        promptTemplate: 'x',
+        avatar: { dataUrl: 'https://example.com/avatar.png' },
+      })
+    ).resolves.toMatchObject({ ok: false, error: 'invalid_input', reason: 'avatar_remote_url' });
     await expect(
       invoke(h.handlers, IPC['personas:create'], settingsEvent, {
         name: 'Dup tags IPC',
@@ -612,5 +635,101 @@ describe('persona media and tags IPC boundary', () => {
         tags: [{ label: 'Tag', imageUrl: `data:image/png;base64,${'A'.repeat(80000)}` }],
       })
     ).rejects.toThrow(/ipc:invalid_args/);
+  });
+
+  it('server-controls locale provenance, rejects forged review fields, and audits the review action', async () => {
+    const h = await harness();
+    for (const forged of [
+      { reviewedBy: 'local' },
+      { reviewedAt: '2026-12-15T00:00:00.000Z' },
+      { sourceHash: 'a'.repeat(64) },
+      { source: 'authored' },
+    ]) {
+      await expect(
+        invoke(h.handlers, IPC['personas:create'], settingsEvent, {
+          name: 'Forged locale',
+          promptTemplate: 'x',
+          locales: [{ locale: 'el', name: 'Ελληνικά', ...forged }],
+        })
+      ).rejects.toThrow(/ipc:invalid_args/);
+    }
+
+    const created = (await invoke(h.handlers, IPC['personas:create'], settingsEvent, {
+      name: 'Provenance IPC',
+      promptTemplate: 'x',
+      locales: [{ locale: 'el', name: 'Ελληνικά', source: 'machine' }],
+    })) as {
+      ok: true;
+      persona: {
+        id: string;
+        locales: Array<{
+          locale: string;
+          source: string;
+          sourceHash: string | null;
+          reviewedBy: string | null;
+          reviewedAt: string | null;
+          needsReview: boolean;
+          contentHash: string;
+        }>;
+      };
+    };
+    expect(created.ok).toBe(true);
+    const greek = created.persona.locales[0];
+    expect(greek).toMatchObject({
+      locale: 'el',
+      source: 'machine',
+      reviewedBy: null,
+      reviewedAt: null,
+      needsReview: true,
+    });
+    expect(greek.sourceHash).toMatch(/^[a-f0-9]{64}$/);
+
+    const log = vi.spyOn(console, 'info').mockImplementation(() => undefined);
+    try {
+      const reviewed = (await invoke(
+        h.handlers,
+        IPC['personas:review-locale'],
+        settingsEvent,
+        created.persona.id,
+        { locale: 'el', contentHash: greek.contentHash }
+      )) as { ok: true; persona: { locales: Array<{ reviewedBy: string; needsReview: boolean }> } };
+      expect(reviewed.ok).toBe(true);
+      expect(reviewed.persona.locales[0]).toMatchObject({
+        reviewedBy: 'local',
+        needsReview: false,
+      });
+      expect(log.mock.calls.map((call) => String(call[1] ?? '')).join('\n')).toContain(
+        '"type":"review"'
+      );
+    } finally {
+      log.mockRestore();
+    }
+
+    await expect(
+      invoke(h.handlers, IPC['personas:review-locale'], launcherEvent, created.persona.id, {
+        locale: 'el',
+        contentHash: greek.contentHash,
+      })
+    ).rejects.toThrow(/scope_denied/);
+  });
+
+  it('broadcasts persona deletion to every window after a successful tombstone', async () => {
+    const h = await harness();
+    const created = (await invoke(h.handlers, IPC['personas:create'], settingsEvent, {
+      name: 'Delete broadcast',
+      promptTemplate: 'x',
+    })) as { ok: true; persona: { id: string } };
+    await expect(
+      invoke(h.handlers, IPC['personas:delete'], settingsEvent, 'missing')
+    ).resolves.toEqual({ ok: false, error: 'not_found' });
+    expect(h.deletedPayloads).toEqual([]);
+    await expect(
+      invoke(h.handlers, IPC['personas:delete'], settingsEvent, created.persona.id)
+    ).resolves.toEqual({ ok: true });
+    expect(h.deletedPayloads).toEqual([{ personaId: created.persona.id }]);
+
+    const api = createPreloadApi() as Record<string, unknown>;
+    expect(typeof api.onPersonaDeleted).toBe('function');
+    expect(typeof api.reviewPersonaLocale).toBe('function');
   });
 });

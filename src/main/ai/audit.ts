@@ -214,6 +214,13 @@ export type PersonaAuditEvent =
       from: string;
       to: string;
       reason: 'version_unavailable' | 'render_failed' | 'base_prompt';
+    }
+  | {
+      type: 'review';
+      personaId: string;
+      versionId: string;
+      locale: string;
+      contentHash: string;
     };
 
 /**

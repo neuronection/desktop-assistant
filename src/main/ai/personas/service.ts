@@ -174,14 +174,20 @@ function snapshotFromBundle(
     responseLanguage,
     context: input.context,
   });
-  const rendered = renderPersonaVersionSafe(
-    {
-      promptTemplate: bundle.version.promptTemplate,
-      variablesSchema: bundle.version.variablesSchema,
-      templateEngine: bundle.version.templateEngine,
-    },
-    variables
-  );
+  // Imported read-only provenance rows hold raw pre-persona instructions, not
+  // restricted templates: render them literally so `{{unknown}}`, `{%`, `{#`
+  // or >8 KiB prompts remain readable instead of falling back to the base
+  // prompt. Authored rows keep the restricted renderer.
+  const rendered = persona.importedFromConversationId
+    ? { ok: true as const, output: bundle.version.promptTemplate }
+    : renderPersonaVersionSafe(
+        {
+          promptTemplate: bundle.version.promptTemplate,
+          variablesSchema: bundle.version.variablesSchema,
+          templateEngine: bundle.version.templateEngine,
+        },
+        variables
+      );
   const overlay = rendered.ok ? rendered.output : null;
   const renderFallback: PersonaFallback | null = rendered.ok
     ? fallback

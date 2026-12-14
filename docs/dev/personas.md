@@ -16,12 +16,19 @@ tool, a model, a provider or a secret.
 
 A conversation with free-text `metadata.systemPrompt` and no pin stays on the
 existing prompt path; there is no lazy import into a persona. Existing
-imported persona rows remain readable and read-only. The flag
-`config.personas.enabled` defaults **on**; `false` is the rollback kill-switch,
-where off is byte-identical to the previous prompt composition and reads
-`metadata.systemPrompt` exactly as before. Config schema v3 flips profiles
-that persisted the RC default `false` once; after v3 an explicit `false` is
-respected and never overwritten.
+imported persona rows (`importedFromConversationId`) remain readable and
+read-only, and render their stored prompt literally rather than through the
+restricted `{{variable}}` renderer — legacy instructions with `{{unknown}}`,
+`{%`, `{#` or more than 8 KiB stay readable instead of falling back to the
+base prompt. The flag `config.personas.enabled` defaults **on**; `false` is the
+rollback kill-switch, where off is byte-identical to the previous prompt
+composition and reads `metadata.systemPrompt` exactly as before. Config schema
+v3 flips profiles that persisted the RC default `false` once; after v3 an
+explicit `false` is respected and never overwritten.
+
+`workspace.name` has no desktop workspace concept: a caller may pass a real
+name through `PersonaResolveContext.workspaceName`; otherwise the documented
+neutral fallback is `Desktop` (never `process.cwd()`).
 
 ## Composition
 
@@ -89,7 +96,8 @@ emits a typed `catalog_unavailable` and binds the empty set (fail closed).
 ## Settings IPC and the feature flag (T3)
 
 `config.personas` is `{ enabled: boolean; defaultPersonaId: string | null }`,
-default `{ enabled: false, defaultPersonaId: null }`. The typed channels live in
+default `{ enabled: true, defaultPersonaId: null }` (the flag-off rollback path
+is covered below). The typed channels live in
 `src/shared/ipc/registry.ts` and `src/main/ipc/personas.ts`; every request is
 validated once by the registry's zod schema before a handler runs.
 
@@ -98,6 +106,8 @@ validated once by the registry's zod schema before a handler runs.
 | `personas:bootstrap` | launcher, desktop, settings | one-round-trip rows/default/pin/catalog |
 | `personas:list` / `personas:get` | settings | list rows / full detail |
 | `personas:create` / `:update` / `:delete` | settings | local user CRUD (new version per save) |
+| `personas:review-locale` | settings | audited locale review (content-hash pinned; server sets reviewed fields) |
+| `personas:deleted` | event (all) | main→window push after a tombstone: `{ personaId }` |
 | `personas:duplicate` | launcher, desktop, settings | copy a built-in/user persona |
 | `personas:set-default` | launcher, desktop, settings | owner default row (including a built-in selection) |
 | `personas:set-conversation` | launcher, desktop | switch the conversation pin |
@@ -127,15 +137,64 @@ accept optional `avatar` and `tags`.
   declared MIME. `update` with `avatar: null` clears it; omitting it leaves the
   current avatar.
 - **Tags**: at most 8; `label` is trimmed to 1–32 chars and must be unique
-  case-insensitively per persona; optional `icon` is trimmed ≤ 16 (empty
-  dropped); optional `imageUrl` uses the same data-URL/MIME/magic check with a
-  decoded cap of 32 KiB (`80000`-char ceiling at IPC; empty dropped). Omitted
-  `tags` leaves the current list; an array replaces it (`[]` clears).
+  under Unicode NFKC case folding per persona; optional `icon` is trimmed ≤ 16
+  (empty dropped); optional `imageUrl` uses the same data-URL/MIME/magic check
+  with a decoded cap of 32 KiB (`80000`-char ceiling at IPC; empty dropped).
+  Omitted `tags` leaves the current list; an array replaces it (`[]` clears).
+- **Runtime hardening (`src/main/services/personaMedia.ts`, no native image
+  dependency):** after the zod shape check, `PersonaService` enforces a
+  pre-decode base64 length ceiling, canonical base64, decoded caps
+  (avatar ≤ 96 KiB, tag image ≤ 32 KiB, effective avatar + tags ≤ 350 KiB per
+  persona including media kept from an omitted update field), exact MIME/magic
+  matching, dimension ≤ 4096 px and pixel ≤ 4,194,304 caps, rejection of
+  animation (APNG/WebP), SVG/unsupported types and remote URLs, bounded zlib
+  inflation (expected scanline bytes as `maxOutputLength`), metadata stripping
+  and canonical re-encoding: non-interlaced PNG (color types 0/2/3/4/6, bit
+  depths 1/2/4/8/16) is unfiltered and re-encoded as 8-bit RGB/RGBA through
+  zlib; JPEG and WebP are parsed structurally, dimension/pixel checked,
+  stripped of APPn/COM/EXIF/XMP/ICC and re-serialized in canonical form. The
+  canonical output must still fit its decoded cap. The IPC zod schemas stay a
+  coarse shape/length boundary (documented: schema `maxLength` alone does not
+  enforce image rules).
 - The zod boundary (`personaCreateSchema`/`personaUpdateSchema`) enforces shape,
-  counts and length ceilings; `PersonaService` enforces MIME/base64/magic,
-  decoded size, trimming, uniqueness and length limits, returning the typed
-  `invalid_input` result shape (reasons `avatar_*`, `tag_*`, `tags`,
-  `duplicate_tag`). `duplicate` copies both fields.
+  counts and length ceilings; `PersonaService` returns the typed `invalid_input`
+  result shape (reasons `avatar_*`, `tag_*`, `tags`, `duplicate_tag`,
+  `media_too_large`). `duplicate` copies both fields.
+
+## Locale provenance and audited review (plan 250 prep)
+
+`PersonaLocale` already carries `source`, `sourceHash`, `reviewedBy` and
+`reviewedAt` from schema v8; the service now uses those columns instead of
+hard-coding `source = 'authored'`:
+
+- Locale input accepts only `source?: 'machine'`; authored is the implicit
+  default and an explicit `'authored'`, `sourceHash`, `reviewedBy` or
+  `reviewedAt` is rejected by the strict IPC schema (clients cannot forge
+  provenance or review state). The server computes `sourceHash` from the
+  source locale's content (the `defaultLocale` row when present, else the
+  persona's name/description/language notes) for machine rows; authored rows
+  keep `sourceHash = contentHash` for compatibility.
+- Locale views expose `sourceHash`, `reviewedBy`, `reviewedAt` and
+  `needsReview` (machine row with no review, or whose `sourceHash` no longer
+  matches the current source content). Saving a new version clears review when
+  the source changes; replacing a locale always creates fresh unreviewed rows.
+- `personas:review-locale` takes `{ personaId, locale, contentHash }` (settings
+  scope). It requires the current-version row and exact `contentHash`, sets
+  `reviewedBy = 'local'` / `reviewedAt = now`, and emits a bounded
+  `[personas]` `review` event (ids/locale/hash only, never locale text).
+  Built-in/imported rows return `read_only`. Duplicate copies the locale
+  fields. No new migration/schema version was needed.
+
+## Tool policy corpus wiring
+
+`resolvePersonaTools` is desktop's cut of the family resolver (native tools
+only, no tenant/system scope policies, no admin infrastructure disable list and
+no deferred-tool surface in v1). `tests/persona-tools.test.ts` executes every
+applicable oracle row from the vendored `contracts/personas/policy-corpus.json`
+and asserts the exact bound set, drop reasons and warnings; the scope-policy,
+admin-disable and deferred-tool rows are explicitly listed as desktop n/a cuts.
+`PersonaToolCandidate.available === false` now drops with `unavailable`, and
+unknown-rule warnings use the contract wording.
 
 ## Settings UI (T5)
 
@@ -181,13 +240,19 @@ rollback kill-switch. Existing “Custom (imported)” rows (provenance
 
 ## Tests
 
-- `tests/persona-render.test.ts` — corpus parity, malicious templates
-- `tests/persona-service.test.ts` — resolution chain, default precedence, locale/last-good
+- `tests/persona-media.test.ts` — media hardening: caps, pre-decode length,
+  magic/corrupt/animation/dimension/pixel/decompression, metadata strip and
+  canonical re-encode
+- `tests/persona-render.test.ts` — corpus parity, malicious templates,
+  `workspace.name` fallback
+- `tests/persona-service.test.ts` — resolution chain, default precedence,
+  locale/last-good, media round-trip/aggregate cap, locale provenance/review
 - `tests/persona-composition.test.ts` — order, one message, flag-off identity
-- `tests/persona-tools.test.ts` — resolver truth table, three re-checks
+- `tests/persona-tools.test.ts` — resolver truth table, three re-checks,
+  vendored policy-corpus applicable rows
 - `tests/persona-lifecycle.test.ts` — archive/tombstone/cache
-- `tests/persona-legacy-migration.test.ts` — flag-off/old-prompt no-op and
-  read-only imported row compatibility
+- `tests/persona-legacy-migration.test.ts` — flag-off/old-prompt no-op,
+  read-only imported row compatibility and literal fallback for tricky prompts
 - `tests/persona-switch.test.ts` — turn integration and attribution
 - `tests/persona-ipc.test.ts` — real registry boundary: zod, scope, typed
   refusals, preload→registrar→handler contract, locale metadata

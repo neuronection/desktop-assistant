@@ -1,4 +1,3 @@
-import path from 'node:path';
 import os from 'node:os';
 import type {
   Persona,
@@ -97,11 +96,11 @@ export function buildPersonaVariables(input: {
   const displayName = input.context?.userDisplayName?.trim() || safeUserInfo();
   const firstName = displayName.split(/\s+/).filter(Boolean)[0] ?? '';
   const timezone = input.context?.timezone?.trim() || localZone();
-  // `workspace.name` is in the vendored family variable list, so it must
-  // render; desktop has no workspace concept yet, hence the launch directory.
-  // Filed as a follow-up (plan 86 W5): either supply a real source or propose
-  // dropping the variable from the desktop profile, canonical-first.
-  const workspace = input.context?.workspaceName?.trim() || path.basename(process.cwd());
+  // Desktop has no workspace concept: a caller may supply a real name through
+  // the resolution context, otherwise use the documented neutral fallback.
+  // Never derive it from `process.cwd()` (packaged launches reported `""` on
+  // macOS or a path fragment such as `System32` on Windows; readiness S2-5).
+  const workspace = input.context?.workspaceName?.trim() || 'Desktop';
   const variables: Record<string, unknown> = {
     now: input.now.toISOString(),
     today: isoDate(input.now),

@@ -11,6 +11,7 @@ import {
   type PersonaVersion,
 } from '@main/ai/personas/render';
 import { renderPersonaVersionSafe } from '@main/ai/personas/service';
+import { buildPersonaVariables } from '@main/ai/personas/resolve';
 import { DESKTOP_PERSONA_VARIABLES } from '@main/ai/personas/types';
 
 interface CorpusCase {
@@ -123,6 +124,24 @@ describe('plan 87d restricted persona renderer (hardened contract)', () => {
     expect(() => renderPersona(versionFor('{{env.SECRET}}', ['env.SECRET']), { env: { SECRET: 'x' } }, [...DESKTOP_PERSONA_VARIABLES])).toThrow(
       TemplateError
     );
+  });
+
+  it('uses a documented workspace.name fallback instead of process.cwd()', () => {
+    const input = {
+      now: new Date('2026-12-15T10:00:00.000Z'),
+      conversationTitle: 'Chat',
+      locale: 'en',
+      uiLocale: 'en',
+      responseLanguage: 'auto',
+    };
+    const fallback = buildPersonaVariables(input);
+    expect(fallback.workspace).toEqual({ name: 'Desktop' });
+    expect(JSON.stringify(fallback)).not.toContain(process.cwd());
+    const supplied = buildPersonaVariables({
+      ...input,
+      context: { workspaceName: '  Client work  ' },
+    });
+    expect(supplied.workspace).toEqual({ name: 'Client work' });
   });
 
   it('rejects malicious expressions, filters, traversal, loops and includes', () => {

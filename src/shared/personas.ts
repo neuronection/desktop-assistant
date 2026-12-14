@@ -67,5 +67,5 @@ export const PERSONA_PREVIEW_SAMPLES: Record<DesktopPersonaVariable, string> = {
   'conversation.title': 'Weekly planning',
   response_language: 'English',
   'device.os': 'Linux',
-  'workspace.name': 'Documents',
+  'workspace.name': 'Desktop',
 };

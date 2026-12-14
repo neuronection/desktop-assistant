@@ -8,6 +8,13 @@ import { bootDatabase, openDatabase } from '@main/db';
 import { seedBuiltIns, normalizePersonaName } from '@main/ai/personas/seed';
 import { PersonaService } from '@main/services/PersonaService';
 import { PersonaUnavailableError } from '@main/ai/personas/types';
+import {
+  MAX_AVATAR_DECODED_BYTES,
+  MAX_PERSONA_MEDIA_DECODED_BYTES,
+  MAX_TAG_IMAGE_DECODED_BYTES,
+  normalizePersonaImageDataUrl,
+} from '@main/services/personaMedia';
+import { makeJpeg, makeNoisyPng, makePng, makeWebp, toDataUrl } from './helpers/image-fixtures';
 
 vi.mock('electron', () => ({
   app: { isPackaged: false, getPath: () => '/tmp', getAppPath: () => process.cwd() },
@@ -624,34 +631,157 @@ describe('plan 87d localized metadata', () => {
       });
     }
   });
+
+  it('persists machine provenance with a server-computed source hash and clears review on source change', async () => {
+    const { service } = await openFresh();
+    const created = await service.create({
+      name: 'Machine source',
+      description: 'Source description',
+      languageNotes: 'Source notes',
+      promptTemplate: 'Prompt.',
+      locales: [
+        { locale: 'el', name: 'Μετάφραση', source: 'machine' },
+        { locale: 'de', name: 'Deutsch' },
+      ],
+    });
+    expect(created.ok).toBe(true);
+    if (!created.ok) {
+      return;
+    }
+    const sourceHash = localeHash('en', 'Machine source', 'Source description', 'Source notes');
+    const greek = created.persona.locales.find((row) => row.locale === 'el');
+    expect(greek).toMatchObject({
+      source: 'machine',
+      sourceHash,
+      reviewedBy: null,
+      reviewedAt: null,
+      needsReview: true,
+      contentHash: localeHash('el', 'Μετάφραση', '', ''),
+    });
+    const german = created.persona.locales.find((row) => row.locale === 'de');
+    expect(german).toMatchObject({
+      source: 'authored',
+      sourceHash: german?.contentHash,
+      needsReview: false,
+    });
+
+    const log = vi.spyOn(console, 'info').mockImplementation(() => undefined);
+    try {
+      const reviewed = await service.reviewLocale(created.persona.id, {
+        locale: 'el',
+        contentHash: greek!.contentHash,
+      });
+      expect(reviewed.ok).toBe(true);
+      if (reviewed.ok) {
+        const row = reviewed.persona.locales.find((entry) => entry.locale === 'el');
+        expect(row).toMatchObject({
+          reviewedBy: 'local',
+          needsReview: false,
+        });
+        expect(row?.reviewedAt).toMatch(/^\d{4}-\d{2}-\d{2}T/);
+      }
+      const events = log.mock.calls.map((call) => String(call[1] ?? ''));
+      expect(events.some((line) => line.includes('"type":"review"') && line.includes('"locale":"el"'))).toBe(true);
+      expect(events.join('\n')).not.toContain('Μετάφραση');
+    } finally {
+      log.mockRestore();
+    }
+
+    await expect(
+      service.reviewLocale(created.persona.id, { locale: 'el', contentHash: '0'.repeat(64) })
+    ).resolves.toEqual({
+      ok: false,
+      error: 'invalid_input',
+      reason: 'locale_changed',
+      key: 'el',
+    });
+    await expect(
+      service.reviewLocale(created.persona.id, { locale: 'fr', contentHash: '0'.repeat(64) })
+    ).resolves.toEqual({
+      ok: false,
+      error: 'invalid_input',
+      reason: 'locale_not_found',
+      key: 'fr',
+    });
+
+    // An unrelated update (same source) keeps the reviewed machine row.
+    const renamed = await service.update(created.persona.id, { description: 'Source description' });
+    expect(renamed.ok).toBe(true);
+    if (renamed.ok) {
+      const row = renamed.persona.locales.find((entry) => entry.locale === 'el');
+      expect(row).toMatchObject({ reviewedBy: 'local', needsReview: false });
+    }
+
+    // Changing the source description clears the review and flags review stale.
+    const changed = await service.update(created.persona.id, { description: 'Changed source' });
+    expect(changed.ok).toBe(true);
+    if (changed.ok) {
+      const row = changed.persona.locales.find((entry) => entry.locale === 'el');
+      expect(row).toMatchObject({
+        source: 'machine',
+        reviewedBy: null,
+        reviewedAt: null,
+        needsReview: true,
+        sourceHash,
+      });
+    }
+
+    // Replacing locales clears any review state on new rows.
+    const rewritten = await service.update(created.persona.id, {
+      locales: [{ locale: 'el', name: 'Νέα μετάφραση', source: 'machine' }],
+    });
+    expect(rewritten.ok).toBe(true);
+    if (rewritten.ok) {
+      expect(rewritten.persona.locales[0]).toMatchObject({
+        source: 'machine',
+        reviewedBy: null,
+        needsReview: true,
+      });
+    }
+  });
+
+  it('refuses authored provenance declarations and reviews on read-only rows', async () => {
+    const { service } = await openFresh();
+    await expect(
+      service.create({
+        name: 'Forged',
+        promptTemplate: 'x',
+        locales: [{ locale: 'el', name: 'Ελληνικά', source: 'authored' as never }],
+      })
+    ).resolves.toEqual({ ok: false, error: 'invalid_input', reason: 'locale_source' });
+    const builtIn = (await service.list()).find((row) => row.scope === 'built-in');
+    expect(builtIn).toBeDefined();
+    await expect(
+      service.reviewLocale(builtIn!.id, { locale: 'en', contentHash: 'a'.repeat(64) })
+    ).resolves.toEqual({ ok: false, error: 'read_only' });
+  });
 });
 
 describe('persona media and tags', () => {
-  const pngSignature = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
-  const jpegSignature = [0xff, 0xd8, 0xff, 0xe0];
+  const pngUrl = (): string => toDataUrl('png', makePng());
+  const jpegUrl = (): string => toDataUrl('jpeg', makeJpeg());
+  const webpUrl = (): string => toDataUrl('webp', makeWebp());
 
-  function pngBytes(totalBytes = 16): Buffer {
-    return Buffer.concat([Buffer.from(pngSignature), Buffer.alloc(totalBytes - pngSignature.length, 1)]);
+  function bestValidPng(
+    maxBytes: number,
+    sizes: Array<[number, number]>
+  ): { dataUrl: string; bytes: number } {
+    let best: { dataUrl: string; bytes: number } | null = null;
+    for (const [width, height] of sizes) {
+      const result = normalizePersonaImageDataUrl(
+        toDataUrl('png', makeNoisyPng(width, height, width + height)),
+        maxBytes,
+        'avatar'
+      );
+      if (result.ok && (!best || result.image.bytes > best.bytes)) {
+        best = { dataUrl: result.image.dataUrl, bytes: result.image.bytes };
+      }
+    }
+    if (!best) {
+      throw new Error(`no valid image under ${maxBytes}`);
+    }
+    return best;
   }
-
-  function jpegBytes(totalBytes = 12): Buffer {
-    return Buffer.concat([Buffer.from(jpegSignature), Buffer.alloc(totalBytes - jpegSignature.length, 1)]);
-  }
-
-  function webpBytes(totalBytes = 16): Buffer {
-    const bytes = Buffer.alloc(totalBytes);
-    bytes.write('RIFF', 0, 'ascii');
-    bytes.writeUInt32LE(totalBytes - 8, 4);
-    bytes.write('WEBP', 8, 'ascii');
-    return bytes;
-  }
-
-  const dataUrl = (mime: string, bytes: Buffer): string =>
-    `data:image/${mime};base64,${bytes.toString('base64')}`;
-
-  const pngUrl = (totalBytes = 16): string => dataUrl('png', pngBytes(totalBytes));
-  const jpegUrl = (totalBytes = 12): string => dataUrl('jpeg', jpegBytes(totalBytes));
-  const webpUrl = (totalBytes = 16): string => dataUrl('webp', webpBytes(totalBytes));
 
   it('round-trips avatar and tags through create, update, clear, replace and duplicate', async () => {
     const { service } = await openFresh();
@@ -670,27 +800,30 @@ describe('persona media and tags', () => {
     if (!created.ok) {
       return;
     }
-    expect(created.persona.avatar).toEqual(avatar);
+    const normalizedAvatar = created.persona.avatar;
+    const normalizedLogo = created.persona.tags[0].imageUrl;
+    expect(normalizedAvatar?.dataUrl).toMatch(/^data:image\/png;base64,/);
+    expect(normalizedLogo).toMatch(/^data:image\/jpeg;base64,/);
     expect(created.persona.tags).toEqual([
-      { label: 'Work', icon: '💼', imageUrl: logo },
+      { label: 'Work', icon: '💼', imageUrl: normalizedLogo },
       { label: 'Personal' },
     ]);
     const listRow = (await service.list()).find((row) => row.id === created.persona.id);
-    expect(listRow).toMatchObject({ avatar, tags: created.persona.tags });
+    expect(listRow).toMatchObject({ avatar: normalizedAvatar, tags: created.persona.tags });
 
     const duplicated = await service.duplicate(created.persona.id);
     expect(duplicated.ok).toBe(true);
     if (!duplicated.ok) {
       return;
     }
-    expect(duplicated.persona.avatar).toEqual(avatar);
+    expect(duplicated.persona.avatar).toEqual(normalizedAvatar);
     expect(duplicated.persona.tags).toEqual(created.persona.tags);
 
     // Omitted avatar and tags keep their current value.
     const renamed = await service.update(created.persona.id, { description: 'New description' });
     expect(renamed.ok).toBe(true);
     if (renamed.ok) {
-      expect(renamed.persona.avatar).toEqual(avatar);
+      expect(renamed.persona.avatar).toEqual(normalizedAvatar);
       expect(renamed.persona.tags).toEqual(created.persona.tags);
     }
 
@@ -700,7 +833,7 @@ describe('persona media and tags', () => {
     });
     expect(retagged.ok).toBe(true);
     if (retagged.ok) {
-      expect(retagged.persona.avatar).toEqual(avatar);
+      expect(retagged.persona.avatar).toEqual(normalizedAvatar);
       expect(retagged.persona.tags).toEqual([{ label: 'Research' }]);
     }
 
@@ -719,7 +852,7 @@ describe('persona media and tags', () => {
     });
     expect(replaced.ok).toBe(true);
     if (replaced.ok) {
-      expect(replaced.persona.avatar).toEqual({ dataUrl: webpUrl() });
+      expect(replaced.persona.avatar?.dataUrl).toMatch(/^data:image\/webp;base64,/);
       expect(replaced.persona.tags).toEqual([]);
     }
   });
@@ -733,21 +866,26 @@ describe('persona media and tags', () => {
     await expect(
       service.create({ ...base, avatar: { dataUrl: 'data:image/png;base64,not base64!!' } })
     ).resolves.toMatchObject({ ok: false, error: 'invalid_input', reason: 'avatar_invalid' });
+    const oversized = toDataUrl('png', makeNoisyPng(190, 180));
+    expect(oversized.length).toBeGreaterThan(MAX_AVATAR_DECODED_BYTES);
     await expect(
-      service.create({ ...base, avatar: { dataUrl: pngUrl(96 * 1024 + 1) } })
+      service.create({ ...base, avatar: { dataUrl: oversized } })
     ).resolves.toMatchObject({ ok: false, error: 'invalid_input', reason: 'avatar_too_large' });
     await expect(
-      service.create({ ...base, avatar: { dataUrl: dataUrl('png', jpegBytes()) } })
+      service.create({ ...base, avatar: { dataUrl: toDataUrl('png', makeJpeg()) } })
     ).resolves.toMatchObject({ ok: false, error: 'invalid_input', reason: 'avatar_magic' });
     await expect(
-      service.create({ ...base, avatar: { dataUrl: dataUrl('jpeg', pngBytes()) } })
+      service.create({ ...base, avatar: { dataUrl: toDataUrl('jpeg', makePng()) } })
     ).resolves.toMatchObject({ ok: false, error: 'invalid_input', reason: 'avatar_magic' });
     await expect(
-      service.create({ ...base, avatar: { dataUrl: dataUrl('webp', pngBytes()) } })
+      service.create({ ...base, avatar: { dataUrl: toDataUrl('webp', makePng()) } })
     ).resolves.toMatchObject({ ok: false, error: 'invalid_input', reason: 'avatar_magic' });
+    await expect(
+      service.create({ ...base, avatar: { dataUrl: 'https://example.com/avatar.png' } })
+    ).resolves.toMatchObject({ ok: false, error: 'invalid_input', reason: 'avatar_remote_url' });
   });
 
-  it('rejects invalid tags (count, label, duplicate, icon, logo image)', async () => {
+  it('rejects invalid tags (count, label, duplicate casefold, icon, logo image)', async () => {
     const { service } = await openFresh();
     const base = { name: 'Bad tags', promptTemplate: 'x' };
     await expect(
@@ -768,17 +906,55 @@ describe('persona media and tags', () => {
       service.create({ ...base, tags: [{ label: 'Work' }, { label: ' work ' }] })
     ).resolves.toMatchObject({ ok: false, error: 'invalid_input', reason: 'duplicate_tag' });
     await expect(
+      service.create({ ...base, tags: [{ label: 'Café' }, { label: 'CAFÉ' }] })
+    ).resolves.toMatchObject({ ok: false, error: 'invalid_input', reason: 'duplicate_tag' });
+    await expect(
+      service.create({ ...base, tags: [{ label: 'Straße' }, { label: 'STRASSE' }] })
+    ).resolves.toMatchObject({ ok: false, error: 'invalid_input', reason: 'duplicate_tag' });
+    await expect(
       service.create({ ...base, tags: [{ label: 'Tag', icon: 'x'.repeat(17) }] })
     ).resolves.toMatchObject({ ok: false, error: 'invalid_input', reason: 'tag_icon' });
     await expect(
       service.create({ ...base, tags: [{ label: 'Tag', imageUrl: 'data:image/gif;base64,R0lGODlh' }] })
     ).resolves.toMatchObject({ ok: false, error: 'invalid_input', reason: 'tag_image_invalid' });
+    const oversizedTag = toDataUrl('png', makeNoisyPng(105, 105));
+    expect(oversizedTag.length).toBeGreaterThan(MAX_TAG_IMAGE_DECODED_BYTES);
     await expect(
-      service.create({ ...base, tags: [{ label: 'Tag', imageUrl: pngUrl(32 * 1024 + 1) }] })
+      service.create({ ...base, tags: [{ label: 'Tag', imageUrl: oversizedTag }] })
     ).resolves.toMatchObject({ ok: false, error: 'invalid_input', reason: 'tag_image_too_large' });
     await expect(
-      service.create({ ...base, tags: [{ label: 'Tag', imageUrl: dataUrl('png', jpegBytes()) }] })
+      service.create({ ...base, tags: [{ label: 'Tag', imageUrl: toDataUrl('png', makeJpeg()) }] })
     ).resolves.toMatchObject({ ok: false, error: 'invalid_input', reason: 'tag_image_magic' });
+    await expect(
+      service.create({ ...base, tags: [{ label: 'Tag', imageUrl: 'https://example.com/logo.png' }] })
+    ).resolves.toMatchObject({ ok: false, error: 'invalid_input', reason: 'tag_image_remote_url' });
+  });
+
+  it('enforces the aggregate avatar+tags decoded cap per persona', async () => {
+    const { service } = await openFresh();
+    // Find valid images near each individual cap.
+    const avatar = bestValidPng(
+      MAX_AVATAR_DECODED_BYTES,
+      Array.from({ length: 9 }, (_, i) => [176 + i, 180] as [number, number])
+    );
+    const tag = bestValidPng(
+      MAX_TAG_IMAGE_DECODED_BYTES,
+      Array.from({ length: 12 }, (_, i) =>
+        Array.from({ length: 7 }, (_, j) => [105 + i, 94 + j] as [number, number])
+      ).flat()
+    );
+    expect(avatar.bytes + 8 * tag.bytes).toBeGreaterThan(MAX_PERSONA_MEDIA_DECODED_BYTES);
+    await expect(
+      service.create({
+        name: 'Aggregate bomb',
+        promptTemplate: 'x',
+        avatar: { dataUrl: avatar.dataUrl },
+        tags: Array.from({ length: 8 }, (_, index) => ({
+          label: `Tag ${index}`,
+          imageUrl: tag.dataUrl,
+        })),
+      })
+    ).resolves.toMatchObject({ ok: false, error: 'invalid_input', reason: 'media_too_large' });
   });
 
   it('defaults legacy rows to avatar null and tags []', async () => {

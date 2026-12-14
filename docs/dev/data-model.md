@@ -94,6 +94,14 @@ imageUrl? }`, max 8, labels trimmed 1–32 and unique case-insensitively, `icon`
 **`010-persona-seed-icon-accent` (v9 → v10, data only).** Normalizes existing
 built-in seed rows (`seedKey` in `desktop-general`, `desktop-research`,
 `desktop-focus`) to the contract icon/accent tokens; user rows are untouched.
+Because it is data-only it has no in-place down step: rollback is restoring the
+pre-lift `conversations.db.v9.bak` written by boot (tested upgrade → restore →
+re-upgrade in `tests/persona-migration.test.ts`) or re-running the ladder
+(idempotent).
+
+`PersonaLocale.source`, `sourceHash`, `reviewedBy` and `reviewedAt` (created in
+v8) now back machine provenance and audited locale review; no new columns or
+schema version were required.
 
 **Convergence guarantee:** `tests/database-migration.test.ts` boots a
 fresh DB and an existing head DB and asserts identical table, column and
