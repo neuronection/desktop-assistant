@@ -3,12 +3,12 @@
 Single source of truth for what exists and what phase we are in. Update in the
 same commit as any behavior change (see `AGENTS.md`).
 
-**Current phase: 0.12.0 in preparation.** Latest release: **v0.11.0
+**Current phase: 0.14.0 release candidate.** Latest release: **v0.13.1-rc.1
 (2026-11-06)**, published on GitHub. The previous public release was
 **v0.9.0** — v0.10.0 was tagged locally and never published, so the public
 upgrade path is **v0.9.0 → v0.11.0 → 0.12.0**. Plans 26–81 and 83 landed
 (47 W1+ gated on D-39; 48 is design-gated; 64 is proposed/gated). The
-automated gate is green with **3,950 tests** across 403 files (`npm run
+automated gate is green with **4,115 tests** across 422 files (`npm run
 verify`: prisma generate, lint, typecheck, contract gates incl.
 `verify:capabilities`, **coverage floors**, vitest,
 `verify:extension-conformance`, build, preload sandbox) plus the strict
@@ -126,7 +126,7 @@ verified 2026-11-15); the per-OS update-wizard smoke is still owed.
 | BYOK setup wizard (provider presets, curated models, task gap-fill, review) | done |
 | Mini-app packs: SDK/validator, registry, runner/run cache, reports, proposals/quarantine, windows, docs | done |
 | Extension platform: vendored family contract set, git/local sources pipeline, consent echo, digest pinning, T2 sandbox seam | done |
-| Schema foundation: `src/main/db/` boot, `schema.sql`, user_version head, forward-only lift ladder (v0.9/v1 → head 7), drift wall, retention pass, envelope registry, config versioning | done |
+| Schema foundation: `src/main/db/` boot, `schema.sql`, user_version head, forward-only lift ladder (v0.9/v1 → head 8), drift wall, retention pass, envelope registry, config versioning | done |
 | Conversation branching: edit/regenerate/select intents, per-branch threads, single-flight queue, variant switcher/inline editor/tree rail, full-tree export | done |
 | IPC schema registry: one descriptor per channel, validating wrapper with window scope, generated preload/teardown/docs, one pattern | done |
 | Packaging + tag-driven release workflow (AppImage/deb, NSIS, DMG, checksums) | done — v0.11.0 latest |
@@ -138,7 +138,7 @@ verified 2026-11-15); the per-OS update-wizard smoke is still owed.
 |---|---|
 | Legacy decision engines (the old engine enum, the local on-device engine and weights, the LLM structured-output engine) | Decision models: a decision model is an ordinary provider model assigned per capability slot; the old engine enum and local engine were deleted outright (2026-10-13). |
 | `mcp:*` compat channels (standalone server config) | Tool apps (`apps:*`); the old channels and their one-time config migrations were deleted. |
-| `ensureTable`/`ensureColumn` runtime DDL and the migration 001 module | Flatten: `schema.sql` + `user_version = head`; older profiles now lift through the ladder (v0.9 and v1 → head 7), pre-lift backup included, and a database above the head is refused. |
+| `ensureTable`/`ensureColumn` runtime DDL and the migration 001 module | Flatten: `schema.sql` + `user_version = head`; older profiles now lift through the ladder (v0.9 and v1 → head 8), pre-lift backup included, and a database above the head is refused. |
 | `ai:generate-response` alternate chat path, `legacyEngineNotice`, orphan IPC channels, shadowed `src/shared/constants.ts` | No-legacy sweep. |
 
 ## Pending on-target verification
@@ -157,7 +157,7 @@ The automated gate is green. These need a real desktop session and are still owe
 - LibreTranslate/DeepL `/tr` with the meta line and failover; custom language turn; kill switch hides the palette row.
 - Deletion review over a real mixed directory (estimates, progress, evidence, cancel/resume), quarantine approve → restore, valid/invalid pack import, empty-quarantine danger flow.
 - Run card settling in the open transcript, View report from the card, launcher deep-link into Settings, live card tallies.
-- Upgrade path: install the public v0.9.0 build, create history, then install 0.11.0 over it on Linux/Windows/macOS — conversations intact, schema at head 7, `conversations.db.v<n>.bak` written.
+- Upgrade path: install the public v0.9.0 build, create history, then install the current build over it on Linux/Windows/macOS — conversations intact, schema at head 8, `conversations.db.v<n>.bak` written.
 - Calendar (BYO client id): register a Google desktop client + a Microsoft app, bind, list/search, create/move with approval, all-day and a Windows-time-zone event, reconnect and disconnect; unset the env and confirm the disabled Connect explanation.
 - Updates: check against the live version API (404/offline/valid), then the AppImage in-place path and the per-OS wizard with a real SHA256SUMS match; remove the sums file and confirm the fail-closed refusal.
 - HUD: a pinned HUD on monitor 2 survives a Settings save; dictation/working turns keep the HUD up; **Stop reply** cancels a HUD turn; the dot lands where dropped across the midpoint.

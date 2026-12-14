@@ -2,6 +2,7 @@ import type { UpdateApplyState, UpdateChannel, UpdateState } from '@shared/types
 import { fetchVersionDoc, validateVersionDoc, type VersionDoc } from './check';
 import { resolveUpdate } from './policy';
 import { UpdateInstaller, type AutoUpdaterLike, type UpdateInstallerLike } from './updater';
+import { logLine } from '@main/log';
 
 const INITIAL_DELAY_MS = 3_000;
 const MIN_INTERVAL_MS = 15 * 60 * 1000;
@@ -111,9 +112,11 @@ export class UpdateService {
       });
       this.arm(clampInterval(doc.checkIntervalSec * 1000));
     } catch (error) {
+      const reason = error instanceof Error ? error.message : String(error);
+      logLine('warn', `update: check failed: ${reason.slice(0, 200)}`);
       this.patch({
         status: 'error',
-        error: error instanceof Error ? error.message : String(error),
+        error: reason,
         lastCheckedAt: new Date(this.now()).toISOString(),
       });
       this.arm(FAILED_RETRY_MS);
@@ -135,6 +138,7 @@ export class UpdateService {
       result = await this.installer.apply(release);
     } catch (error) {
       const reason = error instanceof Error ? error.message : String(error);
+      logLine('warn', `update: apply failed: ${reason.slice(0, 200)}`);
       this.patchApply({ phase: 'error', error: reason });
       return { ok: false, reason };
     }

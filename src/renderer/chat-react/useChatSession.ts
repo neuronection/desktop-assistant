@@ -795,6 +795,7 @@ export function useChatSession(options: UseChatSessionOptions = {}) {
       }
       turnSourceIdRef.current = null;
       void refreshMessages();
+      void refreshPersonas();
     },
     onTurnQueued: () => NotificationService.showInfo(TEXT.TURN_QUEUED),
     onLimitNotice: (kind) => {

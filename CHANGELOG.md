@@ -55,6 +55,10 @@
   error preserves the draft; Back/dirty, `beforeunload` and Ctrl/Cmd+S are
   guarded. Validation covers empty/duplicate/over-long names, over-budget or
   unknown/unclosed templates and an empty restricted tool set.
+- **Local personas ship behind a flag, off by default** (`personas.enabled` in
+  `config.json`; there is no in-app switch yet). With the flag off the composed
+  prompt is byte-identical to the previous release. The release notes describe
+  the surface for testers who turn it on.
 - Vendored `contracts/settings-map.json` declares the `personas` tab and the
   `tools.personas` domain; `contracts/admin-surface.json` stays `n/a` and
   `contracts/admin-routes.json` stays empty. Tests:
@@ -198,14 +202,14 @@
 ### Interface language switching (plan 73 P7)
 
 - The English dictionary is now generated from `TEXT` by a static
-  TypeScript-AST extractor (`2,529` keys; `npm run i18n` fails when stale).
+  TypeScript-AST extractor (`2,783` keys; `npm run i18n` fails when stale).
 - A runtime resolver (`setLocale`/`t`/`pluralize`) makes every `TEXT.KEY`
   read locale-aware with English fallback; `app.language` persists through
   configuration and General → Appearance switches it. Main rebuilds the tray
   and speech HUD menus after the switch and reloads every renderer.
 - Mini-app pack titles, descriptions and config/rule/live labels resolve in
   the active locale over the pack's declared default.
-- All six dictionaries are complete at 2,570 keys: `el`, `es`, `de`, `fr`
+- All six dictionaries are complete at 2,783 keys: `el`, `es`, `de`, `fr`
   and `zh-Hans` were drafted with `gpt-6-luna`; `zh-Hans` also passed the
   luna `--review --apply` second pass. The `check:zh-hans` gate now rejects an
   absent or empty catalogue and keeps its offline self-test.

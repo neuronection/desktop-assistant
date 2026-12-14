@@ -101,6 +101,7 @@ function makeDeps(
         messages.push(recorded);
         return recorded;
       },
+      deleteMessage: vi.fn(async (_id: string) => undefined),
       async getMessagesByConversation(conversationId: string): Promise<Message[]> {
         return [
           {
@@ -257,6 +258,21 @@ describe('plan 87d turn integration', () => {
     expect(first).toMatch(/^[a-f0-9]{64}$/);
   });
 
+  it('includes attachment parts, so two different screenshots do not collide', () => {
+    const withImage = (url: string) => [
+      {
+        role: 'user',
+        content: [
+          { type: 'text', text: 'what is wrong here?' },
+          { type: 'image_url', image_url: { url } },
+        ],
+      },
+    ];
+    expect(personaPromptHash(withImage('data:image/png;base64,AAAA'))).not.toBe(
+      personaPromptHash(withImage('data:image/png;base64,BBBB'))
+    );
+  });
+
   it('uses the pinned conversation persona, not the default chain', async () => {
     const personas = fakePersonas(snapshot({ personaId: 'pinned', personaName: 'Pinned' }));
     const captured: AssistantTurnInput[] = [];
@@ -409,5 +425,15 @@ describe('plan 87d turn integration', () => {
 
     const manager = new TurnManager(deps);
     await expect(manager.start(request)).rejects.toThrow(/Choose another persona/);
+  });
+
+  it('rolls back the persisted user message when the persona refuses the turn', async () => {
+    const personas = fakePersonas(null);
+    personas.resolveForTurn.mockRejectedValueOnce(new Error('This persona is no longer available. Choose another persona to continue.'));
+    const { deps } = makeDeps({ personas: personas.asDeps });
+
+    const manager = new TurnManager(deps);
+    await expect(manager.start(request)).rejects.toThrow(/Choose another persona/);
+    expect(deps.messages.deleteMessage).toHaveBeenCalledTimes(1);
   });
 });

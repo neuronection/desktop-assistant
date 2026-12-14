@@ -1,7 +1,7 @@
 {
   "version": 1,
   "project": "desktop",
-  "updated": "2026-11-24",
+  "updated": "2026-12-14",
   "capabilities": [
     {
       "id": "hotkey-launcher",

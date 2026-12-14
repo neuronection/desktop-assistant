@@ -21,7 +21,7 @@ Run just the tests with `npm run test` (or `npx vitest run`).
 
 ### Suite sizing under load
 
-The suite runs 250 files, including expensive axe scans and multi-await
+The suite runs 422 files, including expensive axe scans and multi-await
 jsdom flows. Vitest's 5s default timeout is sized for a quiet single-file
 run; under full-suite worker contention the heaviest classes (three axe
 scans in one test, or a dynamic `ChatApp` import plus chained `findBy`
@@ -190,10 +190,10 @@ is proven by the source-level registry/conformance tests), and
 `window.ts`/`tray.ts`/`main.ts`/`ipc-handlers.ts` run only in the real
 app (covered by the packaged `--smoke` boot and the E2E smoke below).
 
-Coverage is **not** part of `npm run verify`: v8 instrumentation
-roughly doubles the suite's wall time and the commit gate must stay
-fast. Run it locally or in CI when coverage-relevant code lands; the
-threshold gate is proven to fail red.
+Coverage **is** part of `npm run verify` (`npm run coverage`, v8, with the
+per-directory floors in `vitest.config.ts`), so the commit gate is slower but
+cannot land code under the floors. It is also re-run in `release.yml` on the
+tag.
 
 ## Playwright E2E smoke
 

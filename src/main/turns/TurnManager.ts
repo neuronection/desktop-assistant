@@ -117,6 +117,7 @@ export interface TurnManagerMessages {
   ): Promise<unknown>;
   getMessagesByConversation(conversationId: string): Promise<Message[]>;
   getMessageTree?(conversationId: string): Promise<{ activeRootId: string | null; nodes: Message[] }>;
+  deleteMessage?(id: string): Promise<void>;
 }
 
 export interface TurnManagerConversations {
@@ -519,17 +520,28 @@ export class TurnManager {
     const inheritedPersona = regenerated?.metadata
       ? parseTurnMetadata(regenerated.metadata)?.persona
       : undefined;
-    const persona = await this.resolvePersonaTurn(
-      conversation,
-      now,
-      inheritedPersona
-        ? {
-            personaId: inheritedPersona.personaId,
-            versionId: inheritedPersona.personaVersionId,
-            locale: inheritedPersona.personaLocale,
-          }
-        : undefined
-    );
+    let persona;
+    try {
+      persona = await this.resolvePersonaTurn(
+        conversation,
+        now,
+        inheritedPersona
+          ? {
+              personaId: inheritedPersona.personaId,
+              versionId: inheritedPersona.personaVersionId,
+              locale: inheritedPersona.personaLocale,
+            }
+          : undefined
+      );
+    } catch (error) {
+      // The user message was persisted above; a refused start (a deleted
+      // pinned persona, a catalog miss) must not leave a phantom row that the
+      // next reload shows and a retry duplicates.
+      if (!request.branch) {
+        await this.deps.messages.deleteMessage?.(userMessageId).catch(() => undefined);
+      }
+      throw error;
+    }
     const base = {
       tempMessageId,
       conversationId,

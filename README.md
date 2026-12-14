@@ -99,7 +99,8 @@ It is **beta** software (formerly known as *AI Launcher*).
   **Home Assistant** preset wires a smart home in one step, and any other MCP server
   connects the same way. Per-server tools, scopes and budgets; secrets live in the
   OS keyring, never in config files.
-- **Bring your own LLM — including local.** OpenAI, Groq, Together, Fireworks,
+- **Bring your own LLM — including local.** OpenAI, Google Gemini, Anthropic, OpenRouter,
+  Groq, Mistral, DeepSeek, Together, Fireworks,
   any OpenAI-compatible endpoint, or fully local via Ollama. Pick a model per
   conversation, or set a default for everything.
 - **Two windows, live handoff.** Start a turn in the launcher, press `Ctrl+D`, and

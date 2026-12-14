@@ -18,6 +18,7 @@ typically `~/.config/<app-name>/`:
 | `logs/main.log` | Startup and crash log lines (rotated at 1 MB, three kept); includes the user-data path, never message content |
 | `capture-tmp/` | Screenshots waiting to be read, read text, or translated — files are `0600`, removed as soon as the action finishes, and swept at boot |
 | `file-snapshots/` | Content-addressed copies of files the assistant changed, so a change can be reverted (7 days / 200 MB, then evicted) |
+| `speech-cache/` | Synthesized speech clips (WAV) so a repeated reply or a replayed selection is not re-synthesized: the audio of whatever text was spoken, including a clipboard selection. On by default; bounded at 50 utterances / 512 MiB with LRU eviction, cleared from Settings → Voice, and system-wide permissions follow the profile directory |
 
 Deleting the directory resets the app to first-run state.
 

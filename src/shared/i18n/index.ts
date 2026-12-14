@@ -132,8 +132,15 @@ export function browserLocaleCandidates(): string[] {
 export async function setLocale(locale: string): Promise<ShippedLocale> {
   const next = normalizeLocale(locale) ?? DEFAULT_LOCALE;
   if (!loaded.has(next)) {
-    const module = await LOADERS[next as Exclude<ShippedLocale, 'en'>]();
-    loaded.set(next, module.default ?? (module as unknown as Dictionary));
+    try {
+      const module = await LOADERS[next as Exclude<ShippedLocale, 'en'>]();
+      loaded.set(next, module.default ?? (module as unknown as Dictionary));
+    } catch {
+      // A missing or half-updated locale chunk must leave the surface usable:
+      // every entry awaits this before its first render, so a rejection here
+      // is a blank window with no way back.
+      return DEFAULT_LOCALE;
+    }
   }
   const dictionary = loaded.get(next) ?? ENGLISH;
   // A locale whose dictionary has not been generated yet stays English

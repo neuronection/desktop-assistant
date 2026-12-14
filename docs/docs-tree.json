@@ -248,6 +248,12 @@
               "file": "dev/visual-tour.md",
               "title": "Demo tour captures",
               "description": "Regenerating the README GIF, screenshot gallery and tour manifest from the running demo app."
+            },
+            {
+              "id": "personas",
+              "file": "dev/personas.md",
+              "title": "Personas",
+              "description": "Local personas: schema and seeds, composition order, restricted templates, tool narrowing, attribution and legacy import."
             }
           ]
         },

@@ -83,15 +83,24 @@ export async function bootDatabase(
     throw new Error(interpolate(TEXT.DB_SCHEMA_UNSUPPORTED, { version: current, head: SCHEMA_VERSION }));
   }
 
-  for (const migration of pending) {
-    if (migration.run) {
-      await migration.run(prisma);
-      await setUserVersion(prisma, migration.version);
-    } else if (migration.statements) {
-      await runStatements(prisma, migration.statements, migration.version);
-    } else {
-      throw new Error(`Migration ${migration.version} (${migration.name}) has no statements or run step.`);
+  try {
+    for (const migration of pending) {
+      if (migration.run) {
+        await migration.run(prisma);
+        await setUserVersion(prisma, migration.version);
+      } else if (migration.statements) {
+        await runStatements(prisma, migration.statements, migration.version);
+      } else {
+        throw new Error(`Migration ${migration.version} (${migration.name}) has no statements or run step.`);
+      }
     }
+  } catch (error) {
+    // The recovery instruction is "restore the .bak": close the connection so
+    // the failed lift's WAL is checkpointed away instead of being replayed
+    // over the restored file on the next start.
+    await prisma.$queryRawUnsafe('PRAGMA wal_checkpoint(TRUNCATE);').catch(() => undefined);
+    await prisma.$disconnect().catch(() => undefined);
+    throw error;
   }
 
   return 'upgraded';
