@@ -1,14 +1,14 @@
 import {
-  Bot,
-  Brain,
+  BookOpen,
+  Briefcase,
   Compass,
-  FileText,
   Focus,
-  Lightbulb,
-  PenLine,
+  GraduationCap,
+  HeartPulse,
+  MessageCircle,
   Search,
   Sparkles,
-  Target,
+  WandSparkles,
   type LucideIcon,
 } from 'lucide-react';
 import type { AdminResourceTableLabels } from '@neuronection/assistant-ui/admin-resource-table';
@@ -18,54 +18,59 @@ import { localeLabel, localeOptions } from '@neuronection/assistant-ui/languages
 import type { ToolAppView } from '@shared/apps';
 import { TEXT, interpolate } from '@shared/constants/text';
 import { SHIPPED_LOCALES } from '@shared/i18n';
-import { DESKTOP_PERSONA_VARIABLES, PERSONA_PREVIEW_SAMPLES } from '@shared/personas';
+import {
+  DESKTOP_PERSONA_VARIABLES,
+  PERSONA_ACCENT_TOKENS,
+  PERSONA_ICON_TOKENS,
+  PERSONA_PREVIEW_SAMPLES,
+} from '@shared/personas';
 import type { PersonaDetailView, PersonaToolCatalogEntry } from '@shared/types';
 import type { ToolCatalogEntry, ToolRiskClass } from '@shared/turns';
 import { categoryMeta } from '../tools/shared';
 
-/** Curated icon set; the seed's `sparkles`/`search`/`target` all resolve. */
-export const PERSONA_ICONS: Record<string, LucideIcon> = {
+/** Contract icon vocabulary; unknown historical keys fall back to sparkles. */
+export const PERSONA_ICONS: Record<(typeof PERSONA_ICON_TOKENS)[number], LucideIcon> = {
   sparkles: Sparkles,
-  bot: Bot,
   compass: Compass,
+  briefcase: Briefcase,
+  'graduation-cap': GraduationCap,
+  'heart-pulse': HeartPulse,
   search: Search,
   focus: Focus,
-  'file-text': FileText,
-  target: Target,
-  brain: Brain,
-  lightbulb: Lightbulb,
-  'pen-line': PenLine,
+  'book-open': BookOpen,
+  'message-circle': MessageCircle,
+  wand: WandSparkles,
 };
 
-export const PERSONA_ACCENTS = ['primary', 'ai', 'success', 'warning', 'neutral'] as const;
+export const PERSONA_ACCENTS = PERSONA_ACCENT_TOKENS;
 export type PersonaAccentToken = (typeof PERSONA_ACCENTS)[number];
 
 export function personaIcon(key: string | undefined): LucideIcon {
-  return (key && PERSONA_ICONS[key]) || Sparkles;
+  return (key && PERSONA_ICONS[key as keyof typeof PERSONA_ICONS]) || Sparkles;
 }
 
 export function iconLabel(key: string): string {
   switch (key) {
     case 'sparkles':
       return TEXT.PERSONA_ICON_SPARKLES;
-    case 'bot':
-      return TEXT.PERSONA_ICON_BOT;
     case 'compass':
       return TEXT.PERSONA_ICON_COMPASS;
+    case 'briefcase':
+      return TEXT.PERSONA_ICON_BRIEFCASE;
+    case 'graduation-cap':
+      return TEXT.PERSONA_ICON_GRADUATION_CAP;
+    case 'heart-pulse':
+      return TEXT.PERSONA_ICON_HEART_PULSE;
     case 'search':
       return TEXT.PERSONA_ICON_SEARCH;
     case 'focus':
       return TEXT.PERSONA_ICON_FOCUS;
-    case 'file-text':
-      return TEXT.PERSONA_ICON_FILE_TEXT;
-    case 'target':
-      return TEXT.PERSONA_ICON_TARGET;
-    case 'brain':
-      return TEXT.PERSONA_ICON_BRAIN;
-    case 'lightbulb':
-      return TEXT.PERSONA_ICON_LIGHTBULB;
-    case 'pen-line':
-      return TEXT.PERSONA_ICON_PEN;
+    case 'book-open':
+      return TEXT.PERSONA_ICON_BOOK_OPEN;
+    case 'message-circle':
+      return TEXT.PERSONA_ICON_MESSAGE_CIRCLE;
+    case 'wand':
+      return TEXT.PERSONA_ICON_WAND;
     default:
       return key;
   }

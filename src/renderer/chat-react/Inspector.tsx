@@ -46,12 +46,8 @@ export interface InspectorProps {
   personaPending?: import('@shared/types').PersonaView | null;
   personaPinnedMissing?: boolean;
   personaUsingDefault?: boolean;
-  personaPromptText?: string | null;
-  personaPromptImported?: boolean;
-  personaPromptImporting?: boolean;
   onOpenPersonaPicker?: () => void;
   onEditPersona?: () => void;
-  onImportPersonaPrompt?: () => void;
   /** Per-conversation speak toggle (plan 24 S5 follow-up). */
   speak?: boolean;
   onSpeakChange?: (speak: boolean | null) => void;
@@ -110,7 +106,6 @@ function StepRow({ step }: { step: TurnTraceStep }): JSX.Element {
 
 export function Inspector(props: InspectorProps): JSX.Element {
   const [toolsOpen, setToolsOpen] = useState(false);
-  const [personaPromptOpen, setPersonaPromptOpen] = useState(false);
   const [personaDraft, setPersonaDraft] = useState(props.persona ?? '');
   useEffect(() => {
     setPersonaDraft(props.persona ?? '');
@@ -292,37 +287,6 @@ export function Inspector(props: InspectorProps): JSX.Element {
                 </p>
               ) : (
                 <p className="text-[10px] opacity-60">{TEXT.PERSONA_INSPECTOR_LOADING}</p>
-              )}
-              {props.personaPromptText && (
-                <div className="space-y-1 rounded-md border border-[var(--as-border)] p-2">
-                  <p className="text-[10px] opacity-70">{TEXT.PERSONA_IMPORTED_NOTE}</p>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className="h-6 px-1 text-[10px]"
-                    aria-expanded={personaPromptOpen}
-                    onClick={() => setPersonaPromptOpen((open) => !open)}
-                  >
-                    {personaPromptOpen ? TEXT.PERSONA_IMPORTED_HIDE : TEXT.PERSONA_IMPORTED_SHOW}
-                  </Button>
-                  {personaPromptOpen && (
-                    <pre className="max-h-32 overflow-auto whitespace-pre-wrap break-words text-[10px] leading-snug opacity-70">
-                      {props.personaPromptText}
-                    </pre>
-                  )}
-                  {!props.personaPromptImported && props.onImportPersonaPrompt && (
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      className="h-7 text-[11px]"
-                      disabled={props.personaPromptImporting === true}
-                      onClick={props.onImportPersonaPrompt}
-                    >
-                      {props.personaPromptImporting ? TEXT.PERSONA_IMPORTING : TEXT.PERSONA_IMPORT_ACTION}
-                    </Button>
-                  )}
-                  <p className="text-[10px] opacity-50">{TEXT.PERSONA_IMPORTED_HINT}</p>
-                </div>
               )}
               <p className="text-[10px] opacity-50">{TEXT.PERSONA_INSPECTOR_HINT}</p>
             </>

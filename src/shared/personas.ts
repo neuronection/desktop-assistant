@@ -10,6 +10,27 @@
  * text is display-only and is never sent to a provider or persisted.
  */
 
+/** Contract icon vocabulary (`contracts/personas/persona.schema.json`). */
+export const PERSONA_ICON_TOKENS = [
+  'sparkles',
+  'compass',
+  'briefcase',
+  'graduation-cap',
+  'heart-pulse',
+  'search',
+  'focus',
+  'book-open',
+  'message-circle',
+  'wand',
+] as const;
+
+export type PersonaIconToken = (typeof PERSONA_ICON_TOKENS)[number];
+
+/** Contract accent tokens (`contracts/personas/persona.schema.json`). */
+export const PERSONA_ACCENT_TOKENS = ['primary', 'ai', 'success', 'warning', 'neutral'] as const;
+
+export type PersonaAccentToken = (typeof PERSONA_ACCENT_TOKENS)[number];
+
 export const DESKTOP_PERSONA_VARIABLES = [
   'now',
   'today',

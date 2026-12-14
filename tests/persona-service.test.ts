@@ -226,6 +226,56 @@ describe('plan 87d persona service resolution', () => {
     expect(snapshot?.personaName).toBe('Configured');
   });
 
+  it('lets the PersonaDefault table row win over config.defaultPersonaId', async () => {
+    const { client, service } = await openFresh();
+    const tableDefault = await createUserPersona(client, {
+      name: 'Table default',
+      prompt: 'Table wins.',
+    });
+    const configured = await createUserPersona(client, {
+      name: 'Config default',
+      prompt: 'Config loses.',
+    });
+    await client.personaDefault.create({
+      data: {
+        scope: 'user',
+        ownerId: 'local',
+        personaId: tableDefault.personaId,
+        locked: false,
+        createdAt: NOW,
+      },
+    });
+    const snapshot = await service.resolveForTurn({
+      conversation: conversation(),
+      config: config({ personas: { enabled: true, defaultPersonaId: configured.personaId } }),
+      now: NOW,
+    });
+    expect(snapshot?.personaName).toBe('Table default');
+    const rows = await service.list(configured.personaId);
+    expect(rows.find((row) => row.isDefault)?.id).toBe(tableDefault.personaId);
+  });
+
+  it('makes a built-in persona the default through the owner default row', async () => {
+    const { client, service } = await openFresh();
+    const research = await client.persona.findUniqueOrThrow({
+      where: { seedKey: 'desktop-research' },
+    });
+    await expect(service.setDefault(research.id)).resolves.toEqual({
+      ok: true,
+      defaultPersonaId: research.id,
+    });
+    const defaultRow = await client.personaDefault.findFirstOrThrow({
+      where: { scope: 'user', ownerId: 'local' },
+    });
+    expect(defaultRow.personaId).toBe(research.id);
+    const snapshot = await service.resolveForTurn({
+      conversation: conversation(),
+      config: config({ personas: { enabled: true, defaultPersonaId: null } }),
+      now: NOW,
+    });
+    expect(snapshot?.personaId).toBe(research.id);
+  });
+
   it('selects locale display text and falls back to the source locale silently', async () => {
     const { client, service } = await openFresh();
     const user = await createUserPersona(client, {

@@ -14,33 +14,28 @@ import {
 import {
   DESKTOP_PERSONA_VARIABLES,
   PersonaUnavailableError,
-  readPersonaConfig,
   type PersonaFallback,
   type PersonaResolveInput,
   type PersonaResolveOverrideInput,
   type PersonaTurnSnapshot,
 } from './types';
 import { recordPersonaEvent } from '@main/ai/audit';
+import type { AppConfig } from '@shared/config/AppConfig';
 import type { PersonaScope, PersonaStatus, PersonaTemplateEngine } from '@shared/schema/vocab';
 
 /**
  * Plan 87d §6.1 — resolve once per turn and freeze.
  *
- * Order: pinned conversation persona → user default → built-in default. The
- * resolver never composes; it returns the immutable snapshot the one composer
- * and the tool resolver consume. The existing free-text prompt stays in charge
- * when the flag is off or the conversation pins no persona and still has
- * free text (T2 does not import it; T3 owns the lazy migration).
+ * Order: pinned conversation persona → user default row → config default →
+ * built-in default. The resolver never composes; it returns the immutable
+ * snapshot the one composer and the tool resolver consume. The existing
+ * free-text prompt stays in charge when the flag is off or the conversation
+ * pins no persona and still has free text.
  */
 
-function uiLocaleOf(config: unknown): string {
-  if (config !== null && typeof config === 'object') {
-    const language = (config as { language?: unknown }).language;
-    if (typeof language === 'string' && language.trim()) {
-      return language;
-    }
-  }
-  return 'en';
+function uiLocaleOf(config: AppConfig): string {
+  const language = config.language;
+  return typeof language === 'string' && language.trim() ? language : 'en';
 }
 
 /**
@@ -80,18 +75,18 @@ async function loadPersona(prisma: PrismaClient, personaId: string): Promise<Per
 }
 
 async function defaultPersonaIds(prisma: PrismaClient, configDefault: string | null): Promise<string[]> {
+  const [userDefault, builtInDefault] = await Promise.all([
+    prisma.personaDefault.findFirst({ where: { scope: 'user' } }),
+    prisma.personaDefault.findFirst({ where: { scope: 'built-in' } }),
+  ]);
   const ids: string[] = [];
   const add = (id: string | null | undefined): void => {
     if (id && !ids.includes(id)) {
       ids.push(id);
     }
   };
-  add(configDefault);
-  const [userDefault, builtInDefault] = await Promise.all([
-    prisma.personaDefault.findFirst({ where: { scope: 'user' } }),
-    prisma.personaDefault.findFirst({ where: { scope: 'built-in' } }),
-  ]);
   add(userDefault?.personaId);
+  add(configDefault);
   add(builtInDefault?.personaId);
   return ids;
 }
@@ -305,19 +300,18 @@ export async function resolvePersonaForTurn(
   prisma: PrismaClient,
   input: PersonaResolveInput
 ): Promise<PersonaTurnSnapshot | null> {
-  const config = readPersonaConfig(input.config);
-  if (!config.enabled) {
+  const personaSettings = input.config.personas;
+  if (personaSettings?.enabled !== true) {
     return null;
   }
+  const configDefault = personaSettings.defaultPersonaId?.trim() || null;
   const now = input.now ?? new Date();
   const pinned = input.conversation.personaId;
   if (!pinned) {
-    // Until T3 imports the free text, a conversation with instructions keeps
-    // the old prompt path; only a clean conversation gets the default.
     if (input.conversation.freeTextPrompt?.trim()) {
       return null;
     }
-    const persona = await resolveDefaultPersona(prisma, config.defaultPersonaId);
+    const persona = await resolveDefaultPersona(prisma, configDefault);
     if (!persona) {
       return null;
     }

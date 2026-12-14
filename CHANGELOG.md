@@ -1,5 +1,33 @@
 ## [Unreleased]
 
+### Local personas: blocker fixes and legacy cleanup
+
+- Aligned the persona IPC contract end to end: `setPersonaDefault` takes
+  `{ personaId }` and `setConversationPersonaId` takes
+  `(conversationId, { personaId, locale? })`, matching the registry zod shapes
+  and the generated preload; a bridge contract test exercises the generated
+  preload through the registrar so shape drift fails the suite.
+- `personas:set-default` and `personas:duplicate` are now callable from the
+  launcher, desktop and settings surfaces.
+- Committing a pending persona on a new temp conversation now copies the temp
+  conversation metadata, updates active state/messages/session callbacks, and
+  deletes the created conversation if the pin write fails. Pending persona
+  state is cleared when the conversation changes.
+- Removed the legacy `metadata.systemPrompt` auto-import flow and its IPC/
+  service helpers, the `personas:preview` IPC (the editor previews locally),
+  `ConversationService.markPromptImported`, the defensive persona config shim,
+  and the `PersonaLocaleInput.prompt` alias. Existing imported persona rows stay
+  readable and read-only; flag-off remains the rollback kill-switch.
+- Built-in seed personas now use contract icon/accent tokens
+  (`sparkles/primary`, `search/ai`, `focus/success`); the switcher and editor
+  cover the full contract vocabulary. Schema v10 (migration 010) normalizes
+  existing built-in seed rows.
+- Default resolution now prefers the user `PersonaDefault` row, then
+  `config.personas.defaultPersonaId`, then the built-in default; choosing a
+  built-in persona as default stores an owner default row instead of clearing
+  it. Removed the misleading Archived status filter and fixed the list's
+  make-default action label.
+
 ### Local personas: avatar and tags data layer
 
 - Added optional `Persona.avatar` (image data URL, png/jpeg/webp, ≤ 96 KiB

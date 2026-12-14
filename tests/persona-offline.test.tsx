@@ -90,7 +90,7 @@ describe('desktop personas offline', () => {
     expect(document.body.textContent).not.toContain(SECRET_PROMPT);
 
     send('still local?');
-    await waitFor(() => expect(harness.api.setConversationPersonaId).toHaveBeenCalledWith('conv-1', RESEARCH.id, null));
+    await waitFor(() => expect(harness.api.setConversationPersonaId).toHaveBeenCalledWith('conv-1', { personaId: RESEARCH.id, locale: null }));
     await waitFor(() => expect(harness.startTurn).toHaveBeenCalledTimes(1));
   });
 
@@ -106,7 +106,7 @@ describe('desktop personas offline', () => {
     await chooseResearch();
     send('hello');
 
-    await waitFor(() => expect(harness.api.setConversationPersonaId).toHaveBeenCalledWith('conv-1', RESEARCH.id, null));
+    await waitFor(() => expect(harness.api.setConversationPersonaId).toHaveBeenCalledWith('conv-1', { personaId: RESEARCH.id, locale: null }));
     await waitFor(() => expect(harness.startTurn).toHaveBeenCalledTimes(1));
     // The provider failure is surfaced by the existing turn path; being offline
     // alone never blocks the send.

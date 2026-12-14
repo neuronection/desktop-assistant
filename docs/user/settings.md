@@ -157,12 +157,12 @@ path, and pinning a persona is unavailable; there is no in-app switch yet.
 Settings → Personas (in the tools group) holds your personal rows plus the
 read-only **Built-in** rows; there is no tenant or admin surface and no
 per-persona model. A conversation that still carries pre-persona custom
-instructions imports them once as a read-only **Custom (imported)** persona on
-first open.
+instructions keeps using them as before; any existing **Custom (imported)**
+persona row stays readable and read-only.
 
-- **List** — search by name, description or reply language; filter by scope
-  and status; each row shows Yours/Built-in, published/archived and the
-  default badge. Row actions: Edit, Duplicate, Make default, Delete.
+- **List** — search by name, description or reply language; filter by scope;
+  each row shows Yours/Built-in, published/archived and the default badge.
+  Row actions: Edit, Duplicate, Make default, Delete.
 - **Editor** — name, one-line description, icon and token accent, instructions
   with `{{variable}}` chips and a sample preview, reply language (Auto plus the
   six shipped languages), language notes, the native tool matrix, app-skill
@@ -174,8 +174,7 @@ first open.
   cannot unlock a new tool, widen a grant or skip an approval. Destructive
   tools still show their approval card.
 - **Built-in and imported rows are read-only** — Duplicate to customize a
-  built-in. The private “Custom (imported)” persona comes from old free-text
-  instructions and stays read-only until the cleanup release.
+  built-in. An existing “Custom (imported)” persona stays read-only.
 - **Saving** — every save creates a new version; unsaved edits guard Back,
   window close and `Ctrl/Cmd+S`, and a failed save keeps your draft.
 

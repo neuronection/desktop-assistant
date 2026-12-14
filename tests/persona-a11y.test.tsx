@@ -108,15 +108,13 @@ describe('persona accessibility', () => {
     await expectNoViolations(document.body);
   });
 
-  it('has no axe violations in the Inspector persona section with the imported link', async () => {
+  it('has no axe violations in the Inspector persona section with an imported persona', async () => {
     render(
       <main aria-label="Inspector">
         <Inspector
           {...inspectorProps({
             personaEnabled: true,
             personaCurrent: IMPORTED,
-            personaPromptText: 'Old custom instructions',
-            personaPromptImported: true,
             onOpenPersonaPicker: vi.fn(),
             onEditPersona: vi.fn(),
           })}
@@ -124,8 +122,6 @@ describe('persona accessibility', () => {
       </main>
     );
     expect(screen.getByRole('button', { name: TEXT.PERSONA_IMPORTED_BADGE })).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: TEXT.PERSONA_IMPORTED_SHOW }));
-    expect(screen.getByText('Old custom instructions')).toBeTruthy();
     await expectNoViolations(document.body);
   });
 

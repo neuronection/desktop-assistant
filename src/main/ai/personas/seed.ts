@@ -31,7 +31,7 @@ export const BUILTIN_PERSONAS: readonly BuiltInPersonaSeed[] = [
     name: 'General assistant',
     description: 'A balanced everyday assistant for this desktop.',
     icon: 'sparkles',
-    accent: 'neutral',
+    accent: 'primary',
     promptTemplate:
       'You are a general desktop assistant. Be concise, practical and solution-oriented. ' +
       'Prefer the available tools when they make an answer more accurate or actionable, ' +
@@ -43,7 +43,7 @@ export const BUILTIN_PERSONAS: readonly BuiltInPersonaSeed[] = [
     name: 'Research',
     description: 'Source-first answers, longer-form synthesis.',
     icon: 'search',
-    accent: 'teal',
+    accent: 'ai',
     promptTemplate:
       'Act as a research assistant. Prioritize primary sources and verifiable facts, ' +
       'search before speculating, and separate evidence from inference. ' +
@@ -54,8 +54,8 @@ export const BUILTIN_PERSONAS: readonly BuiltInPersonaSeed[] = [
     key: 'desktop-focus',
     name: 'Focus',
     description: 'Terse, minimal narration, no side quests.',
-    icon: 'target',
-    accent: 'amber',
+    icon: 'focus',
+    accent: 'success',
     promptTemplate:
       'Act as a focus coach. Be terse. Answer the question that was asked, ' +
       'avoid side quests and keep narration to a minimum. Offer at most one next step.',

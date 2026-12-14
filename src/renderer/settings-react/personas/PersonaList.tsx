@@ -29,12 +29,10 @@ export interface PersonaListProps {
 }
 
 type ScopeFilter = 'all' | 'user' | 'built-in';
-type StatusFilter = 'all' | 'published' | 'archived';
 
 export function PersonaList(props: PersonaListProps): JSX.Element {
   const [query, setQuery] = useState('');
   const [scope, setScope] = useState<ScopeFilter>('all');
-  const [status, setStatus] = useState<StatusFilter>('all');
   const [page, setPage] = useState(1);
   const [confirmDelete, setConfirmDelete] = useState<PersonaView | null>(null);
   const pageSize = 20;
@@ -43,9 +41,6 @@ export function PersonaList(props: PersonaListProps): JSX.Element {
     const needle = query.trim().toLowerCase();
     const rows = props.personas.filter((persona) => {
       if (scope !== 'all' && persona.scope !== scope) {
-        return false;
-      }
-      if (status !== 'all' && persona.status !== status) {
         return false;
       }
       if (!needle) {
@@ -67,11 +62,11 @@ export function PersonaList(props: PersonaListProps): JSX.Element {
       }
       return a.name.localeCompare(b.name);
     });
-  }, [props.personas, query, scope, status]);
+  }, [props.personas, query, scope]);
 
   useEffect(() => {
     setPage(1);
-  }, [query, scope, status]);
+  }, [query, scope]);
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
   const currentPage = Math.min(page, totalPages);
@@ -120,12 +115,6 @@ export function PersonaList(props: PersonaListProps): JSX.Element {
       : value === 'user'
         ? TEXT.PERSONA_SCOPE_USER
         : TEXT.PERSONA_SCOPE_BUILTIN;
-  const statusBadge = (value: StatusFilter): string =>
-    value === 'all'
-      ? TEXT.PERSONA_LIST_FILTER_ALL
-      : value === 'published'
-        ? TEXT.PERSONA_STATUS_PUBLISHED
-        : TEXT.PERSONA_ARCHIVED_BADGE;
 
   return (
     <div className="space-y-5" data-capture="personas-list">
@@ -183,21 +172,10 @@ export function PersonaList(props: PersonaListProps): JSX.Element {
               label: scopeBadge(value),
             })),
           },
-          {
-            key: 'status',
-            label: TEXT.PERSONA_LIST_FILTER_STATUS,
-            value: status,
-            options: (['all', 'published', 'archived'] as StatusFilter[]).map((value) => ({
-              value,
-              label: statusBadge(value),
-            })),
-          },
         ]}
         onFilterChange={(key, value) => {
           if (key === 'scope') {
             setScope(value as ScopeFilter);
-          } else if (key === 'status') {
-            setStatus(value as StatusFilter);
           }
         }}
         labels={personaLabels()}
@@ -240,7 +218,7 @@ export function PersonaList(props: PersonaListProps): JSX.Element {
                   aria-label={interpolate(TEXT.PERSONA_MAKE_DEFAULT, { name: persona.name })}
                   onClick={() => props.onSetDefault(persona)}
                 >
-                  {TEXT.PERSONA_DEFAULT_BADGE}
+                  {interpolate(TEXT.PERSONA_MAKE_DEFAULT, { name: persona.name })}
                 </Button>
               )}
               {persona.scope === 'user' && !persona.imported && (

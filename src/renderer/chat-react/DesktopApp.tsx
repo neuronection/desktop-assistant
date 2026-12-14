@@ -206,9 +206,6 @@ export function DesktopApp(): JSX.Element {
     personaPinnedMissing,
     personaUsingDefault,
     personaBlockedReason,
-    personaPromptText,
-    personaPromptImported,
-    personaPromptImporting,
     personaLoading,
     personaError,
     personaNotice,
@@ -222,7 +219,6 @@ export function DesktopApp(): JSX.Element {
     openPersonaSettings,
     setPersonaDefault,
     duplicatePersona,
-    importPersonaPrompt,
     retryPersonas,
     handleFiles,
     captureChoice,
@@ -822,12 +818,8 @@ export function DesktopApp(): JSX.Element {
             personaPending={personaPending}
             personaPinnedMissing={personaPinnedMissing}
             personaUsingDefault={personaUsingDefault}
-            personaPromptText={personaPromptText}
-            personaPromptImported={personaPromptImported}
-            personaPromptImporting={personaPromptImporting}
             onOpenPersonaPicker={openPersonaPicker}
             onEditPersona={openPersonaSettings}
-            onImportPersonaPrompt={() => void importPersonaPrompt()}
             speak={manager.getActiveConversation()?.metadata?.speakReplies}
             onSpeakChange={(speak) => void setConversationSpeak(speak)}
             onExport={(format) => void exportConversation(undefined, format)}

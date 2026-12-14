@@ -1,8 +1,15 @@
 // @vitest-environment jsdom
+import { useEffect, type JSX } from 'react';
 import { describe, it, expect, afterEach, beforeAll, vi } from 'vitest';
 import { cleanup, render, screen, fireEvent, waitFor, act } from '@testing-library/react';
 import { DesktopApp } from '@renderer/chat-react/DesktopApp';
+import { useChatSession } from '@renderer/chat-react/useChatSession';
+import { PERSONA_ICON_COMPONENTS, toPersonaItem } from '@renderer/chat-react/PersonaSwitcher';
+import { PERSONA_ACCENTS, PERSONA_ICONS } from '@renderer/settings-react/personas/persona-options';
+import { modelSelectionKey } from '@shared/ai/tasks';
 import { TEXT } from '@shared/constants/text';
+import { PERSONA_ACCENT_TOKENS, PERSONA_ICON_TOKENS } from '@shared/personas';
+import { BUILTIN_PERSONAS } from '@main/ai/personas/seed';
 import type { TurnEvent } from '@shared/turns';
 import type { TurnPersonaAttribution } from '@shared/schema/turnMetadata';
 import {
@@ -10,6 +17,7 @@ import {
   RESEARCH,
   makeBootstrap,
   makeConversation,
+  makePersona,
   personaConfig,
   installPersonaHarness,
 } from './helpers/persona-harness';
@@ -70,6 +78,20 @@ function sendDraft(text: string): void {
   const textarea = screen.getByRole('textbox');
   fireEvent.change(textarea, { target: { value: text } });
   fireEvent.keyDown(textarea, { key: 'Enter' });
+}
+
+function SessionProbe({
+  onSession,
+  onSessionChanged,
+}: {
+  onSession: (session: ReturnType<typeof useChatSession>) => void;
+  onSessionChanged?: () => void;
+}): JSX.Element {
+  const session = useChatSession({ onSessionChanged });
+  useEffect(() => {
+    onSession(session);
+  }, [onSession, session]);
+  return null;
 }
 
 function emitTurn(emit: (event: TurnEvent) => void, phase: TurnEvent['phase'], seq: number, extra: Partial<TurnEvent> = {}): void {
@@ -143,7 +165,7 @@ describe('persona switch semantics', () => {
     chooseRow('Research');
     sendDraft('next question');
 
-    await waitFor(() => expect(harness.api.setConversationPersonaId).toHaveBeenCalledWith('conv-1', RESEARCH.id, null));
+    await waitFor(() => expect(harness.api.setConversationPersonaId).toHaveBeenCalledWith('conv-1', { personaId: RESEARCH.id, locale: null }));
     await waitFor(() => expect(harness.startTurn).toHaveBeenCalledTimes(1));
     const pinOrder = (harness.api.setConversationPersonaId as unknown as { mock: { invocationCallOrder: number[] } }).mock.invocationCallOrder[0];
     const turnOrder = harness.startTurn.mock.invocationCallOrder[0];
@@ -169,7 +191,7 @@ describe('persona switch semantics', () => {
 
     fireEvent.click(screen.getByRole('button', { name: TEXT.PERSONA_STOP_AND_SWITCH }));
     await waitFor(() => expect(harness.api.cancelTurn).toHaveBeenCalledTimes(1));
-    await waitFor(() => expect(harness.api.setConversationPersonaId).toHaveBeenCalledWith('conv-1', RESEARCH.id, null));
+    await waitFor(() => expect(harness.api.setConversationPersonaId).toHaveBeenCalledWith('conv-1', { personaId: RESEARCH.id, locale: null }));
     await waitFor(() => expect(screen.getByRole('button', { name: /Persona: Research/ })).toBeTruthy());
   });
 
@@ -232,7 +254,7 @@ describe('persona switch semantics', () => {
     await openPicker(/Choose a persona/);
     chooseRow('Research');
     sendDraft('hello?');
-    await waitFor(() => expect(harness.api.setConversationPersonaId).toHaveBeenCalledWith('conv-1', RESEARCH.id, null));
+    await waitFor(() => expect(harness.api.setConversationPersonaId).toHaveBeenCalledWith('conv-1', { personaId: RESEARCH.id, locale: null }));
     await waitFor(() => expect(harness.startTurn).toHaveBeenCalledTimes(1));
   });
 
@@ -273,5 +295,204 @@ describe('persona switch semantics', () => {
     expect(screen.getAllByText(TEXT.PERSONA_PANEL_TITLE).length).toBeGreaterThan(0);
     expect(harness.startTurn).not.toHaveBeenCalled();
     expect((screen.getByRole('textbox') as HTMLTextAreaElement).value).toBe('');
+  });
+});
+
+describe('persona temp-conversation commit and pending-state scoping', () => {
+  async function renderSession(options: Parameters<typeof installPersonaHarness>[0] = {}) {
+    const harness = installPersonaHarness({
+      config: personaConfig(),
+      bootstrap: makeBootstrap(),
+      conversation: makeConversation(),
+      ...options,
+    });
+    const onSessionChanged = vi.fn();
+    let session: ReturnType<typeof useChatSession> | null = null;
+    render(
+      <SessionProbe
+        onSession={(next) => {
+          session = next;
+        }}
+        onSessionChanged={onSessionChanged}
+      />
+    );
+    await waitFor(() => expect(session).not.toBeNull());
+    await waitFor(() => expect(session!.personaBootstrap?.enabled).toBe(true));
+    await waitFor(() => expect(session!.activeId?.startsWith('temp-')).toBe(true));
+    return { harness, session: () => session!, onSessionChanged };
+  }
+
+  it('commits a pending persona on a new temp chat, carries metadata and updates the active state', async () => {
+    const { harness, session, onSessionChanged } = await renderSession();
+    await act(async () => {
+      await session().setConversationModel(modelSelectionKey('p1', 'test-model'));
+    });
+    const tempId = session().activeId!;
+    expect(tempId.startsWith('temp-')).toBe(true);
+
+    act(() => {
+      session().switchPersona(RESEARCH);
+    });
+    await waitFor(() => expect(session().personaPendingId).toBe(RESEARCH.id));
+
+    await act(async () => {
+      await session().submit('hello from temp');
+    });
+
+    await waitFor(() => expect(harness.api.createConversation).toHaveBeenCalledTimes(1));
+    await waitFor(() =>
+      expect(harness.api.setConversationPersonaId).toHaveBeenCalledWith('conv-created-1', {
+        personaId: RESEARCH.id,
+        locale: null,
+      })
+    );
+    await waitFor(() => expect(harness.startTurn).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(session().activeId).toBe('conv-created-1'));
+    expect(harness.api.setConversationMetadata).toHaveBeenCalledWith(
+      'conv-created-1',
+      expect.objectContaining({ modelId: 'test-model', modelProviderId: 'p1' })
+    );
+    const created = await harness.api.getConversationById('conv-created-1');
+    expect(created).toMatchObject({
+      id: 'conv-created-1',
+      personaId: RESEARCH.id,
+      metadata: expect.objectContaining({ modelId: 'test-model', modelProviderId: 'p1' }),
+    });
+    expect(harness.startTurn.mock.calls[0][0]).toMatchObject({
+      conversationId: 'conv-created-1',
+      content: 'hello from temp',
+      modelId: 'test-model',
+      providerId: 'p1',
+    });
+    expect(onSessionChanged).toHaveBeenCalled();
+    expect(session().personaPendingId).toBeNull();
+  });
+
+  it('removes the created conversation when the pin commit fails and keeps the temp conversation active', async () => {
+    const { harness, session } = await renderSession();
+    (harness.api.setConversationPersonaId as ReturnType<typeof vi.fn>).mockResolvedValueOnce({
+      ok: false,
+      error: 'persona_unavailable',
+    });
+    await act(async () => {
+      await session().setConversationModel(modelSelectionKey('p1', 'test-model'));
+    });
+    const tempId = session().activeId!;
+
+    act(() => {
+      session().switchPersona(RESEARCH);
+    });
+    await waitFor(() => expect(session().personaPendingId).toBe(RESEARCH.id));
+    await act(async () => {
+      await session().submit('should not send');
+    });
+
+    await waitFor(() => expect(harness.api.deleteConversation).toHaveBeenCalledWith('conv-created-1'));
+    expect(harness.startTurn).not.toHaveBeenCalled();
+    expect(session().activeId).toBe(tempId);
+    expect(session().personaNotice).toBe(TEXT.PERSONA_PERSONA_UNAVAILABLE);
+    const all = await harness.api.getAllConversations();
+    expect(all.some((conversation) => conversation.id === 'conv-created-1')).toBe(false);
+  });
+
+  it('clears a pending persona when switching to another conversation and uses that conversation default', async () => {
+    const conversationB = makeConversation({
+      id: 'conv-b',
+      title: 'Conversation B',
+      personaId: null,
+      messages: [],
+    });
+    const { harness, session } = await renderSession({
+      conversation: makeConversation({ id: 'conv-1', personaId: GENERAL.id }),
+      extraConversations: [conversationB],
+    });
+    await act(async () => {
+      await session().selectSession('conv-1');
+    });
+    await waitFor(() => expect(session().activeId).toBe('conv-1'));
+    await waitFor(() => expect(session().personaBootstrap?.enabled).toBe(true));
+
+    act(() => {
+      session().switchPersona(RESEARCH);
+    });
+    await waitFor(() => expect(session().personaPendingId).toBe(RESEARCH.id));
+
+    await act(async () => {
+      await session().selectSession('conv-b');
+    });
+    await waitFor(() => expect(session().activeId).toBe('conv-b'));
+    expect(session().personaPendingId).toBeNull();
+    expect(session().personaNotice).toBeNull();
+
+    await act(async () => {
+      await session().submit('hello b');
+    });
+    await waitFor(() => expect(harness.startTurn).toHaveBeenCalledTimes(1));
+    expect(harness.api.setConversationPersonaId).not.toHaveBeenCalled();
+    expect(harness.startTurn.mock.calls[0][0]).toMatchObject({
+      conversationId: 'conv-b',
+      content: 'hello b',
+    });
+  });
+
+  it('clears a pending persona when starting a new conversation', async () => {
+    const { harness, session } = await renderSession({
+      conversation: makeConversation({ id: 'conv-1', personaId: GENERAL.id }),
+    });
+    await act(async () => {
+      await session().selectSession('conv-1');
+    });
+    await waitFor(() => expect(session().activeId).toBe('conv-1'));
+    await waitFor(() => expect(session().personaBootstrap?.enabled).toBe(true));
+
+    act(() => {
+      session().switchPersona(RESEARCH);
+    });
+    await waitFor(() => expect(session().personaPendingId).toBe(RESEARCH.id));
+
+    await act(async () => {
+      await session().newConversation();
+    });
+    await waitFor(() => expect(session().activeId?.startsWith('temp-')).toBe(true));
+    expect(session().personaPendingId).toBeNull();
+    expect(session().personaNotice).toBeNull();
+
+    await act(async () => {
+      await session().submit('hello new');
+    });
+    await waitFor(() => expect(harness.startTurn).toHaveBeenCalledTimes(1));
+    expect(harness.api.setConversationPersonaId).not.toHaveBeenCalled();
+    expect(harness.startTurn.mock.calls[0][0]).toMatchObject({ content: 'hello new' });
+    expect(String((harness.startTurn.mock.calls[0][0] as { conversationId: string }).conversationId)).toMatch(/^temp-/);
+  });
+});
+
+describe('persona icon and accent vocabulary', () => {
+  it('renders every seeded built-in with its own contract icon and accent', () => {
+    for (const seed of BUILTIN_PERSONAS) {
+      expect(PERSONA_ICON_TOKENS).toContain(seed.icon);
+      expect(PERSONA_ACCENT_TOKENS).toContain(seed.accent);
+      const item = toPersonaItem(
+        makePersona({
+          id: `persona-${seed.seedKey}`,
+          key: seed.key,
+          name: seed.name,
+          icon: seed.icon,
+          accent: seed.accent,
+        })
+      );
+      expect(item.icon).toBe(
+        PERSONA_ICON_COMPONENTS[seed.icon as keyof typeof PERSONA_ICON_COMPONENTS]
+      );
+      expect(item.accent).toBe(seed.accent);
+    }
+  });
+
+  it('offers the full contract vocabulary in both the switcher and the editor', () => {
+    for (const token of PERSONA_ICON_TOKENS) {
+      expect(PERSONA_ICON_COMPONENTS[token]).toBeDefined();
+      expect(PERSONA_ICONS[token]).toBeDefined();
+    }
+    expect([...PERSONA_ACCENTS]).toEqual([...PERSONA_ACCENT_TOKENS]);
   });
 });

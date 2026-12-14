@@ -9,14 +9,14 @@ tool, a model, a provider or a secret.
 `TurnManager` resolves a persona once per turn and freezes the snapshot:
 
 1. pinned `Conversation.personaId`, else
-2. the user default (`PersonaDefault` scope `user`, or
-   `config.personas.defaultPersonaId`), else
-3. the built-in default (`desktop-general`).
+2. the user default row (`PersonaDefault` scope `user`), else
+3. `config.personas.defaultPersonaId`, else
+4. the built-in default (`PersonaDefault` scope `built-in`, seeded to
+   `desktop-general`).
 
-A conversation with free-text `metadata.systemPrompt` and no pin is imported
-once into the private “Custom (imported)” persona on first enabled use (T3;
-`personas:ensure-conversation`, the settings/IPC chapter below). Without
-import it would stay on the existing prompt path. The flag
+A conversation with free-text `metadata.systemPrompt` and no pin stays on the
+existing prompt path; there is no lazy import into a persona. Existing
+imported persona rows remain readable and read-only. The flag
 `config.personas.enabled` defaults **on**; `false` is the rollback kill-switch,
 where off is byte-identical to the previous prompt composition and reads
 `metadata.systemPrompt` exactly as before. Config schema v3 flips profiles
@@ -97,10 +97,9 @@ validated once by the registry's zod schema before a handler runs.
 |---|---|---|
 | `personas:bootstrap` | launcher, desktop, settings | one-round-trip rows/default/pin/catalog |
 | `personas:list` / `personas:get` | settings | list rows / full detail |
-| `personas:create` / `:update` / `:delete` / `:duplicate` | settings | local user CRUD (new version per save) |
-| `personas:set-default` | settings | owner default, else built-in fallback |
-| `personas:preview` | settings | render with sample values only |
-| `personas:ensure-conversation` | launcher, desktop | lazy legacy import |
+| `personas:create` / `:update` / `:delete` | settings | local user CRUD (new version per save) |
+| `personas:duplicate` | launcher, desktop, settings | copy a built-in/user persona |
+| `personas:set-default` | launcher, desktop, settings | owner default row (including a built-in selection) |
 | `personas:set-conversation` | launcher, desktop | switch the conversation pin |
 
 Expected refusals are typed results (`read_only`, `duplicate_name`,
@@ -110,15 +109,18 @@ Expected refusals are typed results (`read_only`, `duplicate_name`,
 only the canonical set (`en/el/es/de/fr/zh-Hans`), are validated for BCP-47 and
 field lengths in the main process, and are returned in both the detail view and
 list rows. The flag off short-circuits before a persona read; `bootstrap`
-returns `enabled: false` and the writes return `disabled`.
+returns `enabled: false` and the writes return `disabled`. The renderer previews
+templates locally; there is no preview IPC channel.
 
 ## Avatar and tags (data layer)
 
 `Persona.avatar` (nullable JSON `{ dataUrl }`) and `Persona.tags` (JSON array
 `[{ label, icon?, imageUrl? }]`, default `[]`) are additive columns landed by
 schema v9 (`009-persona-media-tags`; existing rows read `avatar: null`,
-`tags: []`). Types (`PersonaAvatar`, `PersonaTag`) appear on list and detail
-views; create/update accept optional `avatar` and `tags`.
+`tags: []`). Schema v10 (`010-persona-seed-icon-accent`) normalizes existing
+built-in seed rows onto the contract icon/accent vocabularies. Types
+(`PersonaAvatar`, `PersonaTag`) appear on list and detail views; create/update
+accept optional `avatar` and `tags`.
 
 - **Avatar**: `data:image/(png|jpeg|webp);base64,...`, decoded ≤ 96 KiB
   (`200000`-char ceiling at the IPC zod boundary), magic bytes must match the
@@ -143,8 +145,8 @@ persona read. The shipped nav and the vendored `contracts/settings-map.json`
 declare the same `personas` tab and `tools.personas` domain.
 
 - **List**: `SettingsPageHeader` + `AdminResourceTable` over
-  `personas:list`, with name/description/reply-language search, scope/status
-  filters, default/scope/archived badges and Edit, Duplicate, Make default and
+  `personas:list`, with name/description/reply-language search, a scope
+  filter, default/scope/archived badges and Edit, Duplicate, Make default and
   Delete row actions. Loading, empty, filter-empty and load-error/Retry are
   explicit states; a failed action reports inline without hiding the list.
 - **Editor**: a full page (`PersonasTab` → `PersonaEditor`), not a modal:
@@ -170,32 +172,26 @@ declare the same `personas` tab and `tools.personas` domain.
   `TEXT` across the six dictionaries, and persona names/descriptions rendered
   as data (never `t()`).
 
-## Legacy prompt import (§6.6)
+## Legacy free-text prompt and imported rows
 
-On the first enabled use of a conversation whose `metadata.systemPrompt` is
-non-empty and whose `personaId`/`promptImportedAt` are NULL, one transaction
-creates a `scope='user'`, `ownerId='local'`, `copyable=true` persona named
-“Custom (imported)” (suffixed if a prior import holds that name), one immutable
-version carrying the exact legacy text, and pins the conversation with
-`promptImportedAt`. The unique `importedFromConversationId` index makes two
-windows converge on one persona/version; the metadata copy stays readable and
-unchanged and is never composed alongside the persona. Imported rows are
-read-only for update/delete until the later cleanup release. A conversation
-without a prompt is untouched; the flag off is a no-op.
+There is no lazy import of `metadata.systemPrompt`: conversations with free-text
+instructions and no pin stay on the old prompt path, and the flag off is the
+rollback kill-switch. Existing “Custom (imported)” rows (provenance
+`importedFromConversationId`) remain readable and read-only for update/delete.
 
 ## Tests
 
 - `tests/persona-render.test.ts` — corpus parity, malicious templates
-- `tests/persona-service.test.ts` — resolution chain, locale/last-good
+- `tests/persona-service.test.ts` — resolution chain, default precedence, locale/last-good
 - `tests/persona-composition.test.ts` — order, one message, flag-off identity
 - `tests/persona-tools.test.ts` — resolver truth table, three re-checks
 - `tests/persona-lifecycle.test.ts` — archive/tombstone/cache
-- `tests/persona-legacy-migration.test.ts` — one-time import, idempotency,
-  two-window race, read-only imported row, untouched no-prompt conversation
+- `tests/persona-legacy-migration.test.ts` — flag-off/old-prompt no-op and
+  read-only imported row compatibility
 - `tests/persona-switch.test.ts` — turn integration and attribution
 - `tests/persona-ipc.test.ts` — real registry boundary: zod, scope, typed
-  refusals, locale metadata validation/errors, flag-off inertness, switch
-  persistence, no prompt in logs
+  refusals, preload→registrar→handler contract, locale metadata
+  validation/errors, flag-off inertness, switch persistence, no prompt in logs
 - `tests/persona-config.test.ts` — `personas.enabled` default-on/merge/save and explicit off
 - `tests/configVersion.test.ts` — schema v3 one-time persona flag migration
 - `tests/personasSettings.test.tsx` — list states, search/filters, row actions

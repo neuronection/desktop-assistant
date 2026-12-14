@@ -154,7 +154,6 @@ export function useChatSession(options: UseChatSessionOptions = {}) {
   const [personaPendingId, setPersonaPendingId] = useState<string | null>(null);
   const [personaNotice, setPersonaNotice] = useState<string | null>(null);
   const [personaPickerOpen, setPersonaPickerOpen] = useState(false);
-  const [personaPromptImporting, setPersonaPromptImporting] = useState(false);
   const pendingApprovalRef = useRef(false);
   pendingApprovalRef.current = trace.interrupt !== null;
 
@@ -178,8 +177,6 @@ export function useChatSession(options: UseChatSessionOptions = {}) {
       : null;
   /** Only a pending pin or a tombstoned pin needs an async IPC round trip. */
   const personaNeedsCommit = personaEnabled && (personaPendingId !== null || personaPinnedMissing);
-  const personaPromptText = manager.getActiveConversation()?.metadata?.systemPrompt ?? null;
-  const personaPromptImported = personaCurrent?.imported === true;
 
   const refreshMessages = useCallback(async () => {
     const active = manager.getActiveMessages();
@@ -271,7 +268,13 @@ export function useChatSession(options: UseChatSessionOptions = {}) {
     [activeId, config?.personas?.enabled]
   );
 
+  const personaActiveIdRef = useRef<string | null>(activeId);
   useEffect(() => {
+    if (personaActiveIdRef.current !== activeId) {
+      personaActiveIdRef.current = activeId;
+      setPersonaPendingId(null);
+      setPersonaNotice(null);
+    }
     void refreshPersonas(activeId);
   }, [activeId, refreshPersonas]);
 
@@ -311,6 +314,11 @@ export function useChatSession(options: UseChatSessionOptions = {}) {
     setPersonaNotice(null);
   }, []);
 
+  const clearPersonaPending = useCallback((): void => {
+    setPersonaPendingId(null);
+    setPersonaNotice(null);
+  }, []);
+
   const openPersonaPicker = useCallback((): void => {
     setPersonaNotice(null);
     setPersonaPickerOpen(true);
@@ -333,7 +341,9 @@ export function useChatSession(options: UseChatSessionOptions = {}) {
       if (personaBootstrap?.enabled !== true) {
         return;
       }
-      const result = await window.electronAPI.setPersonaDefault(persona.id).catch(() => null);
+      const result = await window.electronAPI
+        .setPersonaDefault({ personaId: persona.id })
+        .catch(() => null);
       if (result?.ok) {
         setPersonaNotice(TEXT.PERSONA_DEFAULT_SET);
         await refreshPersonas(activeId);
@@ -360,25 +370,6 @@ export function useChatSession(options: UseChatSessionOptions = {}) {
     [activeId, personaBootstrap?.enabled, refreshPersonas]
   );
 
-  const importPersonaPrompt = useCallback(async (): Promise<void> => {
-    const active = manager.getActiveConversation();
-    if (personaBootstrap?.enabled !== true || !active || active.id.startsWith('temp-')) {
-      return;
-    }
-    setPersonaPromptImporting(true);
-    setPersonaNotice(null);
-    try {
-      const result = await window.electronAPI.ensureConversationPersona(active.id);
-      if (result.personaId || result.imported) {
-        await refreshPersonas(active.id);
-      }
-    } catch {
-      setPersonaNotice(TEXT.PERSONA_IMPORT_FAILED);
-    } finally {
-      setPersonaPromptImporting(false);
-    }
-  }, [manager, personaBootstrap?.enabled, refreshPersonas]);
-
   /**
    * Commit a pending persona before the next turn. New (temp) conversations are
    * created first so the very first request can carry the chosen pin; an
@@ -394,12 +385,19 @@ export function useChatSession(options: UseChatSessionOptions = {}) {
     if (!personaPendingId) {
       return { ok: true };
     }
+    const pendingPersona = personaRows.find((persona) => persona.id === personaPendingId);
+    if (!pendingPersona || pendingPersona.status !== 'published') {
+      return { ok: false, notice: personaFailureText('persona_unavailable') };
+    }
     const active = manager.getActiveConversation();
     if (!active) {
       return { ok: false, notice: TEXT.PERSONA_SEND_FAILED };
     }
+    const pendingId = personaPendingId;
     let targetId = active.id;
+    let createdId: string | null = null;
     if (targetId.startsWith('temp-')) {
+      const tempMetadata = active.metadata ? { ...active.metadata } : null;
       const created = await window.electronAPI
         .createConversation(active.title || TEXT.LAUNCHER_CONVERSATION_TITLE)
         .catch(() => null);
@@ -407,32 +405,56 @@ export function useChatSession(options: UseChatSessionOptions = {}) {
         return { ok: false, notice: TEXT.PERSONA_SWITCH_FAILED };
       }
       targetId = created.id;
-      await manager.loadAndSetActiveConversation(targetId);
-      await refreshConversations();
+      createdId = created.id;
+      if (tempMetadata && Object.keys(tempMetadata).length > 0) {
+        const saved = await window.electronAPI
+          .setConversationMetadata(targetId, tempMetadata)
+          .catch(() => null);
+        if (!saved) {
+          await window.electronAPI.deleteConversation(targetId).catch(() => undefined);
+          await refreshConversations();
+          return { ok: false, notice: TEXT.PERSONA_SEND_FAILED };
+        }
+      }
     }
     const result = await window.electronAPI
-      .setConversationPersonaId(targetId, personaPendingId, null)
+      .setConversationPersonaId(targetId, { personaId: pendingId, locale: null })
       .catch(() => null);
     if (!result?.ok) {
+      if (createdId) {
+        await window.electronAPI.deleteConversation(createdId).catch(() => undefined);
+        await refreshConversations();
+      }
       return { ok: false, notice: personaFailureText(result?.error) };
     }
-    const current = manager.getActiveConversation();
-    if (current) {
-      current.personaId = personaPendingId;
-      current.personaLocale = null;
-    }
     setPersonaBootstrap((prev) =>
-      prev ? { ...prev, pinned: { personaId: personaPendingId, locale: null } } : prev
+      prev ? { ...prev, pinned: { personaId: pendingId, locale: null } } : prev
     );
     setPersonaPendingId(null);
     setPersonaNotice(null);
+    if (createdId) {
+      await manager.loadAndSetActiveConversation(targetId);
+      setActiveId(targetId);
+      onSessionChanged?.();
+      await Promise.all([refreshConversations(), refreshMessages(), refreshBranchTree()]);
+    } else {
+      const current = manager.getActiveConversation();
+      if (current) {
+        current.personaId = pendingId;
+        current.personaLocale = null;
+      }
+    }
     return { ok: true };
   }, [
     config?.personas?.enabled,
     manager,
+    onSessionChanged,
     personaPendingId,
     personaPinnedMissing,
+    personaRows,
+    refreshBranchTree,
     refreshConversations,
+    refreshMessages,
   ]);
 
   const stopAndSwitchPersona = useCallback(async (): Promise<void> => {
@@ -864,13 +886,14 @@ export function useChatSession(options: UseChatSessionOptions = {}) {
   const selectConversation = useCallback(
     async (conversationId: string): Promise<void> => {
       await manager.loadAndSetActiveConversation(conversationId);
+      clearPersonaPending();
       setActiveId(conversationId);
       onSessionChanged?.();
       await refreshConversations();
       await refreshMessages();
       await refreshBranchTree();
     },
-    [manager, onSessionChanged, refreshConversations, refreshMessages, refreshBranchTree]
+    [clearPersonaPending, manager, onSessionChanged, refreshConversations, refreshMessages, refreshBranchTree]
   );
 
   const runBuiltinCommand = useCallback(
@@ -914,12 +937,13 @@ export function useChatSession(options: UseChatSessionOptions = {}) {
 
   const newConversation = useCallback(async () => {
     const conv = manager.createNewConversation();
+    clearPersonaPending();
     setActiveId(conv.id);
     onSessionChanged?.();
     await refreshConversations();
     await refreshMessages();
     await refreshBranchTree();
-  }, [manager, onSessionChanged, refreshConversations, refreshMessages, refreshBranchTree]);
+  }, [clearPersonaPending, manager, onSessionChanged, refreshConversations, refreshMessages, refreshBranchTree]);
 
 
   const submit = useCallback(
@@ -1898,11 +1922,12 @@ export function useChatSession(options: UseChatSessionOptions = {}) {
   const selectSession = useCallback(async (id: string) => {
     const conv = await manager.loadAndSetActiveConversation(id);
     if (conv) {
+      clearPersonaPending();
       setActiveId(conv.id);
       await Promise.all([refreshMessages(), refreshBranchTree()]);
     }
     onSessionChanged?.();
-  }, [manager, onSessionChanged, refreshMessages, refreshBranchTree]);
+  }, [clearPersonaPending, manager, onSessionChanged, refreshMessages, refreshBranchTree]);
 
   const editMessage = useCallback(
     async (messageId: string, content: string): Promise<void> => {
@@ -2176,9 +2201,6 @@ export function useChatSession(options: UseChatSessionOptions = {}) {
     personaPinnedMissing,
     personaUsingDefault,
     personaBlockedReason,
-    personaPromptText: personaEnabled ? personaPromptText : null,
-    personaPromptImported,
-    personaPromptImporting,
     personaLoading,
     personaError,
     personaNotice,
@@ -2192,7 +2214,6 @@ export function useChatSession(options: UseChatSessionOptions = {}) {
     openPersonaSettings,
     setPersonaDefault,
     duplicatePersona,
-    importPersonaPrompt,
     retryPersonas,
     refreshConversations,
     refreshMessages,
