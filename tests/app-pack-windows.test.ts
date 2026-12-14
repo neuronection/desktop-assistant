@@ -35,11 +35,14 @@ vi.mock('@main/services/ConfigService', () => ({
   MainConfigService: { getInstance: () => ({ getConfig: () => ({}) }) },
 }));
 
+import { existsSync } from 'node:fs';
+import { sep } from 'node:path';
 import { BrowserWindow } from 'electron';
 import {
   MINIAPP_WINDOW_CAP_PER_PACK,
   MiniAppWindowService,
   createElectronPackWindow,
+  packWindowHtmlPath,
   type MiniAppWindowStore,
   type PackWindowHandle,
 } from '@main/apps/windows';
@@ -191,6 +194,12 @@ describe('the constrained Electron window factory (charter hostEnforced law)', (
     expect(denyHandler()).toEqual({ action: 'deny' });
     const instance = FakeBrowserWindow.instances[FakeBrowserWindow.instances.length - 1] as { loadFile: ReturnType<typeof vi.fn> };
     expect(instance.loadFile).toHaveBeenCalledWith(expect.stringContaining('pack-window.html'), { search: 'pack=p&run=r' });
+  });
+
+  it('resolves the pack page inside the renderer root, not beside the compiled main bundle', () => {
+    const resolved = packWindowHtmlPath();
+    expect(resolved.endsWith(`${sep}renderer${sep}pack-window.html`)).toBe(true);
+    expect(existsSync(resolved)).toBe(true);
   });
 });
 

@@ -2645,7 +2645,7 @@
   "PERSONA_DEFAULT_SWITCH_HINT": "Los chats abiertos mantienen su persona actual.",
   "PERSONA_DELETED": "Persona eliminada",
   "PERSONA_DELETE_CONFIRM": "Eliminar persona",
-  "PERSONA_DELETE_DESCRIPTION": "La persona se quita de los chats nuevos. Los chats que ya la usaron siguen funcionando y muestran una etiqueta de eliminada.",
+  "PERSONA_DELETE_DESCRIPTION": "La persona se quita de los chats nuevos. Los chats que siguen vinculados a ella te pedirán que elijas otra persona antes de su próxima respuesta.",
   "PERSONA_DELETE_FAILED": "No se pudo eliminar la persona.",
   "PERSONA_DELETE_TITLE": "¿Eliminar «{name}»?",
   "PERSONA_DIFF_CURRENT": "Versión actual",

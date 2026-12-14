@@ -1325,7 +1325,7 @@ const TEXT_EN = {
   PERSONA_DIFF_POSITION: 'Change {index} of {total}',
   PERSONA_DELETE_TITLE: 'Delete “{name}”?',
   PERSONA_DELETE_DESCRIPTION:
-    'The persona is removed from new chats. Conversations that already used it keep working and show a deleted label.',
+    'The persona is removed from new chats. Conversations still pinned to it will ask you to pick another persona before their next reply.',
   PERSONA_DELETE_CONFIRM: 'Delete persona',
   PERSONA_DELETE_FAILED: 'Could not delete the persona.',
   PERSONA_DELETED: 'Persona deleted',

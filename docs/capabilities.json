@@ -519,12 +519,12 @@
     {
       "id": "mini-app-packs",
       "verb": "Extend it with your own mini-app packs",
-      "summary": "Author or import sandboxed mini-app packs that run inside the assistant: validated manifests, declared capabilities, quarantine with restore.",
+      "summary": "Author or import mini-app packs that extend the assistant: validated manifests, declared capabilities, quarantine with restore. Declarative packs run; packs that carry code stay blocked.",
       "category": "developer",
       "status": "shipped",
       "proofs": [
         "Imported packs are validated field-by-field; invalid ones install nothing",
-        "Packs run in a sandboxed utility process with only their declared capabilities",
+        "Declarative packs run in-process with only their declared capabilities; code packs are refused while the charter grade is none",
         "The bundled Deletion review moves candidates to quarantine and restores any of them",
         "Author packs with the bundled SDK, validator and pack CLI",
         "The bundled Translate pad opens into typing; its Settings menu browses the family languages with flags, custom codes and a per-pad engine"

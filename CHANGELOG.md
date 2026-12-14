@@ -1,5 +1,11 @@
 ## [Unreleased]
 
+### Fixed
+
+- **The packaged pack window opens again.** The factory resolved its page one directory too shallow (`dist/main/renderer/pack-window.html`, which the bundle does not contain), so every `ui:window` mini-app surface failed to load in an installed build while dev and the Playwright demo kept working. The path is now a single exported helper (`packWindowHtmlPath`) resolved from the renderer root, and a test asserts the resolved file exists.
+- **The persona delete confirmation states what actually happens.** A deleted persona cannot reply in a conversation still pinned to it — the next send asks for another persona — and the dialog said the opposite ("keep working"). The copy now matches the resolver, in all six locales.
+- **The capabilities manifest no longer advertises pack sandboxing.** The shipped charter grade is `none`, so code packs are refused and bundled packs run in-process; the `mini-app-packs` summary and proof now say that, and a contract test refuses a "sandboxed utility process" claim while the grade is `none`.
+
 ### Gemini speech no longer ends with a noise burst
 
 - Native Gemini TTS now treats the response container as authoritative.
