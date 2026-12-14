@@ -2645,7 +2645,7 @@
   "PERSONA_DEFAULT_SWITCH_HINT": "已打开的对话会保留当前角色。",
   "PERSONA_DELETED": "角色已删除",
   "PERSONA_DELETE_CONFIRM": "删除角色",
-  "PERSONA_DELETE_DESCRIPTION": "该角色会从新对话中移除。仍固定使用它的对话会在下次回复前请你选择其他角色。",
+  "PERSONA_DELETE_DESCRIPTION": "该角色会从新对话中移除。仍固定使用它的对话会在下次回复前请您选择其他角色。",
   "PERSONA_DELETE_FAILED": "无法删除该角色。",
   "PERSONA_DELETE_TITLE": "删除“{name}”？",
   "PERSONA_DIFF_CURRENT": "当前版本",
