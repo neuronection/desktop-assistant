@@ -528,14 +528,6 @@ export class ConversationService {
     return this.mapConversation(conversation as PrismaConversationWithMessages);
   }
 
-  /** Lazy pre-persona import bookkeeping; never rewrites `metadata.systemPrompt`. */
-  async markPromptImported(id: string, at: Date = new Date()): Promise<void> {
-    await this.db.conversation.update({
-      where: { id },
-      data: { promptImportedAt: at, updatedAt: at },
-    });
-  }
-
   private mapConversation(dbConversation: PrismaConversationWithMessages): Conversation {
     const rows = dbConversation.messages ?? [];
     const decoration = decorateBranchRows(rows);

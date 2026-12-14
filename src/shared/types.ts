@@ -704,8 +704,6 @@ export interface PersonaLocaleInput {
   languageNotes?: string;
   /** Reserved: localized prompt forks are not authored in v1. */
   promptTemplate?: string;
-  /** Alias used by older pack/import shapes. */
-  prompt?: string;
 }
 
 /** List-row projection; prompt text lives only in `PersonaDetailView`. */
@@ -786,16 +784,6 @@ export type PersonaOperationResult<T> =
   | { ok: true; persona: T; droppedTools?: string[] }
   | { ok: false; error: PersonaErrorCode; key?: string; reason?: string };
 
-export interface PersonaPreviewView {
-  rendered: string;
-  tokenEstimate: number;
-  unknownVariables: string[];
-}
-
-export type PersonaPreviewResult =
-  | { ok: true; preview: PersonaPreviewView }
-  | { ok: false; error: PersonaErrorCode; key?: string; reason?: string; unknownVariables?: string[] };
-
 export interface PersonaDefaultResult {
   ok: boolean;
   defaultPersonaId: string | null;
@@ -811,12 +799,6 @@ export interface PersonaConversationPin {
 export type PersonaSwitchResult =
   | { ok: true; pin: PersonaConversationPin }
   | { ok: false; error: PersonaErrorCode };
-
-export interface PersonaEnsureResult {
-  personaId: string | null;
-  imported: boolean;
-  promptImportedAt: string | null;
-}
 
 /** Deep-link payload for `settings:open` / the `settings:navigate` push (plan 27 S2). */
 export interface SettingsOpenTarget {
@@ -1169,17 +1151,11 @@ export interface ElectronAPI {
     id: string,
     input?: { name?: string }
   ) => Promise<PersonaOperationResult<PersonaDetailView>>;
-  setPersonaDefault: (personaId: string) => Promise<PersonaDefaultResult>;
+  setPersonaDefault: (input: { personaId: string }) => Promise<PersonaDefaultResult>;
   setConversationPersonaId: (
     conversationId: string,
-    personaId: string,
-    locale?: string | null
+    input: { personaId: string; locale?: string | null }
   ) => Promise<PersonaSwitchResult>;
-  ensureConversationPersona: (conversationId: string) => Promise<PersonaEnsureResult>;
-  previewPersona: (
-    id: string,
-    sample?: Record<string, unknown>
-  ) => Promise<PersonaPreviewResult>;
   deleteConversation: (id: string) => Promise<void>;
   createMessage: (payload: MessageCreate) => Promise<any>;
   getMessagesByConversation: (conversationId: string) => Promise<any[]>;

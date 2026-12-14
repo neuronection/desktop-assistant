@@ -13,19 +13,35 @@ import {
   ModalDescription,
   ModalTitle,
 } from '@neuronection/assistant-ui/modal';
-import { Bot, Compass, FileText, Focus, Search, Sparkles } from 'lucide-react';
+import {
+  BookOpen,
+  Briefcase,
+  Compass,
+  Focus,
+  GraduationCap,
+  HeartPulse,
+  MessageCircle,
+  Search,
+  Sparkles,
+  WandSparkles,
+} from 'lucide-react';
 import { findLanguage } from '@shared/languages';
+import { PERSONA_ICON_TOKENS } from '@shared/personas';
 import type { PersonaView } from '@shared/types';
 import { TEXT, interpolate } from '@shared/constants/text';
 
-const ICONS = {
-  bot: Bot,
-  compass: Compass,
-  'file-text': FileText,
-  focus: Focus,
-  search: Search,
+export const PERSONA_ICON_COMPONENTS = {
   sparkles: Sparkles,
-} as const;
+  compass: Compass,
+  briefcase: Briefcase,
+  'graduation-cap': GraduationCap,
+  'heart-pulse': HeartPulse,
+  search: Search,
+  focus: Focus,
+  'book-open': BookOpen,
+  'message-circle': MessageCircle,
+  wand: WandSparkles,
+} satisfies Record<(typeof PERSONA_ICON_TOKENS)[number], unknown>;
 
 const ACCENTS: ReadonlySet<string> = new Set(['primary', 'ai', 'success', 'warning', 'neutral']);
 
@@ -45,7 +61,7 @@ export function toPersonaItem(persona: PersonaView): PersonaItem {
     name: persona.name,
     description: persona.description || undefined,
     scope: toSwitcherScope(persona.scope),
-    icon: ICONS[persona.icon as keyof typeof ICONS],
+    icon: PERSONA_ICON_COMPONENTS[persona.icon as keyof typeof PERSONA_ICON_COMPONENTS] ?? Sparkles,
     accent: ACCENTS.has(persona.accent) ? (persona.accent as PersonaAccent) : 'neutral',
     isDefault: persona.isDefault,
     copyable: persona.copyable,

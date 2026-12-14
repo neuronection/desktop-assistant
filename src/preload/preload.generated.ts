@@ -59,8 +59,6 @@ const BRIDGE_ENTRIES: ReadonlyArray<readonly [channel: string, method: string, k
   ['personas:delete', 'deletePersona', 'invoke'],
   ['personas:duplicate', 'duplicatePersona', 'invoke'],
   ['personas:set-default', 'setPersonaDefault', 'invoke'],
-  ['personas:preview', 'previewPersona', 'invoke'],
-  ['personas:ensure-conversation', 'ensureConversationPersona', 'invoke'],
   ['personas:set-conversation', 'setConversationPersonaId', 'invoke'],
   ['config:load', 'loadConfig', 'invoke'],
   ['config:save', 'saveConfig', 'invoke'],

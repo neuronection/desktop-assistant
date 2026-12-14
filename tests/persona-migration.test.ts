@@ -17,6 +17,20 @@ vi.mock('electron', () => ({
 }));
 
 const SCHEMA_SQL = await readFile(path.resolve(__dirname, '../src/main/resources/schema.sql'), 'utf8');
+const PERSONA_CONTRACT = JSON.parse(
+  await readFile(path.resolve(__dirname, '../contracts/personas/persona.schema.json'), 'utf8')
+) as {
+  $defs: {
+    persona: {
+      properties: {
+        icon: { enum: string[] };
+        accent: { enum: string[] };
+      };
+    };
+  };
+};
+const CONTRACT_ICONS = PERSONA_CONTRACT.$defs.persona.properties.icon.enum;
+const CONTRACT_ACCENTS = PERSONA_CONTRACT.$defs.persona.properties.accent.enum;
 
 const PERSONA_TABLES = [
   'Persona',
@@ -111,7 +125,7 @@ describe('plan 87d persona migration (v7 -> v8)', () => {
     const { client } = await openFresh();
     try {
       expect(await readUserVersion(client)).toBe(SCHEMA_VERSION);
-      expect(SCHEMA_VERSION).toBe(9);
+      expect(SCHEMA_VERSION).toBe(10);
       expect(await tableNames(client)).toEqual(expect.arrayContaining([...PERSONA_TABLES]));
       expect(await columnNames(client, 'Persona')).toEqual(
         expect.arrayContaining(['avatar', 'tags'])
@@ -140,6 +154,44 @@ describe('plan 87d persona migration (v7 -> v8)', () => {
       }
     } finally {
       await client.$disconnect();
+    }
+  });
+
+  it('normalizes out-of-vocabulary built-in seed icons/accent in migration 010', async () => {
+    const { client, dbPath } = await openFresh();
+    await seedBuiltIns(client);
+    const research = await client.persona.findUniqueOrThrow({
+      where: { seedKey: 'desktop-research' },
+    });
+    const focus = await client.persona.findUniqueOrThrow({ where: { seedKey: 'desktop-focus' } });
+    await client.persona.update({
+      where: { id: research.id },
+      data: { icon: 'compass', accent: 'teal' },
+    });
+    await client.persona.update({
+      where: { id: focus.id },
+      data: { icon: 'target', accent: 'amber' },
+    });
+    const user = await createPersona(client, { name: 'Legacy user icon' });
+    await client.persona.update({
+      where: { id: user.id },
+      data: { icon: 'target', accent: 'amber' },
+    });
+    await client.$executeRawUnsafe('PRAGMA user_version = 9;');
+    await client.$disconnect();
+
+    const reopened = await openDatabase(dbPath);
+    try {
+      expect(await bootDatabase(reopened, SCHEMA_SQL, dbPath)).toBe('upgraded');
+      expect(await readUserVersion(reopened)).toBe(SCHEMA_VERSION);
+      const researchAfter = await reopened.persona.findUniqueOrThrow({ where: { id: research.id } });
+      expect(researchAfter).toMatchObject({ icon: 'search', accent: 'ai' });
+      const focusAfter = await reopened.persona.findUniqueOrThrow({ where: { id: focus.id } });
+      expect(focusAfter).toMatchObject({ icon: 'focus', accent: 'success' });
+      const userAfter = await reopened.persona.findUniqueOrThrow({ where: { id: user.id } });
+      expect(userAfter).toMatchObject({ icon: 'target', accent: 'amber' });
+    } finally {
+      await reopened.$disconnect();
     }
   });
 
@@ -465,6 +517,29 @@ describe('plan 87d built-in seed', () => {
       expect(personas.every((row) => row.scope === 'built-in' && row.ownerId === null)).toBe(true);
       expect(await client.personaToolRule.count()).toBe(0);
       expect(await client.personaSkillDefault.count()).toBe(0);
+    } finally {
+      await client.$disconnect();
+    }
+  });
+
+  it('seeds contract-valid icon and accent tokens with distinct identities', async () => {
+    const { client } = await openFresh();
+    try {
+      await seedBuiltIns(client);
+      const bySeed = new Map(BUILTIN_PERSONAS.map((seed) => [seed.seedKey, seed]));
+      for (const seed of BUILTIN_PERSONAS) {
+        expect(CONTRACT_ICONS).toContain(seed.icon);
+        expect(CONTRACT_ACCENTS).toContain(seed.accent);
+      }
+      const rows = await client.persona.findMany({ where: { scope: 'built-in' } });
+      expect(rows).toHaveLength(3);
+      for (const row of rows) {
+        expect(CONTRACT_ICONS).toContain(row.icon);
+        expect(CONTRACT_ACCENTS).toContain(row.accent);
+      }
+      expect(bySeed.get('desktop-general')).toMatchObject({ icon: 'sparkles', accent: 'primary' });
+      expect(bySeed.get('desktop-research')).toMatchObject({ icon: 'search', accent: 'ai' });
+      expect(bySeed.get('desktop-focus')).toMatchObject({ icon: 'focus', accent: 'success' });
     } finally {
       await client.$disconnect();
     }

@@ -117,13 +117,9 @@ export function personaConfig(overrides: Partial<AppConfig['personas']> = {}): A
 export interface PersonaHarnessOptions {
   bootstrap?: PersonaBootstrapView;
   conversation?: Conversation;
+  extraConversations?: Conversation[];
   config?: AppConfig;
   startTurn?: (request: unknown) => Promise<unknown>;
-  ensureConversationPersona?: (conversationId: string) => Promise<{
-    personaId: string | null;
-    imported: boolean;
-    promptImportedAt: string | null;
-  }>;
 }
 
 export interface PersonaHarness {
@@ -142,14 +138,14 @@ export interface PersonaHarness {
 export function installPersonaHarness(options: PersonaHarnessOptions = {}): PersonaHarness {
   let bootstrap = options.bootstrap ?? makeBootstrap();
   const created = new Map<string, Conversation>();
+  const extra = new Map<string, Conversation>(
+    (options.extraConversations ?? []).map((conversation) => [conversation.id, conversation])
+  );
   let active = (options.conversation ?? makeConversation()) as Conversation;
   const listeners: Array<(event: TurnEvent) => void> = [];
   const startTurn = vi.fn(
     options.startTurn ?? (async () => ({ tempMessageId: 'turn_1', queued: false }))
   );
-  const ensure =
-    options.ensureConversationPersona ??
-    (async () => ({ personaId: null, imported: false, promptImportedAt: null }));
 
   const cloneConversation = (conversation: Conversation): Conversation =>
     ({
@@ -162,7 +158,7 @@ export function installPersonaHarness(options: PersonaHarnessOptions = {}): Pers
     if (id === active.id) {
       return active;
     }
-    return created.get(id) ?? null;
+    return created.get(id) ?? extra.get(id) ?? null;
   };
 
   const api = {
@@ -172,18 +168,28 @@ export function installPersonaHarness(options: PersonaHarnessOptions = {}): Pers
       const conversation = findConversation(id);
       return conversation ? cloneConversation(conversation) : null;
     }),
-    getAllConversations: vi.fn(async () => [cloneConversation(active), ...[...created.values()].map(cloneConversation)]),
+    getAllConversations: vi.fn(async () => [
+      cloneConversation(active),
+      ...[...created.values()].map(cloneConversation),
+      ...[...extra.values()].map(cloneConversation),
+    ]),
     createConversation: vi.fn(async (title: string) => {
       const conversation = makeConversation({
         id: `conv-created-${created.size + 1}`,
         title,
         messages: [],
+        metadata: {},
         personaId: null,
         personaLocale: null,
       });
       created.set(conversation.id, conversation);
       return cloneConversation(conversation);
     }),
+    deleteConversation: vi.fn(async (id: string) => {
+      created.delete(id);
+      extra.delete(id);
+    }),
+    clearMessagesByConversation: vi.fn(async () => {}),
     getConversationTree: vi.fn(async () => ({ activeRootId: null, nodes: [] })),
     getPersonaBootstrap: vi.fn(async (conversationId?: string) => {
       const conversation = conversationId ? findConversation(conversationId) : null;
@@ -198,19 +204,25 @@ export function installPersonaHarness(options: PersonaHarnessOptions = {}): Pers
           : { ...bootstrap.pinned },
       };
     }),
-    ensureConversationPersona: vi.fn(async (conversationId: string) => ensure(conversationId)),
     setConversationPersonaId: vi.fn(
-      async (conversationId: string, personaId: string, locale?: string | null) => {
+      async (
+        conversationId: string,
+        input: { personaId: string; locale?: string | null }
+      ) => {
         const conversation = findConversation(conversationId);
         if (!conversation) {
           return { ok: false as const, error: 'not_found' as const };
         }
-        conversation.personaId = personaId;
-        conversation.personaLocale = locale ?? null;
-        return { ok: true as const, pin: { conversationId, personaId, locale: locale ?? null } };
+        conversation.personaId = input.personaId;
+        conversation.personaLocale = input.locale ?? null;
+        return {
+          ok: true as const,
+          pin: { conversationId, personaId: input.personaId, locale: input.locale ?? null },
+        };
       }
     ),
-    setPersonaDefault: vi.fn(async (personaId: string) => {
+    setPersonaDefault: vi.fn(async (input: { personaId: string }) => {
+      const personaId = input.personaId;
       bootstrap = {
         ...bootstrap,
         defaultPersonaId: personaId,

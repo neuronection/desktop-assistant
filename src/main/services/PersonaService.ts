@@ -4,12 +4,9 @@ import { seedBuiltIns, normalizePersonaName, personaContentHash } from '@main/ai
 import {
   resolvePersonaForTurn,
   resolvePersonaOverride,
-  renderPersonaVersionSafe,
 } from '@main/ai/personas/service';
-import { buildPersonaVariables } from '@main/ai/personas/resolve';
 import {
   DESKTOP_PERSONA_VARIABLES,
-  readPersonaConfig,
   type PersonaResolveInput,
   type PersonaResolveOverrideInput,
   type PersonaSkillDefaultInput,
@@ -17,18 +14,17 @@ import {
   type PersonaToolRuleInput,
   type PersonaTurnSnapshot,
 } from '@main/ai/personas/types';
+import type { AppConfig } from '@shared/config/AppConfig';
 import type {
   PersonaAvatar,
   PersonaBootstrapView,
   PersonaCreateInput,
   PersonaDefaultResult,
   PersonaDetailView,
-  PersonaEnsureResult,
   PersonaErrorCode,
   PersonaLocaleInput,
   PersonaLocaleView,
   PersonaOperationResult,
-  PersonaPreviewResult,
   PersonaTag,
   PersonaToolCatalogEntry,
   PersonaUpdateInput,
@@ -39,9 +35,8 @@ import type {
  * Plan 87d persona service.
  *
  * T1 owns the boot seed. T2 adds the one resolution entry point the turn
- * manager calls once per turn. T3 adds the typed settings API, the feature
- * flag read, and the lazy one-way import of `metadata.systemPrompt` into a
- * private “Custom (imported)” persona.
+ * manager calls once per turn. T3 adds the typed settings API and feature
+ * flag read.
  *
  * Every write here is local and single-user. Built-in rows and imported
  * provenance rows are read-only; user rows are immutable-by-version. No
@@ -59,7 +54,6 @@ const MAX_TAG_LABEL = 32;
 const MAX_TAG_ICON = 16;
 const MAX_AVATAR_DECODED_BYTES = 96 * 1024;
 const MAX_TAG_IMAGE_DECODED_BYTES = 32 * 1024;
-const IMPORTED_PERSONA_NAME = 'Custom (imported)';
 const USER_OWNER = 'local';
 
 const IMAGE_DATA_URL_RE = /^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/]+={0,2})$/;
@@ -245,27 +239,20 @@ const TEMPLATE_TOKEN_RE = /\{\{\s*([A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-
  */
 function normalizeVariablesSchema(
   declared: Record<string, { required?: boolean }> | undefined,
-  prompt: string,
-  options: { strict?: boolean } = {}
+  prompt: string
 ): { ok: true; schema: Record<string, { required?: boolean }> } | { ok: false; key: string } {
   const allow = new Set<string>(DESKTOP_PERSONA_VARIABLES);
   const schema: Record<string, { required?: boolean }> = {};
   for (const [key, value] of Object.entries(declared ?? {})) {
     if (!allow.has(key)) {
-      if (options.strict !== false) {
-        return { ok: false, key };
-      }
-      continue;
+      return { ok: false, key };
     }
     schema[key] = { ...(value?.required === true ? { required: true } : {}) };
   }
   for (const match of prompt.matchAll(TEMPLATE_TOKEN_RE)) {
     const key = match[1];
     if (!allow.has(key)) {
-      if (options.strict !== false) {
-        return { ok: false, key };
-      }
-      continue;
+      return { ok: false, key };
     }
     schema[key] ??= {};
   }
@@ -825,29 +812,24 @@ export class PersonaService {
     if (!persona || persona.status !== 'published') {
       return { ok: false, defaultPersonaId: null, error: 'persona_unavailable' };
     }
-    if (persona.scope === 'user') {
-      const existing = await prisma.personaDefault.findFirst({
-        where: { scope: 'user', ownerId: USER_OWNER },
+    const existing = await prisma.personaDefault.findFirst({
+      where: { scope: 'user', ownerId: USER_OWNER },
+    });
+    if (existing) {
+      await prisma.personaDefault.update({
+        where: { id: existing.id },
+        data: { personaId, ownerId: USER_OWNER, locked: false },
       });
-      if (existing) {
-        await prisma.personaDefault.update({
-          where: { id: existing.id },
-          data: { personaId, ownerId: USER_OWNER, locked: false },
-        });
-      } else {
-        await prisma.personaDefault.create({
-          data: {
-            scope: 'user',
-            ownerId: USER_OWNER,
-            personaId,
-            locked: false,
-            createdAt: this.options.now?.() ?? new Date(),
-          },
-        });
-      }
     } else {
-      // A built-in selection is the fallback, not an owner default row.
-      await prisma.personaDefault.deleteMany({ where: { scope: 'user', ownerId: USER_OWNER } });
+      await prisma.personaDefault.create({
+        data: {
+          scope: 'user',
+          ownerId: USER_OWNER,
+          personaId,
+          locked: false,
+          createdAt: this.options.now?.() ?? new Date(),
+        },
+      });
     }
     const defaults = await prisma.personaDefault.findMany({
       where: { OR: [{ scope: 'built-in' }, { scope: 'user', ownerId: USER_OWNER }] },
@@ -855,79 +837,13 @@ export class PersonaService {
     return { ok: true, defaultPersonaId: this.effectiveDefaultId(this.defaultIds(defaults, null)) };
   }
 
-  async preview(id: string, sample: Record<string, unknown> = {}): Promise<PersonaPreviewResult> {
-    const found = await this.get(id);
-    if (!found.ok) {
-      return found.error === 'not_found'
-        ? { ok: false, error: 'not_found' }
-        : { ok: false, error: found.error };
-    }
-    const detail = found.persona;
-    const now = this.options.now?.() ?? new Date();
-    const base = buildPersonaVariables({
-      now,
-      conversationTitle: '',
-      locale: detail.defaultLocale || 'en',
-      uiLocale: 'en',
-      responseLanguage: detail.responseLanguage,
-    });
-    for (const [key, value] of Object.entries(sample)) {
-      if (!DESKTOP_PERSONA_VARIABLES.some((allowed) => allowed === key || allowed.startsWith(`${key}.`))) {
-        continue;
-      }
-      if (key.includes('.')) {
-        const [head, ...rest] = key.split('.');
-        const nested = (base[head] as Record<string, unknown> | undefined) ?? {};
-        let cursor = nested;
-        for (const part of rest.slice(0, -1)) {
-          const next = (cursor[part] as Record<string, unknown> | undefined) ?? {};
-          cursor[part] = next;
-          cursor = next;
-        }
-        cursor[rest[rest.length - 1] ?? ''] = value;
-        base[head] = nested;
-      } else {
-        base[key] = value;
-      }
-    }
-    const rendered = renderPersonaVersionSafe(
-      {
-        promptTemplate: detail.promptTemplate,
-        variablesSchema:
-          detail.versions.find((version) => version.id === detail.currentVersionId)?.variablesSchema ?? {},
-        templateEngine:
-          detail.versions.find((version) => version.id === detail.currentVersionId)?.templateEngine ??
-          'restricted',
-      },
-      base
-    );
-    if (!rendered.ok || rendered.output === null) {
-      const token = rendered.error?.token;
-      return {
-        ok: false,
-        error: 'invalid_input',
-        reason: rendered.error?.code ?? 'render_failed',
-        ...(token ? { unknownVariables: [token] } : {}),
-      };
-    }
-    return {
-      ok: true,
-      preview: {
-        rendered: rendered.output,
-        tokenEstimate: Math.ceil(rendered.output.length / 4),
-        unknownVariables: [],
-      },
-    };
-  }
-
   /** Rows for `personas:bootstrap`; flag-off returns an inert payload. */
   async bootstrap(
     conversationId: string | undefined,
-    config: unknown,
+    config: AppConfig,
     toolCatalog: PersonaToolCatalogEntry[] = []
   ): Promise<PersonaBootstrapView> {
-    const runtime = readPersonaConfig(config);
-    if (!runtime.enabled) {
+    if (config.personas.enabled !== true) {
       return {
         enabled: false,
         personas: [],
@@ -937,9 +853,10 @@ export class PersonaService {
         unavailableTools: [],
       };
     }
+    const configDefault = config.personas.defaultPersonaId?.trim() || null;
     const prisma = this.getClient();
     const [personas, conversation] = await Promise.all([
-      this.list(runtime.defaultPersonaId),
+      this.list(configDefault),
       conversationId
         ? prisma.conversation.findUnique({
             where: { id: conversationId },
@@ -960,144 +877,6 @@ export class PersonaService {
         .filter((entry) => !entry.entitled)
         .map((entry) => ({ key: entry.key, reason: 'not_entitled' })),
     };
-  }
-
-  // ---------------------------------------------------------------------------
-  // Pre-persona `metadata.systemPrompt` — one-way lazy import (§6.6)
-  // ---------------------------------------------------------------------------
-
-  /**
-   * Idempotent. The first enabled call for a conversation with free-text
-   * instructions creates exactly one private “Custom (imported)” persona and
-   * pins the conversation to it. The old prompt text stays in `metadata`
-   * read-only; it is never composed alongside the persona. A conversation with
-   * no prompt is left untouched.
-   */
-  async ensureConversationPersona(
-    conversationId: string,
-    config: unknown,
-    now: Date = this.options.now?.() ?? new Date()
-  ): Promise<PersonaEnsureResult> {
-    const runtime = readPersonaConfig(config);
-    if (!runtime.enabled) {
-      return { personaId: null, imported: false, promptImportedAt: null };
-    }
-    const prisma = this.getClient();
-    const conversation = await prisma.conversation.findUnique({
-      where: { id: conversationId },
-      select: { id: true, metadata: true, personaId: true, promptImportedAt: true },
-    });
-    if (!conversation) {
-      return { personaId: null, imported: false, promptImportedAt: null };
-    }
-    if (conversation.personaId || conversation.promptImportedAt) {
-      return {
-        personaId: conversation.personaId,
-        imported: false,
-        promptImportedAt: iso(conversation.promptImportedAt),
-      };
-    }
-    const metadata = conversation.metadata as { systemPrompt?: unknown } | null;
-    const oldPrompt =
-      metadata && typeof metadata.systemPrompt === 'string' ? metadata.systemPrompt : '';
-    if (!oldPrompt.trim()) {
-      // No prompt at all: leave the conversation exactly as it was (task T3).
-      return { personaId: null, imported: false, promptImportedAt: null };
-    }
-
-    const existing = await prisma.persona.findFirst({
-      where: {
-        importedFromConversationId: conversationId,
-        scope: 'user',
-        ownerId: USER_OWNER,
-      },
-    });
-    if (existing) {
-      await prisma.conversation.update({
-        where: { id: conversationId },
-        data: { personaId: existing.id, promptImportedAt: now, updatedAt: now },
-      });
-      return { personaId: existing.id, imported: true, promptImportedAt: now.toISOString() };
-    }
-
-    const baseName = IMPORTED_PERSONA_NAME;
-    const importedVariables = normalizeVariablesSchema(undefined, oldPrompt, { strict: false });
-    for (let attempt = 0; attempt < 8; attempt += 1) {
-      const name = await this.uniqueImportedName(prisma, baseName, attempt);
-      try {
-        const personaId = await prisma.$transaction(async (tx) => {
-          const persona = await tx.persona.create({
-            data: {
-              key: this.newImportedKey(),
-              seedKey: null,
-              scope: 'user',
-              ownerId: USER_OWNER,
-              name,
-              nameNormalized: normalizePersonaName(name),
-              description: 'Imported from the custom instructions that predate personas.',
-              icon: 'file-text',
-              accent: 'neutral',
-              status: 'published',
-              copyable: true,
-              importedFromConversationId: conversationId,
-              createdBy: USER_OWNER,
-              updatedBy: USER_OWNER,
-              createdAt: now,
-              updatedAt: now,
-            },
-          });
-          const version = await tx.personaVersion.create({
-            data: {
-              personaId: persona.id,
-              version: 1,
-              defaultLocale: 'en',
-              // The exact old prompt text; the metadata copy stays read-only.
-              promptTemplate: oldPrompt,
-              templateEngine: 'restricted',
-              variablesSchema: importedVariables.ok ? importedVariables.schema : {},
-              responseLanguage: 'auto',
-              languageNotes: '',
-              generationConfig: {},
-              contentHash: personaContentHash(oldPrompt),
-              publishedAt: now,
-              createdBy: USER_OWNER,
-              createdAt: now,
-            },
-          });
-          await tx.persona.update({
-            where: { id: persona.id },
-            data: { currentVersionId: version.id },
-          });
-          await tx.conversation.update({
-            where: { id: conversationId },
-            data: { personaId: persona.id, promptImportedAt: now, updatedAt: now },
-          });
-          return persona.id;
-        });
-        return { personaId, imported: true, promptImportedAt: now.toISOString() };
-      } catch (error) {
-        if (!isUniqueViolation(error)) {
-          throw error;
-        }
-        // A concurrent window may have won the import race.
-        const winner = await prisma.persona.findFirst({
-          where: {
-            importedFromConversationId: conversationId,
-            scope: 'user',
-            ownerId: USER_OWNER,
-          },
-        });
-        if (winner) {
-          await prisma.conversation.update({
-            where: { id: conversationId },
-            data: { personaId: winner.id, promptImportedAt: now, updatedAt: now },
-          });
-          return { personaId: winner.id, imported: true, promptImportedAt: now.toISOString() };
-        }
-        // Otherwise the name collided with another import; retry with a suffix.
-      }
-    }
-    throw new Error('Could not create the imported persona (name collision).');
   }
 
   // ---------------------------------------------------------------------------
@@ -1245,7 +1024,7 @@ export class PersonaService {
     const seen = new Set<string>();
     const rows: NormalizedLocale[] = [];
     for (const input of inputs) {
-      if (input.promptTemplate !== undefined || input.prompt !== undefined) {
+      if (input.promptTemplate !== undefined) {
         return { ok: false, error: 'prompt_unsupported' };
       }
       const rawLocale = typeof input.locale === 'string' ? input.locale.trim() : '';
@@ -1382,7 +1161,7 @@ export class PersonaService {
     userId: string | null;
     builtInId: string | null;
   }): string | null {
-    return ids.configDefault ?? ids.userId ?? ids.builtInId;
+    return ids.userId ?? ids.configDefault ?? ids.builtInId;
   }
 
   private mapView(
@@ -1552,24 +1331,8 @@ export class PersonaService {
     return `${base.slice(0, MAX_NAME - 7)} ${randomUUID().slice(0, 4)}`;
   }
 
-  private async uniqueImportedName(
-    prisma: PrismaClient,
-    base: string,
-    attempt: number
-  ): Promise<string> {
-    if (attempt === 0 && !(await this.nameTaken(prisma, normalizePersonaName(base)))) {
-      return base;
-    }
-    const preferred = `${base} (${attempt + 2})`;
-    return this.uniqueUserName(prisma, preferred);
-  }
-
   private newUserKey(name: string): string {
     const prefix = slug(name) || 'persona';
     return `user-${prefix}-${randomUUID().slice(0, 8)}`;
-  }
-
-  private newImportedKey(): string {
-    return `imported-${randomUUID()}`;
   }
 }

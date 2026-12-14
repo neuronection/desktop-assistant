@@ -280,13 +280,9 @@ export function installSettingsApi(options: SettingsApiOptions = {}): SettingsAp
     currentRows = [...currentRows, copy];
     return { ok: true as const, persona: detail };
   });
-  const setPersonaDefault = vi.fn(async (personaId: string) => ({
+  const setPersonaDefault = vi.fn(async (input: { personaId: string }) => ({
     ok: true,
-    defaultPersonaId: personaId,
-  }));
-  const previewPersona = vi.fn(async () => ({
-    ok: true as const,
-    preview: { rendered: 'rendered', tokenEstimate: 2, unknownVariables: [] },
+    defaultPersonaId: input.personaId,
   }));
 
   const api = {
@@ -310,7 +306,6 @@ export function installSettingsApi(options: SettingsApiOptions = {}): SettingsAp
     deletePersona,
     duplicatePersona,
     setPersonaDefault,
-    previewPersona,
     onSettingsOpen: vi.fn(async () => {}),
   } as unknown as typeof window.electronAPI;
 

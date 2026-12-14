@@ -1,3 +1,4 @@
+import type { AppConfig } from '@shared/config/AppConfig';
 import type { PersonaScope, PersonaStatus, PersonaTemplateEngine } from '@shared/schema/vocab';
 import type { TurnPersonaAttribution } from '@shared/schema/turnMetadata';
 import { DESKTOP_PERSONA_VARIABLES } from '@shared/personas';
@@ -12,31 +13,6 @@ export { DESKTOP_PERSONA_VARIABLES };
  * code/config-owned — a persona narrows tone/role/behavior and (optionally)
  * the native tool set, never the trust boundary or the model assignment.
  */
-
-/** `config.personas` (T3 owns the persisted typed flag; T2 reads it defensively). */
-export interface PersonaRuntimeConfig {
-  enabled: boolean;
-  defaultPersonaId: string | null;
-}
-
-/** Read the feature flag without requiring T3's AppConfig change to land first. */
-export function readPersonaConfig(config: unknown): PersonaRuntimeConfig {
-  if (config === null || typeof config !== 'object') {
-    return { enabled: false, defaultPersonaId: null };
-  }
-  const raw = (config as { personas?: unknown }).personas;
-  if (raw === null || typeof raw !== 'object') {
-    return { enabled: false, defaultPersonaId: null };
-  }
-  const record = raw as { enabled?: unknown; defaultPersonaId?: unknown };
-  return {
-    enabled: record.enabled === true,
-    defaultPersonaId:
-      typeof record.defaultPersonaId === 'string' && record.defaultPersonaId.trim()
-        ? record.defaultPersonaId
-        : null,
-  };
-}
 
 export type PersonaToolMode = 'allow' | 'deny';
 
@@ -121,7 +97,7 @@ export interface PersonaResolveContext {
 
 export interface PersonaResolveInput {
   conversation: PersonaConversationRef;
-  config: unknown;
+  config: AppConfig;
   now?: Date;
   context?: PersonaResolveContext;
 }

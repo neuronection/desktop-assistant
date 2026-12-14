@@ -11,10 +11,32 @@ import { createIpcRegistrar, scopeFromUrl } from '@main/ipc/register';
 import { registerPersonasIpc } from '@main/ipc/personas';
 import { IPC } from '@shared/ipc/registry';
 import type { AppConfig } from '@shared/config/AppConfig';
+import { createPreloadApi } from '@preload/preload.generated';
+
+const electronMock = vi.hoisted(() => ({
+  routes: new Map<string, (event: unknown, ...args: unknown[]) => unknown>(),
+  event: null as unknown,
+  setEvent(next: unknown): void {
+    electronMock.event = next;
+  },
+}));
 
 vi.mock('electron', () => ({
   app: { isPackaged: false, getPath: () => '/tmp', getAppPath: () => process.cwd() },
   ipcMain: { handle: () => undefined, on: () => undefined, removeHandler: () => undefined, removeAllListeners: () => undefined },
+  ipcRenderer: {
+    invoke: (channel: string, ...args: unknown[]) => {
+      const handler = electronMock.routes.get(channel);
+      if (!handler) {
+        throw new Error(`no handler for ${channel}`);
+      }
+      return handler(electronMock.event, ...args);
+    },
+    send: () => undefined,
+    on: () => undefined,
+    removeListener: () => undefined,
+  },
+  contextBridge: { exposeInMainWorld: () => undefined },
 }));
 
 const SCHEMA_SQL = await readFile(path.resolve(__dirname, '../src/main/resources/schema.sql'), 'utf8');
@@ -45,6 +67,7 @@ function fakeIpc(): {
 
 const settingsEvent = { sender: { getURL: () => 'http://localhost:3300/settings.html' } };
 const launcherEvent = { sender: { getURL: () => 'http://localhost:3300/' } };
+const desktopEvent = { sender: { getURL: () => 'http://localhost:3300/?mode=desktop' } };
 
 let dir: string | null = null;
 afterEach(async () => {
@@ -91,6 +114,10 @@ async function harness(enabled = true): Promise<Harness> {
     },
     registrar.register
   );
+  electronMock.routes.clear();
+  for (const [channel, listener] of handlers) {
+    electronMock.routes.set(channel, listener);
+  }
   return { client, service, conversations, handlers, config };
 }
 
@@ -259,20 +286,6 @@ describe('plan 87d persona IPC (T3)', () => {
     ).resolves.toEqual({ ok: false, error: 'persona_unavailable' });
   });
 
-  it('previews a template with sample values only', async () => {
-    const h = await harness();
-    const created = (await invoke(h.handlers, IPC['personas:create'], settingsEvent, {
-      name: 'Previewer',
-      promptTemplate: 'Today is {{today}} for {{user.first_name}}.',
-    })) as { ok: true; persona: { id: string } };
-    const preview = (await invoke(h.handlers, IPC['personas:preview'], settingsEvent, created.persona.id, {
-      today: '2026-12-11',
-      'user.first_name': 'Ada',
-    })) as { ok: true; preview: { rendered: string } };
-    expect(preview.ok).toBe(true);
-    expect(preview.preview.rendered).toBe('Today is 2026-12-11 for Ada.');
-  });
-
   it('is inert when the flag is off: no reads, no writes, bootstrap reports disabled', async () => {
     const h = await harness(false);
     const findMany = vi.spyOn(h.client.persona, 'findMany');
@@ -291,18 +304,9 @@ describe('plan 87d persona IPC (T3)', () => {
     expect(bootstrap.enabled).toBe(false);
     expect(bootstrap.personas).toEqual([]);
     expect(findMany).not.toHaveBeenCalled();
-
-    const conversationId = await createConversation(h.client, 'legacy');
-    await expect(
-      invoke(h.handlers, IPC['personas:ensure-conversation'], launcherEvent, conversationId)
-    ).resolves.toEqual({ personaId: null, imported: false, promptImportedAt: null });
-    const row = await h.client.conversation.findUniqueOrThrow({ where: { id: conversationId } });
-    expect(row.personaId).toBeNull();
-    expect(row.promptImportedAt).toBeNull();
-    expect(row.metadata).toEqual({ systemPrompt: 'legacy' });
   });
 
-  it('never logs prompt text on create or import', async () => {
+  it('never logs prompt text on create', async () => {
     const h = await harness();
     const secret = 'TOP-SECRET-LEGACY-INSTRUCTIONS';
     const info = vi.spyOn(console, 'info').mockImplementation(() => undefined);
@@ -312,14 +316,75 @@ describe('plan 87d persona IPC (T3)', () => {
       name: 'Private',
       promptTemplate: secret,
     });
-    const conversationId = await createConversation(h.client, secret);
-    await invoke(h.handlers, IPC['personas:ensure-conversation'], launcherEvent, conversationId);
     for (const spy of [info, warn, error]) {
       for (const call of spy.mock.calls) {
         expect(JSON.stringify(call)).not.toContain(secret);
       }
     }
     expect(await h.client.aiCall.count()).toBe(0);
+  });
+
+  it('allows set-default and duplicate from launcher, desktop and settings surfaces', async () => {
+    const h = await harness();
+    const created = (await invoke(h.handlers, IPC['personas:create'], settingsEvent, {
+      name: 'Surface persona',
+      promptTemplate: 'Play nice.',
+    })) as { ok: true; persona: { id: string } };
+    const surfaces: Array<[string, unknown]> = [
+      ['settings', settingsEvent],
+      ['launcher', launcherEvent],
+      ['desktop', desktopEvent],
+    ];
+    for (const [surface, event] of surfaces) {
+      await expect(
+        invoke(h.handlers, IPC['personas:set-default'], event, { personaId: created.persona.id })
+      ).resolves.toEqual({ ok: true, defaultPersonaId: created.persona.id });
+      const copy = (await invoke(h.handlers, IPC['personas:duplicate'], event, created.persona.id, {
+        name: `Copy ${surface}`,
+      })) as { ok: boolean };
+      expect(copy.ok).toBe(true);
+    }
+  });
+
+  it('exercises every persona bridge method through preload, registrar and handler', async () => {
+    const h = await harness();
+    const api = createPreloadApi() as Record<string, (...args: unknown[]) => Promise<unknown>>;
+    electronMock.setEvent(settingsEvent);
+    const created = (await api.createPersona({
+      name: 'Bridge persona',
+      promptTemplate: 'Bridge prompt.',
+    })) as { ok: true; persona: { id: string } };
+    expect(created.ok).toBe(true);
+    const id = created.persona.id;
+
+    await expect(api.getPersona(id)).resolves.toMatchObject({ ok: true });
+    await expect(api.listPersonas()).resolves.toHaveLength(4);
+    await expect(api.updatePersona(id, { description: 'Updated' })).resolves.toMatchObject({ ok: true });
+    await expect(api.duplicatePersona(id, { name: 'Bridge copy' })).resolves.toMatchObject({ ok: true });
+    await expect(api.setPersonaDefault({ personaId: id })).resolves.toEqual({
+      ok: true,
+      defaultPersonaId: id,
+    });
+
+    const conversationId = await createConversation(h.client);
+    electronMock.setEvent(launcherEvent);
+    await expect(
+      api.setConversationPersonaId(conversationId, { personaId: id, locale: null })
+    ).resolves.toMatchObject({ ok: true });
+    await expect(api.getPersonaBootstrap(conversationId)).resolves.toMatchObject({ enabled: true });
+    electronMock.setEvent(settingsEvent);
+    await expect(api.deletePersona(id)).resolves.toEqual({ ok: true });
+
+    electronMock.setEvent(launcherEvent);
+    await expect(
+      api.setConversationPersonaId(
+        conversationId,
+        id as unknown as { personaId: string; locale?: string | null }
+      )
+    ).rejects.toThrow(/ipc:invalid_args/);
+    await expect(
+      api.setPersonaDefault(id as unknown as { personaId: string })
+    ).rejects.toThrow(/ipc:invalid_args/);
   });
 
   it('rejects a non-settings window for settings-only channels', async () => {
@@ -381,6 +446,11 @@ describe('plan 87d persona IPC (T3)', () => {
       })
     ).resolves.toEqual({ ok: false, error: 'prompt_unsupported' });
     await expect(
+      invoke(h.handlers, IPC['personas:update'], settingsEvent, created.persona.id, {
+        locales: [{ locale: 'fr', name: 'Français', prompt: 'Ancien alias' }],
+      })
+    ).rejects.toThrow(/ipc:invalid_args/);
+    await expect(
       invoke(h.handlers, IPC['personas:create'], settingsEvent, {
         name: 'Too long',
         promptTemplate: 'x',
@@ -399,7 +469,6 @@ describe('PersonaService branch edges', () => {
     expect(await h.service.remove(builtin!.id)).toMatchObject({ ok: false, error: 'read_only' });
     expect(await h.service.duplicate('missing')).toMatchObject({ ok: false, error: 'not_found' });
     expect(await h.service.setDefault('missing')).toMatchObject({ ok: false, error: 'persona_unavailable' });
-    expect(await h.service.preview('missing')).toMatchObject({ ok: false, error: 'not_found' });
   });
 
   it('creates, defaults, updates and removes a user persona', async () => {
@@ -411,6 +480,29 @@ describe('PersonaService branch edges', () => {
     expect((await h.service.update(id, { name: 'Mine 2' })).ok).toBe(true);
     expect((await h.service.remove(id)).ok).toBe(true);
     expect(await h.service.get(id)).toMatchObject({ ok: false });
+  });
+
+  it('can make a built-in persona the default and reports it as the effective default', async () => {
+    const h = await harness();
+    const builtIn = await h.client.persona.findUniqueOrThrow({ where: { seedKey: 'desktop-research' } });
+    await expect(h.service.setDefault(builtIn.id)).resolves.toEqual({
+      ok: true,
+      defaultPersonaId: builtIn.id,
+    });
+    const rows = await h.service.list();
+    expect(rows.filter((row) => row.isDefault).map((row) => row.id)).toEqual([builtIn.id]);
+    const snapshot = await h.service.resolveForTurn({
+      conversation: {
+        id: 'conv-default',
+        title: 'Chat',
+        personaId: null,
+        personaLocale: null,
+        freeTextPrompt: null,
+      },
+      config: h.config as unknown as AppConfig,
+      now: NOW,
+    });
+    expect(snapshot?.personaId).toBe(builtIn.id);
   });
 
   it('bootstraps an enabled runtime with a pinned conversation', async () => {

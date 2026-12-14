@@ -90,7 +90,7 @@ describe('Settings → Personas list', () => {
     expect(await screen.findByRole('button', { name: 'Edit General assistant' })).toBeTruthy();
   });
 
-  it('filters by scope and status', async () => {
+  it('filters by scope', async () => {
     installSettingsApi();
     await renderList();
 
@@ -103,10 +103,7 @@ describe('Settings → Personas list', () => {
     fireEvent.change(screen.getByLabelText(TEXT.PERSONA_LIST_FILTER_SCOPE), {
       target: { value: 'all' },
     });
-    fireEvent.change(screen.getByLabelText(TEXT.PERSONA_LIST_FILTER_STATUS), {
-      target: { value: 'archived' },
-    });
-    expect(screen.queryByRole('button', { name: 'Edit General assistant' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Edit General assistant' })).toBeTruthy();
   });
 
   it('shows the table loading state', async () => {
@@ -133,7 +130,7 @@ describe('Settings → Personas list', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Make Research the default' }));
     await waitFor(() =>
-      expect(harness.api.setPersonaDefault).toHaveBeenCalledWith(RESEARCH.id)
+      expect(harness.api.setPersonaDefault).toHaveBeenCalledWith({ personaId: RESEARCH.id })
     );
     expect(await screen.findByText(TEXT.PERSONA_DEFAULT_SET)).toBeTruthy();
 

@@ -99,19 +99,7 @@ export function registerPersonasIpc(deps: PersonasIpcDeps, registerFn: RegisterF
     return personaService.setDefault(input.personaId);
   });
 
-  register(IPC['personas:preview'], async (_event, id: string, sample) => {
-    if (!enabled()) {
-      return { ok: false as const, error: 'disabled' as const };
-    }
-    return personaService.preview(id, sample ?? {});
-  });
-
-  register(IPC['personas:ensure-conversation'], async (_event, conversationId: string) => {
-    // The service re-reads the flag and does no database work when it is off.
-    return personaService.ensureConversationPersona(conversationId, configService.getConfig());
-  });
-
-  register(IPC['personas:set-conversation'], async (_event, conversationId: string, input) => {
+  register(IPC['personas:set-conversation'], async (_event, conversationId: string, input: { personaId: string; locale?: string | null }) => {
     if (!enabled()) {
       return { ok: false as const, error: 'disabled' as const };
     }

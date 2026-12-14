@@ -8,6 +8,7 @@ import { migration006 } from './006-clipboard';
 import { migration007 } from './007-message-chain';
 import { migration008 } from './008-personas';
 import { migration009 } from './009-persona-media-tags';
+import { migration010 } from './010-persona-seed-icon-accent';
 
 export interface Migration {
   version: number;
@@ -31,13 +32,14 @@ export interface Migration {
  *   v7 → v8: local personas (tables, conversation pin, AiCall attribution,
  *            partial uniques, built-in seeds)
  *   v8 → v9: persona media/tags (Persona.avatar, Persona.tags)
- *   v0 (v0.9.0, no head) → v9: the v0.9→v0.10 additive delta, then the ladder
+ *   v9 → v10: normalize built-in seed persona icon/accent tokens (data only)
+ *   v0 (v0.9.0, no head) → v10: the v0.9→v0.10 additive delta, then the ladder
  *
  * The v0.9 lift is additive (tables, nullable/defaulted columns, indexes)
  * and idempotent, so a partially applied lift can be retried. A database
  * above the head is still refused.
  */
-export const SCHEMA_VERSION = 9;
+export const SCHEMA_VERSION = 10;
 
 export const MIGRATIONS: readonly Migration[] = [
   migration001,
@@ -49,4 +51,5 @@ export const MIGRATIONS: readonly Migration[] = [
   migration007,
   migration008,
   migration009,
+  migration010,
 ];

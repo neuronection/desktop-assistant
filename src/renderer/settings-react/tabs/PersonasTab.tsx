@@ -118,7 +118,7 @@ export function PersonasTab({ enabled }: PersonasTabProps): JSX.Element | null {
     async (persona: PersonaView) => {
       setFeedback(null);
       try {
-        const result = await window.electronAPI.setPersonaDefault(persona.id);
+        const result = await window.electronAPI.setPersonaDefault({ personaId: persona.id });
         if (!result.ok) {
           setFeedback({ kind: 'alert', text: TEXT.PERSONA_DEFAULT_FAILED });
           return;

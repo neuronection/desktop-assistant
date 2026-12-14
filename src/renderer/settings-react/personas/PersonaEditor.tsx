@@ -301,7 +301,10 @@ export function PersonaEditor(props: PersonaEditorProps): JSX.Element {
     [props.personas, detail?.id]
   );
   const builtInDefaultId = useMemo(
-    () => props.personas.find((persona) => persona.scope === 'built-in' && persona.isDefault)?.id ?? null,
+    () =>
+      props.personas.find((persona) => persona.scope === 'built-in' && persona.key === 'desktop-general')?.id ??
+      props.personas.find((persona) => persona.scope === 'built-in')?.id ??
+      null,
     [props.personas]
   );
 
@@ -465,12 +468,14 @@ export function PersonaEditor(props: PersonaEditorProps): JSX.Element {
           setFormError(TEXT.PERSONA_DEFAULT_FAILED);
           return;
         }
-        const result = await window.electronAPI.setPersonaDefault(target);
+        const result = await window.electronAPI.setPersonaDefault({ personaId: target });
         if (!result.ok) {
           setFormError(TEXT.PERSONA_DEFAULT_FAILED);
           return;
         }
-        setDetail((prev) => (prev ? { ...prev, isDefault: checked } : prev));
+        setDetail((prev) =>
+          prev ? { ...prev, isDefault: result.defaultPersonaId === prev.id } : prev
+        );
         setNotice(TEXT.PERSONA_DEFAULT_SET);
         props.onRefresh();
       } catch {
@@ -675,7 +680,7 @@ export function PersonaEditor(props: PersonaEditorProps): JSX.Element {
               <legend className="text-sm font-medium">{TEXT.PERSONA_FIELD_ICON}</legend>
               <div className="flex flex-wrap gap-1.5">
                 {Object.keys(PERSONA_ICONS).map((key) => {
-                  const Icon = PERSONA_ICONS[key];
+                  const Icon = PERSONA_ICONS[key as keyof typeof PERSONA_ICONS];
                   return (
                     <label
                       key={key}

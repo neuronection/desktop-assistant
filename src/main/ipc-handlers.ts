@@ -768,8 +768,6 @@ export function setupIpcHandlers(
     }),
     policy: toolPolicy,
     personas: personaService,
-    ensureConversationPersona: (conversationId, config, now) =>
-      personaService.ensureConversationPersona(conversationId, config, now),
     captureFile,
     budgetCheck: async () => {
       const budget = configService.getConfig().usage?.budget;
