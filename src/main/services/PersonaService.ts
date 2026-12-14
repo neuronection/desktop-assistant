@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto';
-import type { Persona, Prisma, PrismaClient } from 'generated/prisma/client';
+import { Prisma, type Persona, type PrismaClient } from 'generated/prisma/client';
 import { seedBuiltIns, normalizePersonaName, personaContentHash } from '@main/ai/personas/seed';
 import {
   resolvePersonaForTurn,
@@ -18,6 +18,7 @@ import {
   type PersonaTurnSnapshot,
 } from '@main/ai/personas/types';
 import type {
+  PersonaAvatar,
   PersonaBootstrapView,
   PersonaCreateInput,
   PersonaDefaultResult,
@@ -28,6 +29,7 @@ import type {
   PersonaLocaleView,
   PersonaOperationResult,
   PersonaPreviewResult,
+  PersonaTag,
   PersonaToolCatalogEntry,
   PersonaUpdateInput,
   PersonaView,
@@ -52,8 +54,88 @@ const MAX_LANGUAGE_NOTES = 500;
 const MAX_PROMPT_BYTES = 8 * 1024;
 const MAX_TOOL_RULES = 200;
 const MAX_SKILL_DEFAULTS = 20;
+const MAX_TAGS = 8;
+const MAX_TAG_LABEL = 32;
+const MAX_TAG_ICON = 16;
+const MAX_AVATAR_DECODED_BYTES = 96 * 1024;
+const MAX_TAG_IMAGE_DECODED_BYTES = 32 * 1024;
 const IMPORTED_PERSONA_NAME = 'Custom (imported)';
 const USER_OWNER = 'local';
+
+const IMAGE_DATA_URL_RE = /^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/]+={0,2})$/;
+const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a] as const;
+
+type ImageMime = 'png' | 'jpeg' | 'webp';
+
+function imageMagicMatches(mime: ImageMime, bytes: Buffer): boolean {
+  if (mime === 'png') {
+    return bytes.length >= PNG_SIGNATURE.length && PNG_SIGNATURE.every((byte, index) => bytes[index] === byte);
+  }
+  if (mime === 'jpeg') {
+    return bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
+  }
+  return (
+    bytes.length >= 12 &&
+    bytes.subarray(0, 4).toString('ascii') === 'RIFF' &&
+    bytes.subarray(8, 12).toString('ascii') === 'WEBP'
+  );
+}
+
+function parseImageDataUrl(
+  value: unknown,
+  maxDecodedBytes: number,
+  reasonPrefix: 'avatar' | 'tag_image'
+): { ok: true; dataUrl: string } | { ok: false; error: PersonaErrorCode; reason: string } {
+  if (typeof value !== 'string') {
+    return { ok: false, error: 'invalid_input', reason: `${reasonPrefix}_invalid` };
+  }
+  const match = IMAGE_DATA_URL_RE.exec(value);
+  if (!match) {
+    return { ok: false, error: 'invalid_input', reason: `${reasonPrefix}_invalid` };
+  }
+  const mime = match[1] as ImageMime;
+  const bytes = Buffer.from(match[2], 'base64');
+  if (bytes.length > maxDecodedBytes) {
+    return { ok: false, error: 'invalid_input', reason: `${reasonPrefix}_too_large` };
+  }
+  if (!imageMagicMatches(mime, bytes)) {
+    return { ok: false, error: 'invalid_input', reason: `${reasonPrefix}_magic` };
+  }
+  return { ok: true, dataUrl: value };
+}
+
+function storedAvatar(value: unknown): PersonaAvatar | null {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    return null;
+  }
+  const dataUrl = (value as { dataUrl?: unknown }).dataUrl;
+  return typeof dataUrl === 'string' && dataUrl ? { dataUrl } : null;
+}
+
+function storedTags(value: unknown): PersonaTag[] {
+  if (!Array.isArray(value)) {
+    return [];
+  }
+  const tags: PersonaTag[] = [];
+  for (const item of value) {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) {
+      continue;
+    }
+    const record = item as Record<string, unknown>;
+    if (typeof record.label !== 'string' || !record.label) {
+      continue;
+    }
+    const tag: PersonaTag = { label: record.label };
+    if (typeof record.icon === 'string' && record.icon) {
+      tag.icon = record.icon;
+    }
+    if (typeof record.imageUrl === 'string' && record.imageUrl) {
+      tag.imageUrl = record.imageUrl;
+    }
+    tags.push(tag);
+  }
+  return tags;
+}
 
 /** Canonical locale set the desktop ships (plan 87d D2). */
 export const PERSONA_LOCALES = ['en', 'el', 'es', 'de', 'fr', 'zh-Hans'] as const;
@@ -283,6 +365,12 @@ export class PersonaService {
     if (!locales.ok) {
       return locales;
     }
+    const media = this.resolveMediaInput(input);
+    if (!media.ok) {
+      return media;
+    }
+    const avatar = media.avatar ?? null;
+    const tags = media.tags ?? [];
 
     const prisma = this.getClient();
     if (await this.nameTaken(prisma, normalized)) {
@@ -302,6 +390,8 @@ export class PersonaService {
             description: trimText(input.description, MAX_DESCRIPTION),
             icon: trimText(input.icon, 40) || 'sparkles',
             accent: trimText(input.accent, 40) || 'neutral',
+            avatar: avatar ? (avatar as unknown as Prisma.InputJsonValue) : Prisma.DbNull,
+            tags: tags as unknown as Prisma.InputJsonValue,
             status: 'published',
             copyable: true,
             createdAt: now,
@@ -393,6 +483,10 @@ export class PersonaService {
     const validation = this.validateInput(input, { requirePrompt: false });
     if (!validation.ok) {
       return validation;
+    }
+    const media = this.resolveMediaInput(input);
+    if (!media.ok) {
+      return media;
     }
 
     const current = this.currentVersion(row);
@@ -537,6 +631,16 @@ export class PersonaService {
                 : trimText(input.description, MAX_DESCRIPTION),
             icon: input.icon === undefined ? row.icon : trimText(input.icon, 40) || 'sparkles',
             accent: input.accent === undefined ? row.accent : trimText(input.accent, 40) || 'neutral',
+            ...(media.avatar !== undefined
+              ? {
+                  avatar: media.avatar
+                    ? (media.avatar as unknown as Prisma.InputJsonValue)
+                    : Prisma.DbNull,
+                }
+              : {}),
+            ...(media.tags !== undefined
+              ? { tags: media.tags as unknown as Prisma.InputJsonValue }
+              : {}),
             currentVersionId: version.id,
             updatedBy: USER_OWNER,
             updatedAt: now,
@@ -617,6 +721,8 @@ export class PersonaService {
         priority: skill.priority,
       }))
     );
+    const copiedAvatar = storedAvatar(row.avatar);
+    const copiedTags = storedTags(row.tags);
     const now = this.options.now?.() ?? new Date();
     try {
       const copyId = await prisma.$transaction(async (tx) => {
@@ -631,6 +737,10 @@ export class PersonaService {
             description: row.description,
             icon: row.icon,
             accent: row.accent,
+            avatar: copiedAvatar
+              ? (copiedAvatar as unknown as Prisma.InputJsonValue)
+              : Prisma.DbNull,
+            tags: copiedTags as unknown as Prisma.InputJsonValue,
             status: 'published',
             forkedFromId: row.id,
             copyable: true,
@@ -1029,6 +1139,96 @@ export class PersonaService {
   }
 
   /**
+   * Validate and normalize optional avatar + tags. Omitted fields stay
+   * `undefined` (update leaves them); `avatar: null` clears; tags replace.
+   */
+  private resolveMediaInput(
+    input: PersonaCreateInput | PersonaUpdateInput
+  ):
+    | { ok: true; avatar: PersonaAvatar | null | undefined; tags: PersonaTag[] | undefined }
+    | { ok: false; error: PersonaErrorCode; reason?: string } {
+    let avatar: PersonaAvatar | null | undefined;
+    if (input.avatar !== undefined) {
+      if (input.avatar === null) {
+        avatar = null;
+      } else if (typeof input.avatar !== 'object' || Array.isArray(input.avatar)) {
+        return { ok: false, error: 'invalid_input', reason: 'avatar_invalid' };
+      } else {
+        const checked = parseImageDataUrl(
+          (input.avatar as { dataUrl?: unknown }).dataUrl,
+          MAX_AVATAR_DECODED_BYTES,
+          'avatar'
+        );
+        if (!checked.ok) {
+          return checked;
+        }
+        avatar = { dataUrl: checked.dataUrl };
+      }
+    }
+
+    let tags: PersonaTag[] | undefined;
+    if (input.tags !== undefined) {
+      if (!Array.isArray(input.tags)) {
+        return { ok: false, error: 'invalid_input', reason: 'tags' };
+      }
+      if (input.tags.length > MAX_TAGS) {
+        return { ok: false, error: 'invalid_input', reason: 'tags' };
+      }
+      const seen = new Set<string>();
+      const normalized: PersonaTag[] = [];
+      for (const rawTag of input.tags) {
+        if (typeof rawTag !== 'object' || rawTag === null || Array.isArray(rawTag)) {
+          return { ok: false, error: 'invalid_input', reason: 'tag_label' };
+        }
+        const record = rawTag as unknown as Record<string, unknown>;
+        const label = typeof record.label === 'string' ? record.label.trim() : '';
+        if (!label || label.length > MAX_TAG_LABEL) {
+          return { ok: false, error: 'invalid_input', reason: 'tag_label' };
+        }
+        const key = label.toLowerCase();
+        if (seen.has(key)) {
+          return { ok: false, error: 'invalid_input', reason: 'duplicate_tag' };
+        }
+        seen.add(key);
+        const tag: PersonaTag = { label };
+        if (record.icon !== undefined && record.icon !== null) {
+          if (typeof record.icon !== 'string') {
+            return { ok: false, error: 'invalid_input', reason: 'tag_icon' };
+          }
+          const icon = record.icon.trim();
+          if (icon) {
+            if (icon.length > MAX_TAG_ICON) {
+              return { ok: false, error: 'invalid_input', reason: 'tag_icon' };
+            }
+            tag.icon = icon;
+          }
+        }
+        if (record.imageUrl !== undefined && record.imageUrl !== null) {
+          if (typeof record.imageUrl !== 'string') {
+            return { ok: false, error: 'invalid_input', reason: 'tag_image_invalid' };
+          }
+          const imageUrl = record.imageUrl.trim();
+          if (imageUrl) {
+            const checked = parseImageDataUrl(
+              imageUrl,
+              MAX_TAG_IMAGE_DECODED_BYTES,
+              'tag_image'
+            );
+            if (!checked.ok) {
+              return checked;
+            }
+            tag.imageUrl = checked.dataUrl;
+          }
+        }
+        normalized.push(tag);
+      }
+      tags = normalized;
+    }
+
+    return { ok: true, avatar, tags };
+  }
+
+  /**
    * Validate and normalize localized metadata. Rows whose name, description
    * and notes are all empty are the editor's "inherit from source" state and
    * are dropped (which is also how a locale is cleared). Prompts stay
@@ -1217,6 +1417,8 @@ export class PersonaService {
       description: row.description,
       icon: row.icon,
       accent: row.accent,
+      avatar: storedAvatar(row.avatar),
+      tags: storedTags(row.tags),
       status: row.status as PersonaView['status'],
       copyable: row.copyable,
       imported: Boolean(row.importedFromConversationId),

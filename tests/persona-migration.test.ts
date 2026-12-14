@@ -111,8 +111,11 @@ describe('plan 87d persona migration (v7 -> v8)', () => {
     const { client } = await openFresh();
     try {
       expect(await readUserVersion(client)).toBe(SCHEMA_VERSION);
-      expect(SCHEMA_VERSION).toBe(8);
+      expect(SCHEMA_VERSION).toBe(9);
       expect(await tableNames(client)).toEqual(expect.arrayContaining([...PERSONA_TABLES]));
+      expect(await columnNames(client, 'Persona')).toEqual(
+        expect.arrayContaining(['avatar', 'tags'])
+      );
 
       expect(await columnNames(client, 'Conversation')).toEqual(
         expect.arrayContaining(['personaId', 'personaLocale', 'promptImportedAt'])
@@ -137,6 +140,37 @@ describe('plan 87d persona migration (v7 -> v8)', () => {
       }
     } finally {
       await client.$disconnect();
+    }
+  });
+
+  it('lifts a v8 profile to v9 by adding avatar and tags with [] defaults', async () => {
+    const { client, dbPath } = await openFresh();
+    await seedBuiltIns(client);
+    // Simulate a v8 database: the ladder head before migration 009.
+    await client.$executeRawUnsafe('ALTER TABLE "Persona" DROP COLUMN "avatar";');
+    await client.$executeRawUnsafe('ALTER TABLE "Persona" DROP COLUMN "tags";');
+    await client.$executeRawUnsafe('PRAGMA user_version = 8;');
+    await client.$disconnect();
+
+    const reopened = await openDatabase(dbPath);
+    try {
+      expect(await readUserVersion(reopened)).toBe(8);
+      expect(await columnNames(reopened, 'Persona')).not.toEqual(
+        expect.arrayContaining(['avatar', 'tags'])
+      );
+      expect(await bootDatabase(reopened, SCHEMA_SQL, dbPath)).toBe('upgraded');
+      expect(await readUserVersion(reopened)).toBe(SCHEMA_VERSION);
+      expect(await columnNames(reopened, 'Persona')).toEqual(
+        expect.arrayContaining(['avatar', 'tags'])
+      );
+
+      const general = await reopened.persona.findUniqueOrThrow({
+        where: { seedKey: 'desktop-general' },
+      });
+      expect(general.avatar).toBeNull();
+      expect(general.tags).toEqual([]);
+    } finally {
+      await reopened.$disconnect();
     }
   });
 

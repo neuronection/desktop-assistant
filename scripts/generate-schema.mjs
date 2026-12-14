@@ -36,9 +36,9 @@ const CHECK_CONSTRAINTS = {
   ],
 };
 
-// `prisma generate` renders `Json @default("{}")` as `DEFAULT {}` (invalid
-// SQLite); it means the JSON text default.
-const JSON_DEFAULTS = /"((?:variablesSchema|generationConfig|variables))" JSONB NOT NULL DEFAULT \{\}/g;
+// `prisma generate` renders `Json @default("{}")` / `@default("[]")` as
+// `DEFAULT {}` / `DEFAULT []` (invalid SQLite); they mean JSON text defaults.
+const JSON_DEFAULTS = /"((?:variablesSchema|generationConfig|variables|tags))" JSONB NOT NULL DEFAULT (\{\}|\[\])/g;
 
 const PARTIAL_UNIQUE_INDEXES = `
 -- Plan 87d: partial uniques (Prisma @@unique cannot express the scope filter).
@@ -65,6 +65,6 @@ function injectChecks(sql) {
 }
 
 const input = readFileSync(0, 'utf8');
-const withDefaults = input.replace(JSON_DEFAULTS, `"$1" JSONB NOT NULL DEFAULT '{}'`);
+const withDefaults = input.replace(JSON_DEFAULTS, `"$1" JSONB NOT NULL DEFAULT '$2'`);
 const withChecks = injectChecks(withDefaults);
 process.stdout.write(`${withChecks.trimEnd()}\n${PARTIAL_UNIQUE_INDEXES}`);

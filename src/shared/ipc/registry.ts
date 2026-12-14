@@ -70,12 +70,28 @@ export const personaLocaleSchema = z
   })
   .strict();
 
+export const personaAvatarSchema = z
+  .object({
+    dataUrl: z.string().max(200000),
+  })
+  .strict();
+
+export const personaTagSchema = z
+  .object({
+    label: z.string().min(1).max(32),
+    icon: z.string().max(16).optional(),
+    imageUrl: z.string().max(80000).optional(),
+  })
+  .strict();
+
 export const personaCreateSchema = z
   .object({
     name: personaNameSchema,
     description: z.string().max(120).optional(),
     icon: z.string().max(40).optional(),
     accent: z.string().max(40).optional(),
+    avatar: personaAvatarSchema.nullable().optional(),
+    tags: z.array(personaTagSchema).max(8).optional(),
     promptTemplate: personaPromptSchema,
     variablesSchema: z
       .record(z.string().min(1).max(128), z.object({ required: z.boolean().optional() }).strict())

@@ -422,3 +422,103 @@ describe('PersonaService branch edges', () => {
   });
 });
 });
+
+describe('persona media and tags IPC boundary', () => {
+  const pngBytes = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3, 4]);
+  const jpegBytes = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3, 4]);
+  const pngDataUrl = `data:image/png;base64,${pngBytes.toString('base64')}`;
+  const jpegDataUrl = `data:image/jpeg;base64,${jpegBytes.toString('base64')}`;
+
+  it('accepts valid avatar and tags, and clears them through update', async () => {
+    const h = await harness();
+    const created = (await invoke(h.handlers, IPC['personas:create'], settingsEvent, {
+      name: 'Media IPC',
+      promptTemplate: 'With media.',
+      avatar: { dataUrl: pngDataUrl },
+      tags: [{ label: 'Work', icon: 'W', imageUrl: jpegDataUrl }, { label: 'Local' }],
+    })) as {
+      ok: true;
+      persona: {
+        id: string;
+        avatar: { dataUrl: string } | null;
+        tags: Array<{ label: string; icon?: string; imageUrl?: string }>;
+      };
+    };
+    expect(created.ok).toBe(true);
+    expect(created.persona.avatar).toEqual({ dataUrl: pngDataUrl });
+    expect(created.persona.tags).toEqual([
+      { label: 'Work', icon: 'W', imageUrl: jpegDataUrl },
+      { label: 'Local' },
+    ]);
+
+    const updated = (await invoke(
+      h.handlers,
+      IPC['personas:update'],
+      settingsEvent,
+      created.persona.id,
+      { avatar: null, tags: [] }
+    )) as { ok: true; persona: { avatar: null; tags: unknown[] } };
+    expect(updated.ok).toBe(true);
+    expect(updated.persona.avatar).toBeNull();
+    expect(updated.persona.tags).toEqual([]);
+  });
+
+  it('surfaces service validation failures as typed results, not throws', async () => {
+    const h = await harness();
+    await expect(
+      invoke(h.handlers, IPC['personas:create'], settingsEvent, {
+        name: 'Bad magic IPC',
+        promptTemplate: 'x',
+        avatar: { dataUrl: `data:image/png;base64,${jpegBytes.toString('base64')}` },
+      })
+    ).resolves.toMatchObject({ ok: false, error: 'invalid_input', reason: 'avatar_magic' });
+    await expect(
+      invoke(h.handlers, IPC['personas:create'], settingsEvent, {
+        name: 'Dup tags IPC',
+        promptTemplate: 'x',
+        tags: [{ label: 'Work' }, { label: 'work' }],
+      })
+    ).resolves.toMatchObject({ ok: false, error: 'invalid_input', reason: 'duplicate_tag' });
+  });
+
+  it('rejects oversize and overflow at the zod boundary', async () => {
+    const h = await harness();
+    const base = { name: 'Overflow IPC', promptTemplate: 'x' };
+    await expect(
+      invoke(h.handlers, IPC['personas:create'], settingsEvent, {
+        ...base,
+        avatar: { dataUrl: `data:image/png;base64,${'A'.repeat(200000)}` },
+      })
+    ).rejects.toThrow(/ipc:invalid_args/);
+    await expect(
+      invoke(h.handlers, IPC['personas:create'], settingsEvent, {
+        ...base,
+        avatar: { dataUrl: pngDataUrl, extra: true },
+      })
+    ).rejects.toThrow(/ipc:invalid_args/);
+    await expect(
+      invoke(h.handlers, IPC['personas:create'], settingsEvent, {
+        ...base,
+        tags: Array.from({ length: 9 }, (_, index) => ({ label: `Tag ${index}` })),
+      })
+    ).rejects.toThrow(/ipc:invalid_args/);
+    await expect(
+      invoke(h.handlers, IPC['personas:create'], settingsEvent, {
+        ...base,
+        tags: [{ label: 'x'.repeat(33) }],
+      })
+    ).rejects.toThrow(/ipc:invalid_args/);
+    await expect(
+      invoke(h.handlers, IPC['personas:create'], settingsEvent, {
+        ...base,
+        tags: [{ label: 'Tag', icon: 'x'.repeat(17) }],
+      })
+    ).rejects.toThrow(/ipc:invalid_args/);
+    await expect(
+      invoke(h.handlers, IPC['personas:create'], settingsEvent, {
+        ...base,
+        tags: [{ label: 'Tag', imageUrl: `data:image/png;base64,${'A'.repeat(80000)}` }],
+      })
+    ).rejects.toThrow(/ipc:invalid_args/);
+  });
+});

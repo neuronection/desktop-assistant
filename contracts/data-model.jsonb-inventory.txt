@@ -3,6 +3,8 @@
 # Desktop starts this inventory with plan 87d; pre-existing JSONB columns are
 # not yet classified (covered by a follow-up sweep). Every column added from
 # here on lands with its row in the same commit.
+Persona.avatar :: typed-out nullable { dataUrl } image data URL (png/jpeg/webp, decoded <= 96 KiB)
+Persona.tags :: typed-out list[<=8] of { label, icon?, imageUrl? } (labels unique case-insensitively; logo decoded <= 32 KiB)
 PersonaVersion.variablesSchema :: typed-out server projection of the code allowlist (additionalProperties false)
 PersonaVersion.generationConfig :: typed-out bounded generation schema (reserved in v1 — stored, never applied)
 PersonaSkillDefault.variables :: typed-out scalar map validated by the skill's variables schema

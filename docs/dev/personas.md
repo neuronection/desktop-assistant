@@ -112,6 +112,29 @@ field lengths in the main process, and are returned in both the detail view and
 list rows. The flag off short-circuits before a persona read; `bootstrap`
 returns `enabled: false` and the writes return `disabled`.
 
+## Avatar and tags (data layer)
+
+`Persona.avatar` (nullable JSON `{ dataUrl }`) and `Persona.tags` (JSON array
+`[{ label, icon?, imageUrl? }]`, default `[]`) are additive columns landed by
+schema v9 (`009-persona-media-tags`; existing rows read `avatar: null`,
+`tags: []`). Types (`PersonaAvatar`, `PersonaTag`) appear on list and detail
+views; create/update accept optional `avatar` and `tags`.
+
+- **Avatar**: `data:image/(png|jpeg|webp);base64,...`, decoded ≤ 96 KiB
+  (`200000`-char ceiling at the IPC zod boundary), magic bytes must match the
+  declared MIME. `update` with `avatar: null` clears it; omitting it leaves the
+  current avatar.
+- **Tags**: at most 8; `label` is trimmed to 1–32 chars and must be unique
+  case-insensitively per persona; optional `icon` is trimmed ≤ 16 (empty
+  dropped); optional `imageUrl` uses the same data-URL/MIME/magic check with a
+  decoded cap of 32 KiB (`80000`-char ceiling at IPC; empty dropped). Omitted
+  `tags` leaves the current list; an array replaces it (`[]` clears).
+- The zod boundary (`personaCreateSchema`/`personaUpdateSchema`) enforces shape,
+  counts and length ceilings; `PersonaService` enforces MIME/base64/magic,
+  decoded size, trimming, uniqueness and length limits, returning the typed
+  `invalid_input` result shape (reasons `avatar_*`, `tag_*`, `tags`,
+  `duplicate_tag`). `duplicate` copies both fields.
+
 ## Settings UI (T5)
 
 Settings → **Personas** is a `tools`-group tab, enabled only while
