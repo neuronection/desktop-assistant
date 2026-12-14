@@ -2645,7 +2645,7 @@
   "PERSONA_DEFAULT_SWITCH_HINT": "Offene Unterhaltungen behalten ihre aktuelle Persona.",
   "PERSONA_DELETED": "Persona gelöscht",
   "PERSONA_DELETE_CONFIRM": "Persona löschen",
-  "PERSONA_DELETE_DESCRIPTION": "Die Persona wird aus neuen Chats entfernt. Unterhaltungen, die sie bereits nutzten, funktionieren weiter und zeigen ein Gelöscht-Label.",
+  "PERSONA_DELETE_DESCRIPTION": "Die Persona wird aus neuen Chats entfernt. Unterhaltungen, die noch auf sie festgelegt sind, bitten dich vor der nächsten Antwort, eine andere Persona zu wählen.",
   "PERSONA_DELETE_FAILED": "Die Persona konnte nicht gelöscht werden.",
   "PERSONA_DELETE_TITLE": "„{name}“ löschen?",
   "PERSONA_DIFF_CURRENT": "Aktuelle Version",

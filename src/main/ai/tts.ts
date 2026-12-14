@@ -105,7 +105,7 @@ async function synthesizeOpenAI(params: {
     },
     ...(params.signal ? [{ signal: params.signal }] : [])
   );
-  const buffer = Buffer.from(await response.arrayBuffer());
+  const buffer = await readBoundedBody(response, MAX_TTS_AUDIO_BYTES);
   return { audioBase64: buffer.toString('base64'), mime: 'audio/wav' };
 }
 
@@ -119,6 +119,8 @@ const GEMINI_MIN_RATE = 8_000;
 const GEMINI_MAX_RATE = 96_000;
 /** Base64 body ceiling: ~48 MB decoded, far above one 4000-char utterance. */
 const MAX_GEMINI_RESPONSE_BYTES = 64 * 1024 * 1024;
+/** The OpenAI-compatible flavour is user-configurable (local/LAN servers too). */
+const MAX_TTS_AUDIO_BYTES = 32 * 1024 * 1024;
 
 async function synthesizeGemini(params: {
   apiKey: string;
@@ -173,6 +175,37 @@ async function synthesizeGemini(params: {
   }
   const rate = clampSampleRate(Number(/rate=(\d+)/.exec(mimeType)?.[1]));
   return { audioBase64: pcmToWav(Buffer.from(inline.data, 'base64'), rate).toString('base64'), mime: 'audio/wav' };
+}
+
+async function readBoundedBody(response: Response, maxBytes: number): Promise<Buffer> {
+  const declared = Number(response.headers?.get?.('content-length') ?? null);
+  if (Number.isFinite(declared) && declared > maxBytes) {
+    throw new Error('speech response too large');
+  }
+  if (!response.body) {
+    const buffer = Buffer.from(await response.arrayBuffer());
+    if (buffer.length > maxBytes) {
+      throw new Error('speech response too large');
+    }
+    return buffer;
+  }
+  const reader = response.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) {
+      break;
+    }
+    total += value.byteLength;
+    if (total > maxBytes) {
+      await reader.cancel().catch(() => undefined);
+      throw new Error('speech response too large');
+    }
+    chunks.push(value);
+  }
+  reader.releaseLock();
+  return Buffer.concat(chunks);
 }
 
 async function readProviderJson(response: Response, maxBytes: number): Promise<unknown> {

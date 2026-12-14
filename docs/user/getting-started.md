@@ -108,7 +108,7 @@ A short tour of the settings tabs:
 - **Tools** — native tools, granted folders, file changes, memories, usage,
   web search, translation and decisions.
 - **Data & Cost** — this month's tokens, estimated cost and your price table.
-- **Apps** — MCP servers and reviewed presets, mini-apps, and the palette's
+- **Integrations** — MCP servers and reviewed presets, mini-apps, and the palette's
   commands.
 - **Notifications**, **Calendar**, **Automation** — inbox, calendars and
   scheduled prompts.

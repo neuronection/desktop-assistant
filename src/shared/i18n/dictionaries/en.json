@@ -1766,7 +1766,7 @@
   "PERSONA_DELETED": "Persona deleted",
   "PERSONA_DELETED_NAME": "Deleted persona",
   "PERSONA_DELETE_CONFIRM": "Delete persona",
-  "PERSONA_DELETE_DESCRIPTION": "The persona is removed from new chats. Conversations that already used it keep working and show a deleted label.",
+  "PERSONA_DELETE_DESCRIPTION": "The persona is removed from new chats. Conversations still pinned to it will ask you to pick another persona before their next reply.",
   "PERSONA_DELETE_FAILED": "Could not delete the persona.",
   "PERSONA_DELETE_TITLE": "Delete “{name}”?",
   "PERSONA_DIFF_CURRENT": "Current version",

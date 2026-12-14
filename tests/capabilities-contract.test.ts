@@ -54,4 +54,16 @@ describe('docs/capabilities.json against the family contract', () => {
       expect(capability.metric, capability.id).toBeUndefined();
     }
   });
+
+  it('never advertises pack sandboxing while the charter records the grade as none', async () => {
+    const { t2IsolationForPlatform } = await import('@shared/app-pack/mapping');
+    const grade = ['linux', 'darwin', 'win32'].map((platform) => t2IsolationForPlatform(platform));
+    const packs = manifest.capabilities.find((capability) => capability.id === 'mini-app-packs');
+    expect(packs).toBeDefined();
+    const claim = [packs?.summary, ...(((packs?.proofs as string[] | undefined) ?? []))].join(' ');
+    if (grade.every((value) => value === 'none')) {
+      expect(claim).not.toMatch(/sandboxed utility process|run sandboxed/i);
+      expect(claim).toMatch(/blocked|refused|none/i);
+    }
+  });
 });

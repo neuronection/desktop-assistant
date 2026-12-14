@@ -19,9 +19,15 @@ function contentPart(content: unknown): string {
   }
   if (Array.isArray(content)) {
     return JSON.stringify(
-      content.map((part) =>
-        typeof part === 'string' ? part : ((part as { text?: unknown })?.text ?? '')
-      ),
+      content.map((part) => {
+        if (typeof part === 'string') {
+          return part;
+        }
+        const text = (part as { text?: unknown })?.text;
+        // Attachment parts carry their bytes in `image_url.url`; hashing only
+        // `text` made two different screenshots digest identically.
+        return typeof text === 'string' ? text : JSON.stringify(part);
+      }),
       undefined,
       0
     );

@@ -2645,7 +2645,7 @@
   "PERSONA_DEFAULT_SWITCH_HINT": "Les conversations ouvertes conservent leur persona actuelle.",
   "PERSONA_DELETED": "Persona supprimée",
   "PERSONA_DELETE_CONFIRM": "Supprimer la persona",
-  "PERSONA_DELETE_DESCRIPTION": "La persona est retirée des nouvelles conversations. Celles qui l’ont utilisée continuent de fonctionner et affichent une étiquette supprimée.",
+  "PERSONA_DELETE_DESCRIPTION": "La persona est retirée des nouvelles conversations. Celles qui y sont encore rattachées vous demanderont de choisir une autre persona avant leur prochaine réponse.",
   "PERSONA_DELETE_FAILED": "Impossible de supprimer la persona.",
   "PERSONA_DELETE_TITLE": "Supprimer « {name} » ?",
   "PERSONA_DIFF_CURRENT": "Version actuelle",

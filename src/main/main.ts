@@ -36,6 +36,15 @@ const DEMO = isDemoLaunch(process.argv);
 if (DEMO) {
   applyDemoDataDir(process.argv);
 }
+// The packaged smoke may run on a maintainer's own machine. Isolate the whole
+// workspace, not just `getAppDataPath()`, so logs, the speech cache, tool
+// results, snapshots and pack work dirs never touch the real profile.
+if (SMOKE) {
+  const smokeDir = process.env.DESKTOP_ASSISTANT_DATA_DIR;
+  if (smokeDir) {
+    app.setPath('userData', smokeDir);
+  }
+}
 
 if (process.env.DESKTOP_ASSISTANT_DISABLE_GPU === '1') {
   app.disableHardwareAcceleration();

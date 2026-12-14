@@ -68,7 +68,9 @@ export class DesktopAssistant {
       setAiCallPriceResolver(createAiCallPriceResolver(() => this.configService.getConfig()));
       installEgressGuard(() => this.configService.getConfig().egress?.mode ?? 'off');
 
-      ResidencyService.getInstance().apply(this.configService.getConfig().preferences?.autostart ?? false);
+      if (!process.argv.includes('--smoke')) {
+        ResidencyService.getInstance().apply(this.configService.getConfig().preferences?.autostart ?? false);
+      }
       
       await this.databaseService.initialize();
 

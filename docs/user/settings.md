@@ -149,8 +149,14 @@ Segmented sections: **Tools**, **Folders**, **Memories**, **Usage**,
 
 ## Personas
 
-Behavior presets for a conversation. The tab appears only when local personas
-are enabled (Settings → Personas, in the tools group). It holds your personal
+Behavior presets for a conversation. **Local personas are off by default in
+this release**: the tab appears only when `personas.enabled` is true in
+`config.json` under your data directory (see
+[privacy and security](privacy-and-security.md) for the path). While it is off
+nothing changes — the assistant composes the built-in prompt exactly as before
+— and pinning a persona is unavailable. The feature is being finished behind
+the flag; there is no in-app switch yet. When enabled, Settings → Personas (in
+the tools group) holds your personal
 rows plus the read-only **Built-in** rows; there is no tenant or admin surface
 and no per-persona model.
 

@@ -18,6 +18,15 @@ export const MINIAPP_WINDOW_DEGRADE_RULES: Record<string, string[]> = {
 /** Per-pack window cap — one host-owned surface window per pack. */
 export const MINIAPP_WINDOW_CAP_PER_PACK = 1;
 
+/**
+ * The pack window page as the shipped bundle lays it out: this module compiles
+ * to `dist/main/apps/`, so the renderer root is two levels up (`dist/renderer/`),
+ * matching `window.ts`'s `../renderer/…` from `dist/main/`.
+ */
+export function packWindowHtmlPath(): string {
+  return join(__dirname, "../../renderer/pack-window.html");
+}
+
 export type MiniAppWindowCloseReason =
   | "user"
   | "retarget"
@@ -343,7 +352,7 @@ export function createElectronPackWindow(options: {
           `http://localhost:${port}/pack-window.html?${search}`,
         );
       } else {
-        await window.loadFile(join(__dirname, "../renderer/pack-window.html"), {
+        await window.loadFile(packWindowHtmlPath(), {
           search,
         });
       }

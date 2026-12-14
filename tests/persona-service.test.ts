@@ -384,7 +384,7 @@ describe('plan 87d persona service resolution', () => {
       conversation: conversation({ title: 'Frozen title' }),
       config: config(),
       now: NOW,
-      context: { userDisplayName: 'Alex Doe', workspaceName: 'work', deviceOs: 'Linux' },
+      context: { userDisplayName: 'Alex Doe', deviceOs: 'Linux' },
     });
     expect(first?.cacheKey).toBe(second?.cacheKey);
     expect(first?.cacheKey).toBe(`${first?.versionId}:en:${first?.contentHash}`);
@@ -392,8 +392,8 @@ describe('plan 87d persona service resolution', () => {
     expect(first?.variableSnapshot).toMatchObject({
       conversation: { title: 'Frozen title' },
       user: { display_name: 'Alex Doe' },
-      workspace: { name: 'work' },
       device: { os: 'Linux' },
+      workspace: { name: 'work' },
     });
   });
 
