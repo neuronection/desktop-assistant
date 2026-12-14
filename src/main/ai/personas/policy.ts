@@ -71,7 +71,7 @@ export function resolvePersonaTools(input: ResolvePersonaToolsInput): PersonaToo
   for (const [toolKey] of rules) {
     const candidate = candidates.get(toolKey);
     if (!candidate) {
-      warnings.push(`persona rule references unavailable tool '${toolKey}'`);
+      warnings.push(`persona rule references unknown tool '${toolKey}'`);
     } else if (candidate.alwaysOn) {
       warnings.push(`persona rule for always-on tool '${toolKey}' ignored`);
     }
@@ -83,6 +83,10 @@ export function resolvePersonaTools(input: ResolvePersonaToolsInput): PersonaToo
     if (!candidate.alwaysOn) {
       continue;
     }
+    if (candidate.available === false) {
+      dropped.push({ toolKey: candidate.key, reason: 'unavailable' });
+      continue;
+    }
     if (!isEntitled(candidate.key, candidate)) {
       dropped.push({ toolKey: candidate.key, reason: 'not_entitled' });
       continue;
@@ -92,6 +96,10 @@ export function resolvePersonaTools(input: ResolvePersonaToolsInput): PersonaToo
 
   for (const candidate of candidates.values()) {
     if (candidate.alwaysOn) {
+      continue;
+    }
+    if (candidate.available === false) {
+      dropped.push({ toolKey: candidate.key, reason: 'unavailable' });
       continue;
     }
     if (!candidate.personaSelectable || candidate.internal) {

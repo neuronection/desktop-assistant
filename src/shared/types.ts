@@ -690,12 +690,24 @@ export interface PersonaLocaleView {
   languageNotes: string;
   status: PersonaLocaleStatus;
   source: PersonaLocaleSource;
+  /** Server-computed hash of the source-locale content (machine rows); authored rows mirror contentHash. */
+  sourceHash: string | null;
+  /** Audited review actor (`local` on desktop); set only through `personas:review-locale`. */
+  reviewedBy: string | null;
+  reviewedAt: string | null;
+  /** True for a machine row with no review or whose source-locale content changed. */
+  needsReview: boolean;
   contentHash: string;
 }
 
 /**
  * Locale metadata editable in v1. Prompts stay English-only; a localized
  * prompt field is refused with the typed `prompt_unsupported` error.
+ *
+ * Machine provenance is a server-validated declaration: only `'machine'` is
+ * accepted (authored is the implicit default; an explicit `'authored'`,
+ * `sourceHash` or any reviewed/audited field is rejected by the strict IPC
+ * schema — clients cannot forge provenance or review state).
  */
 export interface PersonaLocaleInput {
   locale: string;
@@ -704,6 +716,7 @@ export interface PersonaLocaleInput {
   languageNotes?: string;
   /** Reserved: localized prompt forks are not authored in v1. */
   promptTemplate?: string;
+  source?: 'machine';
 }
 
 /** List-row projection; prompt text lives only in `PersonaDetailView`. */
@@ -1152,6 +1165,11 @@ export interface ElectronAPI {
     input?: { name?: string }
   ) => Promise<PersonaOperationResult<PersonaDetailView>>;
   setPersonaDefault: (input: { personaId: string }) => Promise<PersonaDefaultResult>;
+  reviewPersonaLocale: (
+    id: string,
+    input: { locale: string; contentHash: string }
+  ) => Promise<PersonaOperationResult<PersonaDetailView>>;
+  onPersonaDeleted: (listener: (payload: { personaId: string }) => void) => () => void;
   setConversationPersonaId: (
     conversationId: string,
     input: { personaId: string; locale?: string | null }

@@ -1,5 +1,6 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { copyFile, mkdtemp, readFile, rm } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import type { PrismaClient } from 'generated/prisma/client';
@@ -192,6 +193,62 @@ describe('plan 87d persona migration (v7 -> v8)', () => {
       expect(userAfter).toMatchObject({ icon: 'target', accent: 'amber' });
     } finally {
       await reopened.$disconnect();
+    }
+  });
+
+  it('migration 010 is data-only and idempotent, with a pre-lift backup that restores the v9 profile', async () => {
+    const { client, dbPath } = await openFresh();
+    await seedBuiltIns(client);
+    const research = await client.persona.findUniqueOrThrow({ where: { seedKey: 'desktop-research' } });
+    await client.persona.update({
+      where: { id: research.id },
+      data: { icon: 'compass', accent: 'teal' },
+    });
+    const user = await createPersona(client, { name: 'Legacy user icon rows' });
+    await client.persona.update({
+      where: { id: user.id },
+      data: { icon: 'target', accent: 'amber' },
+    });
+    await client.$executeRawUnsafe('PRAGMA user_version = 9;');
+    await client.$disconnect();
+
+    const reopened = await openDatabase(dbPath);
+    try {
+      expect(await bootDatabase(reopened, SCHEMA_SQL, dbPath)).toBe('upgraded');
+      expect(await readUserVersion(reopened)).toBe(10);
+      const upgraded = await reopened.persona.findUniqueOrThrow({ where: { id: research.id } });
+      expect(upgraded).toMatchObject({ icon: 'search', accent: 'ai' });
+      const userAfter = await reopened.persona.findUniqueOrThrow({ where: { id: user.id } });
+      expect(userAfter).toMatchObject({ icon: 'target', accent: 'amber' });
+    } finally {
+      await reopened.$disconnect();
+    }
+
+    const backupPath = `${dbPath}.v9.bak`;
+    expect(existsSync(backupPath)).toBe(true);
+    const restoredPath = path.join(path.dirname(dbPath), 'restored.db');
+    await copyFile(backupPath, restoredPath);
+    const restored = await openDatabase(restoredPath);
+    try {
+      expect(await readUserVersion(restored)).toBe(9);
+      const old = await restored.persona.findUniqueOrThrow({ where: { id: research.id } });
+      expect(old).toMatchObject({ icon: 'compass', accent: 'teal' });
+      expect(await bootDatabase(restored, SCHEMA_SQL, restoredPath)).toBe('upgraded');
+      expect(await readUserVersion(restored)).toBe(SCHEMA_VERSION);
+      const normalized = await restored.persona.findUniqueOrThrow({ where: { id: research.id } });
+      expect(normalized).toMatchObject({ icon: 'search', accent: 'ai' });
+    } finally {
+      await restored.$disconnect();
+    }
+
+    // A second boot at head is a no-op (data-only migration idempotency).
+    const again = await openDatabase(dbPath);
+    try {
+      await bootDatabase(again, SCHEMA_SQL, dbPath);
+      const unchanged = await again.persona.findUniqueOrThrow({ where: { id: research.id } });
+      expect(unchanged).toMatchObject({ icon: 'search', accent: 'ai' });
+    } finally {
+      await again.$disconnect();
     }
   });
 

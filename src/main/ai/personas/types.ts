@@ -30,6 +30,8 @@ export interface PersonaToolCandidate {
   personaSelectable: boolean;
   alwaysOn: boolean;
   defaultEnabled: boolean;
+  /** `false` marks a registry row whose backing capability is unavailable. */
+  available?: boolean;
 }
 
 export interface PersonaSkillDefaultInput {

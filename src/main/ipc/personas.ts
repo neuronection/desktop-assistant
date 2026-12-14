@@ -23,6 +23,8 @@ export interface PersonasIpcDeps {
   toolCatalog?: () => PersonaToolCatalogEntry[];
   /** True while the turn manager waits on a tool approval in that conversation. */
   hasPendingApproval?: (conversationId: string) => boolean;
+  /** Push `{ personaId }` to every window after a successful tombstone. */
+  broadcastPersonaDeleted?: (payload: { personaId: string }) => void;
 }
 
 type RegisterFn = typeof registerChannel;
@@ -78,11 +80,22 @@ export function registerPersonasIpc(deps: PersonasIpcDeps, registerFn: RegisterF
     return personaService.update(id, input);
   });
 
+  register(IPC['personas:review-locale'], async (_event, id: string, input) => {
+    if (!enabled()) {
+      return { ok: false as const, error: 'disabled' as const };
+    }
+    return personaService.reviewLocale(id, input);
+  });
+
   register(IPC['personas:delete'], async (_event, id: string) => {
     if (!enabled()) {
       return { ok: false as const, error: 'disabled' as const };
     }
-    return personaService.remove(id);
+    const result = await personaService.remove(id);
+    if (result.ok) {
+      deps.broadcastPersonaDeleted?.({ personaId: id });
+    }
+    return result;
   });
 
   register(IPC['personas:duplicate'], async (_event, id: string, input) => {

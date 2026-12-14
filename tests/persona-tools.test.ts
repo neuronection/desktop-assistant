@@ -1,4 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { z } from 'zod';
 import { BaseChatModel } from '@langchain/core/language_models/chat_models';
 import { AIMessage, type BaseMessage } from '@langchain/core/messages';
@@ -221,7 +223,7 @@ describe('plan 87d persona tool resolver (desktop truth table)', () => {
       rules: [{ toolKey: 'ghost', mode: 'allow' }],
     });
     expect(result.bound).toEqual(['ask_user', 'delete_file', 'echo', 'web_fetch']);
-    expect(result.warnings).toEqual(["persona rule references unavailable tool 'ghost'"]);
+    expect(result.warnings).toEqual(["persona rule references unknown tool 'ghost'"]);
   });
 
   it('always-on infrastructure cannot be hidden; entitlement still wins', () => {
@@ -239,6 +241,120 @@ describe('plan 87d persona tool resolver (desktop truth table)', () => {
     });
     expect(disabled.bound).not.toContain('echo');
     expect(disabled.dropped).toContainEqual({ toolKey: 'echo', reason: 'not_entitled' });
+  });
+
+  it('passes the applicable vendored policy-corpus cases and documents the desktop cuts', () => {
+    interface CorpusEntry {
+      tool_key: string;
+      category: string;
+      risk_class: string;
+      internal: boolean;
+      persona_selectable: boolean;
+      always_on: boolean;
+      requires_deferred: boolean;
+      default_enabled: boolean;
+      available: boolean;
+    }
+    interface CorpusCase {
+      name: string;
+      overrides: {
+        registry_append?: CorpusEntry[];
+        entitlement?: { granted: string[] };
+        persona?: { tool_rules: Array<{ tool_key: string; mode: string }> };
+        scope_policies?: unknown[];
+        disabled_infrastructure?: string[];
+        deferred_tools?: boolean;
+      };
+      expect: {
+        bound: string[];
+        dropped: Record<string, string>;
+        warnings: string[];
+      };
+    }
+    const corpus = JSON.parse(
+      readFileSync(path.resolve(__dirname, '../contracts/personas/policy-corpus.json'), 'utf8')
+    ) as { base: { registry: CorpusEntry[]; entitlement: { granted: string[] } }; cases: CorpusCase[] };
+
+    const toCandidate = (entry: CorpusEntry): PersonaToolCandidate => ({
+      key: entry.tool_key,
+      category: entry.category,
+      risk: entry.risk_class,
+      internal: entry.internal,
+      personaSelectable: entry.persona_selectable,
+      alwaysOn: entry.always_on,
+      defaultEnabled: entry.default_enabled,
+      available: entry.available,
+    });
+
+    // Desktop v1 has no tenant/system scope policies, no admin infrastructure
+    // disable list and no deferred-tool surface (`tool_search`). Those corpus
+    // cases are web-product policy dimensions documented as n/a here; the
+    // remaining resolver rows execute verbatim.
+    const supported = corpus.cases.filter(
+      (entry) =>
+        !entry.overrides.scope_policies?.length &&
+        !entry.overrides.disabled_infrastructure?.length &&
+        !entry.overrides.deferred_tools
+    );
+    const skipped = corpus.cases.filter((entry) => !supported.includes(entry));
+    expect(supported.map((entry) => entry.name)).toEqual([
+      'defaults-inherited',
+      'persona-one-allow-closes-set',
+      'persona-allow-default-disabled',
+      'persona-deny-only-narrows',
+      'state-changing-without-grant-stays-inert',
+      'destructive-candidate-without-grant',
+      'persona-allow-unavailable-never-binds',
+      'stale-persona-rule-does-not-close-set',
+      'persona-cannot-hide-always-on-infrastructure',
+      'destructive-can-be-hidden-by-persona',
+      'not-entitled-read-only',
+      'not-persona-selectable',
+    ]);
+    expect(skipped.map((entry) => entry.name)).toEqual(
+      expect.arrayContaining([
+        'locked-deny-absolute',
+        'allowlist-closed-filters-defaults',
+        'admin-disables-non-safety-infrastructure',
+        'deferred-tools-activate-tool-search',
+      ])
+    );
+
+    for (const entry of supported) {
+      const entries = [
+        ...corpus.base.registry,
+        ...(entry.overrides.registry_append ?? []),
+      ].filter((row) => !row.requires_deferred);
+      const candidates = entries.map(toCandidate);
+      const byKey = new Map(candidates.map((candidate) => [candidate.key, candidate]));
+      const granted = entry.overrides.entitlement?.granted ?? corpus.base.entitlement.granted;
+      const rules = (entry.overrides.persona?.tool_rules ?? []).map((rule) => ({
+        toolKey: rule.tool_key,
+        mode: rule.mode === 'deny' ? ('deny' as const) : ('allow' as const),
+      }));
+      const result = resolvePersonaTools({
+        candidates,
+        rules,
+        isEntitled: (key) => {
+          const candidate = byKey.get(key);
+          if (!candidate) return false;
+          if (candidate.alwaysOn) return true;
+          // Contract policy: read-only tools need a grant; state-changing tools
+          // fall through to the grant check below; destructive tools are always
+          // candidates (HITL still confirms every call).
+          if (candidate.risk === 'read-only') return granted.includes(key);
+          return true;
+        },
+        isGranted: (_key, candidate) =>
+          candidate.risk === 'state-changing' ? granted.includes(candidate.key) : true,
+      });
+      expect(result.bound, entry.name).toEqual(entry.expect.bound);
+      expect(
+        Object.fromEntries(result.dropped.map((drop) => [drop.toolKey, drop.reason])),
+        entry.name
+      ).toEqual(entry.expect.dropped);
+      expect(result.warnings, entry.name).toEqual(entry.expect.warnings);
+    }
   });
 
   it('produces a stable policy hash from the frozen rules and bound set', () => {

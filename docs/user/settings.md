@@ -170,6 +170,16 @@ persona row stays readable and read-only.
   notes for each shipped language; leave a row empty to inherit the source
   text), the personal default switch and version history/diff. Instructions
   stay shared and English-only.
+- **Media** — avatar (≤ 96 KiB decoded) and tag logos (≤ 32 KiB each, at most
+  8 tags; avatar + tags ≤ 350 KiB decoded) accept PNG, JPEG or WebP data URLs
+  only — remote URLs, SVG, animated images and unsupported formats are
+  rejected. Images are bounded, stripped of EXIF/GPS metadata and re-encoded
+  to a canonical PNG/JPEG/WebP before saving.
+- **Locale review state** — a localized row can be marked machine-generated and
+  later reviewed; review is pinned to the exact content hash and recorded with
+  an audit event, while changing the source text clears the review. Imported
+  pre-persona rows stay read-only and render their original instructions
+  literally.
 - **Tools stay narrow** — a persona can only hide tools you already have; it
   cannot unlock a new tool, widen a grant or skip an approval. Destructive
   tools still show their approval card.

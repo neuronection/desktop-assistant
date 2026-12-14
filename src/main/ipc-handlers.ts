@@ -1374,6 +1374,13 @@ export function setupIpcHandlers(
         };
       }),
     hasPendingApproval: () => turnManager.isApprovalPending(),
+    broadcastPersonaDeleted: (payload) => {
+      BrowserWindow.getAllWindows().forEach((window) => {
+        if (!window.isDestroyed()) {
+          window.webContents.send('personas:deleted', payload);
+        }
+      });
+    },
   });
   registerMessagesIpc({ messageService, turnManager });
   registerHotkeysIpc({ hotkeyService });

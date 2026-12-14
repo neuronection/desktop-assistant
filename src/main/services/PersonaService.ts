@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { Prisma, type Persona, type PrismaClient } from 'generated/prisma/client';
 import { seedBuiltIns, normalizePersonaName, personaContentHash } from '@main/ai/personas/seed';
+import { recordPersonaEvent } from '@main/ai/audit';
 import {
   resolvePersonaForTurn,
   resolvePersonaOverride,
@@ -15,6 +16,12 @@ import {
   type PersonaTurnSnapshot,
 } from '@main/ai/personas/types';
 import type { AppConfig } from '@shared/config/AppConfig';
+import {
+  MAX_AVATAR_DECODED_BYTES,
+  MAX_PERSONA_MEDIA_DECODED_BYTES,
+  MAX_TAG_IMAGE_DECODED_BYTES,
+  normalizePersonaImageDataUrl,
+} from './personaMedia';
 import type {
   PersonaAvatar,
   PersonaBootstrapView,
@@ -52,50 +59,25 @@ const MAX_SKILL_DEFAULTS = 20;
 const MAX_TAGS = 8;
 const MAX_TAG_LABEL = 32;
 const MAX_TAG_ICON = 16;
-const MAX_AVATAR_DECODED_BYTES = 96 * 1024;
-const MAX_TAG_IMAGE_DECODED_BYTES = 32 * 1024;
 const USER_OWNER = 'local';
 
-const IMAGE_DATA_URL_RE = /^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/]+={0,2})$/;
-const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a] as const;
-
-type ImageMime = 'png' | 'jpeg' | 'webp';
-
-function imageMagicMatches(mime: ImageMime, bytes: Buffer): boolean {
-  if (mime === 'png') {
-    return bytes.length >= PNG_SIGNATURE.length && PNG_SIGNATURE.every((byte, index) => bytes[index] === byte);
+function decodeDataUrlBytes(value: unknown): number {
+  if (typeof value !== 'string') {
+    return 0;
   }
-  if (mime === 'jpeg') {
-    return bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
+  const comma = value.indexOf(',');
+  if (comma < 0) {
+    return 0;
   }
-  return (
-    bytes.length >= 12 &&
-    bytes.subarray(0, 4).toString('ascii') === 'RIFF' &&
-    bytes.subarray(8, 12).toString('ascii') === 'WEBP'
-  );
+  const payload = value.slice(comma + 1);
+  if (payload.length % 4 !== 0) {
+    return 0;
+  }
+  return Buffer.from(payload, 'base64').length;
 }
 
-function parseImageDataUrl(
-  value: unknown,
-  maxDecodedBytes: number,
-  reasonPrefix: 'avatar' | 'tag_image'
-): { ok: true; dataUrl: string } | { ok: false; error: PersonaErrorCode; reason: string } {
-  if (typeof value !== 'string') {
-    return { ok: false, error: 'invalid_input', reason: `${reasonPrefix}_invalid` };
-  }
-  const match = IMAGE_DATA_URL_RE.exec(value);
-  if (!match) {
-    return { ok: false, error: 'invalid_input', reason: `${reasonPrefix}_invalid` };
-  }
-  const mime = match[1] as ImageMime;
-  const bytes = Buffer.from(match[2], 'base64');
-  if (bytes.length > maxDecodedBytes) {
-    return { ok: false, error: 'invalid_input', reason: `${reasonPrefix}_too_large` };
-  }
-  if (!imageMagicMatches(mime, bytes)) {
-    return { ok: false, error: 'invalid_input', reason: `${reasonPrefix}_magic` };
-  }
-  return { ok: true, dataUrl: value };
+function foldTagLabel(label: string): string {
+  return label.normalize('NFKC').toLowerCase().replace(/ß/g, 'ss');
 }
 
 function storedAvatar(value: unknown): PersonaAvatar | null {
@@ -147,6 +129,8 @@ interface NormalizedLocale {
   description: string;
   languageNotes: string;
   contentHash: string;
+  source: 'authored' | 'machine';
+  sourceHash: string;
 }
 
 export function personaLocaleContentHash(
@@ -158,6 +142,35 @@ export function personaLocaleContentHash(
   return createHash('sha256')
     .update(`${locale}:${name}:${description}:${languageNotes}`, 'utf8')
     .digest('hex');
+}
+
+interface LocaleSourceBase {
+  defaultLocale: string;
+  name: string;
+  description: string;
+  languageNotes: string;
+}
+
+interface LocaleContentRow {
+  locale: string;
+  name: string;
+  description: string;
+  languageNotes: string;
+}
+
+/**
+ * The source locale is `defaultLocale`'s localized row when present, else the
+ * persona's source fields. This hash is what machine rows carry in `sourceHash`
+ * (and what a stale/needs-review comparison checks).
+ */
+function localeSourceHash(base: LocaleSourceBase, rows: readonly LocaleContentRow[]): string {
+  const sourceRow = rows.find((row) => row.locale === base.defaultLocale);
+  return personaLocaleContentHash(
+    base.defaultLocale,
+    sourceRow?.name ?? base.name,
+    sourceRow?.description ?? base.description,
+    sourceRow?.languageNotes ?? base.languageNotes
+  );
 }
 
 type VersionWithChildren = Prisma.PersonaVersionGetPayload<{
@@ -348,7 +361,12 @@ export class PersonaService {
     if (!skills.ok) {
       return skills;
     }
-    const locales = this.resolveLocaleInputs(input.locales);
+    const locales = this.resolveLocaleInputs(input.locales, {
+      defaultLocale: 'en',
+      name,
+      description: trimText(input.description, MAX_DESCRIPTION),
+      languageNotes: trimText(input.languageNotes, MAX_LANGUAGE_NOTES),
+    });
     if (!locales.ok) {
       return locales;
     }
@@ -409,8 +427,8 @@ export class PersonaService {
                       description: locale.description,
                       languageNotes: locale.languageNotes,
                       status: 'published',
-                      source: 'authored',
-                      sourceHash: locale.contentHash,
+                      source: locale.source,
+                      sourceHash: locale.sourceHash,
                       contentHash: locale.contentHash,
                     })),
                   },
@@ -471,7 +489,7 @@ export class PersonaService {
     if (!validation.ok) {
       return validation;
     }
-    const media = this.resolveMediaInput(input);
+    const media = this.resolveMediaInput(input, { avatar: row.avatar, tags: row.tags });
     if (!media.ok) {
       return media;
     }
@@ -494,6 +512,14 @@ export class PersonaService {
     if (normalized !== row.nameNormalized && (await this.nameTaken(prisma, normalized, row.id))) {
       return { ok: false, error: 'duplicate_name' };
     }
+    const description =
+      input.description === undefined
+        ? row.description
+        : trimText(input.description, MAX_DESCRIPTION);
+    const languageNotes =
+      input.languageNotes === undefined
+        ? current?.languageNotes ?? ''
+        : trimText(input.languageNotes, MAX_LANGUAGE_NOTES);
     const currentRules = current?.toolRules
       .filter((rule) => rule.mode === 'allow' || rule.mode === 'deny')
       .map((rule) => ({
@@ -515,14 +541,24 @@ export class PersonaService {
     }
     // `undefined` keeps the current rows; an array replaces the set, so an
     // empty row (or []) clears that locale on the new version.
+    const defaultLocale = current?.defaultLocale ?? 'en';
+    const localeSourceBase: LocaleSourceBase = {
+      defaultLocale,
+      name,
+      description,
+      languageNotes,
+    };
     let nextLocales: NormalizedLocale[] | null = null;
     if (input.locales !== undefined) {
-      const resolved = this.resolveLocaleInputs(input.locales);
+      const resolved = this.resolveLocaleInputs(input.locales, localeSourceBase);
       if (!resolved.ok) {
         return resolved;
       }
       nextLocales = resolved.rows;
     }
+    const nextSourceHash = current
+      ? localeSourceHash(localeSourceBase, current.locales)
+      : null;
 
     const now = this.options.now?.() ?? new Date();
     const nextVersion = (current?.version ?? 0) + 1;
@@ -532,15 +568,12 @@ export class PersonaService {
           data: {
             personaId: row.id,
             version: nextVersion,
-            defaultLocale: current?.defaultLocale ?? 'en',
+            defaultLocale,
             promptTemplate: prompt,
             templateEngine: 'restricted',
             variablesSchema: variables.schema,
             responseLanguage: responseLanguageOf(input.responseLanguage ?? current?.responseLanguage),
-            languageNotes:
-              input.languageNotes === undefined
-                ? current?.languageNotes ?? ''
-                : trimText(input.languageNotes, MAX_LANGUAGE_NOTES),
+            languageNotes,
             generationConfig: {},
             contentHash: personaContentHash(prompt),
             publishedAt: now,
@@ -556,8 +589,8 @@ export class PersonaService {
                         description: locale.description,
                         languageNotes: locale.languageNotes,
                         status: 'published',
-                        source: 'authored',
-                        sourceHash: locale.contentHash,
+                        source: locale.source,
+                        sourceHash: locale.sourceHash,
                         contentHash: locale.contentHash,
                       })),
                     },
@@ -576,8 +609,16 @@ export class PersonaService {
                         status: locale.status,
                         source: locale.source,
                         sourceHash: locale.sourceHash,
-                        reviewedBy: locale.reviewedBy,
-                        reviewedAt: locale.reviewedAt,
+                        reviewedBy:
+                          locale.source === 'machine' &&
+                          locale.sourceHash !== nextSourceHash
+                            ? null
+                            : locale.reviewedBy,
+                        reviewedAt:
+                          locale.source === 'machine' &&
+                          locale.sourceHash !== nextSourceHash
+                            ? null
+                            : locale.reviewedAt,
                         contentHash: locale.contentHash,
                       })),
                     },
@@ -612,10 +653,7 @@ export class PersonaService {
           data: {
             name,
             nameNormalized: normalized,
-            description:
-              input.description === undefined
-                ? row.description
-                : trimText(input.description, MAX_DESCRIPTION),
+            description,
             icon: input.icon === undefined ? row.icon : trimText(input.icon, 40) || 'sparkles',
             accent: input.accent === undefined ? row.accent : trimText(input.accent, 40) || 'neutral',
             ...(media.avatar !== undefined
@@ -837,6 +875,68 @@ export class PersonaService {
     return { ok: true, defaultPersonaId: this.effectiveDefaultId(this.defaultIds(defaults, null)) };
   }
 
+  /**
+   * Audited review of a current-version locale row. Reviewed fields are
+   * server-controlled: the IPC schema never accepts them on create/update and
+   * this action records `reviewedBy`/`reviewedAt` plus a bounded audit event.
+   * `contentHash` pins the review to the exact content the reviewer saw.
+   */
+  async reviewLocale(
+    id: string,
+    input: { locale: string; contentHash: string }
+  ): Promise<PersonaOperationResult<PersonaDetailView>> {
+    const prisma = this.getClient();
+    const row = await prisma.persona.findFirst({
+      where: this.ownerScopeWhere({ id, deletedAt: null }),
+      include: DETAIL_INCLUDE,
+    });
+    if (!row) {
+      return { ok: false, error: 'not_found' };
+    }
+    if (row.scope === 'built-in' || row.importedFromConversationId) {
+      return { ok: false, error: 'read_only' };
+    }
+    const current = this.currentVersion(row);
+    if (!current) {
+      return { ok: false, error: 'invalid_input', reason: 'missing_version' };
+    }
+    const rawLocale = typeof input.locale === 'string' ? input.locale.trim() : '';
+    const canonical = CANONICAL_LOCALE_BY_LOWER.get(rawLocale.toLowerCase());
+    if (!canonical) {
+      return { ok: false, error: 'invalid_locale', key: rawLocale };
+    }
+    const locale = current.locales.find((entry) => entry.locale === canonical);
+    if (!locale) {
+      return {
+        ok: false,
+        error: 'invalid_input',
+        reason: 'locale_not_found',
+        key: canonical,
+      };
+    }
+    if (locale.contentHash !== input.contentHash) {
+      return {
+        ok: false,
+        error: 'invalid_input',
+        reason: 'locale_changed',
+        key: canonical,
+      };
+    }
+    const now = this.options.now?.() ?? new Date();
+    await prisma.personaLocale.update({
+      where: { id: locale.id },
+      data: { reviewedBy: USER_OWNER, reviewedAt: now },
+    });
+    recordPersonaEvent({
+      type: 'review',
+      personaId: row.id,
+      versionId: current.id,
+      locale: canonical,
+      contentHash: locale.contentHash,
+    });
+    return this.get(row.id);
+  }
+
   /** Rows for `personas:bootstrap`; flag-off returns an inert payload. */
   async bootstrap(
     conversationId: string | undefined,
@@ -920,20 +1020,26 @@ export class PersonaService {
   /**
    * Validate and normalize optional avatar + tags. Omitted fields stay
    * `undefined` (update leaves them); `avatar: null` clears; tags replace.
+   * Every image is canonicalized (bounded decode, magic/MIME match, dimension
+   * cap, metadata strip + re-encode); the effective avatar+tags decoded bytes
+   * must stay within the per-persona aggregate cap.
    */
   private resolveMediaInput(
-    input: PersonaCreateInput | PersonaUpdateInput
+    input: PersonaCreateInput | PersonaUpdateInput,
+    existing: { avatar: unknown; tags: unknown } = { avatar: null, tags: [] }
   ):
     | { ok: true; avatar: PersonaAvatar | null | undefined; tags: PersonaTag[] | undefined }
     | { ok: false; error: PersonaErrorCode; reason?: string } {
     let avatar: PersonaAvatar | null | undefined;
+    let avatarBytes = decodeDataUrlBytes(storedAvatar(existing.avatar)?.dataUrl);
     if (input.avatar !== undefined) {
       if (input.avatar === null) {
         avatar = null;
+        avatarBytes = 0;
       } else if (typeof input.avatar !== 'object' || Array.isArray(input.avatar)) {
         return { ok: false, error: 'invalid_input', reason: 'avatar_invalid' };
       } else {
-        const checked = parseImageDataUrl(
+        const checked = normalizePersonaImageDataUrl(
           (input.avatar as { dataUrl?: unknown }).dataUrl,
           MAX_AVATAR_DECODED_BYTES,
           'avatar'
@@ -941,11 +1047,16 @@ export class PersonaService {
         if (!checked.ok) {
           return checked;
         }
-        avatar = { dataUrl: checked.dataUrl };
+        avatar = { dataUrl: checked.image.dataUrl };
+        avatarBytes = checked.image.bytes;
       }
     }
 
     let tags: PersonaTag[] | undefined;
+    let tagsBytes = storedTags(existing.tags).reduce(
+      (total, tag) => total + decodeDataUrlBytes(tag.imageUrl),
+      0
+    );
     if (input.tags !== undefined) {
       if (!Array.isArray(input.tags)) {
         return { ok: false, error: 'invalid_input', reason: 'tags' };
@@ -955,6 +1066,7 @@ export class PersonaService {
       }
       const seen = new Set<string>();
       const normalized: PersonaTag[] = [];
+      tagsBytes = 0;
       for (const rawTag of input.tags) {
         if (typeof rawTag !== 'object' || rawTag === null || Array.isArray(rawTag)) {
           return { ok: false, error: 'invalid_input', reason: 'tag_label' };
@@ -964,7 +1076,7 @@ export class PersonaService {
         if (!label || label.length > MAX_TAG_LABEL) {
           return { ok: false, error: 'invalid_input', reason: 'tag_label' };
         }
-        const key = label.toLowerCase();
+        const key = foldTagLabel(label);
         if (seen.has(key)) {
           return { ok: false, error: 'invalid_input', reason: 'duplicate_tag' };
         }
@@ -988,7 +1100,7 @@ export class PersonaService {
           }
           const imageUrl = record.imageUrl.trim();
           if (imageUrl) {
-            const checked = parseImageDataUrl(
+            const checked = normalizePersonaImageDataUrl(
               imageUrl,
               MAX_TAG_IMAGE_DECODED_BYTES,
               'tag_image'
@@ -996,12 +1108,20 @@ export class PersonaService {
             if (!checked.ok) {
               return checked;
             }
-            tag.imageUrl = checked.dataUrl;
+            tag.imageUrl = checked.image.dataUrl;
+            tagsBytes += checked.image.bytes;
           }
         }
         normalized.push(tag);
       }
       tags = normalized;
+    }
+
+    if (
+      (input.avatar !== undefined || input.tags !== undefined) &&
+      avatarBytes + tagsBytes > MAX_PERSONA_MEDIA_DECODED_BYTES
+    ) {
+      return { ok: false, error: 'invalid_input', reason: 'media_too_large' };
     }
 
     return { ok: true, avatar, tags };
@@ -1012,9 +1132,15 @@ export class PersonaService {
    * and notes are all empty are the editor's "inherit from source" state and
    * are dropped (which is also how a locale is cleared). Prompts stay
    * English-only in v1: a localized prompt field is a typed refusal.
+   *
+   * `source: 'machine'` is the only client-declarable provenance; the server
+   * computes `sourceHash` from the source-locale content. Authored rows keep
+   * today's `sourceHash = contentHash` behaviour. Reviewed fields are never
+   * part of the input (strict zod rejects them).
    */
   private resolveLocaleInputs(
-    inputs: PersonaLocaleInput[] | undefined
+    inputs: PersonaLocaleInput[] | undefined,
+    sourceBase: LocaleSourceBase
   ):
     | { ok: true; rows: NormalizedLocale[] }
     | { ok: false; error: PersonaErrorCode; reason?: string; key?: string } {
@@ -1022,10 +1148,20 @@ export class PersonaService {
       return { ok: true, rows: [] };
     }
     const seen = new Set<string>();
-    const rows: NormalizedLocale[] = [];
+    const drafted: Array<{
+      locale: PersonaLocaleCode;
+      name: string;
+      description: string;
+      languageNotes: string;
+      contentHash: string;
+      declaredSource: 'authored' | 'machine';
+    }> = [];
     for (const input of inputs) {
       if (input.promptTemplate !== undefined) {
         return { ok: false, error: 'prompt_unsupported' };
+      }
+      if (input.source !== undefined && input.source !== 'machine') {
+        return { ok: false, error: 'invalid_input', reason: 'locale_source' };
       }
       const rawLocale = typeof input.locale === 'string' ? input.locale.trim() : '';
       const canonical = CANONICAL_LOCALE_BY_LOWER.get(rawLocale.toLowerCase());
@@ -1052,14 +1188,25 @@ export class PersonaService {
       ) {
         return { ok: false, error: 'invalid_input', reason: 'locale_length', key: canonical };
       }
-      rows.push({
+      drafted.push({
         locale: canonical,
         name,
         description,
         languageNotes,
         contentHash: personaLocaleContentHash(canonical, name, description, languageNotes),
+        declaredSource: input.source === 'machine' ? 'machine' : 'authored',
       });
     }
+    const sourceHash = localeSourceHash(sourceBase, drafted);
+    const rows: NormalizedLocale[] = drafted.map((row) => ({
+      locale: row.locale,
+      name: row.name,
+      description: row.description,
+      languageNotes: row.languageNotes,
+      contentHash: row.contentHash,
+      source: row.declaredSource,
+      sourceHash: row.declaredSource === 'machine' ? sourceHash : row.contentHash,
+    }));
     rows.sort(
       (a, b) => PERSONA_LOCALES.indexOf(a.locale) - PERSONA_LOCALES.indexOf(b.locale)
     );
@@ -1169,6 +1316,8 @@ export class PersonaService {
     versions: Array<{
       id: string;
       version: number;
+      defaultLocale: string;
+      languageNotes: string;
       responseLanguage: string;
       locales?: Array<{
         id: string;
@@ -1179,6 +1328,9 @@ export class PersonaService {
         languageNotes: string;
         status: string;
         source: string;
+        sourceHash: string | null;
+        reviewedBy: string | null;
+        reviewedAt: Date | null;
         contentHash: string;
       }>;
     }>,
@@ -1188,6 +1340,17 @@ export class PersonaService {
       versions.find((version) => version.id === row.currentVersionId) ??
       versions.slice().sort((a, b) => b.version - a.version)[0] ??
       null;
+    const sourceHash = current
+      ? localeSourceHash(
+          {
+            defaultLocale: current.defaultLocale,
+            name: row.name,
+            description: row.description,
+            languageNotes: current.languageNotes,
+          },
+          current.locales ?? []
+        )
+      : null;
     return {
       id: row.id,
       key: row.key,
@@ -1205,23 +1368,33 @@ export class PersonaService {
       currentVersionId: row.currentVersionId ?? null,
       version: current?.version ?? null,
       responseLanguage: current?.responseLanguage ?? 'auto',
-      locales: (current?.locales ?? []).map((locale) => this.mapLocaleView(locale)),
+      locales: (current?.locales ?? []).map((locale) =>
+        this.mapLocaleView(locale, sourceHash)
+      ),
       createdAt: row.createdAt.toISOString(),
       updatedAt: row.updatedAt.toISOString(),
     };
   }
 
-  private mapLocaleView(locale: {
-    id: string;
-    locale: string;
-    revision: number;
-    name: string;
-    description: string;
-    languageNotes: string;
-    status: string;
-    source: string;
-    contentHash: string;
-  }): PersonaLocaleView {
+  private mapLocaleView(
+    locale: {
+      id: string;
+      locale: string;
+      revision: number;
+      name: string;
+      description: string;
+      languageNotes: string;
+      status: string;
+      source: string;
+      sourceHash: string | null;
+      reviewedBy: string | null;
+      reviewedAt: Date | null;
+      contentHash: string;
+    },
+    currentSourceHash: string | null
+  ): PersonaLocaleView {
+    const source = locale.source as PersonaLocaleView['source'];
+    const reviewedAt = iso(locale.reviewedAt);
     return {
       id: locale.id,
       locale: locale.locale,
@@ -1230,7 +1403,16 @@ export class PersonaService {
       description: locale.description,
       languageNotes: locale.languageNotes,
       status: locale.status as PersonaLocaleView['status'],
-      source: locale.source as PersonaLocaleView['source'],
+      source,
+      sourceHash: locale.sourceHash ?? null,
+      reviewedBy: locale.reviewedBy ?? null,
+      reviewedAt,
+      needsReview:
+        source === 'machine' &&
+        (reviewedAt === null ||
+          (locale.sourceHash !== null &&
+            currentSourceHash !== null &&
+            locale.sourceHash !== currentSourceHash)),
       contentHash: locale.contentHash,
     };
   }
@@ -1260,7 +1442,22 @@ export class PersonaService {
         publishedAt: iso(version.publishedAt),
         createdAt: version.createdAt.toISOString(),
       })),
-      locales: current ? current.locales.map((locale) => this.mapLocaleView(locale)) : [],
+      locales: current
+        ? current.locales.map((locale) =>
+            this.mapLocaleView(
+              locale,
+              localeSourceHash(
+                {
+                  defaultLocale: current.defaultLocale,
+                  name: row.name,
+                  description: row.description,
+                  languageNotes: current.languageNotes,
+                },
+                current.locales
+              )
+            )
+          )
+        : [],
       toolRules: current
         ? current.toolRules
             .filter((rule) => rule.mode === 'allow' || rule.mode === 'deny')
