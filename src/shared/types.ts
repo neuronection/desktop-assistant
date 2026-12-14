@@ -655,6 +655,18 @@ export interface PersonaSkillDefaultView {
   priority: number;
 }
 
+/** Optional custom avatar (png/jpeg/webp data URL, <= 96 KiB decoded). */
+export interface PersonaAvatar {
+  dataUrl: string;
+}
+
+/** Authored, untranslated filter tag (max 8 per persona; labels unique case-insensitively). */
+export interface PersonaTag {
+  label: string;
+  icon?: string;
+  imageUrl?: string;
+}
+
 export interface PersonaVersionView {
   id: string;
   version: number;
@@ -705,6 +717,8 @@ export interface PersonaView {
   description: string;
   icon: string;
   accent: string;
+  avatar: PersonaAvatar | null;
+  tags: PersonaTag[];
   status: PersonaStatus;
   copyable: boolean;
   /** Lazy-import provenance: the “Custom (imported)” row. */
@@ -752,6 +766,9 @@ export interface PersonaCreateInput {
   description?: string;
   icon?: string;
   accent?: string;
+  /** `null` clears an avatar on update; omitted leaves it unchanged. */
+  avatar?: PersonaAvatar | null;
+  tags?: PersonaTag[];
   promptTemplate: string;
   /** Pack-declared template variables; the renderer intersects this with the code allowlist. */
   variablesSchema?: Record<string, { required?: boolean }>;

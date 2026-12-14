@@ -173,6 +173,11 @@ export const migration008 = {
     for (const statement of INDEXES) {
       await prisma.$executeRawUnsafe(statement);
     }
+    // The generated Prisma client's Persona model now includes the v9
+    // avatar/tags columns; ensure they exist before seeding a v7 lift.
+    // Migration 009 remains the idempotent ladder step for v8 profiles.
+    await addColumnIfMissing(prisma, 'Persona', 'avatar', 'JSONB');
+    await addColumnIfMissing(prisma, 'Persona', 'tags', "JSONB NOT NULL DEFAULT '[]'");
     // Idempotent by seedKey: an existing built-in (never a user row) is left
     // exactly as it is, so a re-run after an owner edit or version bump is safe.
     await seedBuiltIns(prisma);

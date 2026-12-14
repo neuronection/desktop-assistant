@@ -524,6 +524,10 @@ model Persona {
   description    String    @default("")
   icon           String    @default("sparkles")
   accent         String    @default("neutral")
+  // Optional custom avatar image ({ dataUrl }: png/jpeg/webp, <= 96 KiB decoded).
+  avatar         Json?
+  // Authored filter tags ([{ label, icon?, imageUrl? }], max 8).
+  tags           Json      @default("[]")
   status         String    @default("published")
   deletedAt      DateTime?
   // App-enforced pointer to the current PersonaVersion (no circular FK).

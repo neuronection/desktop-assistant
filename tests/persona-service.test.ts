@@ -575,3 +575,185 @@ describe('plan 87d localized metadata', () => {
     }
   });
 });
+
+describe('persona media and tags', () => {
+  const pngSignature = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+  const jpegSignature = [0xff, 0xd8, 0xff, 0xe0];
+
+  function pngBytes(totalBytes = 16): Buffer {
+    return Buffer.concat([Buffer.from(pngSignature), Buffer.alloc(totalBytes - pngSignature.length, 1)]);
+  }
+
+  function jpegBytes(totalBytes = 12): Buffer {
+    return Buffer.concat([Buffer.from(jpegSignature), Buffer.alloc(totalBytes - jpegSignature.length, 1)]);
+  }
+
+  function webpBytes(totalBytes = 16): Buffer {
+    const bytes = Buffer.alloc(totalBytes);
+    bytes.write('RIFF', 0, 'ascii');
+    bytes.writeUInt32LE(totalBytes - 8, 4);
+    bytes.write('WEBP', 8, 'ascii');
+    return bytes;
+  }
+
+  const dataUrl = (mime: string, bytes: Buffer): string =>
+    `data:image/${mime};base64,${bytes.toString('base64')}`;
+
+  const pngUrl = (totalBytes = 16): string => dataUrl('png', pngBytes(totalBytes));
+  const jpegUrl = (totalBytes = 12): string => dataUrl('jpeg', jpegBytes(totalBytes));
+  const webpUrl = (totalBytes = 16): string => dataUrl('webp', webpBytes(totalBytes));
+
+  it('round-trips avatar and tags through create, update, clear, replace and duplicate', async () => {
+    const { service } = await openFresh();
+    const avatar = { dataUrl: pngUrl() };
+    const logo = jpegUrl();
+    const created = await service.create({
+      name: 'Media persona',
+      promptTemplate: 'Be visual.',
+      avatar,
+      tags: [
+        { label: '  Work  ', icon: '  💼  ', imageUrl: logo },
+        { label: 'Personal', icon: '   ', imageUrl: '' },
+      ],
+    });
+    expect(created.ok).toBe(true);
+    if (!created.ok) {
+      return;
+    }
+    expect(created.persona.avatar).toEqual(avatar);
+    expect(created.persona.tags).toEqual([
+      { label: 'Work', icon: '💼', imageUrl: logo },
+      { label: 'Personal' },
+    ]);
+    const listRow = (await service.list()).find((row) => row.id === created.persona.id);
+    expect(listRow).toMatchObject({ avatar, tags: created.persona.tags });
+
+    const duplicated = await service.duplicate(created.persona.id);
+    expect(duplicated.ok).toBe(true);
+    if (!duplicated.ok) {
+      return;
+    }
+    expect(duplicated.persona.avatar).toEqual(avatar);
+    expect(duplicated.persona.tags).toEqual(created.persona.tags);
+
+    // Omitted avatar and tags keep their current value.
+    const renamed = await service.update(created.persona.id, { description: 'New description' });
+    expect(renamed.ok).toBe(true);
+    if (renamed.ok) {
+      expect(renamed.persona.avatar).toEqual(avatar);
+      expect(renamed.persona.tags).toEqual(created.persona.tags);
+    }
+
+    // tags replaces the whole list; omitted avatar survives.
+    const retagged = await service.update(created.persona.id, {
+      tags: [{ label: 'Research' }],
+    });
+    expect(retagged.ok).toBe(true);
+    if (retagged.ok) {
+      expect(retagged.persona.avatar).toEqual(avatar);
+      expect(retagged.persona.tags).toEqual([{ label: 'Research' }]);
+    }
+
+    // avatar: null clears it; tags omitted still survive.
+    const clearedAvatar = await service.update(created.persona.id, { avatar: null });
+    expect(clearedAvatar.ok).toBe(true);
+    if (clearedAvatar.ok) {
+      expect(clearedAvatar.persona.avatar).toBeNull();
+      expect(clearedAvatar.persona.tags).toEqual([{ label: 'Research' }]);
+    }
+
+    // New avatar + [] clears tags.
+    const replaced = await service.update(created.persona.id, {
+      avatar: { dataUrl: webpUrl() },
+      tags: [],
+    });
+    expect(replaced.ok).toBe(true);
+    if (replaced.ok) {
+      expect(replaced.persona.avatar).toEqual({ dataUrl: webpUrl() });
+      expect(replaced.persona.tags).toEqual([]);
+    }
+  });
+
+  it('rejects invalid avatars (MIME, base64, size, magic)', async () => {
+    const { service } = await openFresh();
+    const base = { name: 'Bad avatar', promptTemplate: 'x' };
+    await expect(
+      service.create({ ...base, avatar: { dataUrl: 'data:image/gif;base64,R0lGODlhAQABAAAAACw=' } })
+    ).resolves.toMatchObject({ ok: false, error: 'invalid_input', reason: 'avatar_invalid' });
+    await expect(
+      service.create({ ...base, avatar: { dataUrl: 'data:image/png;base64,not base64!!' } })
+    ).resolves.toMatchObject({ ok: false, error: 'invalid_input', reason: 'avatar_invalid' });
+    await expect(
+      service.create({ ...base, avatar: { dataUrl: pngUrl(96 * 1024 + 1) } })
+    ).resolves.toMatchObject({ ok: false, error: 'invalid_input', reason: 'avatar_too_large' });
+    await expect(
+      service.create({ ...base, avatar: { dataUrl: dataUrl('png', jpegBytes()) } })
+    ).resolves.toMatchObject({ ok: false, error: 'invalid_input', reason: 'avatar_magic' });
+    await expect(
+      service.create({ ...base, avatar: { dataUrl: dataUrl('jpeg', pngBytes()) } })
+    ).resolves.toMatchObject({ ok: false, error: 'invalid_input', reason: 'avatar_magic' });
+    await expect(
+      service.create({ ...base, avatar: { dataUrl: dataUrl('webp', pngBytes()) } })
+    ).resolves.toMatchObject({ ok: false, error: 'invalid_input', reason: 'avatar_magic' });
+  });
+
+  it('rejects invalid tags (count, label, duplicate, icon, logo image)', async () => {
+    const { service } = await openFresh();
+    const base = { name: 'Bad tags', promptTemplate: 'x' };
+    await expect(
+      service.create({
+        ...base,
+        tags: Array.from({ length: 9 }, (_, index) => ({ label: `Tag ${index}` })),
+      })
+    ).resolves.toMatchObject({ ok: false, error: 'invalid_input', reason: 'tags' });
+    await expect(service.create({ ...base, tags: [{ label: '   ' }] })).resolves.toMatchObject({
+      ok: false,
+      error: 'invalid_input',
+      reason: 'tag_label',
+    });
+    await expect(
+      service.create({ ...base, tags: [{ label: 'x'.repeat(33) }] })
+    ).resolves.toMatchObject({ ok: false, error: 'invalid_input', reason: 'tag_label' });
+    await expect(
+      service.create({ ...base, tags: [{ label: 'Work' }, { label: ' work ' }] })
+    ).resolves.toMatchObject({ ok: false, error: 'invalid_input', reason: 'duplicate_tag' });
+    await expect(
+      service.create({ ...base, tags: [{ label: 'Tag', icon: 'x'.repeat(17) }] })
+    ).resolves.toMatchObject({ ok: false, error: 'invalid_input', reason: 'tag_icon' });
+    await expect(
+      service.create({ ...base, tags: [{ label: 'Tag', imageUrl: 'data:image/gif;base64,R0lGODlh' }] })
+    ).resolves.toMatchObject({ ok: false, error: 'invalid_input', reason: 'tag_image_invalid' });
+    await expect(
+      service.create({ ...base, tags: [{ label: 'Tag', imageUrl: pngUrl(32 * 1024 + 1) }] })
+    ).resolves.toMatchObject({ ok: false, error: 'invalid_input', reason: 'tag_image_too_large' });
+    await expect(
+      service.create({ ...base, tags: [{ label: 'Tag', imageUrl: dataUrl('png', jpegBytes()) }] })
+    ).resolves.toMatchObject({ ok: false, error: 'invalid_input', reason: 'tag_image_magic' });
+  });
+
+  it('defaults legacy rows to avatar null and tags []', async () => {
+    const { client, service } = await openFresh();
+    const listed = await service.list();
+    expect(listed.length).toBeGreaterThan(0);
+    for (const row of listed) {
+      expect(row.avatar).toBeNull();
+      expect(row.tags).toEqual([]);
+    }
+    const builtIn = listed.find((row) => row.scope === 'built-in');
+    expect(builtIn).toBeDefined();
+    const detail = await service.get(builtIn!.id);
+    expect(detail.ok).toBe(true);
+    if (detail.ok) {
+      expect(detail.persona.avatar).toBeNull();
+      expect(detail.persona.tags).toEqual([]);
+    }
+
+    const legacy = await createUserPersona(client, { name: 'Legacy media row' });
+    const legacyDetail = await service.get(legacy.personaId);
+    expect(legacyDetail.ok).toBe(true);
+    if (legacyDetail.ok) {
+      expect(legacyDetail.persona.avatar).toBeNull();
+      expect(legacyDetail.persona.tags).toEqual([]);
+    }
+  });
+});

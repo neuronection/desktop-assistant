@@ -417,6 +417,8 @@ CREATE TABLE "Persona" (
     "description" TEXT NOT NULL DEFAULT '',
     "icon" TEXT NOT NULL DEFAULT 'sparkles',
     "accent" TEXT NOT NULL DEFAULT 'neutral',
+    "avatar" JSONB,
+    "tags" JSONB NOT NULL DEFAULT '[]',
     "status" TEXT NOT NULL DEFAULT 'published',
     "deletedAt" DATETIME,
     "currentVersionId" TEXT,

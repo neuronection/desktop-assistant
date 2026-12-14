@@ -1,5 +1,15 @@
 ## [Unreleased]
 
+### Local personas: avatar and tags data layer
+
+- Added optional `Persona.avatar` (image data URL, png/jpeg/webp, ≤ 96 KiB
+  decoded) and `Persona.tags` (max 8 authored filter tags with trimmed unique
+  labels, optional ≤ 16-char icon and ≤ 32 KiB logo image). Schema v9 adds both
+  columns with `avatar = null` / `tags = []` defaults for existing rows.
+- The persona types, IPC zod boundary and `PersonaService` now accept, validate
+  and return both fields on create/update/list/detail; `avatar: null` clears,
+  omitted fields stay, `tags` replaces, and `duplicate` copies both.
+
 ### Local personas are enabled by default
 
 - Local personas are now **on by default** from this release, so Settings →
