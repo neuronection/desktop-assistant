@@ -185,13 +185,43 @@ describe('synthesizeSpeech (Gemini native)', () => {
     providerType: LLMProviderType.GOOGLE,
   };
 
-  function geminiResponse(mimeType = 'audio/L16;codec=pcm;rate=24000') {
-    return {
-      ok: true,
-      json: async () => ({
-        candidates: [{ content: { parts: [{ inlineData: { data: Buffer.from([1, 2, 3, 4]).toString('base64'), mimeType } }] } }],
-      }),
-    };
+  function geminiResponse(mimeType = 'audio/L16;codec=pcm;rate=24000'): Response {
+    return jsonResponse({
+      candidates: [{ content: { parts: [{ inlineData: { data: Buffer.from([1, 2, 3, 4]).toString('base64'), mimeType } }] } }],
+    });
+  }
+
+  function jsonResponse(payload: unknown): Response {
+    return new Response(JSON.stringify(payload), { status: 200, headers: { 'content-type': 'application/json' } });
+  }
+
+  function u32(value: number): Buffer {
+    const buffer = Buffer.alloc(4);
+    buffer.writeUInt32LE(value);
+    return buffer;
+  }
+
+  function listInfoChunk(): Buffer {
+    const body = Buffer.concat([Buffer.from('INFO'), Buffer.from('ISFT'), u32(0)]);
+    return Buffer.concat([Buffer.from('LIST'), u32(body.length), body]);
+  }
+
+  function wavFile(pcm: Buffer, sampleRate: number, trailing: Buffer = Buffer.alloc(0)): Buffer {
+    const header = Buffer.alloc(44);
+    header.write('RIFF', 0);
+    header.writeUInt32LE(36 + pcm.length + trailing.length, 4);
+    header.write('WAVE', 8);
+    header.write('fmt ', 12);
+    header.writeUInt32LE(16, 16);
+    header.writeUInt16LE(1, 20);
+    header.writeUInt16LE(1, 22);
+    header.writeUInt32LE(sampleRate, 24);
+    header.writeUInt32LE(sampleRate * 2, 28);
+    header.writeUInt16LE(2, 32);
+    header.writeUInt16LE(16, 34);
+    header.write('data', 36);
+    header.writeUInt32LE(pcm.length, 40);
+    return Buffer.concat([header, pcm, trailing]);
   }
 
   it('posts generateContent with AUDIO modality and wraps the PCM in WAV', async () => {
@@ -211,6 +241,73 @@ describe('synthesizeSpeech (Gemini native)', () => {
     expect(wav.readUInt32LE(24)).toBe(24000);
     expect(wav.readUInt32LE(40)).toBe(4);
     expect(wav.length).toBe(48);
+  });
+
+  it('passes a complete WAV response through instead of wrapping it again', async () => {
+    const wav = wavFile(Buffer.from([1, 2, 3, 4]), 24000, listInfoChunk());
+    fetchMock.mockResolvedValue(
+      jsonResponse({
+        candidates: [{ content: { parts: [{ inlineData: { data: wav.toString('base64'), mimeType: 'audio/wav' } }] } }],
+      })
+    );
+    const result = await synthesizeSpeech(GOOGLE_PARAMS);
+    const audio = Buffer.from(result.audioBase64, 'base64');
+    expect(audio.equals(wav)).toBe(true);
+    expect(result.mime).toBe('audio/wav');
+  });
+
+  it('sniffs the RIFF magic when the response omits the mimeType', async () => {
+    const wav = wavFile(Buffer.from([9, 9]), 24000);
+    fetchMock.mockResolvedValue(
+      jsonResponse({
+        candidates: [{ content: { parts: [{ inlineData: { data: wav.toString('base64') } }] } }],
+      })
+    );
+    const result = await synthesizeSpeech(GOOGLE_PARAMS);
+    expect(Buffer.from(result.audioBase64, 'base64').equals(wav)).toBe(true);
+  });
+
+  it('trusts the RIFF magic over a PCM label', async () => {
+    const wav = wavFile(Buffer.from([5, 5]), 24000);
+    fetchMock.mockResolvedValue(
+      jsonResponse({
+        candidates: [
+          { content: { parts: [{ inlineData: { data: wav.toString('base64'), mimeType: 'audio/L16;codec=pcm;rate=24000' } }] } },
+        ],
+      })
+    );
+    const result = await synthesizeSpeech(GOOGLE_PARAMS);
+    expect(Buffer.from(result.audioBase64, 'base64').equals(wav)).toBe(true);
+  });
+
+  it('wraps headerless PCM even when the provider labels it audio/wav', async () => {
+    fetchMock.mockResolvedValue(geminiResponse('audio/wav'));
+    const result = await synthesizeSpeech(GOOGLE_PARAMS);
+    const wav = Buffer.from(result.audioBase64, 'base64');
+    expect(wav.subarray(0, 4).toString()).toBe('RIFF');
+    expect(wav.readUInt32LE(40)).toBe(4);
+    expect(wav.length).toBe(48);
+  });
+
+  it('rejects an audio format it cannot wrap instead of playing noise', async () => {
+    fetchMock.mockResolvedValue(geminiResponse('audio/mpeg'));
+    await expect(synthesizeSpeech(GOOGLE_PARAMS)).rejects.toThrow('unsupported audio format: audio/mpeg');
+  });
+
+  it('clamps an out-of-range declared sample rate', async () => {
+    fetchMock.mockResolvedValue(geminiResponse('audio/L16;codec=pcm;rate=999999999'));
+    const result = await synthesizeSpeech(GOOGLE_PARAMS);
+    expect(Buffer.from(result.audioBase64, 'base64').readUInt32LE(24)).toBe(96000);
+  });
+
+  it('rejects an oversized provider response before parsing it', async () => {
+    fetchMock.mockResolvedValue({
+      ok: true,
+      headers: { get: (name: string) => (name === 'content-length' ? String(128 * 1024 * 1024) : null) },
+      body: null,
+      text: async () => '{}',
+    });
+    await expect(synthesizeSpeech(GOOGLE_PARAMS)).rejects.toThrow('too large');
   });
 
   it('parses the sample rate from the mimeType and passes the configured voice through', async () => {
@@ -243,7 +340,7 @@ describe('synthesizeSpeech (Gemini native)', () => {
   });
 
   it('reports a missing inline payload as a plain error', async () => {
-    fetchMock.mockResolvedValue({ ok: true, json: async () => ({ candidates: [] }) });
+    fetchMock.mockResolvedValue(jsonResponse({ candidates: [] }));
     await expect(synthesizeSpeech(GOOGLE_PARAMS)).rejects.toThrow('no audio');
   });
 });
@@ -311,12 +408,14 @@ describe('TtsService', () => {
   });
 
   it('routes Google providers to the native Gemini path', async () => {
-    fetchMock.mockResolvedValue({
-      ok: true,
-      json: async () => ({
-        candidates: [{ content: { parts: [{ inlineData: { data: Buffer.from([5, 6]).toString('base64'), mimeType: 'audio/L16;codec=pcm;rate=24000' } }] } }],
-      }),
-    });
+    fetchMock.mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          candidates: [{ content: { parts: [{ inlineData: { data: Buffer.from([5, 6]).toString('base64'), mimeType: 'audio/L16;codec=pcm;rate=24000' } }] } }],
+        }),
+        { status: 200, headers: { 'content-type': 'application/json' } }
+      )
+    );
     const service = new TtsService();
     (service as unknown as { configService: { getConfig: () => unknown } }).configService = {
       getConfig: () => ({

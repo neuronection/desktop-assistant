@@ -749,9 +749,12 @@ uniform. The plain gateway stream is reserved for models without the
   (the STT precedent): OpenAI-compatible `/audio/speech`, with a
   native second flavor for `LLMProviderType.GOOGLE` providers —
   Gemini TTS models (`gemini-*-tts`) go through `generateContent`
-  with `responseModalities: ['AUDIO']` and the raw PCM response is
-  wrapped in a WAV container before playback (speed is ignored on the
-  Gemini path). Both flavors use the keyring secret at call time and
+  with `responseModalities: ['AUDIO']`. The response container is
+  authoritative: a complete WAV (RIFF header and trailing metadata
+  chunks) plays as returned, headerless `audio/L16` PCM is wrapped in
+  a WAV container at the declared rate, and any other audio format is
+  rejected with a compact notice instead of being wrapped as noise.
+  Speed is ignored on the Gemini path. Both flavors use the keyring secret at call time and
   are audited on the `tts` task. Failures reject the IPC call with a
   compact status-mapped message (`compactTtsError`) that the renderer
   shows as a notice. **Voice selection:** `shared/ai/voices.ts`
@@ -1347,6 +1350,10 @@ type / apiBase / model / voice / speed + chunk text (no `mime` — it is an
 output; speed is normalized out for GOOGLE-flavored providers), plus a
 hash-only `index.json` that groups chunks into utterances so LRU eviction
 (50 utterances and 512 MiB, both budgets) never splits a long selection.
+`SPEECH_CACHE_KEY_VERSION` is bumped whenever synthesis output for
+unchanged inputs changes (currently `v2`, the Gemini container
+pass-through), so a fixed artifact is heard on replay instead of the
+bytes a previous build cached.
 Files are served by the privileged `speech-cache:` protocol, whose handler
 is total (traversal, a missing file and a directory are 404s — a throw
 would surface as a silent media failure). Both `index.html` and

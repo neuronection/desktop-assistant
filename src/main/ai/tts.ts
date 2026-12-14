@@ -13,9 +13,11 @@ export interface TtsAudio {
  * Sanctioned non-chat model endpoint (the STT precedent): synthesis for
  * the `tts` task, audited like every gateway call. Two flavors:
  * OpenAI-compatible `/audio/speech` (default) and native Gemini
- * `generateContent` (responseModalities AUDIO, PCM → WAV) for
- * `LLMProviderType.GOOGLE` providers. Returns base64 audio for
- * renderer-side playback.
+ * `generateContent` (responseModalities AUDIO) for
+ * `LLMProviderType.GOOGLE` providers. The Gemini response container is
+ * authoritative: a complete WAV (RIFF header, trailing chunks and all)
+ * plays as returned, while headerless `audio/L16` PCM is wrapped at the
+ * declared rate. Returns base64 audio for renderer-side playback.
  */
 export async function synthesizeSpeech(params: {
   apiKey: string;
@@ -112,6 +114,12 @@ const GEMINI_DEFAULT_BASE = 'https://generativelanguage.googleapis.com/v1beta';
 /** Gemini's own default when no voice override is given. */
 const GEMINI_DEFAULT_VOICE = 'Kore';
 
+const GEMINI_DEFAULT_RATE = 24_000;
+const GEMINI_MIN_RATE = 8_000;
+const GEMINI_MAX_RATE = 96_000;
+/** Base64 body ceiling: ~48 MB decoded, far above one 4000-char utterance. */
+const MAX_GEMINI_RESPONSE_BYTES = 64 * 1024 * 1024;
+
 async function synthesizeGemini(params: {
   apiKey: string;
   apiBase: string;
@@ -144,15 +152,69 @@ async function synthesizeGemini(params: {
   if (!response.ok) {
     throw await geminiApiError(response);
   }
-  const payload = (await response.json()) as {
+  const payload = (await readProviderJson(response, MAX_GEMINI_RESPONSE_BYTES)) as {
     candidates?: { content?: { parts?: { inlineData?: { data?: string; mimeType?: string } }[] } }[];
   };
   const inline = payload.candidates?.[0]?.content?.parts?.find((part) => part.inlineData)?.inlineData;
   if (!inline?.data) {
     throw new Error('Gemini returned no audio for this request');
   }
-  const rate = Number(/rate=(\d+)/.exec(inline.mimeType ?? '')?.[1]) || 24000;
+  // The response container decides playback: unary Gemini requests may return
+  // a complete WAV (RIFF header plus a trailing metadata chunk) where older
+  // preview models return headerless audio/L16 PCM. Wrapping a WAV again turns
+  // its header and trailing chunk into noise, so magic wins over the declared
+  // mime; a mime that claims WAV without the header is treated as bare PCM.
+  if (hasRiffMagic(Buffer.from(inline.data.slice(0, 32), 'base64'))) {
+    return { audioBase64: inline.data, mime: 'audio/wav' };
+  }
+  const mimeType = inline.mimeType ?? '';
+  if (mimeType && !/^audio\/(l16|pcm|wav|wave|x-wav|vnd\.wave)(;|$)/i.test(mimeType)) {
+    throw new Error(`unsupported audio format: ${mimeType.slice(0, 60)}`);
+  }
+  const rate = clampSampleRate(Number(/rate=(\d+)/.exec(mimeType)?.[1]));
   return { audioBase64: pcmToWav(Buffer.from(inline.data, 'base64'), rate).toString('base64'), mime: 'audio/wav' };
+}
+
+async function readProviderJson(response: Response, maxBytes: number): Promise<unknown> {
+  const declared = Number(response.headers.get('content-length'));
+  if (Number.isFinite(declared) && declared > maxBytes) {
+    throw new Error('Gemini response too large');
+  }
+  if (!response.body) {
+    const text = await response.text();
+    if (Buffer.byteLength(text, 'utf8') > maxBytes) {
+      throw new Error('Gemini response too large');
+    }
+    return JSON.parse(text) as unknown;
+  }
+  const reader = response.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) {
+      break;
+    }
+    total += value.byteLength;
+    if (total > maxBytes) {
+      await reader.cancel().catch(() => undefined);
+      throw new Error('Gemini response too large');
+    }
+    chunks.push(value);
+  }
+  reader.releaseLock();
+  return JSON.parse(Buffer.concat(chunks).toString('utf8')) as unknown;
+}
+
+function hasRiffMagic(audio: Buffer): boolean {
+  return audio.length >= 12 && audio.toString('latin1', 0, 4) === 'RIFF' && audio.toString('latin1', 8, 12) === 'WAVE';
+}
+
+function clampSampleRate(rate: number): number {
+  if (!Number.isFinite(rate) || rate <= 0) {
+    return GEMINI_DEFAULT_RATE;
+  }
+  return Math.min(GEMINI_MAX_RATE, Math.max(GEMINI_MIN_RATE, Math.round(rate)));
 }
 
 async function geminiApiError(response: Response): Promise<Error> {

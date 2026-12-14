@@ -1,5 +1,16 @@
 ## [Unreleased]
 
+### Gemini speech no longer ends with a noise burst
+
+- Native Gemini TTS now treats the response container as authoritative.
+  A response that arrives as a complete WAV (RIFF header plus trailing
+  metadata chunks) plays as returned; headerless `audio/L16` PCM is
+  still wrapped in a WAV container, and other audio formats are rejected
+  with a notice instead of being played as noise. Re-wrapping was the
+  few-millisecond burst heard right before a reply finished.
+- The speech cache key version moves to `v2`, so clips cached by earlier
+  builds are re-synthesized once instead of replaying the noisy bytes.
+
 ### Local personas: editable locale metadata and capture scene (plan 87d follow-ups)
 
 - The persona create/update IPC payload and `PersonaService` now accept

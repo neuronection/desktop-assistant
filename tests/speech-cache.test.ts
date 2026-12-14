@@ -16,6 +16,7 @@ import {
   utteranceHashOf,
   SPEECH_CACHE_FILE_RE,
   SPEECH_CACHE_INDEX_FILE,
+  SPEECH_CACHE_KEY_VERSION,
   type SpeechCacheFileSystem,
 } from '@main/services/SpeechCacheService';
 
@@ -66,6 +67,10 @@ async function seed(
 }
 
 describe('speech cache key (plan 58 D4)', () => {
+  it('pins the key version — bump it when synthesis output for an input changes', () => {
+    expect(SPEECH_CACHE_KEY_VERSION).toBe('v2');
+  });
+
   it('is stable for identical inputs and sensitive to every voice input', () => {
     const base = speechCacheKey(KEY_INPUT);
     expect(speechCacheKey({ ...KEY_INPUT })).toBe(base);
