@@ -33,6 +33,8 @@ import { isLiveActive, LIVE_IDLE_TIMEOUT_MS, type LiveEvent } from '@shared/live
 import { buildDefaultToolRegistry, NATIVE_TOOL_CATALOG } from '@main/ai/tools/native';
 import { resolveToolMetadata } from '@main/ai/tools/types';
 import { PersonaService } from '@main/services/PersonaService';
+import { PersonaMediaService } from '@main/services/PersonaMediaService';
+import { getAppDataPath } from '@main/utils/config';
 import { setMcpResourceProvider } from '@main/ai/tools/native/mcp-resource';
 import { runRetentionPrune } from '@main/db';
 import { ScheduleService } from '@main/services/ScheduleService';
@@ -140,6 +142,7 @@ import { removeAllIpcHandlers } from '@main/ipc/register';
  */
 export interface IpcHandlersHandle {
   speech: SpeechService;
+  personaMedia: PersonaMediaService;
 }
 
 /** A draft action's failure, said in words the HUD can display. */
@@ -714,7 +717,12 @@ export function setupIpcHandlers(
     .pruneOnModelChange()
     .catch((error) => console.error('Embedding prune failed:', error));
 
+  const personaMediaService = new PersonaMediaService(() => databaseService.getClient(), {
+    rootDir: () => join(getAppDataPath(), 'persona-media'),
+    isUploadEnabled: () => configService.getConfig().personas?.mediaUploadEnabled !== false,
+  });
   const personaService = new PersonaService(() => databaseService.getClient(), {
+    media: personaMediaService,
     toolCatalog: () =>
       toolRegistry.list().map((def) => {
         const metadata = resolveToolMetadata(def);
@@ -1360,6 +1368,7 @@ export function setupIpcHandlers(
     personaService,
     conversationService,
     configService,
+    mediaService: personaMediaService,
     toolCatalog: () =>
       toolRegistry.list().map((def) => {
         const metadata = resolveToolMetadata(def);
@@ -1751,7 +1760,7 @@ export function setupIpcHandlers(
   registerCalendarIpc({ connectorService });
 
   console.log('IPC handlers registered successfully');
-  return { speech: speechService };
+  return { speech: speechService, personaMedia: personaMediaService };
 }
 
 export function removeIpcHandlers(): void {

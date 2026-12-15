@@ -44,8 +44,12 @@ describe('persona media contract mapping (plan 248)', () => {
         };
       };
     };
-    expect(Object.keys(schema.$defs.persona.properties.avatar.properties)).toContain('data_url');
-    expect(Object.keys(schema.$defs.persona.properties.tags.items.properties)).toContain('image_url');
+    expect(Object.keys(schema.$defs.persona.properties.avatar.properties)).toEqual(
+      expect.arrayContaining(['data_url', 'asset_id', 'url'])
+    );
+    expect(Object.keys(schema.$defs.persona.properties.tags.items.properties)).toEqual(
+      expect.arrayContaining(['image_url', 'asset_id', 'url'])
+    );
 
     const mapped = personaMediaToContract({
       avatar: { dataUrl: 'data:image/png;base64,AAAA' },
@@ -54,6 +58,36 @@ describe('persona media contract mapping (plan 248)', () => {
     expect(mapped).toEqual({
       avatar: { data_url: 'data:image/png;base64,AAAA' },
       tags: [{ label: 'Tag', image_url: 'data:image/png;base64,AAAA' }],
+    });
+  });
+
+  it('maps asset_id + optional same-origin url refs without inventing data URLs', () => {
+    const assetId = 'a'.repeat(64);
+    const fixture = {
+      avatar: {
+        asset_id: assetId,
+        url: `/api/v1/personas/media/${assetId}/thumb`,
+      },
+      tags: [{ label: 'Work', asset_id: assetId, url: `/api/v1/personas/media/${assetId}` }],
+    };
+    const ipc = personaMediaFromContract(fixture);
+    expect(ipc).toEqual({
+      avatar: {
+        assetId,
+        url: `/api/v1/personas/media/${assetId}/thumb`,
+      },
+      tags: [
+        {
+          label: 'Work',
+          assetId,
+          url: `/api/v1/personas/media/${assetId}`,
+        },
+      ],
+    });
+    expect(personaMediaToContract(ipc)).toEqual(fixture);
+    expect(personaMediaToContract({ avatar: { assetId }, tags: [] })).toEqual({
+      avatar: { asset_id: assetId },
+      tags: [],
     });
   });
 });

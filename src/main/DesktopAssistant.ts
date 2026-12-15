@@ -12,6 +12,7 @@ import { attachSpeechPowerEvents } from '@main/services/speechPower';
 import type { SpeechService } from '@main/services/SpeechService';
 import type { SpeechHudStyle } from '@shared/speechHud';
 import { registerSpeechCacheProtocol } from '@main/services/SpeechCacheProtocol';
+import { registerPersonaMediaProtocol } from '@main/services/PersonaMediaProtocol';
 import { applyDemoConfig, isDemoLaunch, seedDemoWorkspace } from '@main/demo';
 import { setAiCallPriceResolver } from '@main/ai/audit';
 import { createAiCallPriceResolver } from '@main/ai/pricing';
@@ -115,6 +116,9 @@ export class DesktopAssistant {
         this.updateService
       );
       this.speechService = ipcHandlers?.speech ?? null;
+      if (ipcHandlers?.personaMedia) {
+        registerPersonaMediaProtocol(ipcHandlers.personaMedia);
+      }
 
       this.windowManager.setHudMenuControls({
         togglePause: () => this.hotkeyService.triggerPauseSpeaking(),

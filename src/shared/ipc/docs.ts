@@ -42,6 +42,19 @@ packaged \`--smoke\` run asserts the bridge exists in a real renderer.
 \`ipcMain.on\` (fire-and-forget renderer→main); \`event\` is a
 main→renderer push exposed as an \`on*\` bridge subscription.
 
+## Local schemes
+
+Privileged custom schemes are declared before \`app.whenReady()\` and bound to
+content-addressed local readers after boot. \`speech-cache:\` serves synthesized
+speech chunks to the launcher/speech HUD. \`persona-media:\` serves persona
+avatar/tag blobs (\`persona-media://asset/<sha256>\` and
+\`persona-media://asset/<sha256>/thumb\`) only to entries whose \`img-src\`
+carries the scheme (settings + launcher); traversal, unknown assets, queries and
+foreign URLs are total 404s. Persona asset IPC (\`personaMedia:upload\`,
+\`personaMedia:read\`, \`personaMedia:delete\`) is settings-scoped; uploads honor
+\`personas.mediaUploadEnabled\` (\`false\` → typed \`disabled\`, existing refs stay
+readable).
+
 ## Registry
 `;
 

@@ -512,6 +512,24 @@ CREATE TABLE "PersonaDefault" (
     CHECK (("scope" = 'built-in' AND "ownerId" IS NULL) OR ("scope" = 'user' AND "ownerId" IS NOT NULL))
 );
 
+-- CreateTable
+CREATE TABLE "PersonaMediaAsset" (
+    "id" TEXT NOT NULL PRIMARY KEY,
+    "sha256" TEXT NOT NULL,
+    "kind" TEXT NOT NULL,
+    "contentType" TEXT NOT NULL,
+    "width" INTEGER NOT NULL,
+    "height" INTEGER NOT NULL,
+    "bytes" INTEGER NOT NULL,
+    "thumbWidth" INTEGER NOT NULL,
+    "thumbHeight" INTEGER NOT NULL,
+    "thumbBytes" INTEGER NOT NULL,
+    "thumbContentType" TEXT NOT NULL,
+    "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CHECK ("kind" IN ('avatar', 'tag')),
+    CHECK (length("sha256") = 64)
+);
+
 -- CreateIndex
 CREATE INDEX "Conversation_personaId_idx" ON "Conversation"("personaId");
 
@@ -649,6 +667,12 @@ CREATE UNIQUE INDEX "PersonaToolRule_versionId_toolKey_key" ON "PersonaToolRule"
 
 -- CreateIndex
 CREATE UNIQUE INDEX "PersonaSkillDefault_versionId_skillKey_key" ON "PersonaSkillDefault"("versionId", "skillKey");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "PersonaMediaAsset_sha256_kind_key" ON "PersonaMediaAsset"("sha256", "kind");
+
+-- CreateIndex
+CREATE INDEX "PersonaMediaAsset_kind_createdAt_idx" ON "PersonaMediaAsset"("kind", "createdAt");
 
 -- Plan 87d: partial uniques (Prisma @@unique cannot express the scope filter).
 -- SQLite allows multiple NULLs in a unique index, so seedKey/legacySource...

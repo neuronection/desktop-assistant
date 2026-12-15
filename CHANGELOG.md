@@ -1,5 +1,31 @@
 ## [Unreleased]
 
+### Local personas: media upload backend lane (plan 253)
+
+- Re-vendored the canonical persona contract schema (`asset_id` + optional
+  same-origin `url` alongside `data_url`/`image_url`) and updated the shared
+  camelCase↔snake_case mapping without inventing data URLs.
+- Added main-process persona media upload/store: strict `personaMedia:upload`
+  (png/jpeg/webp data URL, raw ≤ 5 MiB, magic/MIME/dimension/pixel/animation/
+  bomb checks, EXIF/GPS stripped by re-encode, avatar ≤ 512×512 ≤ 96 KiB, tag ≤
+  128×128 ≤ 32 KiB, bounded thumbnails), content-addressed local blobs under
+  `<userData>/persona-media/`, `PersonaMediaAsset` metadata (schema v11,
+  migration 011), cleanup/reclaim on replace/delete/archive/erasure, duplicate
+  blob sharing, portable data-URL export and bundle backup/restore.
+- `PersonaService` accepts `{ assetId, url? }` avatar/tag refs on
+  create/update/duplicate while keeping existing `data_url` rows working;
+  unknown/mismatched refs return typed `invalid_input`; `personaMedia:read` and
+  `personaMedia:delete` are settings-scoped and a missing/unreferenced asset is
+  handled safely.
+- Added the privileged local `persona-media:` protocol
+  (`persona-media://asset/<sha256>[/thumb]`, immutable private cache headers,
+  total-404 traversal/unknown/cross-profile handling) with CSP allowance only in
+  settings + launcher, and `config.personas.mediaUploadEnabled` rollback flag
+  (default `true`; `false` disables uploads but keeps existing refs readable).
+- Updated docs, generated IPC/preload projections, migration/schema tests, and
+  added upload/store/IPC/protocol/security test coverage. Renderer picker/editor
+  polish remains a follow-up lane.
+
 ### Local personas: evaluation follow-up fixes (plan 248)
 
 - Saving an unrelated persona edit no longer wipes machine locale provenance or

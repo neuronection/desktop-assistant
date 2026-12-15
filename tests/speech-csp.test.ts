@@ -25,7 +25,8 @@ describe('speech-cache CSP (plan 58 §4.3)', () => {
   it('keeps the overlay policy identical to the launcher policy but for that token', () => {
     const overlay = cspOf('speech-overlay.html');
     const launcher = cspOf('index.html');
-    const withoutToken = (policy: string): string => policy.replace(` ${MEDIA_TOKEN}`, '');
+    const withoutToken = (policy: string): string =>
+      policy.replace(` ${MEDIA_TOKEN}`, '').replace(' persona-media:', '');
     expect(withoutToken(overlay)).toBe(withoutToken(launcher));
     expect(withoutToken(overlay).endsWith("media-src 'self' data:;")).toBe(true);
   });

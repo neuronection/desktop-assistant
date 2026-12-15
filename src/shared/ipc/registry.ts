@@ -71,20 +71,69 @@ export const personaLocaleSchema = z
   })
   .strict();
 
+const personaMediaAssetIdSchema = z.string().regex(/^[0-9a-f]{64}$/);
+const personaMediaPathSchema = z
+  .string()
+  .max(96)
+  .regex(/^\/api\/v1\/personas\/media\/[0-9a-f]{64}(?:\/thumb)?$/);
+// 5 MiB raw upload cap -> base64 envelope ceiling (pre-decode length is still
+// enforced service-side; schema maxLength rejects obvious oversize payloads).
+const personaMediaUploadDataUrlSchema = z
+  .string()
+  .max(7_000_000)
+  .regex(/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/);
+
 // Coarse contract/shape ceilings only: PersonaService enforces the pre-decode
 // base64 length, decoded 96/32 KiB caps, magic/MIME, dimensions and canonical
 // re-encode (schema maxLength alone cannot enforce image rules).
 export const personaAvatarSchema = z
   .object({
-    dataUrl: z.string().max(200000),
+    dataUrl: z.string().max(200000).optional(),
+    assetId: personaMediaAssetIdSchema.optional(),
+    url: personaMediaPathSchema.optional(),
   })
-  .strict();
+  .strict()
+  .superRefine((value, ctx) => {
+    if (value.dataUrl === undefined && value.assetId === undefined) {
+      ctx.addIssue({ code: 'custom', message: 'avatar requires dataUrl or assetId', path: ['avatar'] });
+    }
+    if (value.url !== undefined && value.assetId === undefined) {
+      ctx.addIssue({ code: 'custom', message: 'avatar url requires assetId', path: ['url'] });
+    }
+  });
 
 export const personaTagSchema = z
   .object({
     label: z.string().min(1).max(32),
     icon: z.string().max(16).optional(),
     imageUrl: z.string().max(80000).optional(),
+    assetId: personaMediaAssetIdSchema.optional(),
+    url: personaMediaPathSchema.optional(),
+  })
+  .strict()
+  .superRefine((value, ctx) => {
+    if (value.url !== undefined && value.assetId === undefined) {
+      ctx.addIssue({ code: 'custom', message: 'tag url requires assetId', path: ['url'] });
+    }
+  });
+
+export const personaMediaUploadSchema = z
+  .object({
+    kind: z.enum(['avatar', 'tag']),
+    dataUrl: personaMediaUploadDataUrlSchema,
+  })
+  .strict();
+
+export const personaMediaReadSchema = z
+  .object({
+    assetId: personaMediaAssetIdSchema,
+  })
+  .strict();
+
+export const personaMediaDeleteSchema = z
+  .object({
+    assetId: personaMediaAssetIdSchema,
+    kind: z.enum(['avatar', 'tag']).optional(),
   })
   .strict();
 
@@ -167,6 +216,9 @@ export const IPC_REGISTRY: readonly IpcDescriptor[] = [
   descriptor({ channel: 'personas:delete', direction: 'invoke', scope: ['settings'], group: 'personas', request: z.tuple([personaIdSchema]), bridge: { method: 'deletePersona', kind: 'invoke' }, summary: "tombstone a user persona (`status='archived'`, `deletedAt` set); conversations keep the pin; built-in/imported → `read_only`; broadcasts `personas:deleted` to every window" }),
   descriptor({ channel: 'personas:deleted', direction: 'event', scope: ['all'], group: 'personas', request: z.tuple([]), bridge: { method: 'onPersonaDeleted', kind: 'on' }, summary: "main → every window: a user persona was tombstoned (`{ personaId }`) so chat windows refresh their persona bootstrap and show the unavailable pre-send block" }),
   descriptor({ channel: 'personas:duplicate', direction: 'invoke', scope: ['launcher', 'desktop', 'settings'], group: 'personas', request: z.tuple([personaIdSchema, z.object({ name: personaNameSchema.optional() }).strict().optional()]), bridge: { method: 'duplicatePersona', kind: 'invoke' }, summary: "copy a built-in/user persona (prompt, locales, rules); unavailable tools are dropped and named, `copyable=false` → typed `copyable_false`, duplicate name → `duplicate_name`" }),
+  descriptor({ channel: 'personaMedia:upload', direction: 'invoke', scope: ['settings'], group: 'personas', request: z.tuple([personaMediaUploadSchema]), bridge: { method: 'uploadPersonaMedia', kind: 'invoke' }, summary: "validate/re-encode a raw avatar or tag media upload (png/jpeg/webp data URL, raw ≤ 5 MiB, metadata stripped, avatar ≤ 512×512 ≤ 96 KiB, tag ≤ 128×128 ≤ 32 KiB, bounded thumbnail), store content-addressed local blobs and return `{ assetId, sha256, kind, width, height, bytes, contentType, thumbWidth, thumbHeight, thumbBytes, thumbContentType, url, thumbUrl }`; `personas.mediaUploadEnabled=false` → typed `disabled`" }),
+  descriptor({ channel: 'personaMedia:read', direction: 'invoke', scope: ['settings'], group: 'personas', request: z.tuple([personaMediaReadSchema]), bridge: { method: 'readPersonaMedia', kind: 'invoke' }, summary: "read an existing local persona media asset as a portable data URL (works even when uploads are disabled; unknown asset → typed `not_found`)" }),
+  descriptor({ channel: 'personaMedia:delete', direction: 'invoke', scope: ['settings'], group: 'personas', request: z.tuple([personaMediaDeleteSchema]), bridge: { method: 'deletePersonaMedia', kind: 'invoke' }, summary: "delete an unreferenced local persona media asset (referenced assets → typed `invalid_input` reason `asset_referenced`; blobs shared by duplicates survive while referenced)" }),
   descriptor({ channel: 'personas:set-default', direction: 'invoke', scope: ['launcher', 'desktop', 'settings'], group: 'personas', request: z.tuple([z.object({ personaId: personaIdSchema }).strict()]), bridge: { method: 'setPersonaDefault', kind: 'invoke' }, summary: "set the owner default (user row, including a built-in selection); returns the effective `defaultPersonaId`" }),
   descriptor({ channel: 'personas:set-conversation', direction: 'invoke', scope: ['launcher', 'desktop'], group: 'personas', request: z.tuple([conversationIdSchema, z.object({ personaId: personaIdSchema, locale: z.string().min(2).max(35).nullable().optional() }).strict()]), bridge: { method: 'setConversationPersonaId', kind: 'invoke' }, summary: "switch the conversation pin (a conversation write; the next turn applies it): `{ ok, pin }` or typed `persona_unavailable` / `approval_pending` / `not_found`; the in-flight turn keeps its frozen snapshot" }),
   descriptor({ channel: 'config:load', direction: 'invoke', scope: ['all'], group: 'config', request: z.tuple([]), bridge: { method: 'loadConfig', kind: 'invoke' }, summary: "config IPC channel." }),

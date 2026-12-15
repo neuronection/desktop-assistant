@@ -655,9 +655,17 @@ export interface PersonaSkillDefaultView {
   priority: number;
 }
 
-/** Optional custom avatar (png/jpeg/webp data URL, <= 96 KiB decoded). */
+export type PersonaMediaKind = 'avatar' | 'tag';
+
+/** Optional custom avatar: portable data URL or local content-addressed asset ref (plan 253). */
 export interface PersonaAvatar {
-  dataUrl: string;
+  dataUrl?: string;
+  assetId?: string;
+  /** Optional same-origin contract media path (`/api/v1/personas/media/<sha256>[/thumb]`). */
+  url?: string;
+  /** Local runtime protocol URL (`persona-media://asset/<sha256>`), view-only. */
+  mediaUrl?: string;
+  thumbUrl?: string;
 }
 
 /** Authored, untranslated filter tag (max 8 per persona; labels unique case-insensitively). */
@@ -665,7 +673,45 @@ export interface PersonaTag {
   label: string;
   icon?: string;
   imageUrl?: string;
+  assetId?: string;
+  url?: string;
+  mediaUrl?: string;
+  thumbUrl?: string;
 }
+
+export interface PersonaMediaAssetView {
+  assetId: string;
+  sha256: string;
+  kind: PersonaMediaKind;
+  width: number;
+  height: number;
+  bytes: number;
+  contentType: string;
+  thumbWidth: number;
+  thumbHeight: number;
+  thumbBytes: number;
+  thumbContentType: string;
+  url: string;
+  thumbUrl: string;
+  createdAt?: string;
+}
+
+export interface PersonaMediaUploadInput {
+  kind: PersonaMediaKind;
+  dataUrl: string;
+}
+
+export type PersonaMediaUploadResult =
+  | { ok: true; asset: PersonaMediaAssetView }
+  | { ok: false; error: PersonaErrorCode; reason?: string };
+
+export type PersonaMediaReadResult =
+  | { ok: true; asset: PersonaMediaAssetView; dataUrl: string }
+  | { ok: false; error: PersonaErrorCode; reason?: string };
+
+export type PersonaMediaDeleteResult =
+  | { ok: true; removed: number }
+  | { ok: false; error: PersonaErrorCode; reason?: string };
 
 export interface PersonaVersionView {
   id: string;
@@ -1175,6 +1221,12 @@ export interface ElectronAPI {
     id: string,
     input: { locale: string; contentHash: string }
   ) => Promise<PersonaOperationResult<PersonaDetailView>>;
+  uploadPersonaMedia: (input: PersonaMediaUploadInput) => Promise<PersonaMediaUploadResult>;
+  readPersonaMedia: (input: { assetId: string }) => Promise<PersonaMediaReadResult>;
+  deletePersonaMedia: (input: {
+    assetId: string;
+    kind?: PersonaMediaKind;
+  }) => Promise<PersonaMediaDeleteResult>;
   onPersonaDeleted: (listener: (payload: { personaId: string }) => void) => () => void;
   setConversationPersonaId: (
     conversationId: string,

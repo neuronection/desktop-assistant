@@ -71,7 +71,9 @@ proven by `tsc` + build with an unchanged IPC surface.
   HUD add `media-src 'self' data: speech-cache:` — the `speech-cache:`
   token admits the local content-addressed audio protocol beside base64
   data URLs (no network origins), and the two policies are otherwise
-  identical. The remaining entries play nothing and carry no `media-src`.
+  identical. The launcher and settings `img-src` add `persona-media:`, the
+  local content-addressed persona avatar/tag protocol (total-404 handler, no
+  remote origins). The remaining entries play nothing and carry no `media-src`.
   In dev, Vite rewrites that
   meta to a relaxed variant (inline/eval scripts + HMR socket) via the
   `devCspRelax` plugin — the committed policy stays strict and is what

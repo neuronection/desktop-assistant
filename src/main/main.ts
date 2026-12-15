@@ -3,6 +3,7 @@ import { loadEnvFile } from '@main/loadEnv';
 import { DesktopAssistant } from '@main/DesktopAssistant';
 import { verifyRendererBridge, verifyRendererFiles, verifyRendererPages, verifyProviderCatalog, reportSmoke } from '@main/smoke';
 import { registerSpeechCacheScheme } from '@main/services/SpeechCacheProtocol';
+import { registerPersonaMediaScheme } from '@main/services/PersonaMediaProtocol';
 import { applyDemoDataDir, isDemoLaunch } from '@main/demo';
 import { installCrashHandlers } from '@main/crash';
 import { initLogger, logLine } from '@main/log';
@@ -24,8 +25,9 @@ installCrashHandlers({
 loadEnvFile();
 
 // Privileged custom schemes must be declared before the ready event; the
-// speech-cache handler itself is bound during initialization.
+// handlers themselves are bound during initialization.
 registerSpeechCacheScheme();
+registerPersonaMediaScheme();
 
 // CI packaged-bundle smoke mode: boot, prove readiness, exit 0.
 const SMOKE = process.argv.includes('--smoke');
