@@ -5,7 +5,13 @@ import { PersonaAvatarPicker } from '@neuronection/assistant-ui/persona-fields';
 import { PersonaHeaderIdentity } from '@renderer/chat-react/PersonaHeaderIdentity';
 import { PersonasTab } from '@renderer/settings-react/tabs/PersonasTab';
 import {
+  PERSONA_AVATAR_THUMB_SIZE,
+  PERSONA_AVATAR_UPLOAD_SIZE,
+  PERSONA_TAG_THUMB_SIZE,
+  PERSONA_TAG_UPLOAD_SIZE,
   createPersonaUploadHandler,
+  encodePersonaUploadAssets,
+  encodePersonaUploadFile,
   personaAvatarDisplayFields,
   personaAvatarFromPickerAsset,
   personaAvatarFromPickerValue,
@@ -214,6 +220,100 @@ describe('persona media upload handler', () => {
     fireEvent.change(errorInput, { target: { files: [pngFile()] } });
     expect(await screen.findByRole('alert')).toBeTruthy();
     expect(errorChange).not.toHaveBeenCalled();
+  });
+});
+
+describe('persona media renderer encode/crop path', () => {
+  function stubImageAndCanvas(width: number, height: number) {
+    const sizes: number[] = [];
+    Object.defineProperty(window, 'Image', {
+      configurable: true,
+      writable: true,
+      value: class FakeImage {
+        naturalWidth = width;
+        naturalHeight = height;
+        width = width;
+        height = height;
+        onload: (() => void) | null = null;
+        onerror: (() => void) | null = null;
+        set src(_value: string) {
+          this.onload?.();
+        }
+      },
+    });
+    const originalGetContext = HTMLCanvasElement.prototype.getContext;
+    const originalToDataURL = HTMLCanvasElement.prototype.toDataURL;
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(function (
+      this: HTMLCanvasElement
+    ) {
+      sizes.push(this.width);
+      return {
+        drawImage: vi.fn(),
+      } as unknown as CanvasRenderingContext2D;
+    } as typeof HTMLCanvasElement.prototype.getContext);
+    vi.spyOn(HTMLCanvasElement.prototype, 'toDataURL').mockImplementation((mime: string) =>
+      `data:${mime || 'image/png'};base64,${'A'.repeat(40)}`
+    );
+    return {
+      sizes,
+      restore: () => {
+        HTMLCanvasElement.prototype.getContext = originalGetContext;
+        HTMLCanvasElement.prototype.toDataURL = originalToDataURL;
+      },
+    };
+  }
+
+  it('encodes PNG/JPEG source files through the canvas path with bounded primary/thumb sizes', async () => {
+    const stub = stubImageAndCanvas(900, 600);
+    try {
+      const jpeg = new File([new Uint8Array(makePng())], 'photo.jpg', { type: 'image/jpeg' });
+      const dataUrl = await encodePersonaUploadFile(jpeg, 'avatar');
+      expect(dataUrl).toMatch(/^data:image\/webp;base64,/);
+      expect(stub.sizes).toContain(PERSONA_AVATAR_UPLOAD_SIZE);
+      expect(stub.sizes).toContain(PERSONA_AVATAR_THUMB_SIZE);
+
+      stub.sizes.length = 0;
+      const assets = await encodePersonaUploadAssets(jpeg, 'tag');
+      expect(assets.dataUrl).toMatch(/^data:image\/webp;base64,/);
+      expect(assets.thumbDataUrl).toMatch(/^data:image\/webp;base64,/);
+      expect(stub.sizes).toContain(PERSONA_TAG_UPLOAD_SIZE);
+      expect(stub.sizes).toContain(PERSONA_TAG_THUMB_SIZE);
+    } finally {
+      stub.restore();
+    }
+  });
+
+  it('documents the library custom-crop 128x128 source limit on avatar uploads', async () => {
+    const stub = stubImageAndCanvas(128, 128);
+    try {
+      const cropped = new File([new Uint8Array(makePng())], 'cropped.webp', {
+        type: 'image/webp',
+      });
+      await encodePersonaUploadFile(cropped, 'avatar');
+      expect(Math.max(...stub.sizes)).toBe(128);
+    } finally {
+      stub.restore();
+    }
+  });
+
+  it('sends renderer-provided primary and bounded thumbnail bytes to upload IPC', async () => {
+    const upload = vi.fn(async () => ({
+      ok: true as const,
+      asset: assetResult(AVATAR_ID, 'avatar'),
+    }));
+    const encode = vi.fn(async () => ({
+      dataUrl: 'data:image/webp;base64,AAAA',
+      thumbDataUrl: 'data:image/webp;base64,BBBB',
+    }));
+    await uploadPersonaPickerFile(pngFile(), uploadContext('avatar') as never, {
+      encode,
+      upload,
+    });
+    expect(upload).toHaveBeenCalledWith({
+      kind: 'avatar',
+      dataUrl: 'data:image/webp;base64,AAAA',
+      thumbDataUrl: 'data:image/webp;base64,BBBB',
+    });
   });
 });
 

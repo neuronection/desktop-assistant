@@ -374,12 +374,42 @@ export function installSettingsApi(options: SettingsApiOptions = {}): SettingsAp
     dataUrl: 'data:image/png;base64,AAAA',
   }));
   const deletePersonaMedia = vi.fn(async () => ({ ok: true as const, removed: 1 }));
+  const exportPersonaMediaBundle = vi.fn(async () => ({ version: 1 as const, assets: [] }));
+  const importPersonaMediaBundle = vi.fn(async () => ({ ok: true as const, imported: 0 }));
+  const exportPersonaPortableMedia = vi.fn(async (id: string) => {
+    const base = details[id];
+    if (!base) {
+      return { ok: false as const, error: 'not_found' as const };
+    }
+    return {
+      ok: true as const,
+      media: {
+        avatar: base.avatar?.assetId
+          ? { data_url: 'data:image/png;base64,AVATAR' }
+          : base.avatar?.dataUrl
+            ? { data_url: base.avatar.dataUrl }
+            : null,
+        tags: base.tags.map((tag) => ({
+          label: tag.label,
+          ...(tag.icon ? { icon: tag.icon } : {}),
+          ...(tag.assetId
+            ? { image_url: 'data:image/png;base64,TAG' }
+            : tag.imageUrl
+              ? { image_url: tag.imageUrl }
+              : {}),
+        })),
+      },
+    };
+  });
 
   const api = {
     listPersonas,
     uploadPersonaMedia,
     readPersonaMedia,
     deletePersonaMedia,
+    exportPersonaMediaBundle,
+    importPersonaMediaBundle,
+    exportPersonaPortableMedia,
     getPersonaBootstrap: vi.fn(async () => ({
       enabled: true,
       personas: currentRows,

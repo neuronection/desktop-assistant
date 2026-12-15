@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   MAX_AVATAR_DECODED_BYTES,
   MAX_AVATAR_DIMENSION,
@@ -164,6 +164,126 @@ describe('plan 253 persona media upload validation/re-encode', () => {
       expect(result.image.bytes.length).toBeLessThanOrEqual(MAX_AVATAR_DECODED_BYTES);
       expect(result.image.width).toBeLessThanOrEqual(MAX_AVATAR_DIMENSION);
       expect(result.image.height).toBeLessThanOrEqual(MAX_AVATAR_DIMENSION);
+      // The single-pass 190x180 encode exceeds the cap, so the re-encode
+      // fallback must have shrunk the dimensions.
+      expect(Math.max(result.image.width, result.image.height)).toBeLessThan(190);
+      expect(result.image.thumbWidth).toBeLessThanOrEqual(MAX_AVATAR_THUMB_DIMENSION);
+      expect(result.image.thumbBytes.length).toBeLessThanOrEqual(32 * 1024);
     }
+  });
+
+  it('downscales JPEG and WebP thumbnails through the generator seam', () => {
+    const generator = vi.fn((input: { maxDimension: number; width: number; height: number }) => ({
+      bytes: makePng({
+        width: Math.min(input.maxDimension, Math.max(1, input.width)),
+        height: Math.min(input.maxDimension, Math.max(1, input.height)),
+      }),
+      mime: 'png' as const,
+    }));
+    const secret = 'GPS-SECRET-LOCATION';
+    const jpeg = makeJpeg({
+      width: 400,
+      height: 300,
+      appSegments: [{ marker: 0xe1, data: Buffer.from(`Exif\0\0${secret}`, 'latin1') }],
+    });
+    const jpegResult = normalizePersonaImageUpload(
+      { bytes: jpeg, mime: 'jpeg' },
+      'avatar',
+      { generateThumbnail: generator }
+    );
+    expect(jpegResult.ok).toBe(true);
+    if (jpegResult.ok) {
+      expect(jpegResult.image.width).toBe(400);
+      expect(jpegResult.image.height).toBe(300);
+      expect(jpegResult.image.bytes.toString('latin1')).not.toContain(secret);
+      expect(jpegResult.image.thumbWidth).toBeLessThanOrEqual(MAX_AVATAR_THUMB_DIMENSION);
+      expect(jpegResult.image.thumbHeight).toBeLessThanOrEqual(MAX_AVATAR_THUMB_DIMENSION);
+      expect(jpegResult.image.thumbBytes.length).toBeLessThanOrEqual(32 * 1024);
+      expect(jpegResult.image.thumbMime).toBe('png');
+    }
+    expect(generator).toHaveBeenCalledWith(
+      expect.objectContaining({ mime: 'jpeg', maxDimension: MAX_AVATAR_THUMB_DIMENSION })
+    );
+
+    const webpGenerator = vi.fn((input: { maxDimension: number }) => ({
+      bytes: makePng({ width: Math.min(input.maxDimension, 48), height: Math.min(input.maxDimension, 40) }),
+      mime: 'png' as const,
+    }));
+    const webp = makeWebp({ width: 100, height: 80, lossless: true });
+    const webpResult = normalizePersonaImageUpload(
+      { bytes: webp, mime: 'webp' },
+      'tag',
+      { generateThumbnail: webpGenerator }
+    );
+    expect(webpResult.ok).toBe(true);
+    if (webpResult.ok) {
+      expect(webpResult.image.mime).toBe('webp');
+      expect(webpResult.image.thumbWidth).toBeLessThanOrEqual(MAX_TAG_IMAGE_THUMB_DIMENSION);
+      expect(webpResult.image.thumbHeight).toBeLessThanOrEqual(MAX_TAG_IMAGE_THUMB_DIMENSION);
+      expect(webpResult.image.thumbBytes.length).toBeLessThanOrEqual(16 * 1024);
+    }
+    expect(webpGenerator).toHaveBeenCalledWith(
+      expect.objectContaining({ mime: 'webp', maxDimension: MAX_TAG_IMAGE_THUMB_DIMENSION })
+    );
+  });
+
+  it('validates renderer-provided JPEG/WebP thumbnails and rejects oversized/mismatched ones', () => {
+    const jpeg = makeJpeg({ width: 400, height: 300 });
+    const thumbUrl = toDataUrl('jpeg', makeJpeg({ width: 96, height: 72 }));
+    const okResult = decodePersonaImageUploadDataUrl(toDataUrl('jpeg', jpeg), 'avatar', {
+      thumbDataUrl: thumbUrl,
+    });
+    expect(okResult.ok).toBe(true);
+    if (okResult.ok) {
+      expect(okResult.image.thumbWidth).toBe(96);
+      expect(okResult.image.thumbHeight).toBe(72);
+      expect(okResult.image.thumbMime).toBe('jpeg');
+      expect(okResult.image.thumbBytes.length).toBeLessThanOrEqual(32 * 1024);
+    }
+
+    const tooBig = decodePersonaImageUploadDataUrl(toDataUrl('jpeg', jpeg), 'avatar', {
+      thumbDataUrl: toDataUrl('jpeg', makeJpeg({ width: 200, height: 200 })),
+    });
+    expect(tooBig).toMatchObject({ ok: false, reason: 'avatar_thumbnail_dimensions' });
+
+    const tagTooBig = decodePersonaImageUploadDataUrl(
+      toDataUrl('webp', makeWebp({ width: 100, height: 80 })),
+      'tag',
+      { thumbDataUrl: toDataUrl('png', makePng({ width: 80, height: 80 })) }
+    );
+    expect(tagTooBig).toMatchObject({ ok: false, reason: 'tag_image_thumbnail_dimensions' });
+
+    const badMagic = decodePersonaImageUploadDataUrl(toDataUrl('webp', makeWebp()), 'tag', {
+      thumbDataUrl: 'data:image/png;base64,' + makeWebp().toString('base64'),
+    });
+    expect(badMagic).toMatchObject({ ok: false, reason: 'tag_image_thumbnail_magic' });
+
+    const mismatch = decodePersonaImageUploadDataUrl(toDataUrl('jpeg', jpeg), 'avatar', {
+      thumbDataUrl: 'data:image/png;base64,' + makeJpeg().toString('base64'),
+    });
+    expect(mismatch).toMatchObject({ ok: false, reason: 'avatar_thumbnail_magic' });
+  });
+
+  it('requires a bounded thumbnail when a large JPEG/WebP has no generator or supplied thumb', () => {
+    expect(
+      normalizePersonaImageUpload({ bytes: makeJpeg({ width: 400, height: 300 }), mime: 'jpeg' }, 'avatar')
+    ).toMatchObject({ ok: false, reason: 'avatar_thumbnail_required' });
+    expect(
+      normalizePersonaImageUpload({ bytes: makeWebp({ width: 100, height: 80 }), mime: 'webp' }, 'tag')
+    ).toMatchObject({ ok: false, reason: 'tag_image_thumbnail_required' });
+  });
+
+  it('rejects a generator output that is too large or wrong dimensions', () => {
+    const jpeg = makeJpeg({ width: 400, height: 300 });
+    expect(
+      normalizePersonaImageUpload({ bytes: jpeg, mime: 'jpeg' }, 'avatar', {
+        generateThumbnail: () => ({ bytes: makePng({ width: 200, height: 200 }), mime: 'png' }),
+      })
+    ).toMatchObject({ ok: false, reason: 'avatar_thumbnail_dimensions' });
+    expect(
+      normalizePersonaImageUpload({ bytes: jpeg, mime: 'jpeg' }, 'avatar', {
+        generateThumbnail: () => null,
+      })
+    ).toMatchObject({ ok: false, reason: 'avatar_thumbnail_failed' });
   });
 });

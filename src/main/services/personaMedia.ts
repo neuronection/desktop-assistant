@@ -55,6 +55,34 @@ export type PersonaUploadResult =
   | { ok: true; image: NormalizedPersonaUpload }
   | { ok: false; error: 'invalid_input'; reason: string };
 
+export interface PersonaThumbnailInput {
+  bytes: Buffer;
+  mime: PersonaImageMime;
+  width: number;
+  height: number;
+  maxDimension: number;
+  maxBytes: number;
+}
+
+export interface PersonaThumbnailOutput {
+  bytes: Buffer;
+  mime?: PersonaImageMime;
+}
+
+/**
+ * Thumbnail generator seam for JPEG/WebP uploads (pure Node has no decoder).
+ * The Electron main process injects a `nativeImage` backed implementation;
+ * tests inject a deterministic stub or pass a renderer-encoded thumbnail.
+ */
+export type PersonaThumbnailGenerator = (
+  input: PersonaThumbnailInput
+) => PersonaThumbnailOutput | null;
+
+export interface PersonaUploadNormalizeOptions {
+  thumbDataUrl?: unknown;
+  generateThumbnail?: PersonaThumbnailGenerator;
+}
+
 const IMAGE_DATA_URL_RE = /^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/]+={0,2})$/;
 const REMOTE_URL_RE = /^(?:https?:)?\/\//i;
 
@@ -874,9 +902,97 @@ function uploadFail(prefix: string, suffix: string): PersonaUploadResult {
   return { ok: false, error: 'invalid_input', reason: `${prefix}_${suffix}` };
 }
 
+interface NormalizedThumbnail {
+  bytes: Buffer;
+  mime: PersonaImageMime;
+  width: number;
+  height: number;
+}
+
+type ThumbnailResult =
+  | { ok: true; thumb: NormalizedThumbnail }
+  | { ok: false; reason: string };
+
+function normalizeThumbnailBytes(
+  bytes: Buffer,
+  declaredMime: PersonaImageMime | undefined,
+  limits: { prefix: string; thumbDimension: number; maxThumbBytes: number }
+): ThumbnailResult {
+  if (!Buffer.isBuffer(bytes) || bytes.length === 0) {
+    return { ok: false, reason: `${limits.prefix}_thumbnail_invalid` };
+  }
+  if (bytes.length > limits.maxThumbBytes) {
+    return { ok: false, reason: `${limits.prefix}_thumbnail_too_large` };
+  }
+  const detected = detectMagic(bytes);
+  if (!detected || (declaredMime && detected !== declaredMime)) {
+    return { ok: false, reason: `${limits.prefix}_thumbnail_magic` };
+  }
+  try {
+    const canonical = canonicalize(detected, bytes);
+    if (canonical.length > limits.maxThumbBytes) {
+      return { ok: false, reason: `${limits.prefix}_thumbnail_too_large` };
+    }
+    const dimensions = imageDimensions(detected, canonical);
+    if (
+      dimensions.width > limits.thumbDimension ||
+      dimensions.height > limits.thumbDimension
+    ) {
+      return { ok: false, reason: `${limits.prefix}_thumbnail_dimensions` };
+    }
+    return {
+      ok: true,
+      thumb: {
+        bytes: canonical,
+        mime: detected,
+        width: dimensions.width,
+        height: dimensions.height,
+      },
+    };
+  } catch (error) {
+    if (error instanceof ImageError) {
+      return { ok: false, reason: `${limits.prefix}_thumbnail_${error.suffix}` };
+    }
+    return { ok: false, reason: `${limits.prefix}_thumbnail_corrupt` };
+  }
+}
+
+function decodeThumbnailDataUrl(
+  value: unknown,
+  limits: { prefix: string; thumbDimension: number; maxThumbBytes: number }
+): ThumbnailResult {
+  if (typeof value !== 'string') {
+    return { ok: false, reason: `${limits.prefix}_thumbnail_invalid` };
+  }
+  if (REMOTE_URL_RE.test(value.trim())) {
+    return { ok: false, reason: `${limits.prefix}_thumbnail_magic` };
+  }
+  const match = IMAGE_DATA_URL_RE.exec(value);
+  if (!match) {
+    return { ok: false, reason: `${limits.prefix}_thumbnail_invalid` };
+  }
+  const mime = match[1] as PersonaImageMime;
+  const payload = match[2];
+  if (payload.length > maxBase64Length(limits.maxThumbBytes)) {
+    return { ok: false, reason: `${limits.prefix}_thumbnail_too_large` };
+  }
+  if (payload.length % 4 !== 0) {
+    return { ok: false, reason: `${limits.prefix}_thumbnail_invalid` };
+  }
+  const bytes = Buffer.from(payload, 'base64');
+  if (bytes.toString('base64') !== payload) {
+    return { ok: false, reason: `${limits.prefix}_thumbnail_invalid` };
+  }
+  if (bytes.length > limits.maxThumbBytes) {
+    return { ok: false, reason: `${limits.prefix}_thumbnail_too_large` };
+  }
+  return normalizeThumbnailBytes(bytes, mime, limits);
+}
+
 export function normalizePersonaImageUpload(
   input: { bytes: Buffer; mime?: PersonaImageMime },
-  kind: PersonaImageKind
+  kind: PersonaImageKind,
+  options: PersonaUploadNormalizeOptions = {}
 ): PersonaUploadResult {
   const limits = uploadLimits(kind);
   const bytes = input.bytes;
@@ -899,6 +1015,14 @@ export function normalizePersonaImageUpload(
   }
   if (input.mime && input.mime !== detected) {
     return uploadFail(limits.prefix, 'magic');
+  }
+
+  const suppliedThumb =
+    options.thumbDataUrl !== undefined
+      ? decodeThumbnailDataUrl(options.thumbDataUrl, limits)
+      : null;
+  if (suppliedThumb && !suppliedThumb.ok) {
+    return { ok: false, error: 'invalid_input', reason: suppliedThumb.reason };
   }
 
   let canonical: Buffer;
@@ -926,23 +1050,30 @@ export function normalizePersonaImageUpload(
       width = scaled.width;
       height = scaled.height;
 
-      let thumbScaled = scaleRgbaToFit(scaled, limits.thumbDimension);
-      thumbBytes = encodePng(thumbScaled);
-      let thumbShrink = limits.thumbDimension;
-      while (
-        thumbBytes.length > limits.maxThumbBytes &&
-        Math.max(thumbScaled.width, thumbScaled.height) > 8
-      ) {
-        thumbShrink = Math.max(8, Math.floor(thumbShrink * 0.75));
-        thumbScaled = scaleRgbaToFit(scaled, thumbShrink);
+      if (suppliedThumb && suppliedThumb.ok) {
+        thumbBytes = suppliedThumb.thumb.bytes;
+        thumbMime = suppliedThumb.thumb.mime;
+        thumbWidth = suppliedThumb.thumb.width;
+        thumbHeight = suppliedThumb.thumb.height;
+      } else {
+        let thumbScaled = scaleRgbaToFit(scaled, limits.thumbDimension);
         thumbBytes = encodePng(thumbScaled);
+        let thumbShrink = limits.thumbDimension;
+        while (
+          thumbBytes.length > limits.maxThumbBytes &&
+          Math.max(thumbScaled.width, thumbScaled.height) > 8
+        ) {
+          thumbShrink = Math.max(8, Math.floor(thumbShrink * 0.75));
+          thumbScaled = scaleRgbaToFit(scaled, thumbShrink);
+          thumbBytes = encodePng(thumbScaled);
+        }
+        if (thumbBytes.length > limits.maxThumbBytes) {
+          return uploadFail(limits.prefix, 'too_large');
+        }
+        thumbMime = 'png';
+        thumbWidth = thumbScaled.width;
+        thumbHeight = thumbScaled.height;
       }
-      if (thumbBytes.length > limits.maxThumbBytes) {
-        return uploadFail(limits.prefix, 'too_large');
-      }
-      thumbMime = 'png';
-      thumbWidth = thumbScaled.width;
-      thumbHeight = thumbScaled.height;
     } else {
       canonical = canonicalize(detected, bytes);
       const dimensions = imageDimensions(detected, canonical);
@@ -954,9 +1085,46 @@ export function normalizePersonaImageUpload(
       if (canonical.length > limits.maxBytes) {
         return uploadFail(limits.prefix, 'too_large');
       }
-      thumbBytes = canonical;
-      thumbWidth = width;
-      thumbHeight = height;
+      if (suppliedThumb && suppliedThumb.ok) {
+        thumbBytes = suppliedThumb.thumb.bytes;
+        thumbMime = suppliedThumb.thumb.mime;
+        thumbWidth = suppliedThumb.thumb.width;
+        thumbHeight = suppliedThumb.thumb.height;
+      } else if (
+        width <= limits.thumbDimension &&
+        height <= limits.thumbDimension &&
+        canonical.length <= limits.maxThumbBytes
+      ) {
+        thumbBytes = canonical;
+        thumbWidth = width;
+        thumbHeight = height;
+      } else if (options.generateThumbnail) {
+        const generated = options.generateThumbnail({
+          bytes: canonical,
+          mime: detected,
+          width,
+          height,
+          maxDimension: limits.thumbDimension,
+          maxBytes: limits.maxThumbBytes,
+        });
+        if (!generated) {
+          return uploadFail(limits.prefix, 'thumbnail_failed');
+        }
+        const normalized = normalizeThumbnailBytes(
+          generated.bytes,
+          generated.mime,
+          limits
+        );
+        if (!normalized.ok) {
+          return { ok: false, error: 'invalid_input', reason: normalized.reason };
+        }
+        thumbBytes = normalized.thumb.bytes;
+        thumbMime = normalized.thumb.mime;
+        thumbWidth = normalized.thumb.width;
+        thumbHeight = normalized.thumb.height;
+      } else {
+        return uploadFail(limits.prefix, 'thumbnail_required');
+      }
     }
   } catch (error) {
     if (error instanceof ImageError) {
@@ -982,7 +1150,8 @@ export function normalizePersonaImageUpload(
 
 export function decodePersonaImageUploadDataUrl(
   value: unknown,
-  kind: PersonaImageKind
+  kind: PersonaImageKind,
+  options: PersonaUploadNormalizeOptions = {}
 ): { ok: true; image: NormalizedPersonaUpload } | { ok: false; error: 'invalid_input'; reason: string } {
   const limits = uploadLimits(kind);
   if (typeof value !== 'string') {
@@ -1010,7 +1179,7 @@ export function decodePersonaImageUploadDataUrl(
   if (bytes.length > MAX_PERSONA_MEDIA_UPLOAD_BYTES) {
     return uploadFail(limits.prefix, 'too_large');
   }
-  return normalizePersonaImageUpload({ bytes, mime }, kind);
+  return normalizePersonaImageUpload({ bytes, mime }, kind, options);
 }
 
 // -----------------------------------------------------------------------------
@@ -1021,6 +1190,50 @@ function canonicalize(mime: PersonaImageMime, bytes: Buffer): Buffer {
   if (mime === 'png') return canonicalizePng(bytes);
   if (mime === 'jpeg') return canonicalizeJpeg(bytes);
   return canonicalizeWebp(bytes);
+}
+
+export type PersonaCanonicalImageInspection =
+  | {
+      ok: true;
+      mime: PersonaImageMime;
+      bytes: Buffer;
+      width: number;
+      height: number;
+    }
+  | { ok: false; error: 'invalid_input'; reason: string };
+
+/**
+ * Validate arbitrary image bytes through the same structural parser and
+ * canonical re-encoder used for uploads/data URLs. Used by backup import so a
+ * tampered bundle cannot smuggle metadata, animations or unsupported containers.
+ */
+export function inspectPersonaImageBytes(
+  bytes: Buffer,
+  prefix: 'avatar' | 'tag_image' = 'avatar'
+): PersonaCanonicalImageInspection {
+  if (!Buffer.isBuffer(bytes) || bytes.length === 0) {
+    return { ok: false, error: 'invalid_input', reason: `${prefix}_invalid` };
+  }
+  const detected = detectMagic(bytes);
+  if (!detected) {
+    return { ok: false, error: 'invalid_input', reason: `${prefix}_magic` };
+  }
+  try {
+    const canonical = canonicalize(detected, bytes);
+    const dimensions = imageDimensions(detected, canonical);
+    return {
+      ok: true,
+      mime: detected,
+      bytes: canonical,
+      width: dimensions.width,
+      height: dimensions.height,
+    };
+  } catch (error) {
+    if (error instanceof ImageError) {
+      return { ok: false, error: 'invalid_input', reason: `${prefix}_${error.suffix}` };
+    }
+    return { ok: false, error: 'invalid_input', reason: `${prefix}_corrupt` };
+  }
 }
 
 export function normalizePersonaImageDataUrl(

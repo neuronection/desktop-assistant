@@ -50,6 +50,8 @@ import {
   PERSONA_ICON_TOKENS,
   normalizePersonaAccentToken,
   normalizePersonaIconToken,
+  personaMediaToContract,
+  type ContractPersonaMedia,
 } from '@shared/personas';
 import type {
   PersonaAvatar,
@@ -63,6 +65,7 @@ import type {
   PersonaView,
 } from '@shared/types';
 import {
+  deleteUnreferencedPersonaMedia,
   normalizePersonaAvatarForSave,
   normalizePersonaTagForSave,
   personaAvatarFromPickerAsset,
@@ -70,6 +73,7 @@ import {
   personaAvatarToPickerValue,
   personaTagsFromPickerTags,
   personaTagsToPickerTags,
+  resolvePortablePersonaMedia,
   uploadPersonaPickerFile,
 } from '@renderer/shared/personaMedia';
 import { PersonaSectionRow } from './PersonaSectionRow';
@@ -386,12 +390,14 @@ export function PersonaEditor(props: PersonaEditorProps): JSX.Element {
   const [showDraftDiff, setShowDraftDiff] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
   const [copyState, setCopyState] = useState<'idle' | 'copied' | 'failed'>('idle');
+  const [exportState, setExportState] = useState<'idle' | 'exported' | 'failed'>('idle');
   const [confirmReset, setConfirmReset] = useState(false);
 
   const nameRef = useRef<HTMLInputElement>(null);
   const promptRef = useRef<HTMLTextAreaElement>(null);
   const loadSeq = useRef(0);
   const loadedPersonaIdRef = useRef<string | null | undefined>(undefined);
+  const uploadedAssetIdsRef = useRef<Set<string>>(new Set());
 
   const builtIn = detail?.scope === 'built-in';
   const imported = detail?.imported === true;
@@ -583,8 +589,24 @@ export function PersonaEditor(props: PersonaEditorProps): JSX.Element {
     [expandedSections]
   );
 
+  const discardUploadedAssets = useCallback(() => {
+    const ids = [...uploadedAssetIdsRef.current];
+    uploadedAssetIdsRef.current.clear();
+    for (const id of ids) {
+      void deleteUnreferencedPersonaMedia(id);
+    }
+  }, []);
+
+  useEffect(
+    () => () => {
+      discardUploadedAssets();
+    },
+    [discardUploadedAssets]
+  );
+
   const resetDraft = useCallback(() => {
     const next = initialDraft.locales.length > 0 || initialDraft.name ? initialDraft : blankDraft();
+    discardUploadedAssets();
     setDraft(next);
     setActiveLocale(next.locales[0]?.locale ?? next.defaultLocale);
     setErrors({});
@@ -593,12 +615,21 @@ export function PersonaEditor(props: PersonaEditorProps): JSX.Element {
     setNotice(null);
     setShowDraftDiff(false);
     setCopyState('idle');
+    setExportState('idle');
     setConfirmReset(false);
-  }, [initialDraft]);
+  }, [discardUploadedAssets, initialDraft]);
 
   const uploadMedia = useCallback(
-    (file: File, context: Parameters<typeof uploadPersonaPickerFile>[1]): Promise<PersonaMediaAsset> =>
-      uploadPersonaPickerFile(file, context),
+    async (
+      file: File,
+      context: Parameters<typeof uploadPersonaPickerFile>[1]
+    ): Promise<PersonaMediaAsset> => {
+      const asset = await uploadPersonaPickerFile(file, context);
+      if (typeof asset.asset_id === 'string') {
+        uploadedAssetIdsRef.current.add(asset.asset_id);
+      }
+      return asset;
+    },
     []
   );
 
@@ -787,13 +818,14 @@ export function PersonaEditor(props: PersonaEditorProps): JSX.Element {
         return;
       }
       setConfirmDelete(false);
+      discardUploadedAssets();
       props.onDeleted();
     } catch {
       setFormError(TEXT.PERSONA_DELETE_FAILED);
     } finally {
       setDeleting(false);
     }
-  }, [detail, props]);
+  }, [detail, discardUploadedAssets, props]);
 
   const reviewLocale = useCallback(async () => {
     if (!detail || reviewing) {
@@ -948,6 +980,7 @@ export function PersonaEditor(props: PersonaEditorProps): JSX.Element {
   const packPreviewJson = useMemo(() => JSON.stringify(packPreview, null, 2), [packPreview]);
 
   const copyPreviewJson = useCallback(async () => {
+    setExportState('idle');
     let copied = false;
     try {
       if (navigator.clipboard?.writeText) {
@@ -974,6 +1007,51 @@ export function PersonaEditor(props: PersonaEditorProps): JSX.Element {
     }
     setCopyState(copied ? 'copied' : 'failed');
   }, [packPreviewJson]);
+
+  const exportPortableJson = useCallback(async () => {
+    setExportState('idle');
+    setCopyState('idle');
+    try {
+      let media: ContractPersonaMedia | undefined;
+      if (
+        detail &&
+        typeof window.electronAPI.exportPersonaPortableMedia === 'function' &&
+        JSON.stringify(personaMediaToContract({ avatar: draft.avatar, tags: draft.tags })) ===
+          JSON.stringify(personaMediaToContract({ avatar: detail.avatar, tags: detail.tags }))
+      ) {
+        const portable = await window.electronAPI.exportPersonaPortableMedia(detail.id);
+        if (!portable.ok) {
+          setExportState('failed');
+          return;
+        }
+        media = portable.media;
+      } else {
+        media = await resolvePortablePersonaMedia({
+          avatar: draft.avatar,
+          tags: draft.tags,
+        });
+      }
+      const pack = buildPersonaPackPreview({
+        detail,
+        draft,
+        ...(media ? { mediaOverride: media } : {}),
+      });
+      const saveFile = window.electronAPI.saveFile;
+      if (typeof saveFile !== 'function') {
+        setExportState('failed');
+        return;
+      }
+      const filePath = await saveFile({
+        title: TEXT.PERSONA_JSON_EXPORT_DIALOG_TITLE,
+        defaultPath: `persona-${detail?.key ?? 'draft'}.json`,
+        content: JSON.stringify(pack, null, 2),
+        filters: [{ name: 'JSON Files', extensions: ['json'] }],
+      });
+      setExportState(filePath ? 'exported' : 'idle');
+    } catch {
+      setExportState('failed');
+    }
+  }, [detail, draft]);
 
   const resetActiveLocaleToSource = useCallback(() => {
     if (activeLocale === draft.defaultLocale || !activeLocaleDraft) {
@@ -1315,7 +1393,7 @@ export function PersonaEditor(props: PersonaEditorProps): JSX.Element {
                 className="max-sm:min-h-11"
                 onClick={() => void duplicate()}
               >
-                <Copy className="mr-1 h-3.5 w-3.5" aria-hidden />
+                <Copy className="me-1 h-3.5 w-3.5" aria-hidden />
                 {interpolate(TEXT.PERSONA_DUPLICATE, { name: detail.name })}
               </Button>
             )}
@@ -1326,7 +1404,7 @@ export function PersonaEditor(props: PersonaEditorProps): JSX.Element {
                 className="max-sm:min-h-11"
                 onClick={() => setConfirmDelete(true)}
               >
-                <Trash2 className="mr-1 h-3.5 w-3.5" aria-hidden />
+                <Trash2 className="me-1 h-3.5 w-3.5" aria-hidden />
                 {TEXT.PERSONA_DELETE_CONFIRM}
               </Button>
             )}
@@ -1456,7 +1534,7 @@ export function PersonaEditor(props: PersonaEditorProps): JSX.Element {
                 })}
               </span>
               <Badge variant="outline">
-                {detail
+                {builtIn
                   ? TEXT.PERSONA_DESCRIPTION_SOURCE_BADGE
                   : TEXT.PERSONA_DESCRIPTION_CUSTOM_BADGE}
               </Badge>
@@ -1899,12 +1977,14 @@ export function PersonaEditor(props: PersonaEditorProps): JSX.Element {
                 onClick={() => {
                   setPreviewOpen((prev) => !prev);
                   setCopyState('idle');
+                  setExportState('idle');
                 }}
                 onKeyDown={(event) => {
                   if (event.key === 'Enter' || event.key === ' ') {
                     event.preventDefault();
                     setPreviewOpen((prev) => !prev);
                     setCopyState('idle');
+                    setExportState('idle');
                   }
                 }}
               >
@@ -1922,15 +2002,28 @@ export function PersonaEditor(props: PersonaEditorProps): JSX.Element {
                 className="max-sm:min-h-11"
                 onClick={() => void copyPreviewJson()}
               >
-                <Copy className="mr-1 h-3.5 w-3.5" aria-hidden />
+                <Copy className="me-1 h-3.5 w-3.5" aria-hidden />
                 {TEXT.PERSONA_JSON_COPY}
               </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                className="max-sm:min-h-11"
+                onClick={() => void exportPortableJson()}
+              >
+                {TEXT.PERSONA_JSON_EXPORT}
+              </Button>
               <span role="status" aria-live="polite" className="text-xs opacity-70">
-                {copyState === 'copied'
-                  ? TEXT.PERSONA_JSON_COPIED
-                  : copyState === 'failed'
-                    ? TEXT.PERSONA_JSON_COPY_FAILED
-                    : ''}
+                {exportState === 'exported'
+                  ? TEXT.PERSONA_JSON_EXPORTED
+                  : exportState === 'failed'
+                    ? TEXT.PERSONA_JSON_EXPORT_FAILED
+                    : copyState === 'copied'
+                      ? TEXT.PERSONA_JSON_COPIED
+                      : copyState === 'failed'
+                        ? TEXT.PERSONA_JSON_COPY_FAILED
+                        : ''}
               </span>
             </div>
           </div>
@@ -2016,7 +2109,7 @@ export function PersonaEditor(props: PersonaEditorProps): JSX.Element {
                   disabled={saving}
                   onClick={() => setConfirmReset(true)}
                 >
-                  <RotateCcw className="mr-1 h-3.5 w-3.5" aria-hidden />
+                  <RotateCcw className="me-1 h-3.5 w-3.5" aria-hidden />
                   {TEXT.PERSONA_EDITOR_RESET}
                 </Button>
               )}
@@ -2028,7 +2121,7 @@ export function PersonaEditor(props: PersonaEditorProps): JSX.Element {
                 loading={saving}
                 aria-describedby={!formValid ? 'persona-save-reason' : undefined}
               >
-                <Save className="mr-1 h-3.5 w-3.5" aria-hidden />
+                <Save className="me-1 h-3.5 w-3.5" aria-hidden />
                 {saveLabel}
               </Button>
             </div>
@@ -2045,6 +2138,7 @@ export function PersonaEditor(props: PersonaEditorProps): JSX.Element {
         cancelLabel={TEXT.PERSONA_DISCARD_CANCEL}
         onConfirm={() => {
           setConfirmDiscard(false);
+          discardUploadedAssets();
           props.onBack();
         }}
       />

@@ -1,14 +1,18 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { existsSync } from 'node:fs';
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import type { PrismaClient } from 'generated/prisma/client';
 import { bootDatabase, openDatabase } from '@main/db';
 import { seedBuiltIns } from '@main/ai/personas/seed';
 import { PersonaService } from '@main/services/PersonaService';
-import { PersonaMediaService } from '@main/services/PersonaMediaService';
+import {
+  PersonaMediaService,
+  type PersonaMediaUploadLimits,
+} from '@main/services/PersonaMediaService';
 import { personaMediaToContract, personaMediaUrl } from '@shared/personas';
+import { normalizePersonaImageUpload } from '@main/services/personaMedia';
 import { makePng, toDataUrl } from './helpers/image-fixtures';
 
 vi.mock('electron', () => ({
@@ -25,7 +29,13 @@ afterEach(async () => {
   }
 });
 
-async function openHarness(options: { uploadEnabled?: boolean } = {}) {
+async function openHarness(
+  options: {
+    uploadEnabled?: boolean;
+    limits?: PersonaMediaUploadLimits;
+    now?: () => Date;
+  } = {}
+) {
   const dir = await mkdtemp(path.join(tmpdir(), 'persona-media-store-'));
   const dbPath = path.join(dir, 'conversations.db');
   const client = await openDatabase(dbPath);
@@ -34,8 +44,9 @@ async function openHarness(options: { uploadEnabled?: boolean } = {}) {
   const mediaRoot = path.join(dir, 'persona-media');
   const media = new PersonaMediaService(() => client, {
     rootDir: mediaRoot,
-    now: () => NOW,
+    now: options.now ?? (() => NOW),
     isUploadEnabled: () => options.uploadEnabled !== false,
+    limits: options.limits,
   });
   const service = new PersonaService(() => client, { media, now: () => NOW });
   cleanups.push(async () => {
@@ -83,9 +94,8 @@ describe('plan 253 local persona media store', () => {
     const { client, media, service, mediaRoot } = await openHarness();
     const avatarUpload = await media.upload('avatar', { dataUrl: pngUrl(8, 8) });
     const tagUpload = await media.upload('tag', { dataUrl: pngUrl(4, 4) });
-    const nextAvatarUpload = await media.upload('avatar', { dataUrl: pngUrl(10, 10) });
-    expect(avatarUpload.ok && tagUpload.ok && nextAvatarUpload.ok).toBe(true);
-    if (!avatarUpload.ok || !tagUpload.ok || !nextAvatarUpload.ok) return;
+    expect(avatarUpload.ok && tagUpload.ok).toBe(true);
+    if (!avatarUpload.ok || !tagUpload.ok) return;
 
     const created = await service.create({
       name: 'Asset persona',
@@ -95,6 +105,9 @@ describe('plan 253 local persona media store', () => {
     });
     expect(created.ok).toBe(true);
     if (!created.ok) return;
+    const nextAvatarUpload = await media.upload('avatar', { dataUrl: pngUrl(10, 10) });
+    expect(nextAvatarUpload.ok).toBe(true);
+    if (!nextAvatarUpload.ok) return;
     expect(created.persona.avatar).toMatchObject({
       assetId: avatarUpload.asset.assetId,
       mediaUrl: personaMediaUrl(avatarUpload.asset.assetId),
@@ -313,5 +326,148 @@ describe('plan 253 local persona media store', () => {
       avatar: { assetId: uploaded.asset.assetId },
     });
     expect(created.ok).toBe(true);
+  });
+
+  it('resolves same-bytes avatar and tag thumbnails by kind', async () => {
+    const { media } = await openHarness();
+    const source = pngUrl(100, 100);
+    const avatar = await media.upload('avatar', { dataUrl: source });
+    const tag = await media.upload('tag', { dataUrl: source });
+    expect(avatar.ok && tag.ok).toBe(true);
+    if (!avatar.ok || !tag.ok) return;
+    expect(avatar.asset.assetId).toBe(tag.asset.assetId);
+    expect(avatar.asset.thumbWidth).toBe(100);
+    expect(tag.asset.thumbWidth).toBe(64);
+    const avatarThumb = await media.read(avatar.asset.assetId, 'thumb', 'avatar');
+    const tagThumb = await media.read(tag.asset.assetId, 'thumb', 'tag');
+    const protocolThumb = await media.read(avatar.asset.assetId, 'thumb');
+    expect(avatarThumb).not.toBeNull();
+    expect(tagThumb).not.toBeNull();
+    expect(protocolThumb).not.toBeNull();
+    expect(avatarThumb!.data.readUInt32BE(16)).toBe(100);
+    expect(tagThumb!.data.readUInt32BE(16)).toBe(64);
+    // The kind-less protocol URL deterministically resolves the conservative
+    // tag thumbnail (≤64px) when both kinds share bytes.
+    expect(protocolThumb!.data.equals(tagThumb!.data)).toBe(true);
+    expect(avatarThumb!.data.equals(tagThumb!.data)).toBe(false);
+  });
+
+  it('reclaims abandoned uploads on create and sweeps orphan files on reclaim/boot', async () => {
+    const { media, service, mediaRoot } = await openHarness();
+    const abandoned = await media.upload('avatar', { dataUrl: pngUrl(6, 6) });
+    expect(abandoned.ok).toBe(true);
+    if (!abandoned.ok) return;
+    const created = await service.create({ name: 'Clean create', promptTemplate: 'x' });
+    expect(created.ok).toBe(true);
+    expect(await media.getAsset(abandoned.asset.assetId, 'avatar')).toBeNull();
+    expect(existsSync(path.join(mediaRoot, 'blobs', abandoned.asset.assetId))).toBe(false);
+
+    await mkdir(path.join(mediaRoot, 'blobs'), { recursive: true });
+    await mkdir(path.join(mediaRoot, 'thumbs'), { recursive: true });
+    const orphanBlob = 'f'.repeat(64);
+    const orphanThumb = 'f'.repeat(64) + '-avatar';
+    await writeFile(path.join(mediaRoot, 'blobs', orphanBlob), Buffer.from('orphan'));
+    await writeFile(path.join(mediaRoot, 'thumbs', orphanThumb), Buffer.from('orphan'));
+    await media.reclaimUnreferenced();
+    expect(existsSync(path.join(mediaRoot, 'blobs', orphanBlob))).toBe(false);
+    expect(existsSync(path.join(mediaRoot, 'thumbs', orphanThumb))).toBe(false);
+  });
+
+  it('enforces upload rate, in-flight and aggregate quota guards', async () => {
+    const limited = await openHarness({
+      limits: { maxUploadsPerWindow: 2, windowMs: 60_000, maxInFlight: 4 },
+    });
+    let clock = NOW.getTime();
+
+    expect((await limited.media.upload('avatar', { dataUrl: pngUrl(4, 4) })).ok).toBe(true);
+    expect((await limited.media.upload('avatar', { dataUrl: pngUrl(5, 5) })).ok).toBe(true);
+    expect(await limited.media.upload('avatar', { dataUrl: pngUrl(6, 6) })).toEqual({
+      ok: false,
+      error: 'rate_limited',
+      reason: 'upload_rate_limited',
+    });
+    // Outside the window the counter resets.
+    const afterWindow = await openHarness({
+      limits: { maxUploadsPerWindow: 1, windowMs: 1000, maxInFlight: 4 },
+      now: () => new Date(clock),
+    });
+    expect((await afterWindow.media.upload('avatar', { dataUrl: pngUrl(4, 4) })).ok).toBe(true);
+    clock += 1500;
+    expect((await afterWindow.media.upload('avatar', { dataUrl: pngUrl(5, 5) })).ok).toBe(true);
+
+    const concurrent = await openHarness({ limits: { maxInFlight: 1, maxUploadsPerWindow: 10 } });
+    const first = concurrent.media.upload('avatar', { dataUrl: pngUrl(4, 4) });
+    const second = await concurrent.media.upload('avatar', { dataUrl: pngUrl(5, 5) });
+    expect(second).toEqual({ ok: false, error: 'rate_limited', reason: 'upload_in_flight' });
+    expect((await first).ok).toBe(true);
+
+    const assetQuota = await openHarness({ limits: { maxAggregateAssets: 1 } });
+    const firstAsset = await assetQuota.media.upload('avatar', { dataUrl: pngUrl(4, 4) });
+    expect(firstAsset.ok).toBe(true);
+    // A deduped upload of the same bytes does not consume another asset slot.
+    expect((await assetQuota.media.upload('avatar', { dataUrl: pngUrl(4, 4) })).ok).toBe(true);
+    expect(await assetQuota.media.upload('avatar', { dataUrl: pngUrl(5, 5) })).toEqual({
+      ok: false,
+      error: 'quota_exceeded',
+      reason: 'media_quota_assets',
+    });
+
+    const normalized = normalizePersonaImageUpload({ bytes: makePng({ width: 4, height: 4 }), mime: 'png' }, 'avatar');
+    expect(normalized.ok).toBe(true);
+    if (!normalized.ok) return;
+    const oneAssetBytes = normalized.image.bytes.length + normalized.image.thumbBytes.length;
+    const byteQuota = await openHarness({
+      limits: { maxAggregateBytes: oneAssetBytes + 10, maxAggregateAssets: 10 },
+    });
+    expect((await byteQuota.media.upload('avatar', { dataUrl: pngUrl(4, 4) })).ok).toBe(true);
+    expect(await byteQuota.media.upload('avatar', { dataUrl: pngUrl(5, 5) })).toEqual({
+      ok: false,
+      error: 'quota_exceeded',
+      reason: 'media_quota_bytes',
+    });
+  });
+
+  it('rejects tampered backup bundles (thumbnail cap/magic/metadata)', async () => {
+    const { media } = await openHarness();
+    const tag = await media.upload('tag', { dataUrl: pngUrl(100, 100) });
+    expect(tag.ok).toBe(true);
+    if (!tag.ok) return;
+    const valid = await media.exportBundle();
+    expect(valid.assets).toHaveLength(1);
+
+    const restoreTarget = await openHarness();
+    const clone = (): typeof valid => JSON.parse(JSON.stringify(valid)) as typeof valid;
+
+    const oversizedThumb = clone();
+    const thumb = makePng({ width: 80, height: 80 });
+    oversizedThumb.assets[0].thumbBase64 = thumb.toString('base64');
+    oversizedThumb.assets[0].thumbBytes = thumb.length;
+    oversizedThumb.assets[0].thumbWidth = 80;
+    oversizedThumb.assets[0].thumbHeight = 80;
+    expect(await restoreTarget.media.importBundle(oversizedThumb)).toMatchObject({
+      ok: false,
+      reason: 'bundle_asset',
+    });
+
+    const wrongMagic = clone();
+    const jpegBytes = Buffer.from([0xff, 0xd8, 0xff, 0xd9]);
+    wrongMagic.assets[0].thumbBase64 = jpegBytes.toString('base64');
+    wrongMagic.assets[0].thumbBytes = jpegBytes.length;
+    expect(await restoreTarget.media.importBundle(wrongMagic)).toMatchObject({
+      ok: false,
+      reason: 'bundle_asset',
+    });
+
+    const wrongDims = clone();
+    wrongDims.assets[0].width += 1;
+    expect(await restoreTarget.media.importBundle(wrongDims)).toMatchObject({
+      ok: false,
+      reason: 'bundle_asset',
+    });
+
+    expect(await restoreTarget.media.importBundle(clone())).toEqual({
+      ok: true,
+      imported: 1,
+    });
   });
 });

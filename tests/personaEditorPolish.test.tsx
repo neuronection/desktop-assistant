@@ -100,7 +100,23 @@ describe('persona editor identity, context and prompt', () => {
     expect(document.querySelector('[data-persona-description-count]')?.textContent).toBe(
       interpolate(TEXT.PERSONA_CHAR_COUNT, { count: 'Short answers'.length, max: 120 })
     );
-    expect(screen.getAllByText(TEXT.PERSONA_DESCRIPTION_SOURCE_BADGE).length).toBeGreaterThan(0);
+    const badge = document.querySelector('[data-persona-description-meta]');
+    expect(badge?.textContent).toContain(TEXT.PERSONA_DESCRIPTION_CUSTOM_BADGE);
+    expect(badge?.textContent).not.toContain(TEXT.PERSONA_DESCRIPTION_SOURCE_BADGE);
+    fireEvent.change(document.querySelector('#persona-description') as HTMLInputElement, {
+      target: { value: 'Edited custom description' },
+    });
+    expect(
+      document.querySelector('[data-persona-description-meta]')?.textContent
+    ).toContain(TEXT.PERSONA_DESCRIPTION_CUSTOM_BADGE);
+  });
+
+  it('shows the Source indicator only for built-in personas', async () => {
+    installSettingsApi();
+    await openEditor('General assistant');
+    const badge = document.querySelector('[data-persona-description-meta]');
+    expect(badge?.textContent).toContain(TEXT.PERSONA_DESCRIPTION_SOURCE_BADGE);
+    expect(badge?.textContent).not.toContain(TEXT.PERSONA_DESCRIPTION_CUSTOM_BADGE);
   });
 
   it('shows a Custom indicator and key preview for a new persona', async () => {
@@ -255,6 +271,21 @@ describe('persona editor summary rows and preview JSON', () => {
     expect(jsonText).not.toContain('persona-media://');
     expect(jsonText).not.toContain('"id"');
 
+    const saveFile = vi.fn(async () => '/tmp/persona.json');
+    (window.electronAPI as unknown as { saveFile: typeof saveFile }).saveFile = saveFile;
+    fireEvent.click(screen.getByRole('button', { name: new RegExp(TEXT.PERSONA_JSON_EXPORT) }));
+    await waitFor(() => expect(saveFile).toHaveBeenCalled());
+    const exported = JSON.parse(
+      (saveFile.mock.calls[0] as unknown as [{ content: string }])[0].content
+    ) as { persona: { avatar: Record<string, unknown>; tags: Array<Record<string, unknown>> } };
+    expect(exported.persona.avatar).toEqual({ data_url: 'data:image/png;base64,AVATAR' });
+    expect(exported.persona.tags[0]).toMatchObject({
+      label: 'Work',
+      icon: '💼',
+      image_url: 'data:image/png;base64,TAG',
+    });
+    expect(await screen.findByText(TEXT.PERSONA_JSON_EXPORTED)).toBeTruthy();
+
     const writeText = vi.fn(async () => {});
     Object.defineProperty(navigator, 'clipboard', {
       configurable: true,
@@ -322,6 +353,17 @@ describe('persona editor sticky footer and save states', () => {
     expect(screen.getByRole('button', { name: TEXT.PERSONA_EDITOR_SAVE })).toBeTruthy();
     expect(document.querySelector('[data-persona-footer]')?.className).toContain('sticky');
     expect(document.querySelector('[data-persona-footer]')?.className).toContain('bottom-0');
+    expect(document.querySelector('.mr-1')).toBeNull();
+  });
+
+  it('uses RTL-safe chevron rotation on summary rows', async () => {
+    installSettingsApi();
+    await openEditor('My analyst');
+    const tools = sectionButton(exactSection(TEXT.PERSONA_SECTION_TOOLS));
+    const chevron = tools.querySelector('svg');
+    expect(chevron?.getAttribute('class')).toContain('rtl:rotate-180');
+    fireEvent.click(tools);
+    expect(chevron?.getAttribute('class')).toContain('rotate-90');
   });
 
   it('tracks submitting and saved states, and keeps retry on save errors', async () => {

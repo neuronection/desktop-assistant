@@ -5,8 +5,12 @@ Open Settings from the tray menu, the **⋯ → Settings** launcher menu, the
 tabs; every sub-navigation is a segmented tab control.
 
 Global actions at the bottom: **Reset Defaults**, **Export Config**,
-**Import Config**, and **Save Changes**. Export writes a JSON file;
-import overwrites your settings after a confirmation.
+**Import Config**, and **Save Changes**. Export writes a backup JSON file
+containing your settings plus the local persona media bundle (metadata and
+blob/thumbnail bytes under `<userData>/persona-media/`); import validates and
+restores those files and overwrites your settings after a confirmation. Older
+plain-config JSON files still import, and portable persona `data_url` rows keep
+working without the media bundle.
 
 ## General
 
@@ -174,7 +178,9 @@ persona row stays readable and read-only.
 - **Editor** — one focused page per persona: an identity block with the avatar
   upload tile, large editable name, read-only immutable key/ID subtitle on
   edit (a key preview on create), one-line description with a character counter
-  and Source/Custom indicator, tag editor (icon/logo), full contract icon and
+  and a provenance indicator (**Source** for built-in descriptions, **Custom**
+  for your own/imported/new personas, including after editing), tag editor
+  (icon/logo), full contract icon and
   accent pickers (older invalid tokens display and save as the contract
   fallback), and a read-only model/runtime context row that explains the
   persona uses your configured chat model and task assignments (with a link to
@@ -194,7 +200,9 @@ persona row stays readable and read-only.
   rows. Tool rules contain the native tool matrix, Skills the app-skill
   `Always`/`Off` Combobox, and the collapsed **Preview JSON** row shows and
   copies the contract-valid persona-pack payload for the current saved/draft
-  state (contract fields only, no secrets or internal fields). Instructions
+  state (contract fields only, no secrets or internal fields), with **Export
+  JSON** writing a portable persona-pack file whose avatar/tag media are
+  resolved to inline `data_url`/`image_url`. Instructions
   stay shared and English-only. A sticky footer carries **Save & Create** on
   create and **Save changes** on edit (disabled with an explanation while
   invalid or submitting, `Ctrl/Cmd+S`), Reset changes with confirmation,
@@ -208,8 +216,14 @@ persona row stays readable and read-only.
   8 tags; avatar + tags ≤ 350 KiB decoded) accept PNG, JPEG or WebP. Uploads
   are pre-checked at 5 MiB raw, cropped square/zoomed in the picker and
   downscaled client-side (avatar ≤ 512×512, tag logo ≤ 128×128) before the
-  local content-addressed store receives them; the main process re-validates,
-  strips EXIF/GPS metadata and re-encodes canonically. Uploaded assets display
+  local content-addressed store receives them; the picker's custom crop modal
+  emits 128×128 avatar / 32×32 tag sources, so custom-cropped uploads are
+  smaller than the uncropped targets. The main process re-validates, strips
+  EXIF/GPS metadata, re-encodes canonically and stores bounded thumbnails
+  (avatar ≤ 128×128 ≤ 32 KiB, tag ≤ 64×64 ≤ 16 KiB). Uploads are rate-limited
+  (30 attempts per minute, 4 in flight) and quota-bounded (500 assets / 64 MiB
+  aggregate); unreferenced assets are reclaimed on create/update/delete, on
+  editor discard, and by a startup sweep. Uploaded assets display
   through the local `persona-media://asset/<sha256>[/thumb]` scheme in the
   editor, list cards, picker and launcher (thumbnails where available, lazy
   and with deterministic icon/initial fallback). Remote URLs, SVG, animated

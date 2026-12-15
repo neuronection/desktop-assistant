@@ -1,5 +1,34 @@
 ## [Unreleased]
 
+### Local personas: media QA follow-up (plan 253)
+
+- JPEG/WebP uploads now get genuinely bounded thumbnails: the renderer encodes
+  a separate thumbnail (avatar ≤ 128×128 ≤ 32 KiB, tag ≤ 64×64 ≤ 16 KiB), main
+  validates/canonicalizes it, and the service falls back to an injectable
+  `nativeImage` thumbnailer (rejecting oversized JPEG/WebP without either
+  instead of reusing canonical bytes). Tests cover JPEG/WebP thumbnail
+  dimensions/bytes, invalid thumbnails, PNG shrink fallback and the renderer
+  canvas encode path (including the library custom-crop 128/32 source limit).
+- Persona media portability is user-reachable: **Export Config** writes a
+  backup envelope with `personaMedia` (`personaMedia:export-bundle`),
+  **Import Config** restores it (`personaMedia:import-bundle`) with hardened
+  per-asset/thumbnail validation (magic/MIME, canonical bytes, dimensions,
+  kind caps, SHA-256), and the editor's **Export JSON** resolves portable
+  `data_url`/`image_url` via `personas:export-portable-media`
+  (`exportPortableMedia`). Preview JSON stays contract-valid.
+- Uploads are guarded (30/min, 4 in flight, 500 assets / 64 MiB aggregate with
+  typed `rate_limited`/`quota_exceeded`), unreferenced media is reclaimed on
+  create as well as update/delete, startup sweeps unreferenced rows and orphan
+  blob/thumb files, and the editor calls `personaMedia:delete` best-effort for
+  discarded uploads.
+- Fixed same-bytes avatar/tag thumbnail ambiguity deterministically (kind-less
+  protocol thumbnail reads resolve the conservative tag thumbnail when both
+  kinds share SHA-256; typed lookups stay exact), description Source/Custom
+  provenance (Source only for built-ins, Custom for user/imported/new), and
+  RTL safety (`me-1` logical margins, RTL-safe section chevron).
+- Updated dev/user docs, generated IPC/preload projections, screenshots
+  metadata/limitations note, and tests.
+
 ### Local personas: media upload UX and editor polish (plan 253 renderer lane)
 
 - Adopted `@neuronection/assistant-ui@^0.99.4` and wired

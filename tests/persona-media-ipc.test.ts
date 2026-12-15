@@ -132,7 +132,14 @@ function invoke(
 
 describe('plan 253 persona media IPC boundary', () => {
   it('declares settings-scoped channels with a preload bridge method each', () => {
-    for (const channel of ['personaMedia:upload', 'personaMedia:read', 'personaMedia:delete']) {
+    for (const channel of [
+      'personaMedia:upload',
+      'personaMedia:read',
+      'personaMedia:delete',
+      'personaMedia:export-bundle',
+      'personaMedia:import-bundle',
+      'personas:export-portable-media',
+    ]) {
       const descriptor = IPC_REGISTRY.find((entry) => entry.channel === channel);
       expect(descriptor, channel).toBeDefined();
       expect(descriptor!.scope).toEqual(['settings']);
@@ -142,6 +149,9 @@ describe('plan 253 persona media IPC boundary', () => {
     expect(typeof api.uploadPersonaMedia).toBe('function');
     expect(typeof api.readPersonaMedia).toBe('function');
     expect(typeof api.deletePersonaMedia).toBe('function');
+    expect(typeof api.exportPersonaMediaBundle).toBe('function');
+    expect(typeof api.importPersonaMediaBundle).toBe('function');
+    expect(typeof api.exportPersonaPortableMedia).toBe('function');
   });
 
   it('uploads, reads, references and deletes through the registry boundary', async () => {
@@ -202,6 +212,44 @@ describe('plan 253 persona media IPC boundary', () => {
     ).resolves.toMatchObject({ ok: true });
     expect(await h.mediaService.getAsset(uploaded.asset.assetId, 'avatar')).toBeNull();
     expect(existsSync(path.join(h.mediaRoot, 'blobs', uploaded.asset.sha256))).toBe(false);
+  });
+
+  it('exports/restores media bundles and portable persona media through IPC', async () => {
+    const h = await harness();
+    const uploaded = (await invoke(h.handlers, IPC['personaMedia:upload'], settingsEvent, {
+      kind: 'avatar',
+      dataUrl: pngUrl(8, 8),
+      thumbDataUrl: toDataUrl('png', makePng({ width: 8, height: 8 })),
+    })) as { ok: true; asset: { assetId: string } };
+    expect(uploaded.ok).toBe(true);
+    const created = (await invoke(h.handlers, IPC['personas:create'], settingsEvent, {
+      name: 'Backup persona',
+      promptTemplate: 'Backup.',
+      avatar: { assetId: uploaded.asset.assetId },
+    })) as { ok: true; persona: { id: string } };
+    expect(created.ok).toBe(true);
+
+    const bundle = (await invoke(
+      h.handlers,
+      IPC['personaMedia:export-bundle'],
+      settingsEvent
+    )) as { version: number; assets: Array<{ sha256: string; kind: string }> };
+    expect(bundle.version).toBe(1);
+    expect(bundle.assets).toHaveLength(1);
+    expect(bundle.assets[0]).toMatchObject({ sha256: uploaded.asset.assetId, kind: 'avatar' });
+
+    await expect(
+      invoke(h.handlers, IPC['personaMedia:import-bundle'], settingsEvent, bundle)
+    ).resolves.toEqual({ ok: true, imported: 1 });
+
+    const portable = (await invoke(
+      h.handlers,
+      IPC['personas:export-portable-media'],
+      settingsEvent,
+      created.persona.id
+    )) as { ok: true; media: { avatar: { data_url: string } } };
+    expect(portable.ok).toBe(true);
+    expect(portable.media.avatar.data_url).toMatch(/^data:image\/png;base64,/);
   });
 
   it('rejects forged fields, remote URLs, oversize payloads and malformed asset refs at zod', async () => {

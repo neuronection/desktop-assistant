@@ -13,7 +13,11 @@ import {
   type PersonaTag as PickerPersonaTag,
   type PersonaUploadContext,
 } from '@neuronection/assistant-ui/persona-fields';
-import { PERSONA_MEDIA_ASSET_ID_RE, personaMediaUrl } from '@shared/personas';
+import {
+  PERSONA_MEDIA_ASSET_ID_RE,
+  personaMediaUrl,
+  type ContractPersonaMedia,
+} from '@shared/personas';
 import type {
   PersonaAvatar,
   PersonaMediaKind,
@@ -24,6 +28,10 @@ import type {
 export const PERSONA_MEDIA_UPLOAD_MAX_BYTES = 5 * 1024 * 1024;
 export const PERSONA_AVATAR_UPLOAD_SIZE = 512;
 export const PERSONA_TAG_UPLOAD_SIZE = 128;
+export const PERSONA_AVATAR_THUMB_SIZE = 128;
+export const PERSONA_TAG_THUMB_SIZE = 64;
+export const PERSONA_AVATAR_THUMB_MAX_BYTES = 32 * 1024;
+export const PERSONA_TAG_THUMB_MAX_BYTES = 16 * 1024;
 
 export function isPersonaAssetId(value: unknown): value is string {
   return typeof value === 'string' && PERSONA_MEDIA_ASSET_ID_RE.test(value);
@@ -198,8 +206,15 @@ export function personaTagMediaDisplayFields(tag: PersonaTag): PickerPersonaTag 
 }
 
 export interface PersonaUploadDeps {
-  encode?: (file: File, kind: PersonaMediaKind) => Promise<string>;
-  upload?: (input: { kind: PersonaMediaKind; dataUrl: string }) => Promise<PersonaMediaUploadResult>;
+  encode?: (
+    file: File,
+    kind: PersonaMediaKind
+  ) => Promise<string | PersonaEncodedUpload>;
+  upload?: (input: {
+    kind: PersonaMediaKind;
+    dataUrl: string;
+    thumbDataUrl?: string;
+  }) => Promise<PersonaMediaUploadResult>;
 }
 
 function readFileAsDataUrl(file: File): Promise<string> {
@@ -242,10 +257,58 @@ function withinCap(dataUrl: string, mime: string, maxBytes: number): boolean {
   return dataUrl.startsWith(`data:${mime};base64,`) && dataUrlByteLength(dataUrl) <= maxBytes;
 }
 
-export async function encodePersonaUploadFile(
+function encodedCanvas(canvas: HTMLCanvasElement, maxBytes: number): string {
+  for (const quality of [0.9, 0.8, 0.65, 0.5, 0.35]) {
+    const attempt = canvasDataUrl(canvas, 'image/webp', quality);
+    if (withinCap(attempt, 'image/webp', maxBytes)) {
+      return attempt;
+    }
+  }
+  const png = canvasDataUrl(canvas, 'image/png');
+  if (withinCap(png, 'image/png', maxBytes)) {
+    return png;
+  }
+  for (const quality of [0.9, 0.75, 0.6, 0.45, 0.3]) {
+    const attempt = canvasDataUrl(canvas, 'image/jpeg', quality);
+    if (withinCap(attempt, 'image/jpeg', maxBytes)) {
+      return attempt;
+    }
+  }
+  throw new PersonaImageError('too-large');
+}
+
+function drawSquareCanvas(
+  image: HTMLImageElement,
+  width: number,
+  height: number,
+  maxSize: number
+): HTMLCanvasElement {
+  const size = Math.max(1, Math.min(maxSize, Math.max(width, height)));
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const context = canvas.getContext('2d');
+  if (!context) {
+    throw new PersonaImageError('decode');
+  }
+  const scale = Math.max(size / width, size / height);
+  const drawWidth = width * scale;
+  const drawHeight = height * scale;
+  const dx = -(drawWidth - size) / 2;
+  const dy = -(drawHeight - size) / 2;
+  context.drawImage(image, dx, dy, drawWidth, drawHeight);
+  return canvas;
+}
+
+export interface PersonaEncodedUpload {
+  dataUrl: string;
+  thumbDataUrl: string;
+}
+
+export async function encodePersonaUploadAssets(
   file: File,
   kind: PersonaMediaKind
-): Promise<string> {
+): Promise<PersonaEncodedUpload> {
   if (!isPersonaImageType(file.type)) {
     throw new PersonaImageError('unsupported');
   }
@@ -268,37 +331,69 @@ export async function encodePersonaUploadFile(
   }
   const maxSize = kind === 'avatar' ? PERSONA_AVATAR_UPLOAD_SIZE : PERSONA_TAG_UPLOAD_SIZE;
   const maxBytes = kind === 'avatar' ? PERSONA_AVATAR_MAX_BYTES : PERSONA_TAG_IMAGE_MAX_BYTES;
-  const size = Math.max(1, Math.min(maxSize, Math.max(width, height)));
-  const canvas = document.createElement('canvas');
-  canvas.width = size;
-  canvas.height = size;
-  const context = canvas.getContext('2d');
-  if (!context) {
-    throw new PersonaImageError('decode');
-  }
-  const scale = Math.max(size / width, size / height);
-  const drawWidth = width * scale;
-  const drawHeight = height * scale;
-  const dx = -(drawWidth - size) / 2;
-  const dy = -(drawHeight - size) / 2;
-  context.drawImage(image, dx, dy, drawWidth, drawHeight);
-  for (const quality of [0.9, 0.8, 0.65, 0.5, 0.35]) {
-    const attempt = canvasDataUrl(canvas, 'image/webp', quality);
-    if (withinCap(attempt, 'image/webp', maxBytes)) {
-      return attempt;
+  const dataUrl = encodedCanvas(drawSquareCanvas(image, width, height, maxSize), maxBytes);
+  const thumbSize =
+    kind === 'avatar' ? PERSONA_AVATAR_THUMB_SIZE : PERSONA_TAG_THUMB_SIZE;
+  const thumbMaxBytes =
+    kind === 'avatar' ? PERSONA_AVATAR_THUMB_MAX_BYTES : PERSONA_TAG_THUMB_MAX_BYTES;
+  const thumbDataUrl = encodedCanvas(
+    drawSquareCanvas(image, width, height, thumbSize),
+    thumbMaxBytes
+  );
+  return { dataUrl, thumbDataUrl };
+}
+
+export async function encodePersonaUploadFile(
+  file: File,
+  kind: PersonaMediaKind
+): Promise<string> {
+  return (await encodePersonaUploadAssets(file, kind)).dataUrl;
+}
+
+export async function resolvePortablePersonaMedia(input: {
+  avatar: PersonaAvatar | null;
+  tags: PersonaTag[];
+}): Promise<ContractPersonaMedia> {
+  const readDataUrl = async (assetId: string): Promise<string> => {
+    const result = await window.electronAPI.readPersonaMedia({ assetId });
+    if (!result.ok || !safePersonaDataUrl(result.dataUrl)) {
+      throw new PersonaImageError('decode');
+    }
+    return result.dataUrl;
+  };
+  let avatar: ContractPersonaMedia['avatar'] = null;
+  if (input.avatar) {
+    if (input.avatar.dataUrl && safePersonaDataUrl(input.avatar.dataUrl)) {
+      avatar = { data_url: input.avatar.dataUrl };
+    } else if (isPersonaAssetId(input.avatar.assetId)) {
+      avatar = { data_url: await readDataUrl(input.avatar.assetId) };
     }
   }
-  const png = canvasDataUrl(canvas, 'image/png');
-  if (withinCap(png, 'image/png', maxBytes)) {
-    return png;
-  }
-  for (const quality of [0.9, 0.75, 0.6, 0.45, 0.3]) {
-    const attempt = canvasDataUrl(canvas, 'image/jpeg', quality);
-    if (withinCap(attempt, 'image/jpeg', maxBytes)) {
-      return attempt;
+  const tags: ContractPersonaMedia['tags'] = [];
+  for (const tag of input.tags) {
+    let imageUrl = tag.imageUrl && safePersonaDataUrl(tag.imageUrl) ? tag.imageUrl : undefined;
+    if (!imageUrl && isPersonaAssetId(tag.assetId)) {
+      imageUrl = await readDataUrl(tag.assetId);
     }
+    tags.push({
+      label: tag.label,
+      ...(tag.icon ? { icon: tag.icon } : {}),
+      ...(imageUrl ? { image_url: imageUrl } : {}),
+    });
   }
-  throw new PersonaImageError('too-large');
+  return { avatar, tags };
+}
+
+export async function deleteUnreferencedPersonaMedia(assetId: string): Promise<void> {
+  if (!isPersonaAssetId(assetId) || typeof window === 'undefined') {
+    return;
+  }
+  try {
+    await window.electronAPI?.deletePersonaMedia?.({ assetId });
+  } catch {
+    // Best-effort cleanup; referenced assets reject and unreferenced ones are
+    // also reclaimed on save/create and at boot.
+  }
 }
 
 export async function uploadPersonaPickerFile(
@@ -313,23 +408,36 @@ export async function uploadPersonaPickerFile(
     throw new PersonaImageError('unsupported');
   }
   context.onProgress(null);
-  const encode = deps.encode ?? encodePersonaUploadFile;
+  const encode = deps.encode ?? encodePersonaUploadAssets;
   const encoded = await encode(file, context.kind);
-  const dataUrl = safePersonaDataUrl(encoded);
+  const rawDataUrl = typeof encoded === 'string' ? encoded : encoded.dataUrl;
+  const dataUrl = safePersonaDataUrl(rawDataUrl);
   if (!dataUrl) {
     throw new PersonaImageError('decode');
   }
   if (dataUrlByteLength(dataUrl) > PERSONA_MEDIA_UPLOAD_MAX_BYTES) {
     throw new PersonaImageError('too-large');
   }
+  let thumbDataUrl: string | undefined;
+  if (typeof encoded !== 'string' && encoded.thumbDataUrl !== undefined) {
+    const safeThumb = safePersonaDataUrl(encoded.thumbDataUrl);
+    if (!safeThumb) {
+      throw new PersonaImageError('decode');
+    }
+    thumbDataUrl = safeThumb;
+  }
   context.onProgress(45);
   const upload =
     deps.upload ??
-    ((input: { kind: PersonaMediaKind; dataUrl: string }) =>
+    ((input: { kind: PersonaMediaKind; dataUrl: string; thumbDataUrl?: string }) =>
       window.electronAPI.uploadPersonaMedia(input));
   let result: PersonaMediaUploadResult;
   try {
-    result = await upload({ kind: context.kind, dataUrl });
+    result = await upload({
+      kind: context.kind,
+      dataUrl,
+      ...(thumbDataUrl !== undefined ? { thumbDataUrl } : {}),
+    });
   } catch {
     throw new PersonaImageError('upload');
   }

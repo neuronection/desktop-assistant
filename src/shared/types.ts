@@ -642,7 +642,9 @@ export type PersonaErrorCode =
   | 'invalid_input'
   | 'invalid_locale'
   | 'duplicate_locale'
-  | 'prompt_unsupported';
+  | 'prompt_unsupported'
+  | 'rate_limited'
+  | 'quota_exceeded';
 
 export interface PersonaToolRuleView {
   toolKey: string;
@@ -699,6 +701,8 @@ export interface PersonaMediaAssetView {
 export interface PersonaMediaUploadInput {
   kind: PersonaMediaKind;
   dataUrl: string;
+  /** Optional renderer-encoded bounded thumbnail (validated/re-encoded in main). */
+  thumbDataUrl?: string;
 }
 
 export type PersonaMediaUploadResult =
@@ -712,6 +716,30 @@ export type PersonaMediaReadResult =
 export type PersonaMediaDeleteResult =
   | { ok: true; removed: number }
   | { ok: false; error: PersonaErrorCode; reason?: string };
+
+export interface PersonaMediaBundleAsset {
+  sha256: string;
+  kind: PersonaMediaKind;
+  contentType: string;
+  width: number;
+  height: number;
+  bytes: number;
+  thumbWidth: number;
+  thumbHeight: number;
+  thumbBytes: number;
+  thumbContentType: string;
+  dataBase64: string;
+  thumbBase64: string;
+}
+
+export interface PersonaMediaBundle {
+  version: 1;
+  assets: PersonaMediaBundleAsset[];
+}
+
+export type PersonaMediaBundleImportResult =
+  | { ok: true; imported: number }
+  | { ok: false; error: PersonaErrorCode; reason: string };
 
 export interface PersonaVersionView {
   id: string;
@@ -1227,6 +1255,14 @@ export interface ElectronAPI {
     assetId: string;
     kind?: PersonaMediaKind;
   }) => Promise<PersonaMediaDeleteResult>;
+  exportPersonaMediaBundle: () => Promise<PersonaMediaBundle>;
+  importPersonaMediaBundle: (bundle: PersonaMediaBundle) => Promise<PersonaMediaBundleImportResult>;
+  exportPersonaPortableMedia: (
+    id: string
+  ) => Promise<
+    | { ok: true; media: import('./personas').ContractPersonaMedia }
+    | { ok: false; error: PersonaErrorCode }
+  >;
   onPersonaDeleted: (listener: (payload: { personaId: string }) => void) => () => void;
   setConversationPersonaId: (
     conversationId: string,

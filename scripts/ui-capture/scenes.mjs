@@ -311,7 +311,7 @@ export const scenes = [
       },
       {
         id: "pick",
-        caption: "Built-in and personal personas, with the current one marked.",
+        caption: "Built-in and personal personas with avatars, tags, search and the current one marked.",
         waitForSelector: "[data-as='persona-picker']",
         settleMs: 400,
         holdMs: 2400,
@@ -344,7 +344,7 @@ export const scenes = [
       },
       {
         id: "pick",
-        caption: "Built-in and personal personas, with the current one marked.",
+        caption: "Built-in and personal personas with avatars, tags, search and the current one marked.",
         waitForSelector: "[data-as='persona-picker']",
         settleMs: 400,
         holdMs: 2400,
@@ -485,15 +485,15 @@ export const scenes = [
   {
     name: "settings-personas",
     group: "Settings",
-    caption: "Settings → Personas — built-in and personal behavior presets, each with a narrow-only tool matrix.",
-    narration: "Personas change tone, role and the tools an assistant may use — never the trust boundary. The list shows built-in and personal rows; the editor keeps the tool matrix honest and the draft safe.",
+    caption: "Settings → Personas — built-in and personal behavior presets with identity/media editor and narrow-only tool summary rows.",
+    narration: "Personas change tone, role and the tools an assistant may use — never the trust boundary. The list shows built-in and personal rows; the editor keeps the identity block, media upload, summary rows and draft safe.",
     path: "/settings.html",
     viewports: ["settings", "settings-320"],
     waitForSelector: "#settings-root",
     beats: [
       {
         id: "list",
-        caption: "Personas — built-in defaults plus your own, with scope, status and default badges.",
+        caption: "Personas — built-in defaults plus your own, with avatars, tags, scope, status and default badges.",
         actions: [
           { action: "resize", width: "viewport", height: "viewport" },
           { action: "click", selector: "text=Personas" },
@@ -506,7 +506,7 @@ export const scenes = [
       },
       {
         id: "editor",
-        caption: "New persona — name, instructions, reply language and the narrow-only tool matrix.",
+        caption: "New persona — identity block with avatar, name/key, description and tags, then prompt and compact summary rows.",
         actions: [
           { action: "resize", width: "viewport", height: "viewport" },
           { action: "click", selector: "text=New persona" },
@@ -521,15 +521,15 @@ export const scenes = [
   {
     name: "settings-personas-dark",
     group: "Settings",
-    caption: "Settings → Personas in the dark theme — list and editor at 880 and 320 px.",
-    narration: "The persona settings surface keeps its list, editor and locale rows readable in the dark theme.",
+    caption: "Settings → Personas in the dark theme — list and identity/media editor at 880 and 320 px.",
+    narration: "The persona settings surface keeps its list, media editor, summary rows and locale rows readable in the dark theme.",
     path: "/settings.html?capTheme=Dark",
     viewports: ["settings", "settings-320"],
     waitForSelector: "#settings-root",
     beats: [
       {
         id: "list",
-        caption: "Personas — built-in defaults plus your own, in the dark theme.",
+        caption: "Personas — built-in defaults plus your own, with avatars and tags, in the dark theme.",
         actions: [
           { action: "resize", width: "viewport", height: "viewport" },
           { action: "click", selector: "text=Personas" },
@@ -542,7 +542,7 @@ export const scenes = [
       },
       {
         id: "editor",
-        caption: "New persona — the editor and its locale rows in the dark theme.",
+        caption: "New persona — the identity block, summary rows and locale editor in the dark theme.",
         actions: [
           { action: "resize", width: "viewport", height: "viewport" },
           { action: "click", selector: "text=New persona" },

@@ -56,9 +56,9 @@ _2 frames in order._
 
 ![launcher-personas — Expand the launcher and open the persona picker from the conversation header.](images/launcher-personas-launcher-personas--open.png)
 
-**Built-in and personal personas, with the current one marked.**
+**Built-in and personal personas with avatars, tags, search and the current one marked.**
 
-![launcher-personas — Built-in and personal personas, with the current one marked.](images/launcher-personas-launcher-personas--pick.png)
+![launcher-personas — Built-in and personal personas with avatars, tags, search and the current one marked.](images/launcher-personas-launcher-personas--pick.png)
 
 ### launcher-personas-dark
 
@@ -74,9 +74,9 @@ _2 frames in order._
 
 ![launcher-personas-dark — The persona picker in the dark theme.](images/launcher-personas-dark-launcher-personas--open.png)
 
-**Built-in and personal personas, with the current one marked.**
+**Built-in and personal personas with avatars, tags, search and the current one marked.**
 
-![launcher-personas-dark — Built-in and personal personas, with the current one marked.](images/launcher-personas-dark-launcher-personas--pick.png)
+![launcher-personas-dark — Built-in and personal personas with avatars, tags, search and the current one marked.](images/launcher-personas-dark-launcher-personas--pick.png)
 
 ## Tools
 
@@ -270,36 +270,36 @@ _2 frames in order._
 
 ### settings-personas
 
-_Settings → Personas — built-in and personal behavior presets, each with a narrow-only tool matrix._
+_Settings → Personas — built-in and personal behavior presets with identity/media editor and narrow-only tool summary rows._
 
-![settings-personas — Settings → Personas — built-in and personal behavior presets, each with a narrow-only tool matrix.](images/settings-personas-settings--list.png)
+![settings-personas — Settings → Personas — built-in and personal behavior presets with identity/media editor and narrow-only tool summary rows.](images/settings-personas-settings--list.png)
 
 #### Storyboard
 
 _2 frames in order._
 
-**Personas — built-in defaults plus your own, with scope, status and default badges.**
+**Personas — built-in defaults plus your own, with avatars, tags, scope, status and default badges.**
 
-![settings-personas — Personas — built-in defaults plus your own, with scope, status and default badges.](images/settings-personas-settings--list.png)
+![settings-personas — Personas — built-in defaults plus your own, with avatars, tags, scope, status and default badges.](images/settings-personas-settings--list.png)
 
-**New persona — name, instructions, reply language and the narrow-only tool matrix.**
+**New persona — identity block with avatar, name/key, description and tags, then prompt and compact summary rows.**
 
-![settings-personas — New persona — name, instructions, reply language and the narrow-only tool matrix.](images/settings-personas-settings--editor.png)
+![settings-personas — New persona — identity block with avatar, name/key, description and tags, then prompt and compact summary rows.](images/settings-personas-settings--editor.png)
 
 ### settings-personas-dark
 
-_Settings → Personas in the dark theme — list and editor at 880 and 320 px._
+_Settings → Personas in the dark theme — list and identity/media editor at 880 and 320 px._
 
-![settings-personas-dark — Settings → Personas in the dark theme — list and editor at 880 and 320 px.](images/settings-personas-dark-settings--list.png)
+![settings-personas-dark — Settings → Personas in the dark theme — list and identity/media editor at 880 and 320 px.](images/settings-personas-dark-settings--list.png)
 
 #### Storyboard
 
 _2 frames in order._
 
-**Personas — built-in defaults plus your own, in the dark theme.**
+**Personas — built-in defaults plus your own, with avatars and tags, in the dark theme.**
 
-![settings-personas-dark — Personas — built-in defaults plus your own, in the dark theme.](images/settings-personas-dark-settings--list.png)
+![settings-personas-dark — Personas — built-in defaults plus your own, with avatars and tags, in the dark theme.](images/settings-personas-dark-settings--list.png)
 
-**New persona — the editor and its locale rows in the dark theme.**
+**New persona — the identity block, summary rows and locale editor in the dark theme.**
 
-![settings-personas-dark — New persona — the editor and its locale rows in the dark theme.](images/settings-personas-dark-settings--editor.png)
+![settings-personas-dark — New persona — the identity block, summary rows and locale editor in the dark theme.](images/settings-personas-dark-settings--editor.png)
