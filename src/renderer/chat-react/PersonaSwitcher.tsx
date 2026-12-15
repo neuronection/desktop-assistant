@@ -97,6 +97,8 @@ export function personaSwitcherLabels(): Partial<PersonaSwitcherLabels> {
     panelTitle: TEXT.PERSONA_PANEL_TITLE,
     panelDescription: TEXT.PERSONA_PANEL_DESCRIPTION,
     searchLabel: TEXT.PERSONA_SEARCH_LABEL,
+    searchButton: TEXT.PERSONA_SEARCH_LABEL,
+    infoButton: TEXT.MENU_ABOUT,
     searchPlaceholder: TEXT.PERSONA_SEARCH_PLACEHOLDER,
     empty: TEXT.PERSONA_EMPTY,
     emptyQuery: (query) => interpolate(TEXT.PERSONA_EMPTY_QUERY, { query }),

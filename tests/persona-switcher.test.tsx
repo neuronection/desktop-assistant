@@ -80,13 +80,14 @@ async function openHarness(): Promise<HTMLElement> {
 }
 
 function search(value: string): void {
-  fireEvent.change(screen.getByLabelText(TEXT.PERSONA_SEARCH_LABEL), { target: { value } });
+  fireEvent.change(screen.getByRole('textbox', { name: TEXT.PERSONA_SEARCH_LABEL }), { target: { value } });
 }
 
 describe('persona switcher', () => {
   it('matches name, description and reply language, names the query when empty, and Clear restores the list', async () => {
     await openHarness();
     expect(screen.getByRole('button', { name: 'Research — Built-in' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Search personas' }));
 
     search('Source');
     expect(screen.getByRole('button', { name: 'Research — Built-in' })).toBeTruthy();
@@ -105,7 +106,9 @@ describe('persona switcher', () => {
   it('supports keyboard focus movement and returns focus to the trigger on Escape', async () => {
     const trigger = await openHarness();
     const dialog = screen.getByRole('dialog');
-    const searchInput = screen.getByLabelText(TEXT.PERSONA_SEARCH_LABEL);
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Search personas' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Search personas' }));
+    const searchInput = screen.getByRole('textbox', { name: TEXT.PERSONA_SEARCH_LABEL });
     expect(document.activeElement).toBe(searchInput);
 
     fireEvent.keyDown(searchInput, { key: 'ArrowDown' });
@@ -131,7 +134,7 @@ describe('persona switcher', () => {
     fireEvent.click(trigger);
     const dialog = await screen.findByRole('dialog');
     expect(dialog.className).toContain('calc(100vw_-_2rem)');
-    expect(dialog.className).toContain('max-h-[min(70vh,520px)]');
+    expect(dialog.className).toContain('max-h-[min(78vh,560px)]');
     expect(dialog.querySelector('.overflow-y-auto')).not.toBeNull();
 
     const scopeBadge = document.querySelector('[data-as="persona-scope-badge"]');

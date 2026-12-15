@@ -297,7 +297,7 @@ describe('persona switch semantics', () => {
     await screen.findByRole('dialog');
     expect(screen.getAllByText(TEXT.PERSONA_PANEL_TITLE).length).toBeGreaterThan(0);
     expect(harness.startTurn).not.toHaveBeenCalled();
-    expect((screen.getByRole('textbox') as HTMLTextAreaElement).value).toBe('');
+    expect((document.querySelector('textarea') as HTMLTextAreaElement).value).toBe('');
   });
 
   it('clears a pending switch and refreshes when the persona is deleted in another window', async () => {
