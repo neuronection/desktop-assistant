@@ -30,6 +30,9 @@ export interface PersonaPackDraft {
   skillDefaults: PersonaSkillDefaultView[];
 }
 
+// Schema-required placeholder for the offline persona-pack preview only; not
+// a model-call default (ADR-0038). Saves keep the server's configured values.
+const PREVIEW_TEMPERATURE = 0.7;
 const SHA256_RE = /^[0-9a-f]{64}$/;
 const TIMESTAMP_RE = /^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\.[0-9]+)?Z$/;
 
@@ -134,7 +137,7 @@ export function buildPersonaPackPreview(input: {
       response_language: draft.responseLanguage || 'auto',
       language_notes: draft.languageNotes.trim(),
       generation: {
-        temperature: 0.7,
+        temperature: PREVIEW_TEMPERATURE,
         top_p: 1,
         max_tokens: 2048,
         stop: [],
