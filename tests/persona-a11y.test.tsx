@@ -158,6 +158,10 @@ describe('persona accessibility', () => {
       />
     );
     expect(header.container.querySelectorAll('[role="status"]').length).toBe(0);
-    expect(screen.getByRole('button', { name: /Pending: Research/ })).toBeTruthy();
+    expect(
+      screen.getByRole('button', {
+        name: /Persona: Research\. Change persona — Pending, applies from your next message/,
+      })
+    ).toBeTruthy();
   });
 });

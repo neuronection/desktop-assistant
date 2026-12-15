@@ -849,14 +849,11 @@ export function ChatApp(_props: ChatAppProps): JSX.Element {
     ? personaRows.find((persona) => persona.id === personaCurrentId) ?? null
     : null;
   const launcherPersona = personaPending ?? launcherPersonaCurrent;
-  const launcherPersonaLabel = [
-    launcherPersona
-      ? interpolate(TEXT.PERSONA_TRIGGER_NAME, { name: launcherPersona.name })
-      : TEXT.PERSONA_TRIGGER_EMPTY,
-    personaPending ? interpolate(TEXT.PERSONA_PENDING_NOTE, { name: personaPending.name }) : null,
-  ]
-    .filter(Boolean)
-    .join(' ');
+  const launcherPersonaLabel = launcherPersona
+    ? personaPending
+      ? interpolate(TEXT.PERSONA_PENDING_TRIGGER, { name: launcherPersona.name })
+      : interpolate(TEXT.PERSONA_TRIGGER_NAME, { name: launcherPersona.name })
+    : TEXT.PERSONA_TRIGGER_EMPTY;
 
   const launcherToolbar = (
     <>
@@ -1014,6 +1011,15 @@ export function ChatApp(_props: ChatAppProps): JSX.Element {
     launcherPersonaButtonRef.current?.focus();
   };
 
+  const openPersonaSettingsFromLauncher = useCallback(
+    (target?: { personaId?: string; personaNew?: boolean }): void => {
+      closePersonaPicker();
+      openPersonaSettings(target);
+      void window.electronAPI.hideWindow?.();
+    },
+    [closePersonaPicker, openPersonaSettings]
+  );
+
   const compactPersonaPicker =
     personaEnabled && personaPickerOpen ? (
       <div id="compact-persona-picker" className="da-rise min-w-0">
@@ -1025,14 +1031,7 @@ export function ChatApp(_props: ChatAppProps): JSX.Element {
           error={personaError}
           onSelect={switchPersona}
           onSetDefault={(persona) => void setPersonaDefault(persona)}
-          onManage={() => {
-            closePersonaPicker();
-            openPersonaSettings();
-          }}
-          onCreate={() => {
-            closePersonaPicker();
-            openPersonaSettings();
-          }}
+          onManage={() => openPersonaSettingsFromLauncher()}
           onDuplicate={(persona) => void duplicatePersona(persona)}
           onRetry={retryPersonas}
           onClose={closeCompactPersonaPicker}
@@ -1255,8 +1254,7 @@ export function ChatApp(_props: ChatAppProps): JSX.Element {
                       error={personaError}
                       onSelect={switchPersona}
                       onSetDefault={(persona) => void setPersonaDefault(persona)}
-                      onManage={openPersonaSettings}
-                      onCreate={openPersonaSettings}
+                      onManage={() => openPersonaSettingsFromLauncher()}
                       onDuplicate={(persona) => void duplicatePersona(persona)}
                       onRetry={retryPersonas}
                       size="sm"
@@ -1465,8 +1463,7 @@ export function ChatApp(_props: ChatAppProps): JSX.Element {
           error={personaError}
           onSelect={switchPersona}
           onSetDefault={(persona) => void setPersonaDefault(persona)}
-          onManage={openPersonaSettings}
-          onCreate={openPersonaSettings}
+          onManage={() => openPersonaSettingsFromLauncher()}
           onDuplicate={(persona) => void duplicatePersona(persona)}
           onRetry={retryPersonas}
         />

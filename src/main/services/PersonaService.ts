@@ -123,6 +123,18 @@ const CANONICAL_LOCALE_BY_LOWER = new Map(
 
 const BCP47_LOCALE_RE = /^[a-z]{2,3}(?:-[A-Za-z]{2,4})?$/i;
 
+/** Canonical shipped locale code for an input value, or null when unsupported. */
+function canonicalPersonaLocale(value: unknown): PersonaLocaleCode | null {
+  if (typeof value !== 'string') {
+    return null;
+  }
+  const raw = value.trim();
+  if (!raw || !BCP47_LOCALE_RE.test(raw)) {
+    return null;
+  }
+  return CANONICAL_LOCALE_BY_LOWER.get(raw.toLowerCase()) ?? null;
+}
+
 interface NormalizedLocale {
   locale: PersonaLocaleCode;
   name: string;
@@ -349,6 +361,15 @@ export class PersonaService {
     const name = normalizeName(input.name);
     const normalized = normalizePersonaName(name);
     const prompt = input.promptTemplate;
+    const defaultLocale =
+      input.defaultLocale === undefined ? 'en' : canonicalPersonaLocale(input.defaultLocale);
+    if (!defaultLocale) {
+      return {
+        ok: false,
+        error: 'invalid_locale',
+        key: typeof input.defaultLocale === 'string' ? input.defaultLocale : '',
+      };
+    }
     const variables = normalizeVariablesSchema(input.variablesSchema, prompt);
     if (!variables.ok) {
       return { ok: false, error: 'invalid_input', reason: 'unknown_variable', key: variables.key };
@@ -362,7 +383,7 @@ export class PersonaService {
       return skills;
     }
     const locales = this.resolveLocaleInputs(input.locales, {
-      defaultLocale: 'en',
+      defaultLocale,
       name,
       description: trimText(input.description, MAX_DESCRIPTION),
       languageNotes: trimText(input.languageNotes, MAX_LANGUAGE_NOTES),
@@ -407,7 +428,7 @@ export class PersonaService {
           data: {
             personaId: persona.id,
             version: 1,
-            defaultLocale: 'en',
+            defaultLocale,
             promptTemplate: prompt,
             templateEngine: 'restricted',
             variablesSchema: variables.schema,
@@ -541,7 +562,17 @@ export class PersonaService {
     }
     // `undefined` keeps the current rows; an array replaces the set, so an
     // empty row (or []) clears that locale on the new version.
-    const defaultLocale = current?.defaultLocale ?? 'en';
+    const defaultLocale =
+      input.defaultLocale === undefined
+        ? current?.defaultLocale ?? 'en'
+        : canonicalPersonaLocale(input.defaultLocale);
+    if (!defaultLocale) {
+      return {
+        ok: false,
+        error: 'invalid_locale',
+        key: typeof input.defaultLocale === 'string' ? input.defaultLocale : '',
+      };
+    }
     const localeSourceBase: LocaleSourceBase = {
       defaultLocale,
       name,
@@ -923,9 +954,22 @@ export class PersonaService {
       };
     }
     const now = this.options.now?.() ?? new Date();
+    const sourceHash = localeSourceHash(
+      {
+        defaultLocale: current.defaultLocale,
+        name: row.name,
+        description: row.description,
+        languageNotes: current.languageNotes,
+      },
+      current.locales
+    );
     await prisma.personaLocale.update({
       where: { id: locale.id },
-      data: { reviewedBy: USER_OWNER, reviewedAt: now },
+      data: {
+        reviewedBy: USER_OWNER,
+        reviewedAt: now,
+        ...(locale.source === 'machine' ? { sourceHash } : {}),
+      },
     });
     recordPersonaEvent({
       type: 'review',

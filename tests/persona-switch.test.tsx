@@ -65,7 +65,7 @@ async function renderDesktop() {
   return harness;
 }
 
-async function openPicker(name: RegExp = /Persona: General assistant/): Promise<void> {
+async function openPicker(name: RegExp | string = /Persona: General assistant/): Promise<void> {
   fireEvent.click(screen.getByRole('button', { name }));
   await screen.findByRole('dialog');
 }
@@ -107,6 +107,10 @@ function emitTurn(emit: (event: TurnEvent) => void, phase: TurnEvent['phase'], s
   });
 }
 
+function pendingName(name: string): string {
+  return TEXT.PERSONA_PENDING_TRIGGER.replace('{name}', name);
+}
+
 const OLD_ATTRIBUTION: TurnPersonaAttribution = {
   personaId: 'persona-old',
   personaVersionId: 'version-old',
@@ -118,7 +122,7 @@ const OLD_ATTRIBUTION: TurnPersonaAttribution = {
 };
 
 describe('persona switch semantics', () => {
-  it('keeps the active persona pending until the next send, preserves the transcript and draft, and Undo clears it', async () => {
+  it('keeps the active persona pending until the next send, preserves the transcript and draft, and re-selecting the current clears it', async () => {
     window.history.replaceState({}, '', '/?conversation=conv-1');
     const harness = installPersonaHarness({
       conversation: makeConversation({
@@ -148,15 +152,15 @@ describe('persona switch semantics', () => {
     await openPicker();
     chooseRow('Research');
 
-    expect(screen.getByText(/Research will reply from your next message/)).toBeTruthy();
-    expect(screen.getByRole('button', { name: /Persona: General assistant.*Pending: Research/ })).toBeTruthy();
+    expect(screen.queryByText(/will reply from your next message/)).toBeNull();
+    expect(screen.getByRole('button', { name: pendingName('Research') })).toBeTruthy();
     expect(screen.getByText('Hello!').outerHTML).toBe(transcriptBefore);
     expect((screen.getByRole('textbox') as HTMLTextAreaElement).value).toBe('draft kept');
     expect(harness.api.setConversationPersonaId).not.toHaveBeenCalled();
 
-    fireEvent.click(screen.getByRole('button', { name: TEXT.PERSONA_PENDING_UNDO }));
-    expect(screen.queryByText(/Research will reply from your next message/)).toBeNull();
-    expect(screen.getByRole('button', { name: /Persona: General assistant/ })).toBeTruthy();
+    await openPicker(pendingName('Research'));
+    chooseRow('General assistant');
+    expect(screen.getByRole('button', { name: /Persona: General assistant\. Change persona/ })).toBeTruthy();
   });
 
   it('commits the pending persona before the next turn and flips the trigger after send', async () => {
@@ -170,8 +174,7 @@ describe('persona switch semantics', () => {
     const pinOrder = (harness.api.setConversationPersonaId as unknown as { mock: { invocationCallOrder: number[] } }).mock.invocationCallOrder[0];
     const turnOrder = harness.startTurn.mock.invocationCallOrder[0];
     expect(pinOrder).toBeLessThan(turnOrder);
-    await waitFor(() => expect(screen.getByRole('button', { name: /Persona: Research/ })).toBeTruthy());
-    expect(screen.queryByText(/Research will reply from your next message/)).toBeNull();
+    await waitFor(() => expect(screen.getByRole('button', { name: /Persona: Research\. Change persona/ })).toBeTruthy());
   });
 
   it('queues a switch while streaming without aborting, and Stop and switch commits it', async () => {
@@ -186,8 +189,8 @@ describe('persona switch semantics', () => {
 
     expect(harness.api.cancelTurn).not.toHaveBeenCalled();
     expect(harness.api.setConversationPersonaId).not.toHaveBeenCalled();
-    expect(screen.getByText(/Research will reply from your next message/)).toBeTruthy();
-    expect(screen.getByRole('button', { name: /Persona: General assistant.*Pending: Research/ })).toBeTruthy();
+    expect(screen.queryByText(/will reply from your next message/)).toBeNull();
+    expect(screen.getByRole('button', { name: pendingName('Research') })).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: TEXT.PERSONA_STOP_AND_SWITCH }));
     await waitFor(() => expect(harness.api.cancelTurn).toHaveBeenCalledTimes(1));
@@ -226,7 +229,7 @@ describe('persona switch semantics', () => {
     fireEvent.click(screen.getByRole('button', { name: /Allow once/ }));
     await openPicker();
     chooseRow('Research');
-    expect(screen.getByText(/Research will reply from your next message/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: pendingName('Research') })).toBeTruthy();
   });
 
   it('blocks sending on a deleted pinned persona until another one is chosen', async () => {
@@ -285,7 +288,7 @@ describe('persona switch semantics', () => {
     fireEvent.click(screen.getByRole('button', { name: TEXT.CHAT_REGENERATE }));
     await waitFor(() => expect(harness.api.regenerateMessage).toHaveBeenCalled());
     expect(harness.api.setConversationPersonaId).not.toHaveBeenCalled();
-    expect(screen.getByText(/Research will reply from your next message/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: pendingName('Research') })).toBeTruthy();
   });
 
   it('opens the picker from /persona without starting a turn', async () => {
@@ -296,6 +299,31 @@ describe('persona switch semantics', () => {
     expect(harness.startTurn).not.toHaveBeenCalled();
     expect((screen.getByRole('textbox') as HTMLTextAreaElement).value).toBe('');
   });
+
+  it('clears a pending switch and refreshes when the persona is deleted in another window', async () => {
+    window.history.replaceState({}, '', '/?conversation=conv-1');
+    const harness = installPersonaHarness({
+      config: personaConfig(),
+      bootstrap: makeBootstrap({ personas: [GENERAL, RESEARCH], pinned: { personaId: GENERAL.id, locale: null } }),
+      conversation: makeConversation({ personaId: GENERAL.id }),
+    });
+    render(<DesktopApp />);
+    await screen.findByRole('textbox');
+    await waitFor(() => expect(screen.getByRole('button', { name: /Persona: General assistant/ })).toBeTruthy());
+    await openPicker();
+    chooseRow('Research');
+    expect(screen.getByRole('button', { name: pendingName('Research') })).toBeTruthy();
+
+    harness.setBootstrap(makeBootstrap({ personas: [GENERAL], pinned: { personaId: GENERAL.id, locale: null } }));
+    act(() => harness.emitPersonaDeleted(RESEARCH.id));
+
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: /Persona: General assistant/ })).toBeTruthy()
+    );
+    expect(screen.queryByRole('button', { name: pendingName('Research') })).toBeNull();
+    expect(await screen.findByText(TEXT.PERSONA_PERSONA_UNAVAILABLE)).toBeTruthy();
+  });
+
 });
 
 describe('persona temp-conversation commit and pending-state scoping', () => {

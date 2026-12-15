@@ -10,6 +10,50 @@
  * text is display-only and is never sent to a provider or persisted.
  */
 
+import type { PersonaAvatar, PersonaTag } from './types';
+
+/** Contract (snake_case) media shapes used by persona packs and fixtures. */
+export interface ContractPersonaTag {
+  label: string;
+  icon?: string;
+  image_url?: string;
+}
+
+export interface ContractPersonaMedia {
+  avatar: { data_url: string } | null;
+  tags: ContractPersonaTag[];
+}
+
+/** Desktop IPC camelCase media → contract snake_case pack shape. */
+export function personaMediaToContract(input: {
+  avatar?: PersonaAvatar | null;
+  tags?: PersonaTag[];
+}): ContractPersonaMedia {
+  return {
+    avatar: input.avatar?.dataUrl ? { data_url: input.avatar.dataUrl } : null,
+    tags: (input.tags ?? []).map((tag) => ({
+      label: tag.label,
+      ...(tag.icon ? { icon: tag.icon } : {}),
+      ...(tag.imageUrl ? { image_url: tag.imageUrl } : {}),
+    })),
+  };
+}
+
+/** Contract snake_case pack media → desktop IPC camelCase payload shape. */
+export function personaMediaFromContract(input: {
+  avatar?: { data_url?: string } | null;
+  tags?: ContractPersonaTag[];
+}): { avatar: PersonaAvatar | null; tags: PersonaTag[] } {
+  return {
+    avatar: input.avatar?.data_url ? { dataUrl: input.avatar.data_url } : null,
+    tags: (input.tags ?? []).map((tag) => ({
+      label: tag.label,
+      ...(tag.icon ? { icon: tag.icon } : {}),
+      ...(tag.image_url ? { imageUrl: tag.image_url } : {}),
+    })),
+  };
+}
+
 /** Contract icon vocabulary (`contracts/personas/persona.schema.json`). */
 export const PERSONA_ICON_TOKENS = [
   'sparkles',

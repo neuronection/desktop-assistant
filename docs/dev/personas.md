@@ -203,33 +203,53 @@ Settings → **Personas** is a `tools`-group tab, enabled only while
 persona read. The shipped nav and the vendored `contracts/settings-map.json`
 declare the same `personas` tab and `tools.personas` domain.
 
-- **List**: `SettingsPageHeader` + `AdminResourceTable` over
-  `personas:list`, with name/description/reply-language search, a scope
-  filter, default/scope/archived badges and Edit, Duplicate, Make default and
-  Delete row actions. Loading, empty, filter-empty and load-error/Retry are
-  explicit states; a failed action reports inline without hiding the list.
+- **Routes**: the settings renderer owns `#/settings/personas` hash routes
+  (list, `/new`, `/:id`) and `settings:open` accepts `{ personaId }` /
+  `{ personaNew }`; cards use `hrefFor` and the editor has Back-to-list. The
+  settings window keeps exactly one `<nav>` (plan 251; no app sidebar).
+- **List**: `PersonaCardGrid` over `personas:list` with avatar/icon, tags,
+  scope/published-archived/default/imported/read-only badges, search, scope
+  and tag filters, paging footer, and card actions routed through the shared
+  `personaActionRules` (built-in/imported read-only, no delete). Loading,
+  empty, no-results and error/Retry are explicit; a failed action reports
+  inline without hiding the list.
 - **Editor**: a full page (`PersonasTab` → `PersonaEditor`), not a modal:
-  name (unique per user, 1–40), description (≤120), curated icon + token accent,
+  name (unique per user, 1–40), description (≤120), `PersonaAvatarPicker`
+  (≤96 KiB), `PersonaTagEditor` (≤8 tags, icon/logo), `PersonaIconPicker` and
+  `PersonaAccentPicker` covering the contract vocabulary,
   `TemplatePromptField` instructions (variable chips, 4,000-byte soft warning,
   8 KiB hard cap, unknown/unclosed tokens named, sample-only preview),
-  reply language (`Auto` + the six shipped locales), language notes (≤500),
-  native `ToolAccessMatrix` (the persona narrows `personaSelectable` tools; it
-  never grants; destructive rows still approve), app-skill `Always`/`Off`,
-  six locale-metadata rows (editable name/description/language notes for
-  `en/el/es/de/fr/zh-Hans`; an empty row inherits the source text and an empty
-  name with content is blocked), personal default switch and version history
-  with `TextDiffView`.
+  `PersonaResponseLanguageField` Combobox (`Auto` + the six shipped locales),
+  language notes (≤500), native `ToolAccessMatrix` (the persona narrows
+  `personaSelectable` tools; it never grants; destructive rows still approve),
+  app-skill `Always`/`Off` Combobox, `PersonaLocalesEditor` (locale dropdown
+  with source/authored/machine/needs-review/not-localized badges, add/remove
+  rows, per-locale name/description/notes and source-language selector for
+  `defaultLocale`), audited locale review controls, personal default switch,
+  and read-only `PersonaVersionHistory` + `TextDiffView` compare.
+- **History decision**: desktop has no restore API and version snapshots do
+  not carry identity/media fields, so the history is explicitly read-only
+  with a visible note and no Restore affordance (not a misleading dead
+  button). Every save creates a new version.
 - **Write path**: create/update through the typed `personas:*` IPC; built-in
   and imported rows are read-only; a save error keeps the draft; dirty edits
-  guard Back, `beforeunload` and Ctrl/Cmd+S. Locale metadata is written with
-  the persona version: `PersonaLocale` rows are immutable per version with
+  guard Back, `beforeunload` and Ctrl/Cmd+S. `defaultLocale` is validated
+  against the canonical shipped set (`en/el/es/de/fr/zh-Hans`) and stored on
+  the persona version; `defaultLocale` changes update the locale source base.
+  Media payloads map between desktop camelCase (`avatar.dataUrl`,
+  `tags[].imageUrl`) and contract snake_case (`avatar.data_url`,
+  `tags[].image_url`) through `personaMediaToContract` /
+  `personaMediaFromContract`. Locale metadata is written with the persona
+  version: `PersonaLocale` rows are immutable per version with
   `revision = 1` and a SHA-256 over `locale:name:description:languageNotes`.
   Instructions stay shared and English-only in v1; a localized prompt field is
   refused with the typed `prompt_unsupported` error.
-- **A11y/i18n**: fieldsets/legends for icon, accent and tool groups, labelled
-  fields, `role=alert` inline errors, no colour-only signal, every string in
-  `TEXT` across the six dictionaries, and persona names/descriptions rendered
-  as data (never `t()`).
+- **A11y/i18n**: shared pickers use radio/combobox semantics and 44 px
+  `max-sm` targets, fieldsets/legends for icon/accent/tool groups remain where
+  the library renders them, labelled fields, `role=alert` inline errors, no
+  colour-only signal, every string in `TEXT` across the six dictionaries, and
+  persona names/descriptions rendered as data (never `t()`). Card grid and
+  editor are in axe scans.
 
 ## Legacy free-text prompt and imported rows
 

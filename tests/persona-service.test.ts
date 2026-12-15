@@ -724,6 +724,18 @@ describe('plan 87d localized metadata', () => {
         needsReview: true,
         sourceHash,
       });
+      const rereviewed = await service.reviewLocale(created.persona.id, {
+        locale: 'el',
+        contentHash: row!.contentHash,
+      });
+      expect(rereviewed.ok).toBe(true);
+      if (rereviewed.ok) {
+        expect(rereviewed.persona.locales.find((entry) => entry.locale === 'el')).toMatchObject({
+          reviewedBy: 'local',
+          needsReview: false,
+          sourceHash: localeHash('en', 'Machine source', 'Changed source', 'Source notes'),
+        });
+      }
     }
 
     // Replacing locales clears any review state on new rows.
@@ -738,6 +750,52 @@ describe('plan 87d localized metadata', () => {
         needsReview: true,
       });
     }
+  });
+
+  it('accepts and persists defaultLocale source-language editing on create and update', async () => {
+    const { service } = await openFresh();
+    const created = await service.create({
+      name: 'Quelle',
+      description: 'Beschreibung',
+      promptTemplate: 'Antworte kurz.',
+      defaultLocale: 'DE',
+      locales: [{ locale: 'en', name: 'Source' }],
+    });
+    expect(created.ok).toBe(true);
+    if (!created.ok) {
+      return;
+    }
+    expect(created.persona.defaultLocale).toBe('de');
+    expect(created.persona.versions[0]?.defaultLocale).toBe('de');
+    expect(created.persona.locales[0]?.locale).toBe('en');
+
+    const updated = await service.update(created.persona.id, {
+      defaultLocale: 'fr',
+      locales: [{ locale: 'en', name: 'Source' }],
+    });
+    expect(updated.ok).toBe(true);
+    if (updated.ok) {
+      expect(updated.persona.defaultLocale).toBe('fr');
+      expect(updated.persona.version).toBe(2);
+      expect(updated.persona.versions.find((v) => v.version === 2)?.defaultLocale).toBe('fr');
+    }
+
+    const omitted = await service.update(created.persona.id, { description: 'Neu' });
+    expect(omitted.ok).toBe(true);
+    if (omitted.ok) {
+      expect(omitted.persona.defaultLocale).toBe('fr');
+    }
+
+    await expect(
+      service.create({
+        name: 'Wrong',
+        promptTemplate: 'x',
+        defaultLocale: 'xx',
+      })
+    ).resolves.toMatchObject({ ok: false, error: 'invalid_locale', key: 'xx' });
+    await expect(
+      service.update(created.persona.id, { defaultLocale: 'ja' })
+    ).resolves.toMatchObject({ ok: false, error: 'invalid_locale', key: 'ja' });
   });
 
   it('refuses authored provenance declarations and reviews on read-only rows', async () => {

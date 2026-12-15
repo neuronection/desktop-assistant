@@ -506,8 +506,7 @@ export function DesktopApp(): JSX.Element {
                   error={personaError}
                   onSelect={switchPersona}
                   onSetDefault={(persona) => void setPersonaDefault(persona)}
-                  onManage={openPersonaSettings}
-                  onCreate={openPersonaSettings}
+                  onManage={() => openPersonaSettings()}
                   onDuplicate={(persona) => void duplicatePersona(persona)}
                   onRetry={retryPersonas}
                   size="md"
@@ -819,7 +818,7 @@ export function DesktopApp(): JSX.Element {
             personaPinnedMissing={personaPinnedMissing}
             personaUsingDefault={personaUsingDefault}
             onOpenPersonaPicker={openPersonaPicker}
-            onEditPersona={openPersonaSettings}
+            onEditPersona={() => openPersonaSettings()}
             speak={manager.getActiveConversation()?.metadata?.speakReplies}
             onSpeakChange={(speak) => void setConversationSpeak(speak)}
             onExport={(format) => void exportConversation(undefined, format)}
@@ -847,8 +846,7 @@ export function DesktopApp(): JSX.Element {
           error={personaError}
           onSelect={switchPersona}
           onSetDefault={(persona) => void setPersonaDefault(persona)}
-          onManage={openPersonaSettings}
-          onCreate={openPersonaSettings}
+          onManage={() => openPersonaSettings()}
           onDuplicate={(persona) => void duplicatePersona(persona)}
           onRetry={retryPersonas}
         />

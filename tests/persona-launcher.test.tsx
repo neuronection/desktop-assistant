@@ -86,14 +86,9 @@ describe('launcher persona selector', () => {
       screen.getByRole('button', { name: `${RESEARCH.name} — ${TEXT.PERSONA_SCOPE_BUILTIN}` })
     );
 
-    await waitFor(() =>
-      expect(screen.getByText(/Research will reply from your next message/)).toBeTruthy()
-    );
+    expect(screen.queryByText(/Research will reply from your next message/)).toBeNull();
     expect(screen.queryByRole('region', { name: TEXT.PERSONA_PANEL_TITLE })).toBeNull();
-    const pendingLabel = `${interpolate(TEXT.PERSONA_TRIGGER_NAME, { name: RESEARCH.name })} ${interpolate(
-      TEXT.PERSONA_PENDING_NOTE,
-      { name: RESEARCH.name }
-    )}`;
+    const pendingLabel = interpolate(TEXT.PERSONA_PENDING_TRIGGER, { name: RESEARCH.name });
     const pendingButton = screen.getByRole('button', { name: pendingLabel });
     expect(pendingButton).toBeTruthy();
     await waitFor(() => expect(document.activeElement).toBe(pendingButton));
@@ -122,5 +117,17 @@ describe('launcher persona selector', () => {
     await screen.findByRole('region', { name: TEXT.PERSONA_PANEL_TITLE });
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(harness.startTurn).not.toHaveBeenCalled();
+  });
+
+  it('closes the inline picker, hides the launcher and opens persona settings from Manage', async () => {
+    const harness = await renderLauncher();
+    fireEvent.click(screen.getByRole('button', { name: /Persona: General assistant/ }));
+    await screen.findByRole('region', { name: TEXT.PERSONA_PANEL_TITLE });
+    expect(screen.queryByRole('button', { name: TEXT.PERSONA_CREATE })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: TEXT.PERSONA_MANAGE }));
+    await waitFor(() =>
+      expect(harness.api.onSettingsOpen).toHaveBeenCalledWith({ tab: 'personas' })
+    );
+    expect(harness.api.hideWindow).toHaveBeenCalled();
   });
 });

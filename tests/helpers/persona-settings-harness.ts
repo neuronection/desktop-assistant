@@ -180,7 +180,11 @@ function localeViews(
     description: row.description ?? '',
     languageNotes: row.languageNotes ?? '',
     status: 'published',
-    source: 'authored',
+    source: row.source === 'machine' ? 'machine' : 'authored',
+    sourceHash: `hash-${row.locale}`,
+    reviewedBy: null,
+    reviewedAt: null,
+    needsReview: row.source === 'machine',
     contentHash: `hash-${row.locale}`,
   }));
 }
@@ -213,12 +217,15 @@ export function installSettingsApi(options: SettingsApiOptions = {}): SettingsAp
       description: input.description ?? '',
       icon: input.icon ?? 'sparkles',
       accent: input.accent ?? 'neutral',
+      avatar: input.avatar ?? null,
+      tags: input.tags ?? [],
       isDefault: false,
       responseLanguage: input.responseLanguage ?? 'auto',
     });
     const detail = detailFor(persona, {
       promptTemplate: input.promptTemplate,
       languageNotes: input.languageNotes ?? '',
+      defaultLocale: input.defaultLocale ?? 'en',
       locales: localeViews(input.locales),
       toolRules: input.toolRules ?? [],
       skillDefaults: input.skillDefaults ?? [],
@@ -242,9 +249,12 @@ export function installSettingsApi(options: SettingsApiOptions = {}): SettingsAp
       description: input.description ?? base.description,
       icon: input.icon ?? base.icon,
       accent: input.accent ?? base.accent,
+      avatar: input.avatar === undefined ? base.avatar : input.avatar,
+      tags: input.tags ?? base.tags,
       promptTemplate: input.promptTemplate ?? base.promptTemplate,
       responseLanguage: input.responseLanguage ?? base.responseLanguage,
       languageNotes: input.languageNotes ?? base.languageNotes,
+      defaultLocale: input.defaultLocale ?? base.defaultLocale,
       locales: input.locales === undefined ? base.locales : localeViews(input.locales),
       toolRules: input.toolRules ?? base.toolRules,
       skillDefaults: input.skillDefaults ?? base.skillDefaults,
@@ -273,6 +283,10 @@ export function installSettingsApi(options: SettingsApiOptions = {}): SettingsAp
     });
     const detail = detailFor(copy, {
       promptTemplate: source.promptTemplate,
+      defaultLocale: source.defaultLocale,
+      locales: source.locales,
+      tags: source.tags,
+      avatar: source.avatar,
       toolRules: source.toolRules,
       skillDefaults: source.skillDefaults,
     });
@@ -284,6 +298,29 @@ export function installSettingsApi(options: SettingsApiOptions = {}): SettingsAp
     ok: true,
     defaultPersonaId: input.personaId,
   }));
+  const reviewPersonaLocale = vi.fn(
+    async (id: string, input: { locale: string; contentHash: string }) => {
+      const base = details[id];
+      if (!base) {
+        return { ok: false as const, error: 'not_found' as const };
+      }
+      const next: PersonaDetailView = {
+        ...base,
+        locales: base.locales.map((row) =>
+          row.locale === input.locale && row.contentHash === input.contentHash
+            ? {
+                ...row,
+                reviewedBy: 'local',
+                reviewedAt: NOW.toISOString(),
+                needsReview: false,
+              }
+            : row
+        ),
+      };
+      details[id] = next;
+      return { ok: true as const, persona: next };
+    }
+  );
 
   const api = {
     listPersonas,
@@ -306,6 +343,8 @@ export function installSettingsApi(options: SettingsApiOptions = {}): SettingsAp
     deletePersona,
     duplicatePersona,
     setPersonaDefault,
+    reviewPersonaLocale,
+    onPersonaDeleted: vi.fn(() => () => {}),
     onSettingsOpen: vi.fn(async () => {}),
   } as unknown as typeof window.electronAPI;
 

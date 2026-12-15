@@ -101,7 +101,10 @@ re-upgrade in `tests/persona-migration.test.ts`) or re-running the ladder
 
 `PersonaLocale.source`, `sourceHash`, `reviewedBy` and `reviewedAt` (created in
 v8) now back machine provenance and audited locale review; no new columns or
-schema version were required.
+schema version were required. `PersonaVersion.defaultLocale` is the editable
+source-language column (validated against the canonical shipped locales on
+create/update); changing it updates the locale source base and review staleness
+without a migration.
 
 **Convergence guarantee:** `tests/database-migration.test.ts` boots a
 fresh DB and an existing head DB and asserts identical table, column and

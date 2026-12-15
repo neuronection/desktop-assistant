@@ -637,6 +637,34 @@ describe('persona media and tags IPC boundary', () => {
     ).rejects.toThrow(/ipc:invalid_args/);
   });
 
+  it('accepts defaultLocale on create/update through the IPC schema and rejects unknown locales', async () => {
+    const h = await harness();
+    const created = (await invoke(h.handlers, IPC['personas:create'], settingsEvent, {
+      name: 'Locale source IPC',
+      promptTemplate: 'x',
+      defaultLocale: 'de',
+      locales: [{ locale: 'en', name: 'Source translation' }],
+    })) as { ok: true; persona: { id: string; defaultLocale: string } };
+    expect(created.ok).toBe(true);
+    expect(created.persona.defaultLocale).toBe('de');
+    const updated = (await invoke(
+      h.handlers,
+      IPC['personas:update'],
+      settingsEvent,
+      created.persona.id,
+      { defaultLocale: 'fr' }
+    )) as { ok: true; persona: { defaultLocale: string } };
+    expect(updated.ok).toBe(true);
+    expect(updated.persona.defaultLocale).toBe('fr');
+    await expect(
+      invoke(h.handlers, IPC['personas:create'], settingsEvent, {
+        name: 'Bad locale source',
+        promptTemplate: 'x',
+        defaultLocale: 'xx',
+      })
+    ).resolves.toMatchObject({ ok: false, error: 'invalid_locale', key: 'xx' });
+  });
+
   it('server-controls locale provenance, rejects forged review fields, and audits the review action', async () => {
     const h = await harness();
     for (const forged of [
