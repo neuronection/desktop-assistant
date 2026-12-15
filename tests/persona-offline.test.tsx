@@ -85,7 +85,8 @@ describe('desktop personas offline', () => {
     });
 
     await chooseResearch();
-    expect(screen.getByText(/Research will reply from your next message/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Persona: Research\. Change persona — Pending/ })).toBeTruthy();
+    expect(screen.queryByText(/will reply from your next message/)).toBeNull();
     expect(harness.api.setConversationPersonaId).not.toHaveBeenCalled();
     expect(document.body.textContent).not.toContain(SECRET_PROMPT);
 
