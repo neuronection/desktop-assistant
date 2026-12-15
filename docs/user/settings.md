@@ -171,27 +171,52 @@ persona row stays readable and read-only.
   (`#/settings/personas/:id`; create at `#/settings/personas/new`), with
   Back-to-personas navigation. The settings window keeps a single settings
   navigation (no app sidebar) while a persona page is open.
-- **Editor** — name, one-line description, avatar picker, tag editor
-  (icon/logo), full contract icon and accent pickers (older invalid tokens
-  display and save as the contract fallback), instructions with `{{variable}}`
-  chips and a sample preview, reply language Combobox (Auto plus the six
-  shipped languages), language notes, the native tool matrix, app-skill
-  `Always`/`Off` Combobox, localized metadata editor (locale dropdown with
-  source/authored/machine/needs-review/not-localized badges, the source row
-  included with inherited fallback placeholders, add/remove locale with the
-  source excluded from addable options, source-language selector for
-  `defaultLocale` and per-locale name/description/notes fields), locale review
-  action for machine rows, personal default switch and read-only version
-  history with compare/diff. Instructions stay shared and English-only. Desktop
-  has no version-restore API and version snapshots do not carry identity/media,
-  so history is explicitly read-only (no Restore button). Editor actions follow
-  the shared persona rules (Delete is hidden for archived/built-in/imported
-  rows; Duplicate stays available for copyable archived rows).
+- **Editor** — one focused page per persona: an identity block with the avatar
+  upload tile, large editable name, read-only immutable key/ID subtitle on
+  edit (a key preview on create), one-line description with a character counter
+  and Source/Custom indicator, tag editor (icon/logo), full contract icon and
+  accent pickers (older invalid tokens display and save as the contract
+  fallback), and a read-only model/runtime context row that explains the
+  persona uses your configured chat model and task assignments (with a link to
+  AI settings — a persona never chooses an LLM). The prompt stays prominent
+  with `{{variable}}` chips, a sample preview and a **View changes** diff
+  between the unsaved draft and the current version. Advanced groups are
+  compact expandable summary rows (Languages & locales, Tools, Tool rules,
+  Skills, Generation) with current-value summaries, `+N` overflow counts,
+  `aria-expanded`/keyboard toggling and `?section=<id>` deep links; Languages &
+  locales contains the reply language Combobox (Auto plus the six shipped
+  languages), language notes, the localized metadata editor (locale dropdown
+  with source/authored/machine/needs-review/not-localized badges, the source row
+  included with inherited fallback placeholders, Custom/Inherited and Reset to
+  source for the active locale, add/remove locale with the source excluded from
+  addable options, source-language selector for `defaultLocale` and per-locale
+  name/description/notes fields), and the locale review action for machine
+  rows. Tool rules contain the native tool matrix, Skills the app-skill
+  `Always`/`Off` Combobox, and the collapsed **Preview JSON** row shows and
+  copies the contract-valid persona-pack payload for the current saved/draft
+  state (contract fields only, no secrets or internal fields). Instructions
+  stay shared and English-only. A sticky footer carries **Save & Create** on
+  create and **Save changes** on edit (disabled with an explanation while
+  invalid or submitting, `Ctrl/Cmd+S`), Reset changes with confirmation,
+  saved/saving/error/retry feedback, the personal default switch, and
+  read-only version history with compare/diff. Desktop has no version-restore
+  API and version snapshots do not carry identity/media, so history is
+  explicitly read-only (no Restore button). Editor actions follow the shared
+  persona rules (Delete is hidden for archived/built-in/imported rows;
+  Duplicate stays available for copyable archived rows).
 - **Media** — avatar (≤ 96 KiB decoded) and tag logos (≤ 32 KiB each, at most
-  8 tags; avatar + tags ≤ 350 KiB decoded) accept PNG, JPEG or WebP data URLs
-  only — remote URLs, SVG, animated images and unsupported formats are
-  rejected. Images are bounded, stripped of EXIF/GPS metadata and re-encoded
-  to a canonical PNG/JPEG/WebP before saving.
+  8 tags; avatar + tags ≤ 350 KiB decoded) accept PNG, JPEG or WebP. Uploads
+  are pre-checked at 5 MiB raw, cropped square/zoomed in the picker and
+  downscaled client-side (avatar ≤ 512×512, tag logo ≤ 128×128) before the
+  local content-addressed store receives them; the main process re-validates,
+  strips EXIF/GPS metadata and re-encodes canonically. Uploaded assets display
+  through the local `persona-media://asset/<sha256>[/thumb]` scheme in the
+  editor, list cards, picker and launcher (thumbnails where available, lazy
+  and with deterministic icon/initial fallback). Remote URLs, SVG, animated
+  images and unsupported formats are rejected. When uploads are disabled
+  (`personas.mediaUploadEnabled: false`) or unavailable, the picker falls back
+  to the portable inline data-URL path; imported/exported and legacy rows keep
+  `data_url`/`image_url` compatibility.
 - **Locale review state** — a localized row can be marked machine-generated and
   later reviewed with **Mark as reviewed**; review is pinned to the exact
   content hash and recorded with an audit event. Saving unrelated persona
@@ -215,7 +240,8 @@ persona row stays readable and read-only.
   built-in. An existing “Custom (imported)” persona stays read-only.
 - **Saving** — every save creates a new version; unsaved edits guard Back,
   settings tab switches, route/hash/persona changes, window close and
-  `Ctrl/Cmd+S` with a discard confirmation, and a failed save keeps your draft.
+  `Ctrl/Cmd+S` with a discard confirmation, Reset changes asks before
+  discarding edits, and a failed save keeps your draft with a retry action.
 
 ## Integrations
 

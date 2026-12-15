@@ -89,8 +89,34 @@ async function addLocale(endonym: string): Promise<void> {
   fireEvent.click(screen.getByRole('button', { name: TEXT.PERSONA_LOCALES_ADD }));
 }
 
+function saveButton(): HTMLButtonElement {
+  const buttons = screen.getAllByRole('button', {
+    name: new RegExp(`^(${TEXT.PERSONA_EDITOR_SAVE}|${TEXT.PERSONA_EDITOR_SAVE_CREATE})$`),
+  });
+  return buttons[0] as HTMLButtonElement;
+}
+
 function save(): void {
-  fireEvent.click(screen.getAllByRole('button', { name: TEXT.PERSONA_EDITOR_SAVE })[0]);
+  fireEvent.click(saveButton());
+}
+
+function openSection(label: RegExp | string): void {
+  const button = screen.getByRole('button', { name: label });
+  if (button.getAttribute('aria-expanded') !== 'true') {
+    fireEvent.click(button);
+  }
+}
+
+function openLanguages(): void {
+  openSection(new RegExp(TEXT.PERSONA_SECTION_LANGUAGES));
+}
+
+function openToolRules(): void {
+  openSection(new RegExp(TEXT.PERSONA_SECTION_TOOL_RULES));
+}
+
+function openSkills(): void {
+  openSection(new RegExp(`^${TEXT.PERSONA_SECTION_SKILLS}`));
 }
 
 async function expectNoViolations(container: HTMLElement): Promise<void> {
@@ -126,38 +152,43 @@ describe('Persona editor', () => {
     expect(await screen.findByRole('link', { name: 'Edit General assistant' })).toBeTruthy();
   });
 
-  it('blocks Save with inline errors for empty and duplicate names', async () => {
+  it('disables Save with an explanation for empty and duplicate names', async () => {
     const harness = installSettingsApi();
     await openNew();
 
-    save();
+    expect(saveButton().disabled).toBe(true);
     expect(screen.getByText(TEXT.PERSONA_FIELD_NAME_REQUIRED)).toBeTruthy();
+    fireEvent.click(saveButton());
     expect(harness.api.createPersona).not.toHaveBeenCalled();
 
     fireEvent.change(nameInput(), { target: { value: 'My analyst' } });
-    save();
+    expect(saveButton().disabled).toBe(true);
     expect(screen.getByText(TEXT.PERSONA_FIELD_NAME_DUPLICATE)).toBeTruthy();
+    fireEvent.click(saveButton());
     expect(harness.api.createPersona).not.toHaveBeenCalled();
   });
 
-  it('blocks Save for an unknown variable, unsupported syntax and an over-budget template', async () => {
+  it('disables Save for an unknown variable, unsupported syntax and an over-budget template', async () => {
     const harness = installSettingsApi();
     await openNew();
     fireEvent.change(nameInput(), { target: { value: 'Strict' } });
 
     fireEvent.change(instructions(), { target: { value: 'Use {{tenant.name}}' } });
     expect(screen.getByText(/Unknown variables: tenant\.name/)).toBeTruthy();
-    save();
+    expect(saveButton().disabled).toBe(true);
+    fireEvent.click(saveButton());
     expect(harness.api.createPersona).not.toHaveBeenCalled();
 
     fireEvent.change(instructions(), { target: { value: 'Use {% if x %}y{% endif %}' } });
     expect(screen.getAllByText(TEXT.PERSONA_UNSUPPORTED_SYNTAX).length).toBeGreaterThan(0);
-    save();
+    expect(saveButton().disabled).toBe(true);
+    fireEvent.click(saveButton());
     expect(harness.api.createPersona).not.toHaveBeenCalled();
 
     fireEvent.change(instructions(), { target: { value: 'a'.repeat(8200) } });
     expect(screen.getByText('The limit is 8192 bytes.')).toBeTruthy();
-    save();
+    expect(saveButton().disabled).toBe(true);
+    fireEvent.click(saveButton());
     expect(harness.api.createPersona).not.toHaveBeenCalled();
   });
 
@@ -166,6 +197,7 @@ describe('Persona editor', () => {
     details[MINE.id] = { ...details[MINE.id], responseLanguage: 'xx' };
     installSettingsApi({ details });
     await openEditor('My analyst');
+    openLanguages();
     const trigger = screen.getByRole('combobox', { name: TEXT.PERSONA_FIELD_RESPONSE_LANGUAGE });
     expect(trigger.textContent).toContain(TEXT.PERSONA_FIELD_RESPONSE_LANGUAGE_AUTO);
   });
@@ -176,7 +208,9 @@ describe('Persona editor', () => {
 
     expect(nameInput().disabled).toBe(true);
     expect(screen.getByText(TEXT.PERSONA_EDITOR_BUILTIN_HINT)).toBeTruthy();
-    expect(screen.queryByRole('button', { name: TEXT.PERSONA_EDITOR_SAVE })).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: new RegExp(TEXT.PERSONA_EDITOR_SAVE) })
+    ).toBeNull();
     expect(
       screen.getByRole('button', { name: 'Duplicate General assistant' })
     ).toBeTruthy();
@@ -189,7 +223,9 @@ describe('Persona editor', () => {
     expect(
       screen.queryByRole('button', { name: TEXT.PERSONA_DELETE_CONFIRM })
     ).toBeNull();
-    expect(screen.queryByRole('button', { name: TEXT.PERSONA_EDITOR_SAVE })).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: new RegExp(TEXT.PERSONA_EDITOR_SAVE) })
+    ).toBeNull();
   });
 
   it('opens archived user personas read-only with no Delete but keeps Duplicate', async () => {
@@ -200,13 +236,16 @@ describe('Persona editor', () => {
     expect(document.querySelector('#persona-name')?.hasAttribute('disabled')).toBe(true);
     expect(screen.getByText(TEXT.PERSONA_EDITOR_ARCHIVED_HINT)).toBeTruthy();
     expect(screen.queryByRole('button', { name: TEXT.PERSONA_DELETE_CONFIRM })).toBeNull();
-    expect(screen.queryByRole('button', { name: TEXT.PERSONA_EDITOR_SAVE })).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: new RegExp(TEXT.PERSONA_EDITOR_SAVE) })
+    ).toBeNull();
     expect(screen.getByRole('button', { name: 'Duplicate My analyst' })).toBeTruthy();
   });
 
   it('includes the source locale row, shows inherited fallbacks, and does not offer the source locale to add', async () => {
     installSettingsApi();
     await openEditor('My analyst');
+    openLanguages();
 
     // No localized rows: the source row itself keeps the editor populated
     // instead of rendering the empty state.
@@ -237,6 +276,7 @@ describe('Persona editor', () => {
   it('does not offer the source locale in the add-locale combobox', async () => {
     installSettingsApi();
     await openEditor('My analyst');
+    openLanguages();
     fireEvent.click(screen.getByRole('combobox', { name: TEXT.PERSONA_LOCALES_ADD_LABEL }));
     expect(screen.queryByRole('option', { name: /English/ })).toBeNull();
   });
@@ -314,6 +354,7 @@ describe('Persona editor', () => {
   it('narrows tools with the native matrix and names destructive rows', async () => {
     const harness = installSettingsApi();
     await openEditor('My analyst');
+    openToolRules();
 
     fireEvent.click(
       screen.getByRole('switch', { name: new RegExp(TEXT.PERSONA_TOOLS_RESTRICT) })
@@ -341,6 +382,7 @@ describe('Persona editor', () => {
     const harness = installSettingsApi();
     await openEditor('My analyst');
     expect(screen.getByText(TEXT.PERSONA_SKILLS_TITLE)).toBeTruthy();
+    openSkills();
 
     fireEvent.click(screen.getByRole('combobox', { name: 'Notes activation' }));
     fireEvent.click(await screen.findByRole('option', { name: TEXT.PERSONA_SKILLS_ALWAYS }));
@@ -394,6 +436,7 @@ describe('Persona editor', () => {
   it('adds and removes localized rows with the shared locale editor', async () => {
     installSettingsApi();
     await openEditor('My analyst');
+    openLanguages();
 
     expect(within(localeEditor()).queryByText(TEXT.PERSONA_LOCALES_EMPTY)).toBeNull();
     expect(within(localeEditor()).getByText(TEXT.PERSONA_LOCALES_SOURCE)).toBeTruthy();
@@ -412,6 +455,7 @@ describe('Persona editor', () => {
   it('saves edited locale metadata and omits the empty rows', async () => {
     const harness = installSettingsApi();
     await openEditor('My analyst');
+    openLanguages();
     await addLocale('Ελληνικά');
 
     fireEvent.change(localeField(TEXT.PERSONA_FIELD_NAME), {
@@ -445,6 +489,7 @@ describe('Persona editor', () => {
   it('edits the source language and persists defaultLocale', async () => {
     const harness = installSettingsApi();
     await openEditor('My analyst');
+    openLanguages();
 
     fireEvent.click(within(localeEditor()).getByRole('combobox', { name: /English|en/ }));
     fireEvent.click(await screen.findByRole('option', { name: /Ελληνικά/ }));
@@ -482,6 +527,7 @@ describe('Persona editor', () => {
     };
     const harness = installSettingsApi({ details });
     await openEditor('My analyst');
+    openLanguages();
 
     await waitFor(() =>
       expect((localeField(TEXT.PERSONA_FIELD_NAME) as HTMLInputElement).value).toBe('Αναλυτής')
@@ -498,16 +544,18 @@ describe('Persona editor', () => {
     );
   });
 
-  it('blocks Save for a partial or over-long locale row', async () => {
+  it('disables Save for a partial or over-long locale row', async () => {
     const harness = installSettingsApi();
     await openEditor('My analyst');
+    openLanguages();
     await addLocale('Ελληνικά');
 
     fireEvent.change(localeField(TEXT.PERSONA_FIELD_DESCRIPTION), {
       target: { value: 'Description without a name' },
     });
-    save();
+    expect(saveButton().disabled).toBe(true);
     expect(screen.getAllByText(TEXT.PERSONA_FIELD_NAME_REQUIRED).length).toBeGreaterThan(0);
+    fireEvent.click(saveButton());
     expect(harness.api.updatePersona).not.toHaveBeenCalled();
 
     fireEvent.change(localeField(TEXT.PERSONA_FIELD_NAME), {
@@ -587,6 +635,7 @@ describe('Persona editor', () => {
     };
     const harness = installSettingsApi({ details });
     await openEditor('My analyst');
+    openLanguages();
 
     await waitFor(() =>
       expect(screen.getByRole('button', { name: TEXT.PERSONA_LOCALES_REVIEW_ACTION })).toBeTruthy()

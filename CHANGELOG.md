@@ -1,5 +1,35 @@
 ## [Unreleased]
 
+### Local personas: media upload UX and editor polish (plan 253 renderer lane)
+
+- Adopted `@neuronection/assistant-ui@^0.99.3` and wired
+  `PersonaAvatarPicker`/`PersonaTagEditor` `onUpload` to `personaMedia:upload`:
+  uploads are pre-checked at the 5 MiB raw cap, square-cropped/downscaled
+  client-side (avatar ≤ 512×512, tag ≤ 128×128) and encoded WebP/PNG/JPEG
+  under the canonical decoded caps before IPC, with the picker's crop/zoom,
+  drag/drop/paste, progress/error states and remove resetting refs; disabled/
+  unavailable uploads fall back to the existing inline data-URL encode path.
+  Authored asset refs (`assetId` + contract `url`) are saved on create/update,
+  preserved through duplicate and portable `data_url` rows stay compatible.
+- Cards, `PersonaSwitcher`/picker/launcher now render uploaded avatar/tag assets
+  through `persona-media://asset/<sha256>[/thumb]` thumbnails (lazy, no base64
+  blobs in renderer state, deterministic fallback, remote URLs rejected). Added
+  a patch-package patch to the 0.99.3 URL validators so the local protocol
+  scheme is accepted alongside same-origin contract paths.
+- Editor polish: focused identity block (avatar tile, large name, immutable
+  read-only key/ID subtitle, description counter + Source/Custom indicator,
+  tag editor), read-only model/runtime context row with an AI-settings link,
+  prompt **View changes** diff between the unsaved draft and current version,
+  compact expandable summary rows (Languages & locales, Tools, Tool rules,
+  Skills, Generation) with summaries/`+N`, keyboard/`aria-expanded` and
+  `?section=` deep links, collapsed **Preview JSON** with contract-valid
+  persona-pack payload, Show/Hide + Copy with announced feedback, Custom/
+  Inherited + Reset-to-source locale control, and a sticky footer with
+  Save & Create / Save changes, disabled-with-explanation invalid/submitting
+  states, Ctrl/Cmd+S, reset confirmation and save error/retry feedback. Updated
+  docs, six-locale i18n dictionaries, CHANGELOG and added renderer upload/store,
+  protocol-rendering, editor-polish, contract-payload and axe tests.
+
 ### Local personas: media upload backend lane (plan 253)
 
 - Re-vendored the canonical persona contract schema (`asset_id` + optional

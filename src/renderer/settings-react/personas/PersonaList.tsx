@@ -16,6 +16,10 @@ import { Bot, Plus } from 'lucide-react';
 import { TEXT, interpolate } from '@shared/constants/text';
 import type { PersonaView } from '@shared/types';
 import {
+  personaAvatarDisplayFields,
+  personaTagsToPickerTags,
+} from '@renderer/shared/personaMedia';
+import {
   formatPersonaDate,
   personaIcon,
   replyLanguageName,
@@ -59,8 +63,8 @@ function toCardItem(persona: PersonaView): PersonaCardItem {
     accent: ['primary', 'ai', 'success', 'warning', 'neutral'].includes(persona.accent)
       ? (persona.accent as PersonaCardItem['accent'])
       : 'neutral',
-    avatarUrl: persona.avatar?.dataUrl,
-    tags: persona.tags,
+    ...personaAvatarDisplayFields(persona.avatar),
+    tags: personaTagsToPickerTags(persona.tags),
     isDefault: persona.isDefault,
     copyable: persona.copyable,
     imported: persona.imported,
@@ -83,7 +87,16 @@ export function PersonaList(props: PersonaListProps): JSX.Element {
   const [confirmDelete, setConfirmDelete] = useState<PersonaView | null>(null);
   const [busy, setBusy] = useState<{ id: string; action: string } | null>(null);
 
-  const tagOptions = useMemo(() => uniquePersonaTags(props.personas), [props.personas]);
+  const tagOptions = useMemo(
+    () =>
+      uniquePersonaTags(
+        props.personas.map((persona) => ({
+          ...persona,
+          tags: personaTagsToPickerTags(persona.tags),
+        }))
+      ),
+    [props.personas]
+  );
   const selectedLower = useMemo(
     () => selectedTags.map((tag) => tag.trim().toLowerCase()).filter(Boolean),
     [selectedTags]

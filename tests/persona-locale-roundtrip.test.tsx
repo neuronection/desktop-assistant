@@ -108,7 +108,11 @@ async function openMachineEditor(service: PersonaService) {
 }
 
 function save(): void {
-  fireEvent.click(screen.getAllByRole('button', { name: TEXT.PERSONA_EDITOR_SAVE })[0]);
+  fireEvent.click(
+    screen.getAllByRole('button', {
+      name: new RegExp(`^(${TEXT.PERSONA_EDITOR_SAVE}|${TEXT.PERSONA_EDITOR_SAVE_CREATE})$`),
+    })[0]
+  );
 }
 
 describe('persona editor payload → PersonaService round trip', () => {
