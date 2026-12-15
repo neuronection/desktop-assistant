@@ -19,6 +19,7 @@ typically `~/.config/<app-name>/`:
 | `capture-tmp/` | Screenshots waiting to be read, read text, or translated — files are `0600`, removed as soon as the action finishes, and swept at boot |
 | `file-snapshots/` | Content-addressed copies of files the assistant changed, so a change can be reverted (7 days / 200 MB, then evicted) |
 | `speech-cache/` | Synthesized speech clips (WAV) so a repeated reply or a replayed selection is not re-synthesized: the audio of whatever text was spoken, including a clipboard selection. On by default; bounded at 50 utterances / 512 MiB with LRU eviction, cleared from Settings → Voice, and system-wide permissions follow the profile directory |
+| `persona-media/` | Content-addressed avatar/tag images and small thumbnails (`blobs/`, `thumbs/`) uploaded for local personas; validated/re-encoded with metadata stripped, capped (raw ≤ 5 MiB; avatar ≤ 512×512 ≤ 96 KiB, tag ≤ 128×128 ≤ 32 KiB), no remote fetch, and reclaimed when unreferenced; uploads can be disabled with `personas.mediaUploadEnabled=false` |
 
 Deleting the directory resets the app to first-run state.
 

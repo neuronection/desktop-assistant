@@ -6,6 +6,7 @@ import path from 'node:path';
 import type { PrismaClient } from 'generated/prisma/client';
 import { bootDatabase, openDatabase, readUserVersion, SCHEMA_VERSION } from '@main/db';
 import { downMigration008 } from '@main/db/migrations/008-personas';
+import { downMigration011 } from '@main/db/migrations/011-persona-media-assets';
 import {
   BUILTIN_DEFAULT_SEED_KEY,
   BUILTIN_PERSONAS,
@@ -126,8 +127,10 @@ describe('plan 87d persona migration (v7 -> v8)', () => {
     const { client } = await openFresh();
     try {
       expect(await readUserVersion(client)).toBe(SCHEMA_VERSION);
-      expect(SCHEMA_VERSION).toBe(10);
-      expect(await tableNames(client)).toEqual(expect.arrayContaining([...PERSONA_TABLES]));
+      expect(SCHEMA_VERSION).toBe(11);
+      expect(await tableNames(client)).toEqual(
+        expect.arrayContaining([...PERSONA_TABLES, 'PersonaMediaAsset'])
+      );
       expect(await columnNames(client, 'Persona')).toEqual(
         expect.arrayContaining(['avatar', 'tags'])
       );
@@ -215,7 +218,7 @@ describe('plan 87d persona migration (v7 -> v8)', () => {
     const reopened = await openDatabase(dbPath);
     try {
       expect(await bootDatabase(reopened, SCHEMA_SQL, dbPath)).toBe('upgraded');
-      expect(await readUserVersion(reopened)).toBe(10);
+      expect(await readUserVersion(reopened)).toBe(SCHEMA_VERSION);
       const upgraded = await reopened.persona.findUniqueOrThrow({ where: { id: research.id } });
       expect(upgraded).toMatchObject({ icon: 'search', accent: 'ai' });
       const userAfter = await reopened.persona.findUniqueOrThrow({ where: { id: user.id } });
@@ -329,6 +332,54 @@ describe('plan 87d persona migration (v7 -> v8)', () => {
       expect(await reopened.personaDefault.count({ where: { scope: 'built-in' } })).toBe(1);
     } finally {
       await reopened.$disconnect();
+    }
+  });
+
+  it('lifts a v10 profile to v11 with PersonaMediaAsset, is idempotent and backs up before the lift', async () => {
+    const { client, dbPath } = await openFresh();
+    await downMigration011(client);
+    await client.$executeRawUnsafe('PRAGMA user_version = 10;');
+    await client.$disconnect();
+
+    const reopened = await openDatabase(dbPath);
+    try {
+      expect(await tableNames(reopened)).not.toContain('PersonaMediaAsset');
+      expect(await readUserVersion(reopened)).toBe(10);
+      expect(await bootDatabase(reopened, SCHEMA_SQL, dbPath)).toBe('upgraded');
+      expect(await readUserVersion(reopened)).toBe(SCHEMA_VERSION);
+      expect(await tableNames(reopened)).toContain('PersonaMediaAsset');
+      expect(await columnNames(reopened, 'PersonaMediaAsset')).toEqual(
+        expect.arrayContaining([
+          'id',
+          'sha256',
+          'kind',
+          'contentType',
+          'width',
+          'height',
+          'bytes',
+          'thumbWidth',
+          'thumbHeight',
+          'thumbBytes',
+          'thumbContentType',
+        ])
+      );
+      // Idempotent second boot at head.
+      expect(await bootDatabase(reopened, SCHEMA_SQL, dbPath)).toBe('upgraded');
+      expect(await readUserVersion(reopened)).toBe(SCHEMA_VERSION);
+    } finally {
+      await reopened.$disconnect();
+    }
+
+    const backupPath = `${dbPath}.v10.bak`;
+    expect(existsSync(backupPath)).toBe(true);
+    const restoredPath = path.join(path.dirname(dbPath), 'restored-v10.db');
+    await copyFile(backupPath, restoredPath);
+    const restored = await openDatabase(restoredPath);
+    try {
+      expect(await readUserVersion(restored)).toBe(10);
+      expect(await tableNames(restored)).not.toContain('PersonaMediaAsset');
+    } finally {
+      await restored.$disconnect();
     }
   });
 

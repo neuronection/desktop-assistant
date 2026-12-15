@@ -34,6 +34,10 @@ const CHECK_CONSTRAINTS = {
     `CHECK ("scope" IN ('built-in', 'user'))`,
     `CHECK (("scope" = 'built-in' AND "ownerId" IS NULL) OR ("scope" = 'user' AND "ownerId" IS NOT NULL))`,
   ],
+  PersonaMediaAsset: [
+    `CHECK ("kind" IN ('avatar', 'tag'))`,
+    `CHECK (length("sha256") = 64)`,
+  ],
 };
 
 // `prisma generate` renders `Json @default("{}")` / `@default("[]")` as

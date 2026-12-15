@@ -19,10 +19,13 @@ import type { AppConfig } from '@shared/config/AppConfig';
 import {
   PERSONA_DEFAULT_ACCENT,
   PERSONA_DEFAULT_ICON,
+  PERSONA_MEDIA_PATH_RE,
   isPersonaAccentToken,
   isPersonaIconToken,
+  isPersonaMediaAssetId,
   normalizePersonaAccentToken,
   normalizePersonaIconToken,
+  personaMediaUrl,
 } from '@shared/personas';
 import {
   MAX_AVATAR_DECODED_BYTES,
@@ -30,6 +33,8 @@ import {
   MAX_TAG_IMAGE_DECODED_BYTES,
   normalizePersonaImageDataUrl,
 } from './personaMedia';
+import type { PersonaMediaService } from './PersonaMediaService';
+import type { ContractPersonaMedia } from '@shared/personas';
 import type {
   PersonaAvatar,
   PersonaBootstrapView,
@@ -92,8 +97,32 @@ function storedAvatar(value: unknown): PersonaAvatar | null {
   if (!value || typeof value !== 'object' || Array.isArray(value)) {
     return null;
   }
-  const dataUrl = (value as { dataUrl?: unknown }).dataUrl;
-  return typeof dataUrl === 'string' && dataUrl ? { dataUrl } : null;
+  const record = value as Record<string, unknown>;
+  const avatar: PersonaAvatar = {};
+  if (typeof record.dataUrl === 'string' && record.dataUrl) {
+    avatar.dataUrl = record.dataUrl;
+  }
+  if (typeof record.assetId === 'string' && record.assetId) {
+    avatar.assetId = record.assetId;
+  }
+  if (avatar.assetId && typeof record.url === 'string' && PERSONA_MEDIA_PATH_RE.test(record.url)) {
+    avatar.url = record.url;
+  }
+  return avatar.dataUrl || avatar.assetId ? avatar : null;
+}
+
+function viewAvatar(avatar: PersonaAvatar | null): PersonaAvatar | null {
+  if (!avatar) {
+    return null;
+  }
+  if (!avatar.assetId || !isPersonaMediaAssetId(avatar.assetId)) {
+    return avatar;
+  }
+  return {
+    ...avatar,
+    mediaUrl: personaMediaUrl(avatar.assetId),
+    thumbUrl: personaMediaUrl(avatar.assetId, true),
+  };
 }
 
 function storedTags(value: unknown): PersonaTag[] {
@@ -116,9 +145,28 @@ function storedTags(value: unknown): PersonaTag[] {
     if (typeof record.imageUrl === 'string' && record.imageUrl) {
       tag.imageUrl = record.imageUrl;
     }
+    if (typeof record.assetId === 'string' && record.assetId) {
+      tag.assetId = record.assetId;
+    }
+    if (tag.assetId && typeof record.url === 'string' && PERSONA_MEDIA_PATH_RE.test(record.url)) {
+      tag.url = record.url;
+    }
     tags.push(tag);
   }
   return tags;
+}
+
+function viewTags(tags: PersonaTag[]): PersonaTag[] {
+  return tags.map((tag) => {
+    if (!tag.assetId || !isPersonaMediaAssetId(tag.assetId)) {
+      return tag;
+    }
+    return {
+      ...tag,
+      mediaUrl: personaMediaUrl(tag.assetId),
+      thumbUrl: personaMediaUrl(tag.assetId, true),
+    };
+  });
 }
 
 /** Canonical locale set the desktop ships (plan 87d D2). */
@@ -234,6 +282,8 @@ export interface PersonaServiceOptions {
   isGranted?: (key: string, risk: string) => boolean;
   /** Injectable clock; the production callers use `new Date()`. */
   now?: () => Date;
+  /** Plan 253 local content-addressed media store (absent = data URLs only). */
+  media?: PersonaMediaService;
 }
 
 function isUniqueViolation(error: unknown): boolean {
@@ -413,7 +463,7 @@ export class PersonaService {
     if (!locales.ok) {
       return locales;
     }
-    const media = this.resolveMediaInput(input);
+    const media = await this.resolveMediaInput(input);
     if (!media.ok) {
       return media;
     }
@@ -534,7 +584,7 @@ export class PersonaService {
     if (!validation.ok) {
       return validation;
     }
-    const media = this.resolveMediaInput(input, { avatar: row.avatar, tags: row.tags });
+    const media = await this.resolveMediaInput(input, { avatar: row.avatar, tags: row.tags });
     if (!media.ok) {
       return media;
     }
@@ -735,6 +785,7 @@ export class PersonaService {
           },
         });
       });
+      await this.reclaimMedia();
       return this.get(row.id);
     } catch (error) {
       if (isUniqueViolation(error)) {
@@ -757,8 +808,15 @@ export class PersonaService {
     const now = this.options.now?.() ?? new Date();
     await prisma.persona.update({
       where: { id },
-      data: { status: 'archived', deletedAt: now, updatedAt: now },
+      data: {
+        status: 'archived',
+        deletedAt: now,
+        avatar: Prisma.DbNull,
+        tags: [] as unknown as Prisma.InputJsonValue,
+        updatedAt: now,
+      },
     });
+    await this.reclaimMedia();
     return { ok: true };
   }
 
@@ -1099,21 +1157,91 @@ export class PersonaService {
     return { ok: true };
   }
 
+  private async existingMediaBytes(existing: {
+    avatar: unknown;
+    tags: unknown;
+  }): Promise<{ avatarBytes: number; tagsBytes: number }> {
+    const avatar = storedAvatar(existing.avatar);
+    let avatarBytes = decodeDataUrlBytes(avatar?.dataUrl);
+    if (avatar?.assetId && this.options.media) {
+      avatarBytes += await this.options.media.assetBytes(avatar.assetId, 'avatar');
+    }
+    let tagsBytes = 0;
+    for (const tag of storedTags(existing.tags)) {
+      tagsBytes += decodeDataUrlBytes(tag.imageUrl);
+      if (tag.assetId && this.options.media) {
+        tagsBytes += await this.options.media.assetBytes(tag.assetId, 'tag');
+      }
+    }
+    return { avatarBytes, tagsBytes };
+  }
+
+  private async resolveAssetRef(
+    rawAssetId: unknown,
+    rawUrl: unknown,
+    kind: 'avatar' | 'tag',
+    prefix: 'avatar' | 'tag_image'
+  ): Promise<
+    | { ok: true; assetId: string; url?: string; bytes: number }
+    | { ok: false; error: PersonaErrorCode; reason?: string }
+  > {
+    if (typeof rawAssetId !== 'string' || !isPersonaMediaAssetId(rawAssetId)) {
+      return { ok: false, error: 'invalid_input', reason: `${prefix}_asset_invalid` };
+    }
+    if (!this.options.media) {
+      return { ok: false, error: 'invalid_input', reason: `${prefix}_asset_unknown` };
+    }
+    const resolved = await this.options.media.requireAsset(rawAssetId, kind);
+    if (!resolved.ok) {
+      return resolved;
+    }
+    let url: string | undefined;
+    if (rawUrl !== undefined && rawUrl !== null) {
+      if (typeof rawUrl !== 'string') {
+        return { ok: false, error: 'invalid_input', reason: `${prefix}_url_invalid` };
+      }
+      const trimmed = rawUrl.trim();
+      if (!trimmed) {
+        return { ok: false, error: 'invalid_input', reason: `${prefix}_url_invalid` };
+      }
+      if (/^(?:https?:)?\/\//i.test(trimmed)) {
+        return { ok: false, error: 'invalid_input', reason: `${prefix}_remote_url` };
+      }
+      const match = PERSONA_MEDIA_PATH_RE.exec(trimmed);
+      if (!match) {
+        return { ok: false, error: 'invalid_input', reason: `${prefix}_url_invalid` };
+      }
+      if (match[1] !== rawAssetId) {
+        return { ok: false, error: 'invalid_input', reason: `${prefix}_url_mismatch` };
+      }
+      url = trimmed;
+    }
+    return {
+      ok: true,
+      assetId: rawAssetId,
+      ...(url ? { url } : {}),
+      bytes: resolved.asset.bytes,
+    };
+  }
+
   /**
    * Validate and normalize optional avatar + tags. Omitted fields stay
    * `undefined` (update leaves them); `avatar: null` clears; tags replace.
-   * Every image is canonicalized (bounded decode, magic/MIME match, dimension
-   * cap, metadata strip + re-encode); the effective avatar+tags decoded bytes
-   * must stay within the per-persona aggregate cap.
+   * Every data URL is canonicalized (bounded decode, magic/MIME match,
+   * dimension cap, metadata strip + re-encode); asset refs must exist with
+   * the matching kind; the effective avatar+tags bytes must stay within the
+   * per-persona aggregate cap.
    */
-  private resolveMediaInput(
+  private async resolveMediaInput(
     input: PersonaCreateInput | PersonaUpdateInput,
     existing: { avatar: unknown; tags: unknown } = { avatar: null, tags: [] }
-  ):
+  ): Promise<
     | { ok: true; avatar: PersonaAvatar | null | undefined; tags: PersonaTag[] | undefined }
-    | { ok: false; error: PersonaErrorCode; reason?: string } {
+    | { ok: false; error: PersonaErrorCode; reason?: string }
+  > {
     let avatar: PersonaAvatar | null | undefined;
-    let avatarBytes = decodeDataUrlBytes(storedAvatar(existing.avatar)?.dataUrl);
+    const existingBytes = await this.existingMediaBytes(existing);
+    let avatarBytes = existingBytes.avatarBytes;
     if (input.avatar !== undefined) {
       if (input.avatar === null) {
         avatar = null;
@@ -1121,24 +1249,46 @@ export class PersonaService {
       } else if (typeof input.avatar !== 'object' || Array.isArray(input.avatar)) {
         return { ok: false, error: 'invalid_input', reason: 'avatar_invalid' };
       } else {
-        const checked = normalizePersonaImageDataUrl(
-          (input.avatar as { dataUrl?: unknown }).dataUrl,
-          MAX_AVATAR_DECODED_BYTES,
-          'avatar'
-        );
-        if (!checked.ok) {
-          return checked;
+        const record = input.avatar as unknown as Record<string, unknown>;
+        const hasDataUrl = record.dataUrl !== undefined && record.dataUrl !== null;
+        const hasAssetId = record.assetId !== undefined && record.assetId !== null;
+        if (!hasDataUrl && !hasAssetId) {
+          return { ok: false, error: 'invalid_input', reason: 'avatar_invalid' };
         }
-        avatar = { dataUrl: checked.image.dataUrl };
-        avatarBytes = checked.image.bytes;
+        const next: PersonaAvatar = {};
+        let bytes = 0;
+        if (hasDataUrl) {
+          const checked = normalizePersonaImageDataUrl(
+            record.dataUrl,
+            MAX_AVATAR_DECODED_BYTES,
+            'avatar'
+          );
+          if (!checked.ok) {
+            return checked;
+          }
+          next.dataUrl = checked.image.dataUrl;
+          bytes += checked.image.bytes;
+        }
+        if (hasAssetId) {
+          const asset = await this.resolveAssetRef(record.assetId, record.url, 'avatar', 'avatar');
+          if (!asset.ok) {
+            return asset;
+          }
+          next.assetId = asset.assetId;
+          if (asset.url) {
+            next.url = asset.url;
+          }
+          bytes += asset.bytes;
+        } else if (record.url !== undefined && record.url !== null) {
+          return { ok: false, error: 'invalid_input', reason: 'avatar_url_without_asset' };
+        }
+        avatar = next;
+        avatarBytes = bytes;
       }
     }
 
     let tags: PersonaTag[] | undefined;
-    let tagsBytes = storedTags(existing.tags).reduce(
-      (total, tag) => total + decodeDataUrlBytes(tag.imageUrl),
-      0
-    );
+    let tagsBytes = existingBytes.tagsBytes;
     if (input.tags !== undefined) {
       if (!Array.isArray(input.tags)) {
         return { ok: false, error: 'invalid_input', reason: 'tags' };
@@ -1164,6 +1314,7 @@ export class PersonaService {
         }
         seen.add(key);
         const tag: PersonaTag = { label };
+        let tagBytes = 0;
         if (record.icon !== undefined && record.icon !== null) {
           if (typeof record.icon !== 'string') {
             return { ok: false, error: 'invalid_input', reason: 'tag_icon' };
@@ -1191,9 +1342,28 @@ export class PersonaService {
               return checked;
             }
             tag.imageUrl = checked.image.dataUrl;
-            tagsBytes += checked.image.bytes;
+            tagBytes += checked.image.bytes;
           }
         }
+        if (record.assetId !== undefined && record.assetId !== null) {
+          const asset = await this.resolveAssetRef(
+            record.assetId,
+            record.url,
+            'tag',
+            'tag_image'
+          );
+          if (!asset.ok) {
+            return asset;
+          }
+          tag.assetId = asset.assetId;
+          if (asset.url) {
+            tag.url = asset.url;
+          }
+          tagBytes += asset.bytes;
+        } else if (record.url !== undefined && record.url !== null) {
+          return { ok: false, error: 'invalid_input', reason: 'tag_image_url_without_asset' };
+        }
+        tagsBytes += tagBytes;
         normalized.push(tag);
       }
       tags = normalized;
@@ -1207,6 +1377,60 @@ export class PersonaService {
     }
 
     return { ok: true, avatar, tags };
+  }
+
+  private async reclaimMedia(): Promise<void> {
+    if (!this.options.media) {
+      return;
+    }
+    try {
+      await this.options.media.reclaimUnreferenced();
+    } catch (error) {
+      console.warn('[personas] media reclaim failed:', error instanceof Error ? error.message : String(error));
+    }
+  }
+
+  /** Portable contract media (asset refs resolved to data URLs) for export/backup. */
+  async exportPortableMedia(
+    id: string
+  ): Promise<{ ok: true; media: ContractPersonaMedia } | { ok: false; error: PersonaErrorCode }> {
+    const prisma = this.getClient();
+    const row = await prisma.persona.findFirst({
+      where: this.ownerScopeWhere({ id, deletedAt: null }),
+    });
+    if (!row) {
+      return { ok: false, error: 'not_found' };
+    }
+    const avatar = storedAvatar(row.avatar);
+    let contractAvatar: ContractPersonaMedia['avatar'] = null;
+    if (avatar) {
+      if (avatar.dataUrl) {
+        contractAvatar = { data_url: avatar.dataUrl };
+      } else if (avatar.assetId) {
+        const resolved = await this.options.media?.readDataUrl({ assetId: avatar.assetId });
+        if (!resolved?.ok) {
+          return { ok: false, error: 'invalid_input' };
+        }
+        contractAvatar = { data_url: resolved.dataUrl };
+      }
+    }
+    const tags: ContractPersonaMedia['tags'] = [];
+    for (const tag of storedTags(row.tags)) {
+      let imageUrl = tag.imageUrl;
+      if (!imageUrl && tag.assetId) {
+        const resolved = await this.options.media?.readDataUrl({ assetId: tag.assetId });
+        if (!resolved?.ok) {
+          return { ok: false, error: 'invalid_input' };
+        }
+        imageUrl = resolved.dataUrl;
+      }
+      tags.push({
+        label: tag.label,
+        ...(tag.icon ? { icon: tag.icon } : {}),
+        ...(imageUrl ? { image_url: imageUrl } : {}),
+      });
+    }
+    return { ok: true, media: { avatar: contractAvatar, tags } };
   }
 
   /**
@@ -1514,8 +1738,8 @@ export class PersonaService {
       description: row.description,
       icon: row.icon,
       accent: row.accent,
-      avatar: storedAvatar(row.avatar),
-      tags: storedTags(row.tags),
+      avatar: viewAvatar(storedAvatar(row.avatar)),
+      tags: viewTags(storedTags(row.tags)),
       status: row.status as PersonaView['status'],
       copyable: row.copyable,
       imported: Boolean(row.importedFromConversationId),

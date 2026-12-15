@@ -12,15 +12,36 @@
 
 import type { PersonaAvatar, PersonaTag } from './types';
 
+/** Local content-addressed media scheme (plan 253). */
+export const PERSONA_MEDIA_SCHEME = 'persona-media';
+export const PERSONA_MEDIA_ASSET_ID_RE = /^[0-9a-f]{64}$/;
+export const PERSONA_MEDIA_PATH_RE = /^\/api\/v1\/personas\/media\/([0-9a-f]{64})(?:\/thumb)?$/;
+
+export function isPersonaMediaAssetId(value: unknown): value is string {
+  return typeof value === 'string' && PERSONA_MEDIA_ASSET_ID_RE.test(value);
+}
+
+export function personaMediaUrl(assetId: string, thumb = false): string {
+  return `${PERSONA_MEDIA_SCHEME}://asset/${assetId}${thumb ? '/thumb' : ''}`;
+}
+
 /** Contract (snake_case) media shapes used by persona packs and fixtures. */
 export interface ContractPersonaTag {
   label: string;
   icon?: string;
   image_url?: string;
+  asset_id?: string;
+  url?: string;
+}
+
+export interface ContractPersonaAvatar {
+  data_url?: string;
+  asset_id?: string;
+  url?: string;
 }
 
 export interface ContractPersonaMedia {
-  avatar: { data_url: string } | null;
+  avatar: ContractPersonaAvatar | null;
   tags: ContractPersonaTag[];
 }
 
@@ -29,27 +50,48 @@ export function personaMediaToContract(input: {
   avatar?: PersonaAvatar | null;
   tags?: PersonaTag[];
 }): ContractPersonaMedia {
+  const avatar = input.avatar;
+  const contractAvatar: ContractPersonaAvatar | null = avatar
+    ? {
+        ...(avatar.dataUrl ? { data_url: avatar.dataUrl } : {}),
+        ...(avatar.assetId ? { asset_id: avatar.assetId } : {}),
+        ...(avatar.assetId && avatar.url ? { url: avatar.url } : {}),
+      }
+    : null;
   return {
-    avatar: input.avatar?.dataUrl ? { data_url: input.avatar.dataUrl } : null,
+    avatar: contractAvatar && (contractAvatar.data_url || contractAvatar.asset_id) ? contractAvatar : null,
     tags: (input.tags ?? []).map((tag) => ({
       label: tag.label,
       ...(tag.icon ? { icon: tag.icon } : {}),
       ...(tag.imageUrl ? { image_url: tag.imageUrl } : {}),
+      ...(tag.assetId ? { asset_id: tag.assetId } : {}),
+      ...(tag.assetId && tag.url ? { url: tag.url } : {}),
     })),
   };
 }
 
 /** Contract snake_case pack media → desktop IPC camelCase payload shape. */
 export function personaMediaFromContract(input: {
-  avatar?: { data_url?: string } | null;
+  avatar?: ContractPersonaAvatar | null;
   tags?: ContractPersonaTag[];
 }): { avatar: PersonaAvatar | null; tags: PersonaTag[] } {
+  const avatar = input.avatar;
+  const contractAvatar: PersonaAvatar | null =
+    avatar && (avatar.data_url || avatar.asset_id)
+      ? {
+          ...(avatar.data_url ? { dataUrl: avatar.data_url } : {}),
+          ...(avatar.asset_id ? { assetId: avatar.asset_id } : {}),
+          ...(avatar.asset_id && avatar.url ? { url: avatar.url } : {}),
+        }
+      : null;
   return {
-    avatar: input.avatar?.data_url ? { dataUrl: input.avatar.data_url } : null,
+    avatar: contractAvatar,
     tags: (input.tags ?? []).map((tag) => ({
       label: tag.label,
       ...(tag.icon ? { icon: tag.icon } : {}),
       ...(tag.image_url ? { imageUrl: tag.image_url } : {}),
+      ...(tag.asset_id ? { assetId: tag.asset_id } : {}),
+      ...(tag.asset_id && tag.url ? { url: tag.url } : {}),
     })),
   };
 }

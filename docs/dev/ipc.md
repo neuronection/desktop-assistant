@@ -39,6 +39,19 @@ packaged `--smoke` run asserts the bridge exists in a real renderer.
 `ipcMain.on` (fire-and-forget renderer→main); `event` is a
 main→renderer push exposed as an `on*` bridge subscription.
 
+## Local schemes
+
+Privileged custom schemes are declared before `app.whenReady()` and bound to
+content-addressed local readers after boot. `speech-cache:` serves synthesized
+speech chunks to the launcher/speech HUD. `persona-media:` serves persona
+avatar/tag blobs (`persona-media://asset/<sha256>` and
+`persona-media://asset/<sha256>/thumb`) only to entries whose `img-src`
+carries the scheme (settings + launcher); traversal, unknown assets, queries and
+foreign URLs are total 404s. Persona asset IPC (`personaMedia:upload`,
+`personaMedia:read`, `personaMedia:delete`) is settings-scoped; uploads honor
+`personas.mediaUploadEnabled` (`false` → typed `disabled`, existing refs stay
+readable).
+
 ## Registry
 
 ### ai
@@ -386,6 +399,9 @@ main→renderer push exposed as an `on*` bridge subscription.
 
 | Channel | Direction | Scope | Request | Response | Bridge | Summary |
 |---|---|---|---|---|---|---|
+| `personaMedia:delete` | invoke | settings | `[object]` | `unknown` | deletePersonaMedia (invoke) | delete an unreferenced local persona media asset (referenced assets → typed `invalid_input` reason `asset_referenced`; blobs shared by duplicates survive while referenced) |
+| `personaMedia:read` | invoke | settings | `[object]` | `unknown` | readPersonaMedia (invoke) | read an existing local persona media asset as a portable data URL (works even when uploads are disabled; unknown asset → typed `not_found`) |
+| `personaMedia:upload` | invoke | settings | `[object]` | `unknown` | uploadPersonaMedia (invoke) | validate/re-encode a raw avatar or tag media upload (png/jpeg/webp data URL, raw ≤ 5 MiB, metadata stripped, avatar ≤ 512×512 ≤ 96 KiB, tag ≤ 128×128 ≤ 32 KiB, bounded thumbnail), store content-addressed local blobs and return `{ assetId, sha256, kind, width, height, bytes, contentType, thumbWidth, thumbHeight, thumbBytes, thumbContentType, url, thumbUrl }`; `personas.mediaUploadEnabled=false` → typed `disabled` |
 | `personas:bootstrap` | invoke | launcher, desktop, settings | `[string?]` | `unknown` | getPersonaBootstrap (invoke) | one-round-trip persona view for a header: `{ enabled, personas[], defaultPersonaId, pinned, toolCatalog[], unavailableTools[] }`; `enabled:false` with empty rows when `personas.enabled` is off (no persona read) |
 | `personas:create` | invoke | settings | `[object]` | `unknown` | createPersona (invoke) | create a local user persona (scope `user`, owner `local`) with optional source language (`defaultLocale`, canonical `en/el/es/de/fr/zh-Hans`) and locale metadata; zod checks shape only and `PersonaService` validates icon/accent against the contract vocabulary and canonicalizes bounded media (PNG/JPEG/WebP magic/MIME/dimension/pixel/decoded caps, metadata stripped, aggregate persona cap) and computes server-side locale provenance; duplicate names → typed `duplicate_name`, invalid icon/accent/source locale → `invalid_input`/`invalid_locale`, localized prompts → `prompt_unsupported`; tool rules may only narrow the current catalog |
 | `personas:delete` | invoke | settings | `[string]` | `unknown` | deletePersona (invoke) | tombstone a user persona (`status='archived'`, `deletedAt` set); conversations keep the pin; built-in/imported → `read_only`; broadcasts `personas:deleted` to every window |
@@ -558,4 +574,4 @@ main→renderer push exposed as an `on*` bridge subscription.
 | `window:ui-state` | invoke | all | `[]` | `unknown` | getUiState (invoke) | chrome visibility persisted in the window-state file (history rail, inspector) — state, not a settings knob |
 | `window:ui-state-save` | invoke | all | `[object]` | `unknown` | saveUiState (invoke) | persist the chrome-visibility patch (launcher/desktop history rail, inspector) |
 
-**Channels:** 347 (280 invoke, 26 send, 41 event).
+**Channels:** 350 (283 invoke, 26 send, 41 event).

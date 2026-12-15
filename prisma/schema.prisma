@@ -524,9 +524,9 @@ model Persona {
   description    String    @default("")
   icon           String    @default("sparkles")
   accent         String    @default("neutral")
-  // Optional custom avatar image ({ dataUrl }: png/jpeg/webp, <= 96 KiB decoded).
+  // Optional custom avatar ({ dataUrl } or local content-addressed { assetId }, <= 96 KiB decoded).
   avatar         Json?
-  // Authored filter tags ([{ label, icon?, imageUrl? }], max 8).
+  // Authored filter tags ([{ label, icon?, imageUrl?, assetId? }], max 8).
   tags           Json      @default("[]")
   status         String    @default("published")
   deletedAt      DateTime?
@@ -638,4 +638,27 @@ model PersonaDefault {
   persona Persona @relation(fields: [personaId], references: [id], onDelete: Cascade)
 
   @@map("PersonaDefault")
+}
+
+// Plan 253: metadata for local content-addressed persona media blobs
+// (`<userData>/persona-media/{blobs,thumbs}/<sha256>`). The blob bytes live on
+// disk keyed by sha256; a row exists per (sha256, kind) so avatar/tag caps and
+// kind validation are enforced even when the same canonical bytes serve both.
+model PersonaMediaAsset {
+  id               String   @id @default(cuid())
+  sha256           String
+  kind             String
+  contentType      String
+  width            Int
+  height           Int
+  bytes            Int
+  thumbWidth       Int
+  thumbHeight      Int
+  thumbBytes       Int
+  thumbContentType String
+  createdAt        DateTime @default(now())
+
+  @@unique([sha256, kind])
+  @@index([kind, createdAt])
+  @@map("PersonaMediaAsset")
 }

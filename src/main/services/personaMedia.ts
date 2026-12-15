@@ -18,9 +18,17 @@ export const MAX_IMAGE_PIXELS = 4_194_304;
 export const MAX_AVATAR_DECODED_BYTES = 96 * 1024;
 export const MAX_TAG_IMAGE_DECODED_BYTES = 32 * 1024;
 export const MAX_PERSONA_MEDIA_DECODED_BYTES = 350 * 1024;
+export const MAX_PERSONA_MEDIA_UPLOAD_BYTES = 5 * 1024 * 1024;
+export const MAX_AVATAR_DIMENSION = 512;
+export const MAX_TAG_IMAGE_DIMENSION = 128;
+export const MAX_AVATAR_THUMB_DIMENSION = 128;
+export const MAX_TAG_IMAGE_THUMB_DIMENSION = 64;
+export const MAX_AVATAR_THUMB_BYTES = 32 * 1024;
+export const MAX_TAG_IMAGE_THUMB_BYTES = 16 * 1024;
 const MAX_PNG_RAW_BYTES = 32 * 1024 * 1024;
 
 export type PersonaImageMime = 'png' | 'jpeg' | 'webp';
+export type PersonaImageKind = 'avatar' | 'tag';
 
 export interface NormalizedPersonaImage {
   dataUrl: string;
@@ -30,6 +38,21 @@ export interface NormalizedPersonaImage {
 
 export type PersonaImageResult =
   | { ok: true; image: NormalizedPersonaImage }
+  | { ok: false; error: 'invalid_input'; reason: string };
+
+export interface NormalizedPersonaUpload {
+  bytes: Buffer;
+  mime: PersonaImageMime;
+  width: number;
+  height: number;
+  thumbBytes: Buffer;
+  thumbMime: PersonaImageMime;
+  thumbWidth: number;
+  thumbHeight: number;
+}
+
+export type PersonaUploadResult =
+  | { ok: true; image: NormalizedPersonaUpload }
   | { ok: false; error: 'invalid_input'; reason: string };
 
 const IMAGE_DATA_URL_RE = /^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/]+={0,2})$/;
@@ -188,7 +211,14 @@ function scaleTo8(value: number, bitDepth: number): number {
   return Math.round((value * 255) / ((1 << bitDepth) - 1));
 }
 
-function canonicalizePng(bytes: Buffer): Buffer {
+interface DecodedRgbaImage {
+  width: number;
+  height: number;
+  hasAlpha: boolean;
+  rgba: Buffer;
+}
+
+function decodePng(bytes: Buffer): DecodedRgbaImage {
   if (detectMagic(bytes) !== 'png') {
     throw new ImageError('corrupt');
   }
@@ -308,8 +338,7 @@ function canonicalizePng(bytes: Buffer): Buffer {
 
   const bytesPerPixel = Math.max(1, Math.ceil(bitsPerPixel / 8));
   const hasAlpha = colorType === 4 || colorType === 6 || Boolean(transparency) || colorType === 3;
-  const outputChannels = hasAlpha ? 4 : 3;
-  const rawOut = Buffer.alloc(height * (1 + width * outputChannels));
+  const rgba = Buffer.alloc(width * height * 4);
   let previous: Buffer = Buffer.alloc(bytesPerRow);
   let inputOffset = 0;
   let outputOffset = 0;
@@ -320,8 +349,6 @@ function canonicalizePng(bytes: Buffer): Buffer {
     inputOffset += 1 + bytesPerRow;
     const row = unfilterPngRow(filter, rowData, previous, bytesPerPixel);
     previous = row;
-    rawOut[outputOffset] = 0;
-    outputOffset += 1;
 
     for (let x = 0; x < width; x += 1) {
       let r: number;
@@ -380,18 +407,38 @@ function canonicalizePng(bytes: Buffer): Buffer {
         b = scaleTo8(pngSample(row, x * 4 + 2, bitDepth), bitDepth);
         a = scaleTo8(pngSample(row, x * 4 + 3, bitDepth), bitDepth);
       }
-      rawOut[outputOffset] = r;
-      rawOut[outputOffset + 1] = g;
-      rawOut[outputOffset + 2] = b;
+      rgba[outputOffset] = r;
+      rgba[outputOffset + 1] = g;
+      rgba[outputOffset + 2] = b;
+      rgba[outputOffset + 3] = a;
+      outputOffset += 4;
+    }
+  }
+
+  return { width, height, hasAlpha, rgba };
+}
+
+function encodePng(image: DecodedRgbaImage): Buffer {
+  const { width, height, hasAlpha, rgba } = image;
+  const channels = hasAlpha ? 4 : 3;
+  const raw = Buffer.alloc(height * (1 + width * channels));
+  let outputOffset = 0;
+  for (let y = 0; y < height; y += 1) {
+    raw[outputOffset] = 0;
+    outputOffset += 1;
+    for (let x = 0; x < width; x += 1) {
+      const source = (y * width + x) * 4;
+      raw[outputOffset] = rgba[source];
+      raw[outputOffset + 1] = rgba[source + 1];
+      raw[outputOffset + 2] = rgba[source + 2];
       if (hasAlpha) {
-        rawOut[outputOffset + 3] = a;
+        raw[outputOffset + 3] = rgba[source + 3];
         outputOffset += 4;
       } else {
         outputOffset += 3;
       }
     }
   }
-
   const header = Buffer.alloc(13);
   header.writeUInt32BE(width, 0);
   header.writeUInt32BE(height, 4);
@@ -400,13 +447,17 @@ function canonicalizePng(bytes: Buffer): Buffer {
   header[10] = 0;
   header[11] = 0;
   header[12] = 0;
-  const idat = deflateSync(rawOut, { level: 9 });
+  const idat = deflateSync(raw, { level: 9 });
   return Buffer.concat([
     Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
     pngChunk('IHDR', header),
     pngChunk('IDAT', idat),
     pngChunk('IEND', Buffer.alloc(0)),
   ]);
+}
+
+function canonicalizePng(bytes: Buffer): Buffer {
+  return encodePng(decodePng(bytes));
 }
 
 // -----------------------------------------------------------------------------
@@ -670,6 +721,296 @@ function canonicalizeWebp(bytes: Buffer): Buffer {
   header.writeUInt32LE(body.length + 4, 4);
   header.write('WEBP', 8, 'ascii');
   return Buffer.concat([header, body]);
+}
+
+// -----------------------------------------------------------------------------
+// Upload downscale + thumbnails (plan 253)
+// -----------------------------------------------------------------------------
+
+function jpegDimensions(bytes: Buffer): { width: number; height: number } {
+  if (detectMagic(bytes) !== 'jpeg') {
+    throw new ImageError('corrupt');
+  }
+  let position = 2;
+  while (position < bytes.length) {
+    if (bytes[position] !== 0xff) throw new ImageError('corrupt');
+    while (position < bytes.length && bytes[position] === 0xff) position += 1;
+    if (position >= bytes.length) break;
+    const marker = bytes[position];
+    position += 1;
+    if (marker === 0xd9 || marker === 0xda) break;
+    if (marker === 0x00 || marker === 0xd8 || marker === 0x01 || (marker >= 0xd0 && marker <= 0xd7)) {
+      throw new ImageError('corrupt');
+    }
+    if (position + 2 > bytes.length) throw new ImageError('corrupt');
+    const length = bytes.readUInt16BE(position);
+    if (length < 2 || position + length > bytes.length) throw new ImageError('corrupt');
+    const payload = bytes.subarray(position + 2, position + length);
+    if (marker >= 0xc0 && marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc) {
+      if (payload.length < 5) throw new ImageError('corrupt');
+      const height = payload.readUInt16BE(1);
+      const width = payload.readUInt16BE(3);
+      checkDimensions(width, height);
+      return { width, height };
+    }
+    position += length;
+  }
+  throw new ImageError('corrupt');
+}
+
+function webpDimensions(bytes: Buffer): { width: number; height: number } {
+  if (detectMagic(bytes) !== 'webp' || bytes.length < 12) {
+    throw new ImageError('corrupt');
+  }
+  let position = 12;
+  while (position + 8 <= bytes.length) {
+    const type = bytes.subarray(position, position + 4).toString('ascii');
+    const size = bytes.readUInt32LE(position + 4);
+    const dataStart = position + 8;
+    const dataEnd = dataStart + size;
+    if (dataEnd > bytes.length) throw new ImageError('corrupt');
+    const data = bytes.subarray(dataStart, dataEnd);
+    if (type === 'VP8X' && size >= 10) {
+      const width = 1 + data.readUIntLE(4, 3);
+      const height = 1 + data.readUIntLE(7, 3);
+      checkDimensions(width, height);
+      return { width, height };
+    }
+    if (type === 'VP8 ' && size >= 10) {
+      const width = data.readUInt16LE(6) & 0x3fff;
+      const height = data.readUInt16LE(8) & 0x3fff;
+      checkDimensions(width, height);
+      return { width, height };
+    }
+    if (type === 'VP8L' && size >= 5) {
+      const bits = data.readUInt32LE(1);
+      const width = (bits & 0x3fff) + 1;
+      const height = ((bits >>> 14) & 0x3fff) + 1;
+      checkDimensions(width, height);
+      return { width, height };
+    }
+    position = dataEnd + (size % 2);
+  }
+  throw new ImageError('corrupt');
+}
+
+function imageDimensions(mime: PersonaImageMime, bytes: Buffer): { width: number; height: number } {
+  if (mime === 'png') {
+    if (detectMagic(bytes) !== 'png' || bytes.length < 24) throw new ImageError('corrupt');
+    const width = bytes.readUInt32BE(16);
+    const height = bytes.readUInt32BE(20);
+    checkDimensions(width, height);
+    return { width, height };
+  }
+  if (mime === 'jpeg') return jpegDimensions(bytes);
+  return webpDimensions(bytes);
+}
+
+export function scaleRgbaToFit(image: DecodedRgbaImage, maxDimension: number): DecodedRgbaImage {
+  const { width, height, hasAlpha, rgba } = image;
+  if (width <= maxDimension && height <= maxDimension) {
+    return image;
+  }
+  const ratio = Math.min(maxDimension / width, maxDimension / height);
+  const outWidth = Math.max(1, Math.min(maxDimension, Math.round(width * ratio)));
+  const outHeight = Math.max(1, Math.min(maxDimension, Math.round(height * ratio)));
+  const out = Buffer.alloc(outWidth * outHeight * 4);
+  for (let y = 0; y < outHeight; y += 1) {
+    const sy0 = Math.floor((y * height) / outHeight);
+    const sy1 = Math.max(sy0 + 1, Math.ceil(((y + 1) * height) / outHeight));
+    for (let x = 0; x < outWidth; x += 1) {
+      const sx0 = Math.floor((x * width) / outWidth);
+      const sx1 = Math.max(sx0 + 1, Math.ceil(((x + 1) * width) / outWidth));
+      let r = 0;
+      let g = 0;
+      let b = 0;
+      let a = 0;
+      let count = 0;
+      for (let sy = sy0; sy < sy1 && sy < height; sy += 1) {
+        for (let sx = sx0; sx < sx1 && sx < width; sx += 1) {
+          const offset = (sy * width + sx) * 4;
+          r += rgba[offset];
+          g += rgba[offset + 1];
+          b += rgba[offset + 2];
+          a += rgba[offset + 3];
+          count += 1;
+        }
+      }
+      const target = (y * outWidth + x) * 4;
+      out[target] = Math.round(r / count);
+      out[target + 1] = Math.round(g / count);
+      out[target + 2] = Math.round(b / count);
+      out[target + 3] = Math.round(a / count);
+    }
+  }
+  return { width: outWidth, height: outHeight, hasAlpha, rgba: out };
+}
+
+function uploadLimits(kind: PersonaImageKind): {
+  prefix: string;
+  maxDimension: number;
+  maxBytes: number;
+  thumbDimension: number;
+  maxThumbBytes: number;
+} {
+  return kind === 'avatar'
+    ? {
+        prefix: 'avatar',
+        maxDimension: MAX_AVATAR_DIMENSION,
+        maxBytes: MAX_AVATAR_DECODED_BYTES,
+        thumbDimension: MAX_AVATAR_THUMB_DIMENSION,
+        maxThumbBytes: MAX_AVATAR_THUMB_BYTES,
+      }
+    : {
+        prefix: 'tag_image',
+        maxDimension: MAX_TAG_IMAGE_DIMENSION,
+        maxBytes: MAX_TAG_IMAGE_DECODED_BYTES,
+        thumbDimension: MAX_TAG_IMAGE_THUMB_DIMENSION,
+        maxThumbBytes: MAX_TAG_IMAGE_THUMB_BYTES,
+      };
+}
+
+function uploadFail(prefix: string, suffix: string): PersonaUploadResult {
+  return { ok: false, error: 'invalid_input', reason: `${prefix}_${suffix}` };
+}
+
+export function normalizePersonaImageUpload(
+  input: { bytes: Buffer; mime?: PersonaImageMime },
+  kind: PersonaImageKind
+): PersonaUploadResult {
+  const limits = uploadLimits(kind);
+  const bytes = input.bytes;
+  if (!Buffer.isBuffer(bytes) || bytes.length === 0) {
+    return uploadFail(limits.prefix, 'invalid');
+  }
+  if (bytes.length > MAX_PERSONA_MEDIA_UPLOAD_BYTES) {
+    return uploadFail(limits.prefix, 'too_large');
+  }
+  const detected = detectMagic(bytes);
+  if (!detected) {
+    const head = bytes.subarray(0, 64).toString('latin1').trimStart().toLowerCase();
+    if (head.startsWith('<svg') || head.startsWith('<?xml')) {
+      return uploadFail(limits.prefix, 'unsupported_format');
+    }
+    if (head.startsWith('gif87a') || head.startsWith('gif89a')) {
+      return uploadFail(limits.prefix, 'unsupported_format');
+    }
+    return uploadFail(limits.prefix, 'magic');
+  }
+  if (input.mime && input.mime !== detected) {
+    return uploadFail(limits.prefix, 'magic');
+  }
+
+  let canonical: Buffer;
+  let width: number;
+  let height: number;
+  let thumbBytes: Buffer;
+  let thumbMime: PersonaImageMime = detected;
+  let thumbWidth: number;
+  let thumbHeight: number;
+
+  try {
+    if (detected === 'png') {
+      const decoded = decodePng(bytes);
+      let scaled = scaleRgbaToFit(decoded, limits.maxDimension);
+      canonical = encodePng(scaled);
+      let shrink = limits.maxDimension;
+      while (canonical.length > limits.maxBytes && Math.max(scaled.width, scaled.height) > 16) {
+        shrink = Math.max(16, Math.floor(shrink * 0.75));
+        scaled = scaleRgbaToFit(decoded, shrink);
+        canonical = encodePng(scaled);
+      }
+      if (canonical.length > limits.maxBytes) {
+        return uploadFail(limits.prefix, 'too_large');
+      }
+      width = scaled.width;
+      height = scaled.height;
+
+      let thumbScaled = scaleRgbaToFit(scaled, limits.thumbDimension);
+      thumbBytes = encodePng(thumbScaled);
+      let thumbShrink = limits.thumbDimension;
+      while (
+        thumbBytes.length > limits.maxThumbBytes &&
+        Math.max(thumbScaled.width, thumbScaled.height) > 8
+      ) {
+        thumbShrink = Math.max(8, Math.floor(thumbShrink * 0.75));
+        thumbScaled = scaleRgbaToFit(scaled, thumbShrink);
+        thumbBytes = encodePng(thumbScaled);
+      }
+      if (thumbBytes.length > limits.maxThumbBytes) {
+        return uploadFail(limits.prefix, 'too_large');
+      }
+      thumbMime = 'png';
+      thumbWidth = thumbScaled.width;
+      thumbHeight = thumbScaled.height;
+    } else {
+      canonical = canonicalize(detected, bytes);
+      const dimensions = imageDimensions(detected, canonical);
+      width = dimensions.width;
+      height = dimensions.height;
+      if (width > limits.maxDimension || height > limits.maxDimension) {
+        return uploadFail(limits.prefix, 'dimensions');
+      }
+      if (canonical.length > limits.maxBytes) {
+        return uploadFail(limits.prefix, 'too_large');
+      }
+      thumbBytes = canonical;
+      thumbWidth = width;
+      thumbHeight = height;
+    }
+  } catch (error) {
+    if (error instanceof ImageError) {
+      return uploadFail(limits.prefix, error.suffix);
+    }
+    return uploadFail(limits.prefix, 'corrupt');
+  }
+
+  return {
+    ok: true,
+    image: {
+      bytes: canonical,
+      mime: detected,
+      width,
+      height,
+      thumbBytes,
+      thumbMime,
+      thumbWidth,
+      thumbHeight,
+    },
+  };
+}
+
+export function decodePersonaImageUploadDataUrl(
+  value: unknown,
+  kind: PersonaImageKind
+): { ok: true; image: NormalizedPersonaUpload } | { ok: false; error: 'invalid_input'; reason: string } {
+  const limits = uploadLimits(kind);
+  if (typeof value !== 'string') {
+    return uploadFail(limits.prefix, 'invalid');
+  }
+  if (REMOTE_URL_RE.test(value.trim())) {
+    return uploadFail(limits.prefix, 'remote_url');
+  }
+  const match = IMAGE_DATA_URL_RE.exec(value);
+  if (!match) {
+    return uploadFail(limits.prefix, 'invalid');
+  }
+  const mime = match[1] as PersonaImageMime;
+  const payload = match[2];
+  if (payload.length > maxBase64Length(MAX_PERSONA_MEDIA_UPLOAD_BYTES)) {
+    return uploadFail(limits.prefix, 'too_large');
+  }
+  if (payload.length % 4 !== 0) {
+    return uploadFail(limits.prefix, 'invalid');
+  }
+  const bytes = Buffer.from(payload, 'base64');
+  if (bytes.toString('base64') !== payload) {
+    return uploadFail(limits.prefix, 'invalid');
+  }
+  if (bytes.length > MAX_PERSONA_MEDIA_UPLOAD_BYTES) {
+    return uploadFail(limits.prefix, 'too_large');
+  }
+  return normalizePersonaImageUpload({ bytes, mime }, kind);
 }
 
 // -----------------------------------------------------------------------------

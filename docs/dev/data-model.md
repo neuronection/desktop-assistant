@@ -66,8 +66,9 @@ re-baselined to head `1`; later additive heads are `2` (MiniAppRun.execution),
 `3` (FileSnapshot), `4` (AiCall cost provenance), `5` (AiCall turn context),
 `6` (ClipboardEntry), `7` (message-chain backfill, no schema change), `8`
 (local personas: six tables, conversation pin, AiCall attribution, partial
-uniques and built-in seeds), `9` (`Persona.avatar`/`Persona.tags`) and `10`
-(built-in seed icon/accent normalization, data only).
+uniques and built-in seeds), `9` (`Persona.avatar`/`Persona.tags`), `10`
+(built-in seed icon/accent normalization, data only) and `11`
+(`PersonaMediaAsset` metadata for local content-addressed persona media).
 `tests/fixtures/schema-v0.9.0.sql` and the
 pre-flatten schema snapshot are historical snapshots used by the lift tests.
 
@@ -98,6 +99,15 @@ Because it is data-only it has no in-place down step: rollback is restoring the
 pre-lift `conversations.db.v9.bak` written by boot (tested upgrade → restore →
 re-upgrade in `tests/persona-migration.test.ts`) or re-running the ladder
 (idempotent).
+
+**`011-persona-media-assets` (v10 → v11).** Adds `PersonaMediaAsset` (`sha256`,
+`kind` avatar/tag, content-type/width/height/bytes, thumbnail metadata; unique
+per `(sha256, kind)` with a kind CHECK and 64-char sha256 CHECK) for local
+persona media blobs stored under `userData/persona-media/`. Additive and
+idempotent; rollback restores the pre-lift `conversations.db.v10.bak` written by
+boot or drops the table (`downMigration011`, test-only round-trip helper). The
+existing `Persona.avatar`/`tags` JSON now also carries `{ assetId, url? }` refs
+alongside `data_url`/`imageUrl`.
 
 `PersonaLocale.source`, `sourceHash`, `reviewedBy` and `reviewedAt` (created in
 v8) now back machine provenance and audited locale review; no new columns or

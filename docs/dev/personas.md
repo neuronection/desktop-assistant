@@ -169,6 +169,47 @@ views; create/update accept optional `avatar` and `tags`.
   result shape (reasons `avatar_*`, `tag_*`, `tags`, `duplicate_tag`,
   `media_too_large`). `duplicate` copies both fields.
 
+### Local media assets (plan 253, backend/main-process lane)
+
+- **Contract extension:** vendored `contracts/personas/persona.schema.json` now
+  accepts optional `asset_id` (64-char lowercase SHA-256 of canonical bytes) and
+  optional same-origin `url` (`/api/v1/personas/media/<sha256>[/thumb]`, requires
+  `asset_id`) alongside `data_url`/`image_url`. Desktop IPC media refs add
+  `assetId` + optional contract `url`; views hydrate local runtime
+  `mediaUrl`/`thumbUrl` (`persona-media://asset/<sha256>[/thumb]`). Portable
+  export (`PersonaService.exportPortableMedia`) resolves asset refs back to
+  `data_url`/`image_url`; imported/exported and legacy rows keep `data_url`.
+- **Upload pipeline:** `personaMedia:upload` (settings scope, strict zod)
+  accepts a png/jpeg/webp data URL ≤ 5 MiB raw, validates magic/MIME/dimensions/
+  pixels/animation, strips EXIF/GPS via re-encode, rejects SVG/GIF-animation/
+  decompression bombs and remote URLs, downscales PNG to avatar ≤ 512×512 /
+  tag ≤ 128×128, enforces decoded caps (avatar ≤ 96 KiB, tag ≤ 32 KiB) and
+  writes content-addressed blobs + small bounded thumbnails (avatar ≤ 128×128
+  ≤ 32 KiB, tag ≤ 64×64 ≤ 16 KiB). Canonical bytes are SHA-256 addressed; the
+  same upload dedupes.
+- **Storage/cleanup:** `<userData>/persona-media/{blobs,thumbs}` holds the files
+  per profile/database; `PersonaMediaAsset` (schema v11, migration 011) holds
+  per-`(sha256, kind)` metadata. `Persona.avatar`/`Persona.tags` store
+  `{ assetId, url? }` refs; `PersonaService` validates the referenced asset
+  exists with the matching kind (unknown/mismatch → typed `invalid_input`) and
+  reclaims unreferenced blobs on replace/archive/tombstone/delete; duplicates
+  share blobs and deleting one keeps them while referenced. `personaMedia:read`
+  returns a portable data URL (even when uploads are disabled);
+  `personaMedia:delete` removes only unreferenced assets;
+  `PersonaMediaService.exportBundle`/`importBundle` backs up and restores
+  metadata + blobs with SHA/byte validation.
+- **Renderer serving:** the privileged `persona-media:` scheme
+  (`src/main/services/PersonaMediaProtocol.ts`, registered before
+  `app.whenReady()` and bound at boot) serves original/thumb bytes with
+  immutable private cache headers and `nosniff`. Only settings and launcher
+  CSP `img-src` allow the scheme; traversal/query/unknown/cross-profile URLs
+  return 404 without touching disk. No external/remote image fetch is allowed.
+- **Rollback flag:** `config.personas.mediaUploadEnabled` defaults `true`;
+  `false` makes `personaMedia:upload` return typed
+  `{ ok:false, error:'disabled', reason:'media_upload_disabled' }` while
+  existing asset refs remain readable via protocol/IPC/read and `data_url`
+  personas keep working.
+
 ## Locale provenance and audited review (plan 250 prep)
 
 `PersonaLocale` already carries `source`, `sourceHash`, `reviewedBy` and
@@ -271,11 +312,11 @@ declare the same `personas` tab and `tools.personas` domain.
   Instructions stay shared and English-only in v1; a localized prompt field is
   refused with the typed `prompt_unsupported` error.
 - **List/bootstrap media budget**: avatar and tag images on list/bootstrap rows
-  are still embedded base64 data URLs, bounded per persona by the media caps
-  (avatar ≤ 96 KiB, tag image ≤ 32 KiB, avatar + tags ≤ 350 KiB). Thumbnail /
-  lazy asset-reference storage is deliberately deferred to plan 253
-  (server-mediated content-addressed assets), which keeps the existing
-  `dataURL` shape for desktop compatibility. No external image fetch is used.
+  keep the bounded base64 data URLs for existing rows (avatar ≤ 96 KiB, tag
+  image ≤ 32 KiB, avatar + tags ≤ 350 KiB); plan 253 adds local
+  content-addressed asset refs + thumbnails on rows created with uploaded assets
+  (renderer picker upload UX lands in the follow-up lane). No external image
+  fetch is used.
 - **A11y/i18n**: shared pickers use radio/combobox semantics and 44 px
   `max-sm` targets, fieldsets/legends for icon/accent/tool groups remain where
   the library renders them, labelled fields, `role=alert` inline errors, no
@@ -301,6 +342,12 @@ rollback kill-switch. Existing “Custom (imported)” rows (provenance
 - `tests/persona-media.test.ts` — media hardening: caps, pre-decode length,
   magic/corrupt/animation/dimension/pixel/decompression, metadata strip and
   canonical re-encode
+- `tests/persona-media-upload.test.ts` / `persona-media-store.test.ts` — plan
+  253 upload downscale/thumbnails/5 MiB cap, content-addressed store, cleanup,
+  duplicate sharing, portable export, backup/restore, rollback flag
+- `tests/persona-media-ipc.test.ts` / `persona-media-protocol.test.ts` — media
+  IPC validation/scope/rollback/codegen and `persona-media:` protocol/CSP
+  traversal/unknown/cross-profile security
 - `tests/persona-render.test.ts` — corpus parity, malicious templates,
   `workspace.name` fallback
 - `tests/persona-service.test.ts` — resolution chain, default precedence,

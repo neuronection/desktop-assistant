@@ -1,6 +1,7 @@
 import type { ConversationService } from '@main/services/ConversationService';
 import type { MainConfigService } from '@main/services/ConfigService';
 import type { PersonaService } from '@main/services/PersonaService';
+import type { PersonaMediaService } from '@main/services/PersonaMediaService';
 import type { PersonaBootstrapView, PersonaToolCatalogEntry } from '@shared/types';
 import { IPC } from '@shared/ipc/registry';
 import { register as registerChannel } from './register';
@@ -25,6 +26,8 @@ export interface PersonasIpcDeps {
   hasPendingApproval?: (conversationId: string) => boolean;
   /** Push `{ personaId }` to every window after a successful tombstone. */
   broadcastPersonaDeleted?: (payload: { personaId: string }) => void;
+  /** Plan 253 local content-addressed persona media store. */
+  mediaService?: PersonaMediaService;
 }
 
 type RegisterFn = typeof registerChannel;
@@ -110,6 +113,30 @@ export function registerPersonasIpc(deps: PersonasIpcDeps, registerFn: RegisterF
       return { ok: false, defaultPersonaId: null, error: 'disabled' as const };
     }
     return personaService.setDefault(input.personaId);
+  });
+
+  register(IPC['personaMedia:upload'], async (_event, input) => {
+    if (configService.getConfig().personas?.mediaUploadEnabled === false) {
+      return { ok: false as const, error: 'disabled' as const, reason: 'media_upload_disabled' };
+    }
+    if (!deps.mediaService) {
+      return { ok: false as const, error: 'disabled' as const, reason: 'media_unavailable' };
+    }
+    return deps.mediaService.upload(input.kind, { dataUrl: input.dataUrl });
+  });
+
+  register(IPC['personaMedia:read'], async (_event, input) => {
+    if (!deps.mediaService) {
+      return { ok: false as const, error: 'disabled' as const, reason: 'media_unavailable' };
+    }
+    return deps.mediaService.readDataUrl({ assetId: input.assetId });
+  });
+
+  register(IPC['personaMedia:delete'], async (_event, input) => {
+    if (!deps.mediaService) {
+      return { ok: false as const, error: 'disabled' as const, reason: 'media_unavailable' };
+    }
+    return deps.mediaService.deleteUnreferenced(input);
   });
 
   register(IPC['personas:set-conversation'], async (_event, conversationId: string, input: { personaId: string; locale?: string | null }) => {

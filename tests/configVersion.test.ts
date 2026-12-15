@@ -18,6 +18,7 @@ describe('config schema v3 persona default-on migration', () => {
     expect(mergeWithDefaults(upgraded).personas).toEqual({
       enabled: true,
       defaultPersonaId: 'persona-1',
+      mediaUploadEnabled: true,
     });
   });
 
@@ -27,6 +28,7 @@ describe('config schema v3 persona default-on migration', () => {
     expect(mergeWithDefaults(upgraded).personas).toEqual({
       enabled: true,
       defaultPersonaId: null,
+      mediaUploadEnabled: true,
     });
   });
 
@@ -41,6 +43,7 @@ describe('config schema v3 persona default-on migration', () => {
     expect(mergeWithDefaults(upgraded).personas).toEqual({
       enabled: false,
       defaultPersonaId: null,
+      mediaUploadEnabled: true,
     });
   });
 

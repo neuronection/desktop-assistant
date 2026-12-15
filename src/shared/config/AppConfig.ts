@@ -93,6 +93,8 @@ export interface PersonaSettings {
   enabled: boolean;
   /** Optional config-level default; the PersonaDefault table wins when set. */
   defaultPersonaId: string | null;
+  /** Plan 253 media upload rollback flag; false disables uploads but keeps asset refs readable. */
+  mediaUploadEnabled: boolean;
 }
 
 export interface SearchSettings {
@@ -534,6 +536,7 @@ export const DEFAULT_CONFIG: AppConfig = {
   personas: {
     enabled: true,
     defaultPersonaId: null,
+    mediaUploadEnabled: true,
   },
 };
 
@@ -971,8 +974,9 @@ const appConfigEnvelopeSchema = z.object({
     .object({
       enabled: z.boolean().catch(true),
       defaultPersonaId: z.string().max(200).nullable().catch(null),
+      mediaUploadEnabled: z.boolean().catch(true),
     })
-    .catch({ enabled: true, defaultPersonaId: null }),
+    .catch({ enabled: true, defaultPersonaId: null, mediaUploadEnabled: true }),
   updates: z.unknown(),
   usage: usageSettingsSchema,
   egress: z
@@ -1107,6 +1111,10 @@ export function mergeWithDefaults(rawConfig: Partial<AppConfig>): AppConfig {  /
         typeof config.personas?.defaultPersonaId === 'string' && config.personas.defaultPersonaId.trim()
           ? config.personas.defaultPersonaId
           : null,
+      mediaUploadEnabled:
+        typeof config.personas?.mediaUploadEnabled === 'boolean'
+          ? config.personas.mediaUploadEnabled
+          : DEFAULT_CONFIG.personas.mediaUploadEnabled,
     },
     providers,
     defaultProviderId,
