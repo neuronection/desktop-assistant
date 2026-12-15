@@ -27,6 +27,8 @@ import {
   PersonaResponseLanguageField,
   PersonaTagEditor,
   PERSONA_MAX_TAGS,
+  type PersonaMediaAsset,
+  type PersonaTag as PickerPersonaTag,
 } from '@neuronection/assistant-ui/persona-fields';
 import {
   PersonaLocalesEditor,
@@ -40,7 +42,7 @@ import {
 } from '@neuronection/assistant-ui/persona-version-history';
 import { localeOptions } from '@neuronection/assistant-ui/languages';
 import { personaActionRules } from '@neuronection/assistant-ui/persona-list';
-import { Bot, Copy, Save, Trash2 } from 'lucide-react';
+import { Bot, Copy, RotateCcw, Save, Trash2 } from 'lucide-react';
 import type { ToolAppView } from '@shared/apps';
 import { TEXT, interpolate } from '@shared/constants/text';
 import { SHIPPED_LOCALES } from '@shared/i18n';
@@ -50,6 +52,7 @@ import {
   normalizePersonaIconToken,
 } from '@shared/personas';
 import type {
+  PersonaAvatar,
   PersonaCreateInput,
   PersonaDetailView,
   PersonaErrorCode,
@@ -59,6 +62,18 @@ import type {
   PersonaToolRuleView,
   PersonaView,
 } from '@shared/types';
+import {
+  normalizePersonaAvatarForSave,
+  normalizePersonaTagForSave,
+  personaAvatarFromPickerAsset,
+  personaAvatarFromPickerValue,
+  personaAvatarToPickerValue,
+  personaTagsFromPickerTags,
+  personaTagsToPickerTags,
+  uploadPersonaPickerFile,
+} from '@renderer/shared/personaMedia';
+import { PersonaSectionRow } from './PersonaSectionRow';
+import { buildPersonaPackPreview, personaPackKeyPreview } from './persona-pack';
 import type { ToolCatalogEntry } from '@shared/turns';
 import {
   PERSONA_ACCENTS,
@@ -105,7 +120,7 @@ interface Draft {
   description: string;
   icon: string;
   accent: string;
-  avatar: string | null;
+  avatar: PersonaAvatar | null;
   tags: PersonaTag[];
   promptTemplate: string;
   responseLanguage: string;
@@ -114,6 +129,55 @@ interface Draft {
   locales: LocaleDraft[];
   toolRules: PersonaToolRuleView[];
   skillDefaults: PersonaSkillDefaultView[];
+}
+
+type SectionId = 'languages' | 'tools' | 'tool-rules' | 'skills' | 'generation';
+const SECTION_IDS: SectionId[] = ['languages', 'tools', 'tool-rules', 'skills', 'generation'];
+
+function initialExpandedSections(): Record<SectionId, boolean> {
+  const expanded: Record<SectionId, boolean> = {
+    languages: false,
+    tools: false,
+    'tool-rules': false,
+    skills: false,
+    generation: false,
+  };
+  if (typeof window !== 'undefined') {
+    const requested = new URLSearchParams(window.location.search).get('section');
+    if (requested && (SECTION_IDS as string[]).includes(requested)) {
+      expanded[requested as SectionId] = true;
+    }
+  }
+  return expanded;
+}
+
+function updateSectionQuery(id: SectionId, open: boolean): void {
+  if (typeof window === 'undefined') {
+    return;
+  }
+  try {
+    const url = new URL(window.location.href);
+    if (open) {
+      url.searchParams.set('section', id);
+    } else if (url.searchParams.get('section') === id) {
+      url.searchParams.delete('section');
+    }
+    window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}${url.hash}`);
+  } catch {
+    // Deep-link updates are best-effort and never block editing.
+  }
+}
+
+function summarizeItems(items: string[], visible = 2): string {
+  if (items.length === 0) {
+    return '';
+  }
+  if (items.length <= visible) {
+    return items.join(', ');
+  }
+  return `${items.slice(0, visible).join(', ')}, ${interpolate(TEXT.PERSONA_SECTION_MORE, {
+    count: items.length - visible,
+  })}`;
 }
 
 type FieldKey = 'name' | 'description' | 'prompt' | 'languageNotes' | 'tools' | 'skills' | 'form';
@@ -167,8 +231,8 @@ function draftFromDetail(detail: PersonaDetailView): Draft {
     description: detail.description,
     icon: normalizePersonaIconToken(detail.icon),
     accent: normalizePersonaAccentToken(detail.accent),
-    avatar: detail.avatar?.dataUrl ?? null,
-    tags: detail.tags.map((tag) => ({ ...tag })),
+    avatar: normalizePersonaAvatarForSave(detail.avatar),
+    tags: detail.tags.map(normalizePersonaTagForSave),
     promptTemplate: detail.promptTemplate,
     responseLanguage: isShippedResponseLanguage(detail.responseLanguage)
       ? detail.responseLanguage || 'auto'
@@ -202,8 +266,8 @@ function toInput(draft: Draft): PersonaCreateInput {
     description: draft.description.trim(),
     icon: normalizePersonaIconToken(draft.icon),
     accent: normalizePersonaAccentToken(draft.accent),
-    avatar: draft.avatar ? { dataUrl: draft.avatar } : null,
-    tags: draft.tags,
+    avatar: normalizePersonaAvatarForSave(draft.avatar),
+    tags: draft.tags.map(normalizePersonaTagForSave),
     promptTemplate: draft.promptTemplate,
     responseLanguage: draft.responseLanguage,
     languageNotes: draft.languageNotes.trim(),
@@ -315,6 +379,14 @@ export function PersonaEditor(props: PersonaEditorProps): JSX.Element {
   const [compareVersionId, setCompareVersionId] = useState<string | null>(null);
   const [activeLocale, setActiveLocale] = useState<string>('en');
   const [reviewing, setReviewing] = useState(false);
+  const [initialDraft, setInitialDraft] = useState<Draft>(() => blankDraft());
+  const [expandedSections, setExpandedSections] = useState<Record<SectionId, boolean>>(
+    initialExpandedSections
+  );
+  const [showDraftDiff, setShowDraftDiff] = useState(false);
+  const [previewOpen, setPreviewOpen] = useState(false);
+  const [copyState, setCopyState] = useState<'idle' | 'copied' | 'failed'>('idle');
+  const [confirmReset, setConfirmReset] = useState(false);
 
   const nameRef = useRef<HTMLInputElement>(null);
   const promptRef = useRef<HTMLTextAreaElement>(null);
@@ -336,6 +408,7 @@ export function PersonaEditor(props: PersonaEditorProps): JSX.Element {
       const next = blankDraft();
       setDetail(null);
       setDraft(next);
+      setInitialDraft(next);
       setInitialKey(draftKey(next));
       setActiveLocale(next.defaultLocale);
       setLoading(false);
@@ -358,7 +431,9 @@ export function PersonaEditor(props: PersonaEditorProps): JSX.Element {
       const next = draftFromDetail(result.persona);
       setDetail(result.persona);
       setDraft(next);
+      setInitialDraft(next);
       setInitialKey(draftKey(next));
+      setShowDraftDiff(false);
       setActiveLocale(next.locales[0]?.locale ?? next.defaultLocale);
       setErrors({});
       setLocaleErrors({});
@@ -411,8 +486,8 @@ export function PersonaEditor(props: PersonaEditorProps): JSX.Element {
     [props.toolCatalog, props.toolRows]
   );
   const skillRows = useMemo(
-    () => buildSkillRows(props.apps, detail?.skillDefaults ?? []),
-    [props.apps, detail?.skillDefaults]
+    () => buildSkillRows(props.apps, draft.skillDefaults),
+    [props.apps, draft.skillDefaults]
   );
   const showSkills = skillRows.length > 1 || draft.skillDefaults.some((skill) => skill.activation === 'always');
   const preview = useMemo(() => renderSamplePreview(draft.promptTemplate), [draft.promptTemplate]);
@@ -484,6 +559,83 @@ export function PersonaEditor(props: PersonaEditorProps): JSX.Element {
     return { fields: next, locales: localeNext };
   }, [analysis, draft, restricted, selectedToolKeys.length, userPersonas]);
 
+  const liveValidation = useMemo(() => validate(), [validate]);
+  const formValid =
+    Object.keys(liveValidation.fields).length === 0 &&
+    Object.keys(liveValidation.locales).length === 0;
+  const firstValidationMessage =
+    liveValidation.fields.name ??
+    liveValidation.fields.prompt ??
+    liveValidation.fields.description ??
+    liveValidation.fields.languageNotes ??
+    liveValidation.fields.tools ??
+    Object.values(liveValidation.locales)[0]?.name ??
+    Object.values(liveValidation.locales)[0]?.description ??
+    Object.values(liveValidation.locales)[0]?.languageNotes ??
+    null;
+
+  const toggleSection = useCallback(
+    (id: SectionId) => {
+      const open = !expandedSections[id];
+      setExpandedSections((prev) => ({ ...prev, [id]: open }));
+      updateSectionQuery(id, open);
+    },
+    [expandedSections]
+  );
+
+  const resetDraft = useCallback(() => {
+    const next = initialDraft.locales.length > 0 || initialDraft.name ? initialDraft : blankDraft();
+    setDraft(next);
+    setActiveLocale(next.locales[0]?.locale ?? next.defaultLocale);
+    setErrors({});
+    setLocaleErrors({});
+    setFormError(null);
+    setNotice(null);
+    setShowDraftDiff(false);
+    setCopyState('idle');
+    setConfirmReset(false);
+  }, [initialDraft]);
+
+  const uploadMedia = useCallback(
+    (file: File, context: Parameters<typeof uploadPersonaPickerFile>[1]): Promise<PersonaMediaAsset> =>
+      uploadPersonaPickerFile(file, context),
+    []
+  );
+
+  const avatarPickerValue = useMemo(() => personaAvatarToPickerValue(draft.avatar), [draft.avatar]);
+  const pickerTags = useMemo(() => personaTagsToPickerTags(draft.tags), [draft.tags]);
+
+  const handleAvatarChange = useCallback(
+    (next: string | null) => {
+      const avatar = personaAvatarFromPickerValue(next);
+      if (next !== null && avatar === null) {
+        return;
+      }
+      setField('avatar', avatar);
+    },
+    [setField]
+  );
+
+  const handleAvatarAsset = useCallback(
+    (asset: PersonaMediaAsset | null) => {
+      if (!asset) {
+        return;
+      }
+      const avatar = personaAvatarFromPickerAsset(asset);
+      if (avatar) {
+        setField('avatar', avatar);
+      }
+    },
+    [setField]
+  );
+
+  const handleTagsChange = useCallback(
+    (tags: PickerPersonaTag[]) => {
+      setField('tags', personaTagsFromPickerTags(tags));
+    },
+    [setField]
+  );
+
   const focusFirstError = useCallback((next: FieldErrors) => {
     if (next.name) {
       nameRef.current?.focus();
@@ -522,7 +674,9 @@ export function PersonaEditor(props: PersonaEditorProps): JSX.Element {
       setDetail(result.persona);
       const stored = draftFromDetail(result.persona);
       setDraft(stored);
+      setInitialDraft(stored);
       setInitialKey(draftKey(stored));
+      setShowDraftDiff(false);
       setSavedOnce(true);
       props.onSaved(result.persona);
     } catch {
@@ -732,6 +886,109 @@ export function PersonaEditor(props: PersonaEditorProps): JSX.Element {
 
   const activeLocaleMeta = detailLocaleMeta.get(activeLocale) ?? null;
   const localeRowForActive = localizedRows.find((row) => row.locale === activeLocale) ?? null;
+  const activeLocaleDraft =
+    draft.locales.find((row) => row.locale === activeLocale) ?? null;
+  const activeLocaleIsCustom =
+    activeLocale !== draft.defaultLocale &&
+    Boolean(
+      activeLocaleDraft &&
+        (activeLocaleDraft.name.trim() ||
+          activeLocaleDraft.description.trim() ||
+          activeLocaleDraft.languageNotes.trim())
+    );
+
+  const localizedLocaleCodes = draft.locales
+    .filter(
+      (row) =>
+        row.locale !== draft.defaultLocale &&
+        (row.name.trim() || row.description.trim() || row.languageNotes.trim())
+    )
+    .map((row) => row.locale);
+  const localizedSummary =
+    localizedLocaleCodes.length > 0
+      ? `${interpolate(TEXT.PERSONA_SECTION_LOCALIZED_COUNT, {
+          count: localizedLocaleCodes.length,
+        })} · ${summarizeItems(localizedLocaleCodes)}`
+      : TEXT.PERSONA_SECTION_NO_LOCALIZED;
+
+  const availableToolItems = toolItems.filter((item) => item.available && !item.alwaysOn);
+  const toolsSummary = restricted
+    ? interpolate(TEXT.PERSONA_SECTION_TOOLS_ALLOWED, {
+        count: selectedToolKeys.length,
+        total: availableToolItems.length,
+      })
+    : availableToolItems.length > 0
+      ? interpolate(TEXT.PERSONA_SECTION_TOOLS_AVAILABLE, {
+          count: availableToolItems.length,
+        })
+      : TEXT.PERSONA_SECTION_NO_TOOLS;
+  const toolRulesSummary =
+    selectedToolKeys.length > 0
+      ? `${interpolate(TEXT.PERSONA_SECTION_RULES_ALLOWED, {
+          count: selectedToolKeys.length,
+        })} · ${summarizeItems(selectedToolKeys)}`
+      : TEXT.PERSONA_SECTION_RULES_NONE;
+
+  const enabledSkills = draft.skillDefaults
+    .filter((skill) => skill.activation === 'always')
+    .map((skill) => skillRows.find((row) => row.key === skill.skillKey)?.name ?? skill.skillKey);
+  const skillsSummary =
+    enabledSkills.length > 0
+      ? `${interpolate(TEXT.PERSONA_SECTION_SKILLS_ENABLED, {
+          count: enabledSkills.length,
+        })} · ${summarizeItems(enabledSkills)}`
+      : TEXT.PERSONA_SECTION_SKILLS_NONE;
+
+  const promptDraftChanged =
+    detail !== null && draft.promptTemplate !== (currentVersion?.promptTemplate ?? detail.promptTemplate);
+  const packPreview = useMemo(
+    () => buildPersonaPackPreview({ detail, draft }),
+    [detail, draft]
+  );
+  const packPreviewJson = useMemo(() => JSON.stringify(packPreview, null, 2), [packPreview]);
+
+  const copyPreviewJson = useCallback(async () => {
+    let copied = false;
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(packPreviewJson);
+        copied = true;
+      }
+    } catch {
+      copied = false;
+    }
+    if (!copied) {
+      try {
+        const area = document.createElement('textarea');
+        area.value = packPreviewJson;
+        area.setAttribute('readonly', '');
+        area.style.position = 'fixed';
+        area.style.opacity = '0';
+        document.body.appendChild(area);
+        area.select();
+        copied = typeof document.execCommand === 'function' ? document.execCommand('copy') : false;
+        area.remove();
+      } catch {
+        copied = false;
+      }
+    }
+    setCopyState(copied ? 'copied' : 'failed');
+  }, [packPreviewJson]);
+
+  const resetActiveLocaleToSource = useCallback(() => {
+    if (activeLocale === draft.defaultLocale || !activeLocaleDraft) {
+      return;
+    }
+    setNotice(null);
+    setDraft((prev) => ({
+      ...prev,
+      locales: prev.locales.map((row) =>
+        row.locale === activeLocale
+          ? { ...row, name: '', description: '', languageNotes: '' }
+          : row
+      ),
+    }));
+  }, [activeLocale, activeLocaleDraft, draft.defaultLocale]);
 
   useEffect(() => {
     if (localizedRows.some((row) => row.locale === activeLocale)) {
@@ -889,8 +1146,13 @@ export function PersonaEditor(props: PersonaEditorProps): JSX.Element {
     );
   }
 
-  const title = isNew ? TEXT.PERSONA_EDITOR_NEW_TITLE : detail?.name || TEXT.PERSONA_EDITOR_TITLE;
+  const title = isNew ? TEXT.PERSONA_EDITOR_NEW_TITLE : TEXT.PERSONA_EDITOR_TITLE;
   const scopeBadge = detail ? (builtIn ? TEXT.PERSONA_SCOPE_BUILTIN : TEXT.PERSONA_SCOPE_USER) : null;
+  const accessBadge = detail
+    ? builtIn
+      ? TEXT.PERSONA_ACCESS_BUILTIN
+      : TEXT.PERSONA_ACCESS_OWNER
+    : null;
 
   const versionsForHistory: PersonaVersion[] = (detail?.versions ?? []).map((version) => ({
     id: version.id,
@@ -931,14 +1193,85 @@ export function PersonaEditor(props: PersonaEditorProps): JSX.Element {
     !archived &&
     (detail!.isDefault || actionRules.setDefault);
 
+  const imageFieldLabels = {
+    uploading: TEXT.PERSONA_UPLOAD_UPLOADING,
+    uploadProgress: (percent: number) =>
+      interpolate(TEXT.PERSONA_UPLOAD_PROGRESS, { percent }),
+    errorUploadFailed: TEXT.PERSONA_UPLOAD_FAILED,
+    dropActive: TEXT.PERSONA_UPLOAD_DROP,
+    cropTitle: TEXT.PERSONA_IMAGE_CROP_TITLE,
+    cropDescription: TEXT.PERSONA_IMAGE_CROP_DESCRIPTION,
+    cropArea: TEXT.PERSONA_IMAGE_CROP_AREA,
+    cropZoom: TEXT.PERSONA_IMAGE_CROP_ZOOM,
+    cropZoomIn: TEXT.PERSONA_IMAGE_CROP_ZOOM_IN,
+    cropZoomOut: TEXT.PERSONA_IMAGE_CROP_ZOOM_OUT,
+    cropReset: TEXT.PERSONA_IMAGE_CROP_RESET,
+    cropApply: TEXT.PERSONA_IMAGE_CROP_APPLY,
+    cropCancel: TEXT.PERSONA_IMAGE_CROP_CANCEL,
+    cropClose: TEXT.PERSONA_IMAGE_CROP_CLOSE,
+  };
+
+  const avatarPickerLabels = {
+    ...imageFieldLabels,
+    label: TEXT.PERSONA_FIELD_AVATAR,
+    upload: TEXT.PERSONA_AVATAR_UPLOAD,
+    remove: TEXT.PERSONA_AVATAR_REMOVE,
+    hint: TEXT.PERSONA_AVATAR_HINT,
+    errorUnsupportedType: TEXT.PERSONA_AVATAR_ERROR_TYPE,
+    errorTooLarge: TEXT.PERSONA_AVATAR_ERROR_TOO_LARGE,
+    errorReadFailed: TEXT.PERSONA_AVATAR_ERROR_READ,
+  };
+
+  const tagEditorLabels = {
+    ...imageFieldLabels,
+    label: TEXT.PERSONA_FIELD_TAGS,
+    hint: (max: number) => interpolate(TEXT.PERSONA_TAGS_HINT, { max }),
+    addTag: TEXT.PERSONA_TAGS_ADD,
+    empty: TEXT.PERSONA_TAGS_EMPTY,
+    labelField: TEXT.PERSONA_TAG_LABEL_FIELD,
+    iconField: TEXT.PERSONA_TAG_ICON_FIELD,
+    iconPlaceholder: TEXT.PERSONA_TAG_ICON_PLACEHOLDER,
+    logoField: TEXT.PERSONA_TAG_LOGO_FIELD,
+    uploadLogo: TEXT.PERSONA_TAG_UPLOAD_LOGO,
+    removeLogo: (label: string) =>
+      label
+        ? interpolate(TEXT.PERSONA_TAG_REMOVE_LOGO, { label })
+        : TEXT.PERSONA_TAG_REMOVE_LOGO_FALLBACK,
+    removeTag: (tag: PickerPersonaTag) =>
+      interpolate(TEXT.PERSONA_TAG_REMOVE_TAG, {
+        label: tag.label || TEXT.PERSONA_FIELD_TAGS,
+      }),
+    count: (count: number, max: number) =>
+      interpolate(TEXT.PERSONA_TAG_COUNT, { count, max }),
+    errorEmptyLabel: TEXT.PERSONA_TAG_ERROR_EMPTY,
+    errorDuplicateLabel: (label: string) =>
+      interpolate(TEXT.PERSONA_TAG_ERROR_DUPLICATE, { label }),
+    errorLabelTooLong: TEXT.PERSONA_TAG_ERROR_LABEL_LONG,
+    errorIconTooLong: TEXT.PERSONA_TAG_ERROR_ICON_LONG,
+    errorMaxTags: (max: number) => interpolate(TEXT.PERSONA_TAG_ERROR_MAX, { max }),
+    errorLogoUnsupportedType: TEXT.PERSONA_TAG_ERROR_LOGO_TYPE,
+    errorLogoTooLarge: TEXT.PERSONA_TAG_ERROR_LOGO_LARGE,
+    errorLogoReadFailed: TEXT.PERSONA_TAG_ERROR_LOGO_READ,
+  };
+
+  const saveLabel = isNew ? TEXT.PERSONA_EDITOR_SAVE_CREATE : TEXT.PERSONA_EDITOR_SAVE;
+  const saveDisabled = saving || !formValid;
+
   return (
     <div className="min-w-0 space-y-6 pb-6" data-capture="persona-editor">
       <SettingsPageHeader
         icon={Bot}
         title={title}
         description={
-          <span className="flex flex-wrap items-center gap-2">
+          <span className="flex flex-wrap items-center gap-2" data-persona-header-badges>
             {scopeBadge && <Badge variant={builtIn ? 'secondary' : 'outline'}>{scopeBadge}</Badge>}
+            {accessBadge && <Badge variant="outline">{accessBadge}</Badge>}
+            {detail?.isDefault && <Badge variant="secondary">{TEXT.PERSONA_DEFAULT_BADGE}</Badge>}
+            {detail && (
+              <Badge variant={archived ? 'warning' : 'outline'}>
+                {archived ? TEXT.PERSONA_ARCHIVED_BADGE : TEXT.PERSONA_STATUS_PUBLISHED}
+              </Badge>
+            )}
             {detail?.version !== null && detail?.version !== undefined && (
               <span className="text-xs opacity-60">
                 {interpolate(TEXT.PERSONA_HISTORY_VERSION, { version: detail.version })}
@@ -964,16 +1297,15 @@ export function PersonaEditor(props: PersonaEditorProps): JSX.Element {
             <Button variant="outline" size="sm" className="max-sm:min-h-11" onClick={requestBack}>
               {TEXT.PERSONA_EDITOR_BACK}
             </Button>
-            {!readOnly && (
+            {detail && defaultEditable && !detail.isDefault && (
               <Button
+                variant="outline"
                 size="sm"
                 className="max-sm:min-h-11"
-                onClick={() => void save()}
-                disabled={saving}
-                loading={saving}
+                disabled={defaultBusy}
+                onClick={() => void setDefault(true)}
               >
-                <Save className="mr-1 h-3.5 w-3.5" aria-hidden />
-                {TEXT.PERSONA_EDITOR_SAVE}
+                {TEXT.PERSONA_EDITOR_MAKE_DEFAULT}
               </Button>
             )}
             {detail && actionRules.duplicate && (
@@ -1012,7 +1344,24 @@ export function PersonaEditor(props: PersonaEditorProps): JSX.Element {
         </p>
       )}
 
-      {formError && <ErrorBanner message={formError} />}
+      {formError && (
+        <ErrorBanner
+          message={formError}
+          action={
+            !readOnly ? (
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={saving}
+                onClick={() => void save()}
+              >
+                {TEXT.PERSONA_EDITOR_RETRY_SAVE}
+              </Button>
+            ) : undefined
+          }
+        />
+      )}
       {notice && (
         <p role="status" aria-live="polite" className="text-xs opacity-70">
           {notice}
@@ -1020,14 +1369,31 @@ export function PersonaEditor(props: PersonaEditorProps): JSX.Element {
       )}
 
       <form
-        className="min-w-0 space-y-6"
+        className="min-w-0 space-y-4"
         onSubmit={(event: FormEvent<HTMLFormElement>) => {
           event.preventDefault();
           void save();
         }}
       >
-        <section className="grid min-w-0 gap-4 md:grid-cols-2">
-          <div className="min-w-0 space-y-4">
+        <section
+          data-persona-identity=""
+          className="grid min-w-0 gap-4 rounded-[var(--as-radius)] border border-[var(--as-border)] bg-[var(--as-surface)] p-4 md:grid-cols-[minmax(0,13rem)_minmax(0,1fr)]"
+        >
+          <div className="min-w-0 space-y-3">
+            <PersonaAvatarPicker
+              value={avatarPickerValue}
+              icon={personaIconForEditor(draft.icon)}
+              name={draft.name}
+              accent={selectedAccent ?? 'neutral'}
+              onChange={handleAvatarChange}
+              onChangeAsset={handleAvatarAsset}
+              onUpload={uploadMedia}
+              fallbackToEncode
+              disabled={readOnly}
+              labels={avatarPickerLabels}
+            />
+          </div>
+          <div className="min-w-0 space-y-3">
             <Input
               id="persona-name"
               ref={nameRef}
@@ -1035,6 +1401,7 @@ export function PersonaEditor(props: PersonaEditorProps): JSX.Element {
               value={draft.name}
               onChange={(event) => setField('name', event.target.value)}
               maxLength={MAX_NAME}
+              className="text-lg font-semibold"
               hint={interpolate(TEXT.PERSONA_CHAR_COUNT, {
                 count: draft.name.length,
                 max: MAX_NAME,
@@ -1043,6 +1410,30 @@ export function PersonaEditor(props: PersonaEditorProps): JSX.Element {
               disabled={readOnly}
               autoComplete="off"
             />
+            <p
+              data-persona-identity-subtitle=""
+              className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[var(--as-muted-fg)]"
+            >
+              {detail ? (
+                <>
+                  <span data-persona-key={detail.key}>
+                    {TEXT.PERSONA_IDENTITY_KEY_LABEL}: <code>{detail.key}</code>
+                  </span>
+                  <span data-persona-id={detail.id}>
+                    {TEXT.PERSONA_IDENTITY_ID_LABEL}: <code>{detail.id}</code>
+                  </span>
+                </>
+              ) : (
+                <span>
+                  {TEXT.PERSONA_IDENTITY_KEY_NEW}
+                  {draft.name.trim()
+                    ? ` ${interpolate(TEXT.PERSONA_IDENTITY_KEY_PREVIEW, {
+                        key: personaPackKeyPreview(draft.name),
+                      })}`
+                    : ''}
+                </span>
+              )}
+            </p>
             <Input
               id="persona-description"
               label={TEXT.PERSONA_FIELD_DESCRIPTION}
@@ -1054,94 +1445,112 @@ export function PersonaEditor(props: PersonaEditorProps): JSX.Element {
               disabled={readOnly}
               autoComplete="off"
             />
-            <PersonaAvatarPicker
-              value={draft.avatar}
-              icon={personaIconForEditor(draft.icon)}
-              name={draft.name}
-              accent={selectedAccent ?? 'neutral'}
-              onChange={(dataUrl) => setField('avatar', dataUrl)}
-              disabled={readOnly}
-              labels={{
-                label: TEXT.PERSONA_FIELD_AVATAR,
-                upload: TEXT.PERSONA_AVATAR_UPLOAD,
-                remove: TEXT.PERSONA_AVATAR_REMOVE,
-                hint: TEXT.PERSONA_AVATAR_HINT,
-                errorUnsupportedType: TEXT.PERSONA_AVATAR_ERROR_TYPE,
-                errorTooLarge: TEXT.PERSONA_AVATAR_ERROR_TOO_LARGE,
-                errorReadFailed: TEXT.PERSONA_AVATAR_ERROR_READ,
-              }}
-            />
-          </div>
-          <div className="min-w-0 space-y-4">
-            <PersonaIconPicker
-              options={iconOptions}
-              value={draft.icon}
-              onChange={(key) => {
-                if (key) {
-                  setField('icon', key);
-                }
-              }}
-              labels={{ label: TEXT.PERSONA_FIELD_ICON, clear: TEXT.PERSONA_ICON_CLEAR }}
-              disabled={readOnly}
-              clearable={false}
-            />
-            <PersonaAccentPicker
-              value={selectedAccent ?? 'neutral'}
-              onChange={(token) => setField('accent', token)}
-              labels={{
-                label: TEXT.PERSONA_FIELD_ACCENT,
-                accents: {
-                  primary: accentLabel('primary'),
-                  ai: accentLabel('ai'),
-                  success: accentLabel('success'),
-                  warning: accentLabel('warning'),
-                  neutral: accentLabel('neutral'),
-                },
-              }}
-              disabled={readOnly}
-            />
+            <div
+              data-persona-description-meta=""
+              className="flex flex-wrap items-center gap-2 text-xs text-[var(--as-muted-fg)]"
+            >
+              <span data-persona-description-count="">
+                {interpolate(TEXT.PERSONA_CHAR_COUNT, {
+                  count: draft.description.length,
+                  max: MAX_DESCRIPTION,
+                })}
+              </span>
+              <Badge variant="outline">
+                {detail
+                  ? TEXT.PERSONA_DESCRIPTION_SOURCE_BADGE
+                  : TEXT.PERSONA_DESCRIPTION_CUSTOM_BADGE}
+              </Badge>
+            </div>
+            <div className="grid min-w-0 gap-3 sm:grid-cols-2">
+              <PersonaIconPicker
+                options={iconOptions}
+                value={draft.icon}
+                onChange={(key) => {
+                  if (key) {
+                    setField('icon', key);
+                  }
+                }}
+                labels={{ label: TEXT.PERSONA_FIELD_ICON, clear: TEXT.PERSONA_ICON_CLEAR }}
+                disabled={readOnly}
+                clearable={false}
+              />
+              <PersonaAccentPicker
+                value={selectedAccent ?? 'neutral'}
+                onChange={(token) => setField('accent', token)}
+                labels={{
+                  label: TEXT.PERSONA_FIELD_ACCENT,
+                  accents: {
+                    primary: accentLabel('primary'),
+                    ai: accentLabel('ai'),
+                    success: accentLabel('success'),
+                    warning: accentLabel('warning'),
+                    neutral: accentLabel('neutral'),
+                  },
+                }}
+                disabled={readOnly}
+              />
+            </div>
             {selectedAccent === null && (
               <p className="text-xs opacity-60">{TEXT.PERSONA_ACCENT_OLDER}</p>
             )}
             <PersonaTagEditor
-              tags={draft.tags}
-              onChange={(tags) => setField('tags', tags)}
+              tags={pickerTags}
+              onChange={handleTagsChange}
+              onUpload={uploadMedia}
+              fallbackToEncode
               maxTags={PERSONA_MAX_TAGS}
               disabled={readOnly}
-              labels={{
-                label: TEXT.PERSONA_FIELD_TAGS,
-                hint: (max) => interpolate(TEXT.PERSONA_TAGS_HINT, { max }),
-                addTag: TEXT.PERSONA_TAGS_ADD,
-                empty: TEXT.PERSONA_TAGS_EMPTY,
-                labelField: TEXT.PERSONA_TAG_LABEL_FIELD,
-                iconField: TEXT.PERSONA_TAG_ICON_FIELD,
-                iconPlaceholder: TEXT.PERSONA_TAG_ICON_PLACEHOLDER,
-                logoField: TEXT.PERSONA_TAG_LOGO_FIELD,
-                uploadLogo: TEXT.PERSONA_TAG_UPLOAD_LOGO,
-                removeLogo: (label) =>
-                  label
-                    ? interpolate(TEXT.PERSONA_TAG_REMOVE_LOGO, { label })
-                    : TEXT.PERSONA_TAG_REMOVE_LOGO_FALLBACK,
-                removeTag: (tag) =>
-                  interpolate(TEXT.PERSONA_TAG_REMOVE_TAG, {
-                    label: tag.label || TEXT.PERSONA_FIELD_TAGS,
-                  }),
-                count: (count, max) => interpolate(TEXT.PERSONA_TAG_COUNT, { count, max }),
-                errorEmptyLabel: TEXT.PERSONA_TAG_ERROR_EMPTY,
-                errorDuplicateLabel: (label) =>
-                  interpolate(TEXT.PERSONA_TAG_ERROR_DUPLICATE, { label }),
-                errorLabelTooLong: TEXT.PERSONA_TAG_ERROR_LABEL_LONG,
-                errorIconTooLong: TEXT.PERSONA_TAG_ERROR_ICON_LONG,
-                errorMaxTags: (max) => interpolate(TEXT.PERSONA_TAG_ERROR_MAX, { max }),
-                errorLogoUnsupportedType: TEXT.PERSONA_TAG_ERROR_LOGO_TYPE,
-                errorLogoTooLarge: TEXT.PERSONA_TAG_ERROR_LOGO_LARGE,
-                errorLogoReadFailed: TEXT.PERSONA_TAG_ERROR_LOGO_READ,
-              }}
+              labels={tagEditorLabels}
             />
           </div>
         </section>
 
-        <section>
+        <section
+          data-persona-context=""
+          className="flex min-w-0 flex-wrap items-center justify-between gap-3 rounded-[var(--as-radius)] border border-[var(--as-border)] bg-[var(--as-secondary)]/30 px-3 py-3"
+        >
+          <div className="min-w-0">
+            <h2 className="text-sm font-semibold">{TEXT.PERSONA_CONTEXT_TITLE}</h2>
+            <p className="max-w-2xl text-xs text-[var(--as-muted-fg)]">
+              {TEXT.PERSONA_CONTEXT_DESCRIPTION}
+            </p>
+          </div>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="max-sm:min-h-11"
+            onClick={() => void window.electronAPI.onSettingsOpen({ tab: 'api', section: 'tasks' })}
+          >
+            {TEXT.PERSONA_CONTEXT_ACTION}
+          </Button>
+        </section>
+
+        <section
+          data-persona-prompt=""
+          className="min-w-0 space-y-3 rounded-[var(--as-radius)] border border-[var(--as-border)] bg-[var(--as-surface)] p-4"
+        >
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <div className="flex min-w-0 flex-wrap items-center gap-2">
+              <h2 className="text-sm font-semibold">{TEXT.PERSONA_PROMPT_SECTION_TITLE}</h2>
+              {effectivelyDirty && <Badge variant="warning">{TEXT.PERSONA_EDITOR_DIRTY}</Badge>}
+            </div>
+            {detail && promptDraftChanged && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="max-sm:min-h-11"
+                aria-expanded={showDraftDiff}
+                aria-controls="persona-draft-diff"
+                onClick={() => setShowDraftDiff((prev) => !prev)}
+              >
+                {showDraftDiff
+                  ? TEXT.PERSONA_PROMPT_COMPARE_HIDE
+                  : TEXT.PERSONA_PROMPT_COMPARE}
+              </Button>
+            )}
+          </div>
           <TemplatePromptField
             ref={promptRef}
             id="persona-instructions"
@@ -1174,50 +1583,161 @@ export function PersonaEditor(props: PersonaEditorProps): JSX.Element {
               )
             }
           />
-        </section>
-
-        <section className="grid min-w-0 gap-4 md:grid-cols-2">
-          <div className="min-w-0 space-y-1">
-            <PersonaResponseLanguageField
-              id="persona-response-language"
-              value={draft.responseLanguage}
-              onChange={(value) => setField('responseLanguage', value)}
-              codes={[...SHIPPED_LOCALES]}
-              disabled={readOnly}
-              labels={{
-                label: TEXT.PERSONA_FIELD_RESPONSE_LANGUAGE,
-                autoLabel: TEXT.PERSONA_FIELD_RESPONSE_LANGUAGE_AUTO,
-                placeholder: TEXT.PERSONA_RESPONSE_LANGUAGE_PLACEHOLDER,
-                searchLabel: TEXT.PERSONA_RESPONSE_LANGUAGE_SEARCH,
-                searchPlaceholder: TEXT.PERSONA_RESPONSE_LANGUAGE_SEARCH_PLACEHOLDER,
-                clearLabel: TEXT.PERSONA_RESPONSE_LANGUAGE_CLEAR,
-                emptyLabel: TEXT.PERSONA_RESPONSE_LANGUAGE_EMPTY,
-              }}
-            />
-            <span className="block text-xs opacity-60">
-              {TEXT.PERSONA_FIELD_RESPONSE_LANGUAGE_HINT}
-            </span>
-          </div>
-          <Textarea
-            id="persona-language-notes"
-            label={TEXT.PERSONA_FIELD_LANGUAGE_NOTES}
-            value={draft.languageNotes}
-            onChange={(event) => setField('languageNotes', event.target.value)}
-            maxLength={MAX_NOTES}
-            rows={3}
-            hint={TEXT.PERSONA_FIELD_LANGUAGE_NOTES_HINT}
-            error={errors.languageNotes}
-            disabled={readOnly}
-          />
-        </section>
-
-        <section className="space-y-3 border-t border-[var(--as-border)] pt-4">
-          <div className="flex flex-wrap items-start justify-between gap-2">
-            <div className="space-y-1">
-              <h2 className="text-sm font-semibold">{TEXT.PERSONA_FIELD_TOOLS}</h2>
-              <p className="max-w-xl text-xs opacity-60">{TEXT.PERSONA_TOOLS_INTRO}</p>
+          {detail && promptDraftChanged && showDraftDiff && (
+            <div id="persona-draft-diff" data-persona-draft-diff="" className="space-y-2 pt-1">
+              <p className="text-xs opacity-70">{TEXT.PERSONA_PROMPT_DIFF_LABEL}</p>
+              <TextDiffView
+                original={currentVersion?.promptTemplate ?? detail.promptTemplate}
+                suggested={draft.promptTemplate}
+                labels={{
+                  original: TEXT.PERSONA_PROMPT_DIFF_ORIGINAL,
+                  suggested: TEXT.PERSONA_PROMPT_DIFF_SUGGESTED,
+                  unchangedLines: (count) =>
+                    interpolate(TEXT.PERSONA_DIFF_UNCHANGED, { count }),
+                  showLess: TEXT.PERSONA_DIFF_SHOW_LESS,
+                  prevChange: TEXT.PERSONA_DIFF_PREV,
+                  nextChange: TEXT.PERSONA_DIFF_NEXT,
+                  changePosition: (index, total) =>
+                    interpolate(TEXT.PERSONA_DIFF_POSITION, { index, total }),
+                }}
+                bodyClassName="max-h-64"
+              />
             </div>
+          )}
+        </section>
+
+        <PersonaSectionRow
+          id="persona-section-languages"
+          title={TEXT.PERSONA_SECTION_LANGUAGES}
+          summary={localizedSummary}
+          expanded={expandedSections.languages}
+          onToggle={() => toggleSection('languages')}
+        >
+          <section className="grid min-w-0 gap-4 md:grid-cols-2">
+            <div className="min-w-0 space-y-1">
+              <PersonaResponseLanguageField
+                id="persona-response-language"
+                value={draft.responseLanguage}
+                onChange={(value) => setField('responseLanguage', value)}
+                codes={[...SHIPPED_LOCALES]}
+                disabled={readOnly}
+                labels={{
+                  label: TEXT.PERSONA_FIELD_RESPONSE_LANGUAGE,
+                  autoLabel: TEXT.PERSONA_FIELD_RESPONSE_LANGUAGE_AUTO,
+                  placeholder: TEXT.PERSONA_RESPONSE_LANGUAGE_PLACEHOLDER,
+                  searchLabel: TEXT.PERSONA_RESPONSE_LANGUAGE_SEARCH,
+                  searchPlaceholder: TEXT.PERSONA_RESPONSE_LANGUAGE_SEARCH_PLACEHOLDER,
+                  clearLabel: TEXT.PERSONA_RESPONSE_LANGUAGE_CLEAR,
+                  emptyLabel: TEXT.PERSONA_RESPONSE_LANGUAGE_EMPTY,
+                }}
+              />
+              <span className="block text-xs opacity-60">
+                {TEXT.PERSONA_FIELD_RESPONSE_LANGUAGE_HINT}
+              </span>
+            </div>
+            <Textarea
+              id="persona-language-notes"
+              label={TEXT.PERSONA_FIELD_LANGUAGE_NOTES}
+              value={draft.languageNotes}
+              onChange={(event) => setField('languageNotes', event.target.value)}
+              maxLength={MAX_NOTES}
+              rows={3}
+              hint={TEXT.PERSONA_FIELD_LANGUAGE_NOTES_HINT}
+              error={errors.languageNotes}
+              disabled={readOnly}
+            />
+          </section>
+          {activeLocale !== draft.defaultLocale && (
+            <div
+              data-persona-locale-custom=""
+              className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--as-radius)] border border-[var(--as-border)] bg-[var(--as-secondary)]/40 px-3 py-2 text-xs"
+            >
+              <Badge variant={activeLocaleIsCustom ? 'secondary' : 'outline'}>
+                {activeLocaleIsCustom
+                  ? TEXT.PERSONA_LOCALES_CUSTOM_BADGE
+                  : TEXT.PERSONA_LOCALES_INHERITED_BADGE}
+              </Badge>
+              {activeLocaleIsCustom && !readOnly && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="max-sm:min-h-11"
+                  onClick={resetActiveLocaleToSource}
+                >
+                  {TEXT.PERSONA_LOCALES_RESET_SOURCE}
+                </Button>
+              )}
+            </div>
+          )}
+          <div className="min-w-0 space-y-3">
+            <PersonaLocalesEditor
+              locales={localizedRows}
+              activeLocale={activeLocale}
+              onActiveLocaleChange={setActiveLocale}
+              sourceLocale={draft.defaultLocale}
+              onSourceLocaleChange={readOnly ? undefined : handleSourceLocaleChange}
+              sourceLocaleOptions={localeElementOptions}
+              availableLocales={[...SHIPPED_LOCALES].filter((code) => code !== draft.defaultLocale)}
+              onAddLocale={readOnly ? undefined : handleAddLocale}
+              onRemoveLocale={readOnly ? undefined : handleRemoveLocale}
+              onChange={handleLocaleChange}
+              readOnly={readOnly}
+              labels={localeEditorLabels()}
+              error={localeEditorError}
+            />
+            {localeRowForActive && activeLocaleMeta && localeReviewRow && (
+              <div
+                data-as="persona-locale-review"
+                className="flex min-w-0 flex-col gap-2 rounded-[var(--as-radius)] border border-[var(--as-border)] bg-[var(--as-secondary)]/40 px-3 py-2 text-xs"
+              >
+                <p className="opacity-70">
+                  {activeLocaleMeta.needsReview
+                    ? TEXT.PERSONA_LOCALES_NEEDS_REVIEW_HINT
+                    : TEXT.PERSONA_LOCALES_REVIEW_HINT}
+                </p>
+                {activeLocaleMeta.reviewedAt && !activeLocaleMeta.needsReview ? (
+                  <p role="status" className="opacity-80">
+                    {interpolate(TEXT.PERSONA_LOCALES_REVIEWED, {
+                      by: activeLocaleMeta.reviewedBy ?? 'local',
+                      date: reviewDate ?? '',
+                    })}
+                  </p>
+                ) : null}
+                {activeLocaleMeta.needsReview && !readOnly ? (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      className="max-sm:min-h-11"
+                      disabled={reviewing}
+                      loading={reviewing}
+                      onClick={() => void reviewLocale()}
+                    >
+                      {reviewing
+                        ? TEXT.PERSONA_LOCALES_REVIEWING
+                        : TEXT.PERSONA_LOCALES_REVIEW_ACTION}
+                    </Button>
+                    <Badge variant="warning">{TEXT.PERSONA_LOCALES_NEEDS_REVIEW}</Badge>
+                  </div>
+                ) : null}
+              </div>
+            )}
+          </div>
+        </PersonaSectionRow>
+
+        <PersonaSectionRow
+          id="persona-section-tools"
+          title={TEXT.PERSONA_SECTION_TOOLS}
+          summary={toolsSummary}
+          expanded={expandedSections.tools}
+          onToggle={() => toggleSection('tools')}
+        >
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <p className="max-w-xl text-xs opacity-60">{TEXT.PERSONA_TOOLS_INTRO}</p>
             <Button
+              type="button"
               variant="outline"
               size="sm"
               className="max-sm:min-h-11"
@@ -1226,6 +1746,28 @@ export function PersonaEditor(props: PersonaEditorProps): JSX.Element {
               {TEXT.PERSONA_TOOLS_MANAGE}
             </Button>
           </div>
+          {availableToolItems.length === 0 ? (
+            <p className="text-xs opacity-60">{TEXT.PERSONA_TOOLS_EMPTY}</p>
+          ) : (
+            <ul className="flex flex-wrap gap-1.5" data-persona-tools-list="">
+              {availableToolItems.map((item) => (
+                <li key={item.key} className="inline-flex">
+                  <Badge variant="outline">
+                    <code>{item.label}</code>
+                  </Badge>
+                </li>
+              ))}
+            </ul>
+          )}
+        </PersonaSectionRow>
+
+        <PersonaSectionRow
+          id="persona-section-tool-rules"
+          title={TEXT.PERSONA_SECTION_TOOL_RULES}
+          summary={toolRulesSummary}
+          expanded={expandedSections['tool-rules']}
+          onToggle={() => toggleSection('tool-rules')}
+        >
           <SwitchRow
             label={TEXT.PERSONA_TOOLS_RESTRICT}
             currentValue={TEXT.PERSONA_TOOLS_RESTRICT_HINT}
@@ -1257,114 +1799,78 @@ export function PersonaEditor(props: PersonaEditorProps): JSX.Element {
               {errors.tools}
             </p>
           )}
-        </section>
+        </PersonaSectionRow>
 
-        {(showSkills || skillRows.length > 0) && (
-          <section className="space-y-2 border-t border-[var(--as-border)] pt-4">
-            <h2 className="text-sm font-semibold">{TEXT.PERSONA_SKILLS_TITLE}</h2>
+        {(showSkills || skillRows.length > 0 || expandedSections.skills) && (
+          <PersonaSectionRow
+            id="persona-section-skills"
+            title={TEXT.PERSONA_SECTION_SKILLS}
+            summary={skillsSummary}
+            expanded={expandedSections.skills}
+            onToggle={() => toggleSection('skills')}
+          >
             <p className="text-xs opacity-60">{TEXT.PERSONA_SKILLS_HINT}</p>
-            <div className="space-y-2">
-              {skillRows.map((skill) => (
-                <div
-                  key={skill.key}
-                  className="flex min-w-0 flex-wrap items-center justify-between gap-2 rounded-md border border-[var(--as-border)] px-3 py-2 text-sm"
-                >
-                  <span className="min-w-0">
-                    <span className="block truncate">{skill.name}</span>
-                    {skill.orphan && (
-                      <span className="block text-[11px] opacity-60">{skill.key}</span>
-                    )}
-                  </span>
-                  <div className="w-36 shrink-0">
-                    <Combobox
-                      label={interpolate(TEXT.PERSONA_SKILLS_ROW_LABEL, { name: skill.name })}
-                      hideLabel
-                      options={[
-                        { value: 'always', label: TEXT.PERSONA_SKILLS_ALWAYS },
-                        { value: 'off', label: TEXT.PERSONA_SKILLS_OFF },
-                      ]}
-                      value={skill.activation}
-                      disabled={readOnly}
-                      searchLabel={TEXT.PERSONA_SEARCH_LABEL}
-                      searchPlaceholder={TEXT.PERSONA_SEARCH_PLACEHOLDER}
-                      emptyLabel={TEXT.PERSONA_EMPTY_QUERY.replace('{query}', skill.name)}
-                      onChange={(value) => {
-                        const activation = value === 'always' ? 'always' : 'off';
-                        setField(
-                          'skillDefaults',
-                          draft.skillDefaults.some((entry) => entry.skillKey === skill.key)
-                            ? draft.skillDefaults.map((entry) =>
-                                entry.skillKey === skill.key ? { ...entry, activation } : entry
-                              )
-                            : [...draft.skillDefaults, { skillKey: skill.key, activation, priority: 0 }]
-                        );
-                      }}
-                    />
+            {skillRows.length === 0 ? (
+              <p className="text-xs opacity-60">{TEXT.PERSONA_SECTION_SKILLS_NONE}</p>
+            ) : (
+              <div className="space-y-2">
+                {skillRows.map((skill) => (
+                  <div
+                    key={skill.key}
+                    className="flex min-w-0 flex-wrap items-center justify-between gap-2 rounded-md border border-[var(--as-border)] px-3 py-2 text-sm"
+                  >
+                    <span className="min-w-0">
+                      <span className="block truncate">{skill.name}</span>
+                      {skill.orphan && (
+                        <span className="block text-[11px] opacity-60">{skill.key}</span>
+                      )}
+                    </span>
+                    <div className="w-36 shrink-0">
+                      <Combobox
+                        label={interpolate(TEXT.PERSONA_SKILLS_ROW_LABEL, { name: skill.name })}
+                        hideLabel
+                        options={[
+                          { value: 'always', label: TEXT.PERSONA_SKILLS_ALWAYS },
+                          { value: 'off', label: TEXT.PERSONA_SKILLS_OFF },
+                        ]}
+                        value={skill.activation}
+                        disabled={readOnly}
+                        searchLabel={TEXT.PERSONA_SEARCH_LABEL}
+                        searchPlaceholder={TEXT.PERSONA_SEARCH_PLACEHOLDER}
+                        emptyLabel={TEXT.PERSONA_EMPTY_QUERY.replace('{query}', skill.name)}
+                        onChange={(value) => {
+                          const activation = value === 'always' ? 'always' : 'off';
+                          setField(
+                            'skillDefaults',
+                            draft.skillDefaults.some((entry) => entry.skillKey === skill.key)
+                              ? draft.skillDefaults.map((entry) =>
+                                  entry.skillKey === skill.key ? { ...entry, activation } : entry
+                                )
+                              : [...draft.skillDefaults, { skillKey: skill.key, activation, priority: 0 }]
+                          );
+                        }}
+                      />
+                    </div>
                   </div>
-                </div>
-              ))}
-            </div>
-          </section>
+                ))}
+              </div>
+            )}
+          </PersonaSectionRow>
         )}
 
-        <section className="space-y-3 border-t border-[var(--as-border)] pt-4">
-          <PersonaLocalesEditor
-            locales={localizedRows}
-            activeLocale={activeLocale}
-            onActiveLocaleChange={setActiveLocale}
-            sourceLocale={draft.defaultLocale}
-            onSourceLocaleChange={readOnly ? undefined : handleSourceLocaleChange}
-            sourceLocaleOptions={localeElementOptions}
-            availableLocales={[...SHIPPED_LOCALES].filter((code) => code !== draft.defaultLocale)}
-            onAddLocale={readOnly ? undefined : handleAddLocale}
-            onRemoveLocale={readOnly ? undefined : handleRemoveLocale}
-            onChange={handleLocaleChange}
-            readOnly={readOnly}
-            labels={localeEditorLabels()}
-            error={localeEditorError}
-          />
-          {localeRowForActive && activeLocaleMeta && localeReviewRow && (
-            <div
-              data-as="persona-locale-review"
-              className="flex min-w-0 flex-col gap-2 rounded-[var(--as-radius)] border border-[var(--as-border)] bg-[var(--as-secondary)]/40 px-3 py-2 text-xs"
-            >
-              <p className="opacity-70">
-                {activeLocaleMeta.needsReview
-                  ? TEXT.PERSONA_LOCALES_NEEDS_REVIEW_HINT
-                  : TEXT.PERSONA_LOCALES_REVIEW_HINT}
-              </p>
-              {activeLocaleMeta.reviewedAt && !activeLocaleMeta.needsReview ? (
-                <p role="status" className="opacity-80">
-                  {interpolate(TEXT.PERSONA_LOCALES_REVIEWED, {
-                    by: activeLocaleMeta.reviewedBy ?? 'local',
-                    date: reviewDate ?? '',
-                  })}
-                </p>
-              ) : null}
-              {activeLocaleMeta.needsReview && !readOnly ? (
-                <div className="flex flex-wrap items-center gap-2">
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    className="max-sm:min-h-11"
-                    disabled={reviewing}
-                    loading={reviewing}
-                    onClick={() => void reviewLocale()}
-                  >
-                    {reviewing
-                      ? TEXT.PERSONA_LOCALES_REVIEWING
-                      : TEXT.PERSONA_LOCALES_REVIEW_ACTION}
-                  </Button>
-                  <Badge variant="warning">{TEXT.PERSONA_LOCALES_NEEDS_REVIEW}</Badge>
-                </div>
-              ) : null}
-            </div>
-          )}
-        </section>
+        <PersonaSectionRow
+          id="persona-section-generation"
+          title={TEXT.PERSONA_SECTION_GENERATION}
+          summary={TEXT.PERSONA_SECTION_GENERATION_DEFAULT}
+          expanded={expandedSections.generation}
+          onToggle={() => toggleSection('generation')}
+        >
+          <p className="text-xs opacity-70">{TEXT.PERSONA_GENERATION_BODY}</p>
+          <p className="text-xs opacity-60">{TEXT.PERSONA_CONTEXT_DESCRIPTION}</p>
+        </PersonaSectionRow>
 
         {detail && (
-          <section className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--as-border)] pt-4">
+          <section className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--as-radius)] border border-[var(--as-border)] px-3 py-3">
             <SwitchRow
               label={TEXT.PERSONA_DEFAULT_SWITCH}
               currentValue={TEXT.PERSONA_DEFAULT_SWITCH_HINT}
@@ -1374,6 +1880,74 @@ export function PersonaEditor(props: PersonaEditorProps): JSX.Element {
             />
           </section>
         )}
+
+        <section
+          id="persona-section-preview-json"
+          data-persona-section="preview-json"
+          className="min-w-0 rounded-[var(--as-radius)] border border-[var(--as-border)] bg-[var(--as-surface)]"
+        >
+          <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 px-3 py-2.5">
+            <h2 className="m-0 min-w-0 flex-1">
+              <button
+                type="button"
+                aria-label={`${TEXT.PERSONA_SECTION_PREVIEW_JSON} — ${
+                  previewOpen ? TEXT.PERSONA_JSON_HIDE : TEXT.PERSONA_JSON_SHOW
+                }`}
+                aria-expanded={previewOpen}
+                aria-controls="persona-preview-json-content"
+                className="flex min-w-0 cursor-pointer items-center gap-2 text-start text-sm font-semibold text-[var(--as-fg)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--as-focus-ring)] max-sm:min-h-11 motion-reduce:transition-none"
+                onClick={() => {
+                  setPreviewOpen((prev) => !prev);
+                  setCopyState('idle');
+                }}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault();
+                    setPreviewOpen((prev) => !prev);
+                    setCopyState('idle');
+                  }
+                }}
+              >
+                {TEXT.PERSONA_SECTION_PREVIEW_JSON}
+                <span className="text-xs font-normal text-[var(--as-muted-fg)]">
+                  {previewOpen ? TEXT.PERSONA_JSON_HIDE : TEXT.PERSONA_JSON_SHOW}
+                </span>
+              </button>
+            </h2>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                className="max-sm:min-h-11"
+                onClick={() => void copyPreviewJson()}
+              >
+                <Copy className="mr-1 h-3.5 w-3.5" aria-hidden />
+                {TEXT.PERSONA_JSON_COPY}
+              </Button>
+              <span role="status" aria-live="polite" className="text-xs opacity-70">
+                {copyState === 'copied'
+                  ? TEXT.PERSONA_JSON_COPIED
+                  : copyState === 'failed'
+                    ? TEXT.PERSONA_JSON_COPY_FAILED
+                    : ''}
+              </span>
+            </div>
+          </div>
+          <div
+            id="persona-preview-json-content"
+            hidden={!previewOpen}
+            className="min-w-0 space-y-2 border-t border-[var(--as-border)] px-3 py-3"
+          >
+            <p className="text-xs opacity-60">{TEXT.PERSONA_JSON_HINT}</p>
+            <pre
+              data-persona-json=""
+              className="max-h-72 overflow-auto rounded-[var(--as-radius-sm)] border border-[var(--as-border)] bg-[var(--as-secondary)]/40 p-2 text-[11px] leading-relaxed"
+            >
+              {packPreviewJson}
+            </pre>
+          </div>
+        </section>
 
         {detail && (
           <section className="space-y-3 border-t border-[var(--as-border)] pt-4">
@@ -1410,11 +1984,54 @@ export function PersonaEditor(props: PersonaEditorProps): JSX.Element {
         )}
 
         {!readOnly && (
-          <div className="flex justify-end pt-2">
-            <Button type="submit" className="max-sm:min-h-11" disabled={saving} loading={saving}>
-              <Save className="mr-1 h-3.5 w-3.5" aria-hidden />
-              {TEXT.PERSONA_EDITOR_SAVE}
-            </Button>
+          <div
+            data-persona-footer=""
+            className="sticky bottom-0 z-10 -mx-2 flex min-w-0 flex-col gap-2 border-t border-[var(--as-border)] bg-[var(--as-surface)]/95 px-2 py-3 backdrop-blur sm:flex-row sm:items-center sm:justify-between"
+          >
+            <div className="min-w-0 space-y-1">
+              <p id="persona-save-status" role="status" aria-live="polite" className="text-xs opacity-70">
+                {saving
+                  ? TEXT.PERSONA_EDITOR_SAVING
+                  : formError
+                    ? TEXT.PERSONA_EDITOR_SAVE_ERROR_RETRY
+                    : effectivelyDirty
+                      ? TEXT.PERSONA_EDITOR_DIRTY
+                      : savedOnce
+                        ? TEXT.PERSONA_EDITOR_SAVED
+                        : ''}
+              </p>
+              {!formValid && (
+                <p id="persona-save-reason" className="text-xs text-[var(--as-muted-fg)]">
+                  {firstValidationMessage ?? TEXT.PERSONA_EDITOR_DISABLED_REASON}
+                </p>
+              )}
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              {effectivelyDirty && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="max-sm:min-h-11"
+                  disabled={saving}
+                  onClick={() => setConfirmReset(true)}
+                >
+                  <RotateCcw className="mr-1 h-3.5 w-3.5" aria-hidden />
+                  {TEXT.PERSONA_EDITOR_RESET}
+                </Button>
+              )}
+              <Button
+                type="submit"
+                size="sm"
+                className="max-sm:min-h-11"
+                disabled={saveDisabled}
+                loading={saving}
+                aria-describedby={!formValid ? 'persona-save-reason' : undefined}
+              >
+                <Save className="mr-1 h-3.5 w-3.5" aria-hidden />
+                {saveLabel}
+              </Button>
+            </div>
           </div>
         )}
       </form>
@@ -1447,6 +2064,15 @@ export function PersonaEditor(props: PersonaEditorProps): JSX.Element {
           loadedPersonaIdRef.current = props.personaId;
           void load();
         }}
+      />
+      <ConfirmationModal
+        open={confirmReset}
+        onOpenChange={setConfirmReset}
+        title={TEXT.PERSONA_EDITOR_RESET_TITLE}
+        description={TEXT.PERSONA_EDITOR_RESET_DESCRIPTION}
+        confirmLabel={TEXT.PERSONA_EDITOR_RESET_CONFIRM}
+        cancelLabel={TEXT.PERSONA_DISCARD_CANCEL}
+        onConfirm={resetDraft}
       />
       <ConfirmationModal
         open={confirmDelete}

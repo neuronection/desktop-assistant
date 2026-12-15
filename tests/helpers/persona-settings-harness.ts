@@ -1,7 +1,11 @@
+import { createHash } from 'node:crypto';
 import { vi } from 'vitest';
 import type { ToolAppView } from '@shared/apps';
+import { personaMediaUrl } from '@shared/personas';
 import type {
   PersonaDetailView,
+  PersonaMediaUploadInput,
+  PersonaMediaUploadResult,
   PersonaOperationResult,
   PersonaToolCatalogEntry,
   PersonaView,
@@ -157,6 +161,7 @@ export interface SettingsApiOptions {
   createResult?: PersonaOperationResult<PersonaDetailView>;
   updateResult?: PersonaOperationResult<PersonaDetailView>;
   duplicateResult?: PersonaOperationResult<PersonaDetailView>;
+  uploadPersonaMedia?: (input: PersonaMediaUploadInput) => Promise<PersonaMediaUploadResult>;
 }
 
 export interface SettingsApi {
@@ -322,8 +327,59 @@ export function installSettingsApi(options: SettingsApiOptions = {}): SettingsAp
     }
   );
 
+  const uploadPersonaMedia = vi.fn(
+    async (input: PersonaMediaUploadInput): Promise<PersonaMediaUploadResult> => {
+      if (options.uploadPersonaMedia) {
+        return options.uploadPersonaMedia(input);
+      }
+      const sha256 = createHash('sha256').update(input.dataUrl).digest('hex');
+      return {
+        ok: true,
+        asset: {
+          assetId: sha256,
+          sha256,
+          kind: input.kind,
+          width: input.kind === 'avatar' ? 512 : 128,
+          height: input.kind === 'avatar' ? 512 : 128,
+          bytes: 128,
+          contentType: 'image/webp',
+          thumbWidth: input.kind === 'avatar' ? 128 : 64,
+          thumbHeight: input.kind === 'avatar' ? 128 : 64,
+          thumbBytes: 64,
+          thumbContentType: 'image/webp',
+          url: personaMediaUrl(sha256),
+          thumbUrl: personaMediaUrl(sha256, true),
+          createdAt: NOW.toISOString(),
+        },
+      };
+    }
+  );
+  const readPersonaMedia = vi.fn(async (input: { assetId: string }) => ({
+    ok: true as const,
+    asset: {
+      assetId: input.assetId,
+      sha256: input.assetId,
+      kind: 'avatar' as const,
+      width: 128,
+      height: 128,
+      bytes: 128,
+      contentType: 'image/png',
+      thumbWidth: 128,
+      thumbHeight: 128,
+      thumbBytes: 64,
+      thumbContentType: 'image/png',
+      url: personaMediaUrl(input.assetId),
+      thumbUrl: personaMediaUrl(input.assetId, true),
+    },
+    dataUrl: 'data:image/png;base64,AAAA',
+  }));
+  const deletePersonaMedia = vi.fn(async () => ({ ok: true as const, removed: 1 }));
+
   const api = {
     listPersonas,
+    uploadPersonaMedia,
+    readPersonaMedia,
+    deletePersonaMedia,
     getPersonaBootstrap: vi.fn(async () => ({
       enabled: true,
       personas: currentRows,

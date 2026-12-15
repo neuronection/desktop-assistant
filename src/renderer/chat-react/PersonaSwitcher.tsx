@@ -29,6 +29,7 @@ import { findLanguage } from '@shared/languages';
 import { PERSONA_ICON_TOKENS } from '@shared/personas';
 import type { PersonaView } from '@shared/types';
 import { TEXT, interpolate } from '@shared/constants/text';
+import { personaAvatarDisplayFields, personaTagsToPickerTags } from '@renderer/shared/personaMedia';
 
 export const PERSONA_ICON_COMPONENTS = {
   sparkles: Sparkles,
@@ -63,8 +64,8 @@ export function toPersonaItem(persona: PersonaView): PersonaItem {
     scope: toSwitcherScope(persona.scope),
     icon: PERSONA_ICON_COMPONENTS[persona.icon as keyof typeof PERSONA_ICON_COMPONENTS] ?? Sparkles,
     accent: ACCENTS.has(persona.accent) ? (persona.accent as PersonaAccent) : 'neutral',
-    avatarUrl: persona.avatar?.dataUrl,
-    tags: persona.tags,
+    ...personaAvatarDisplayFields(persona.avatar),
+    tags: personaTagsToPickerTags(persona.tags),
     isDefault: persona.isDefault,
     copyable: persona.copyable,
     archived: persona.status === 'archived',

@@ -271,27 +271,60 @@ declare the same `personas` tab and `tools.personas` domain.
   `personaActionRules` (built-in/imported read-only, no delete). Loading,
   empty, no-results and error/Retry are explicit; a failed action reports
   inline without hiding the list.
-- **Editor**: a full page (`PersonasTab` → `PersonaEditor`), not a modal:
-  name (unique per user, 1–40), description (≤120), `PersonaAvatarPicker`
-  (≤96 KiB), `PersonaTagEditor` (≤8 tags, icon/logo), `PersonaIconPicker` and
-  `PersonaAccentPicker` covering the contract vocabulary,
-  `TemplatePromptField` instructions (variable chips, 4,000-byte soft warning,
-  8 KiB hard cap, unknown/unclosed tokens named, sample-only preview),
-  `PersonaResponseLanguageField` Combobox (`Auto` + the six shipped locales),
-  language notes (≤500), native `ToolAccessMatrix` (the persona narrows
-  `personaSelectable` tools; it never grants; destructive rows still approve),
-  app-skill `Always`/`Off` Combobox, `PersonaLocalesEditor` (locale dropdown
-  with source/authored/machine/needs-review/not-localized badges, the source
-  row included as a non-removable `source` row whose fields edit the persona's
-  source metadata and provide inherited placeholders, add/remove rows with the
-  source locale excluded from addable options, per-locale
-  name/description/notes and source-language selector for `defaultLocale`;
-  needs-review machine rows show the warning badge instead of being shadowed by
-  the library's source-badge precedence), audited locale review controls,
-  personal default switch, and read-only `PersonaVersionHistory` +
-  `TextDiffView` compare. Editor actions use the shared `personaActionRules`
-  (Delete is hidden for built-in/imported/archived rows; archived user rows
-  keep Duplicate like the card grid).
+- **Editor**: a full focused page (`PersonasTab` → `PersonaEditor`), not a
+  modal, with the plan 253 editor polish:
+  - **Identity block**: avatar picker tile + initials/icon/accent fallback,
+    large name input (unique per user, 1–40), immutable key/ID subtitle shown
+    read-only on edit (create shows `user-<slug>-xxxxxxxx` preview), description
+    (≤120) with character counter and Source/Custom badge, icon/accent
+    pickers, and tag editor with icon/logo upload.
+  - **Context row**: read-only “Model & runtime” copy explaining the persona
+    uses the configured chat model/task assignments plus an **Open AI settings**
+    action (`settings:open` `{ tab: 'api', section: 'tasks' }`); a persona never
+    selects an LLM. Header badges summarize scope/access/default/status/version/
+    read-only/imported and expose permitted quick actions (Make default,
+    Duplicate, Delete) via `personaActionRules`.
+  - **Prompt**: prominent `TemplatePromptField` (variable chips, 4,000-byte
+    soft warning, 8 KiB hard cap, unknown/unclosed tokens named, sample-only
+    preview) plus a **View changes** toggle that opens a `TextDiffView` between
+    the current version's prompt and the unsaved draft, and an explicit
+    “Unsaved changes” badge.
+  - **Summary rows**: compact `PersonaSectionRow` disclosures (native button,
+    `aria-expanded`/`aria-controls`, Enter/Space toggle, trailing chevron,
+    `?section=<id>` deep link updated with `history.replaceState`) for Languages
+    & locales, Tools, Tool rules, Skills and Generation, each with a
+    current-value summary and `+N` overflow list formatting. Languages & locales
+    holds response language, language notes and `PersonaLocalesEditor` (locale
+    dropdown with source/authored/machine/needs-review/not-localized badges, the
+    source row included as a non-removable `source` row whose fields edit the
+    persona's source metadata and provide inherited placeholders, add/remove
+    rows with the source locale excluded from addable options, per-locale
+    name/description/notes and source-language selector for `defaultLocale`,
+    plus Custom/Inherited badge and **Reset to source** for the active locale;
+    needs-review machine rows show the warning badge instead of being shadowed
+    by the library's source-badge precedence), audited locale review controls,
+    and read-only `PersonaVersionHistory` + `TextDiffView` compare. Tools shows
+    the available selectable/entitled count and read-only tool list + manage
+    link; Tool rules holds the restrict switch and native `ToolAccessMatrix`
+    (the persona narrows `personaSelectable` tools; it never grants;
+    destructive rows still approve); Skills holds the app-skill `Always`/`Off`
+    Combobox per app; Generation is a read-only note that generation settings
+    stay with the configured model/task assignments.
+  - **Preview JSON**: collapsed row with Show/Hide, Copy (clipboard write with
+    select/execCommand fallback and an announced copied/failed status) and the
+    contract-valid `persona-pack` payload built by `persona-pack.ts` from the
+    current draft/detail (snake_case media via `personaMediaToContract`, contract
+    fields only — no ids/media runtime URLs/`isDefault`/internal fields;
+    `content_hash` is the current version hash or zeros for an unsaved draft).
+  - **Sticky footer**: `Save & Create` on create, `Save changes` on edit;
+    disabled with a live field explanation while invalid or submitting;
+    `Ctrl/Cmd+S`; Reset changes with confirmation; saving/saved/error/retry
+    status and an `ErrorBanner` retry action on save failure; conflict/refusal
+    errors keep the draft. Dirty guards on Back, `beforeunload`, hash/route,
+    personaId and settings tab changes remain intact.
+  - Editor actions use the shared `personaActionRules` (Delete is hidden for
+    built-in/imported/archived rows; archived user rows keep Duplicate like the
+    card grid).
 - **History decision**: desktop has no restore API and version snapshots do
   not carry identity/media fields, so the history is explicitly read-only
   with a visible note and no Restore affordance (not a misleading dead
@@ -313,10 +346,44 @@ declare the same `personas` tab and `tools.personas` domain.
   refused with the typed `prompt_unsupported` error.
 - **List/bootstrap media budget**: avatar and tag images on list/bootstrap rows
   keep the bounded base64 data URLs for existing rows (avatar ≤ 96 KiB, tag
-  image ≤ 32 KiB, avatar + tags ≤ 350 KiB); plan 253 adds local
-  content-addressed asset refs + thumbnails on rows created with uploaded assets
-  (renderer picker upload UX lands in the follow-up lane). No external image
-  fetch is used.
+  image ≤ 32 KiB, avatar + tags ≤ 350 KiB); uploaded assets use local
+  content-addressed refs + thumbnails. `PersonaList` cards and the
+  `PersonaSwitcher`/picker/launcher adapters map `avatar.assetId` to
+  `avatarThumbUrl` (`persona-media://asset/<sha256>/thumb`) and tag refs to
+  `url`/`thumbUrl`, never putting uploaded base64 into renderer state; legacy
+  `dataUrl`/`imageUrl` values still render, and remote URLs are dropped to the
+  deterministic icon/initial fallback. No external image fetch is used.
+- **Renderer upload UX (plan 253)**: `PersonaAvatarPicker`/`PersonaTagEditor`
+  in `PersonaEditor` receive `onUpload` backed by
+  `renderer/shared/personaMedia.ts`:
+  - `uploadPersonaPickerFile` rejects files/context over the 5 MiB raw cap
+    before encoding, calls the client encoder, then
+    `personaMedia:upload({ kind, dataUrl })`; success maps the returned
+    `assetId` to `{ asset_id, url: persona-media://asset/<sha256>,
+    thumb_url: …/thumb }` for the library, and the editor stores authored
+    `{ assetId, url: /api/v1/personas/media/<sha256> }` refs (no runtime URLs
+    or base64 in draft state). Disabled/unavailable/rejected uploads throw the
+    library's typed `upload` error so its `fallbackToEncode` path runs the
+    existing local data-URL encode seamlessly; non-recoverable size/type/decode
+    errors surface inline.
+  - `encodePersonaUploadFile` crops/downscales square client-side before IPC
+    (avatar ≤ 512×512, tag logo ≤ 128×128, no upscale) and encodes WebP/PNG/
+    JPEG under the canonical decoded caps (96/32 KiB), which closes the main
+    process's PNG-only downscale / JPEG+WebP dimension+size rejection caveat
+    for the renderer flow (the main check stays authoritative for every
+    caller). The picker's crop modal applies non-default crop/zoom before
+    `onUpload`, so the handler center-squares the resulting file rather than
+    re-applying offsets.
+  - Upload progress uses the library's `aria-busy` status/progress labels
+    (`onProgress(null → 45 → 100)`), drag/drop/paste and the keyboard crop/zoom
+    dialog come from the shared picker, and remove resets avatar/tag refs.
+  - Local protocol support is built into `@neuronection/assistant-ui@0.99.4`:
+    its URL validators accept the exact
+    `persona-media://asset/<sha256>[/thumb]` scheme (still rejecting remote
+    origins, credentials, queries, hashes, traversal and malformed ids) so
+    picker previews and library avatars/tags render local protocol URLs with no
+    in-repo patch-package fork. Contract mapping for desktop IPC/preview
+    continues to use the shared `personaMediaToContract`/`personaMediaFromContract`.
 - **A11y/i18n**: shared pickers use radio/combobox semantics and 44 px
   `max-sm` targets, fieldsets/legends for icon/accent/tool groups remain where
   the library renders them, labelled fields, `role=alert` inline errors, no
@@ -368,6 +435,15 @@ rollback kill-switch. Existing “Custom (imported)” rows (provenance
 - `tests/personaEditor.test.tsx` — fields, validation, tools/skills/locale
   (source row, inherited fallbacks), dirty guards (Back, beforeunload, tab,
   hash/route/personaId), Ctrl/Cmd+S, save-error draft, axe
+- `tests/personaEditorPolish.test.tsx` — identity/key-ID subtitle, description
+  counter/source-custom, context row + AI settings link, unsaved-draft compare
+  diff, summary rows aria-expanded/Enter/Space/`+N`/`?section=` deep link,
+  Preview JSON contract validation/copy/no internal fields, sticky footer state
+  matrix/Ctrl+S/reset confirmation, asset-ref save payloads, axe and six-locale
+  key completeness
+- `tests/personaMediaUi.test.tsx` — upload handler 5 MiB pre-check/success/
+  disabled fallback/error, picker upload wiring, protocol thumbnails in cards
+  and picker, data-URL compatibility and remote-URL rejection
 - `tests/persona-locale-roundtrip.test.tsx` — editor payload → real
   `PersonaService.update` provenance/review round trip
 - `tests/e2e/persona-manage.spec.ts` — launcher Manage closes the picker, hides
