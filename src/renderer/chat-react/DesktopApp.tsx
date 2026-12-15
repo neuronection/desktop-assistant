@@ -218,7 +218,6 @@ export function DesktopApp(): JSX.Element {
     dismissPersonaNotice,
     openPersonaSettings,
     setPersonaDefault,
-    duplicatePersona,
     retryPersonas,
     handleFiles,
     captureChoice,
@@ -507,7 +506,6 @@ export function DesktopApp(): JSX.Element {
                   onSelect={switchPersona}
                   onSetDefault={(persona) => void setPersonaDefault(persona)}
                   onManage={() => openPersonaSettings()}
-                  onDuplicate={(persona) => void duplicatePersona(persona)}
                   onRetry={retryPersonas}
                   size="md"
                   className="max-w-48"
@@ -847,7 +845,6 @@ export function DesktopApp(): JSX.Element {
           onSelect={switchPersona}
           onSetDefault={(persona) => void setPersonaDefault(persona)}
           onManage={() => openPersonaSettings()}
-          onDuplicate={(persona) => void duplicatePersona(persona)}
           onRetry={retryPersonas}
         />
       )}

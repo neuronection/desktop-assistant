@@ -250,6 +250,13 @@ declare the same `personas` tab and `tools.personas` domain.
   colour-only signal, every string in `TEXT` across the six dictionaries, and
   persona names/descriptions rendered as data (never `t()`). Card grid and
   editor are in axe scans.
+- **Picker actions**: picker rows (header popover, dialog, compact inline
+  panel) are select-only. The adapters do not forward `onDuplicate` (the
+  library 0.99.1 compatibility no-op) and do not pass `onCreate`, so no
+  per-row Duplicate or New persona footer renders; Manage personas remains
+  exposed (header action in 0.99.1, footer button in 0.99.0) and opens
+  Settings → Personas. Duplicate stays on the list cards and editor. The
+  compact panel keeps its 460 px max height.
 
 ## Legacy free-text prompt and imported rows
 

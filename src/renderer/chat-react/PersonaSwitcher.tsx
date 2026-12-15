@@ -185,16 +185,6 @@ export function PersonaSwitcherControl(props: PersonaSwitcherControlProps): JSX.
             }
           : undefined
       }
-      onDuplicate={
-        props.onDuplicate
-          ? (item) => {
-              const persona = byId.get(item.id);
-              if (persona) {
-                props.onDuplicate?.(persona);
-              }
-            }
-          : undefined
-      }
       onManage={props.onManage}
       onCreate={props.onCreate}
       loading={props.loading}
@@ -271,16 +261,6 @@ export function PersonaPickerDialog(props: PersonaPickerDialogProps): JSX.Elemen
                 }
               : undefined
           }
-          onDuplicate={
-            props.onDuplicate
-              ? (item) => {
-                  const persona = byId.get(item.id);
-                  if (persona) {
-                    props.onDuplicate?.(persona);
-                  }
-                }
-              : undefined
-          }
           onManage={props.onManage}
           onCreate={props.onCreate}
           loading={props.loading}
@@ -348,16 +328,6 @@ export function PersonaPickerPanel(props: PersonaPickerPanelProps): JSX.Element 
               const persona = byId.get(item.id);
               if (persona) {
                 props.onSetDefault?.(persona);
-              }
-            }
-          : undefined
-      }
-      onDuplicate={
-        props.onDuplicate
-          ? (item) => {
-              const persona = byId.get(item.id);
-              if (persona) {
-                props.onDuplicate?.(persona);
               }
             }
           : undefined

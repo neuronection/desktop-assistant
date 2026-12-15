@@ -122,8 +122,10 @@ describe('launcher persona selector', () => {
   it('closes the inline picker, hides the launcher and opens persona settings from Manage', async () => {
     const harness = await renderLauncher();
     fireEvent.click(screen.getByRole('button', { name: /Persona: General assistant/ }));
-    await screen.findByRole('region', { name: TEXT.PERSONA_PANEL_TITLE });
+    const panel = await screen.findByRole('region', { name: TEXT.PERSONA_PANEL_TITLE });
+    expect(panel.className).toContain('max-h-[460px]');
     expect(screen.queryByRole('button', { name: TEXT.PERSONA_CREATE })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Duplicate/ })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: TEXT.PERSONA_MANAGE }));
     await waitFor(() =>
       expect(harness.api.onSettingsOpen).toHaveBeenCalledWith({ tab: 'personas' })

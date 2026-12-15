@@ -25,8 +25,11 @@
   the launcher when opening persona settings from the compact chrome, and no
   longer show the redundant pending composer strip: only actionable notices
   (deleted/unavailable persona, approval blocked) remain. Pending identity is
-  carried by the trigger badge/picker row. A successful persona deletion
-  broadcast refreshes chat bootstrap and clears a stale pending selection.
+  carried by the trigger badge/picker row. Picker rows are select-only: per-row
+  Duplicate actions and the New persona footer are not exposed; Manage personas
+  remains in the picker header and duplicate stays in the Settings → Personas
+  cards/editor. A successful persona deletion broadcast refreshes chat
+  bootstrap and clears a stale pending selection.
 - Settings window verified single-nav under plan 251 (exactly one settings
   `<nav>`, no app sidebar alongside); persona card grid and editor added to
   axe scans.

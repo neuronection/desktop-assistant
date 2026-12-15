@@ -166,4 +166,12 @@ describe('persona switcher', () => {
     expect(onSelect).toHaveBeenCalledWith(expect.objectContaining({ id: RESEARCH.id }));
     expect(onOpenChange).toHaveBeenCalledWith(false);
   });
+
+  it('does not expose per-row duplicate actions in the picker (duplicate lives in Manage personas)', async () => {
+    render(<Harness />);
+    fireEvent.click(screen.getByRole('button', { name: /Persona: General assistant/ }));
+    await screen.findByRole('dialog');
+    expect(screen.queryByRole('button', { name: /Duplicate/ })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Manage personas' })).toBeTruthy();
+  });
 });

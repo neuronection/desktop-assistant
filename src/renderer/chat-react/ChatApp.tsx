@@ -239,7 +239,6 @@ export function ChatApp(_props: ChatAppProps): JSX.Element {
     dismissPersonaNotice,
     openPersonaSettings,
     setPersonaDefault,
-    duplicatePersona,
     retryPersonas,
   } = session;
   const [notice, setNotice] = useState<NoticeState | null>(null);
@@ -1032,7 +1031,6 @@ export function ChatApp(_props: ChatAppProps): JSX.Element {
           onSelect={switchPersona}
           onSetDefault={(persona) => void setPersonaDefault(persona)}
           onManage={() => openPersonaSettingsFromLauncher()}
-          onDuplicate={(persona) => void duplicatePersona(persona)}
           onRetry={retryPersonas}
           onClose={closeCompactPersonaPicker}
         />
@@ -1255,7 +1253,6 @@ export function ChatApp(_props: ChatAppProps): JSX.Element {
                       onSelect={switchPersona}
                       onSetDefault={(persona) => void setPersonaDefault(persona)}
                       onManage={() => openPersonaSettingsFromLauncher()}
-                      onDuplicate={(persona) => void duplicatePersona(persona)}
                       onRetry={retryPersonas}
                       size="sm"
                     />
@@ -1464,7 +1461,6 @@ export function ChatApp(_props: ChatAppProps): JSX.Element {
           onSelect={switchPersona}
           onSetDefault={(persona) => void setPersonaDefault(persona)}
           onManage={() => openPersonaSettingsFromLauncher()}
-          onDuplicate={(persona) => void duplicatePersona(persona)}
           onRetry={retryPersonas}
         />
       )}

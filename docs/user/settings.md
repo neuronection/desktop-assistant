@@ -198,7 +198,9 @@ persona row stays readable and read-only.
   reasons and the pending persona identity with the accessible name
   `Persona: {name}. Change persona — Pending, applies from your next message`.
   The compact inline picker grows to show more rows; Manage personas closes
-  the picker and opens Settings → Personas. The redundant pending composer
+  the picker and opens Settings → Personas. Picker rows are select-only (no
+  per-row Duplicate action and no New persona footer); Duplicate remains on
+  the Settings → Personas cards and editor. The redundant pending composer
   strip is gone; only actionable notices (deleted/unavailable persona,
   approval blocked) remain.
 - **Tools stay narrow** — a persona can only hide tools you already have; it
