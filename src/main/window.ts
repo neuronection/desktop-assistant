@@ -350,6 +350,14 @@ export class WindowManager extends EventEmitter {
 
     this.settingsWindow.setMenuBarVisibility(false);
 
+    this.settingsWindow.once('ready-to-show', () => {
+      this.settingsWindow?.show();
+      this.settingsWindow?.focus();
+      // Keep the pending target until the renderer pulls it on mount: the
+      // ready-to-show event can fire before the settings React tree exists.
+      this.flushSettingsNav(true);
+    });
+
     const settingsHtmlPath = join(__dirname, '../renderer/settings.html');
     if (isDev) {
       try {
@@ -373,12 +381,6 @@ export class WindowManager extends EventEmitter {
         this.settingsWindow = null;
         void this.showSettingsWindow();
       },
-    });
-
-    this.settingsWindow.once('ready-to-show', () => {
-      this.settingsWindow?.show();
-      this.settingsWindow?.focus();
-      this.flushSettingsNav();
     });
 
     this.settingsWindow.on('closed', () => {
@@ -1639,13 +1641,15 @@ export class WindowManager extends EventEmitter {
   }
 
   /** Delivers a queued deep-link once the settings renderer can hear it (plan 14 D11). */
-  private flushSettingsNav(): void {
+  private flushSettingsNav(keepPending = false): void {
     if (!this.pendingSettingsNav) {
       return;
     }
     if (this.settingsWindow && !this.settingsWindow.isDestroyed()) {
       this.settingsWindow.webContents.send('settings:navigate', this.pendingSettingsNav);
-      this.pendingSettingsNav = null;
+      if (!keepPending) {
+        this.pendingSettingsNav = null;
+      }
     }
   }
 

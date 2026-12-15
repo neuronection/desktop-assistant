@@ -142,8 +142,6 @@ export interface PersonaSwitcherControlProps {
   onSelect: (persona: PersonaView) => void;
   onSetDefault?: (persona: PersonaView) => void;
   onManage?: () => void;
-  onCreate?: () => void;
-  onDuplicate?: (persona: PersonaView) => void;
   onRetry?: () => void;
   variant?: 'popover' | 'inline';
   size?: 'sm' | 'md';
@@ -188,7 +186,6 @@ export function PersonaSwitcherControl(props: PersonaSwitcherControlProps): JSX.
           : undefined
       }
       onManage={props.onManage}
-      onCreate={props.onCreate}
       loading={props.loading}
       error={props.error}
       onRetry={props.onRetry}
@@ -218,8 +215,6 @@ export interface PersonaPickerDialogProps {
   onSelect: (persona: PersonaView) => void;
   onSetDefault?: (persona: PersonaView) => void;
   onManage?: () => void;
-  onCreate?: () => void;
-  onDuplicate?: (persona: PersonaView) => void;
   onRetry?: () => void;
   enableTagFilter?: boolean;
   tagFilterMode?: 'any' | 'all';
@@ -264,7 +259,6 @@ export function PersonaPickerDialog(props: PersonaPickerDialogProps): JSX.Elemen
               : undefined
           }
           onManage={props.onManage}
-          onCreate={props.onCreate}
           loading={props.loading}
           error={props.error}
           onRetry={props.onRetry}
@@ -290,8 +284,6 @@ export interface PersonaPickerPanelProps {
   onSelect: (persona: PersonaView) => void;
   onSetDefault?: (persona: PersonaView) => void;
   onManage?: () => void;
-  onCreate?: () => void;
-  onDuplicate?: (persona: PersonaView) => void;
   onRetry?: () => void;
   onClose: () => void;
   enableTagFilter?: boolean;
@@ -335,7 +327,6 @@ export function PersonaPickerPanel(props: PersonaPickerPanelProps): JSX.Element 
           : undefined
       }
       onManage={props.onManage}
-      onCreate={props.onCreate}
       loading={props.loading}
       error={props.error}
       onRetry={props.onRetry}

@@ -2840,6 +2840,7 @@
   "PERSONA_TAGS_HINT": "Bis zu {max} Tags. Beschriftungen haben 1–32 Zeichen.",
   "PERSONA_TAG_COUNT": "{count} / {max} Tags",
   "PERSONA_TAG_ERROR_DUPLICATE": "„{label}“ wird bereits verwendet.",
+  "PERSONA_TAG_ERROR_DUPLICATE_FALLBACK": "Dieses Tag-Label wird bereits verwendet.",
   "PERSONA_TAG_ERROR_EMPTY": "Gib eine Tag-Beschriftung ein.",
   "PERSONA_TAG_ERROR_ICON_LONG": "Symbole dürfen höchstens 16 Zeichen lang sein.",
   "PERSONA_TAG_ERROR_LABEL_LONG": "Tag-Beschriftungen dürfen höchstens 32 Zeichen lang sein.",

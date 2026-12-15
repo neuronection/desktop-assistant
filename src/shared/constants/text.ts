@@ -1403,6 +1403,7 @@ const TEXT_EN = {
   PERSONA_TAG_COUNT: '{count} / {max} tags',
   PERSONA_TAG_ERROR_EMPTY: 'Enter a tag label.',
   PERSONA_TAG_ERROR_DUPLICATE: '“{label}” is already used.',
+  PERSONA_TAG_ERROR_DUPLICATE_FALLBACK: 'This tag label is already used.',
   PERSONA_TAG_ERROR_LABEL_LONG: 'Tag labels must be 32 characters or fewer.',
   PERSONA_TAG_ERROR_ICON_LONG: 'Icons must be 16 characters or fewer.',
   PERSONA_TAG_ERROR_MAX: 'You can add up to {max} tags.',

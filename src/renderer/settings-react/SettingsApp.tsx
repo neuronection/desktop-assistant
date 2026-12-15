@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type JSX } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type JSX } from 'react';
 import { Minus, X } from 'lucide-react';
 import { Button } from '@neuronection/assistant-ui/button';
 import { ConfirmationModal } from '@neuronection/assistant-ui/confirmation-modal';
@@ -77,6 +77,26 @@ export function SettingsApp({ onThemeChange }: SettingsAppProps): JSX.Element {
   const [personaRoute, setPersonaRoute] = useState<PersonaRoute>(
     () => initialHashRoute ?? { kind: 'list' }
   );
+  const [personaDirty, setPersonaDirty] = useState(false);
+  const [pendingDiscard, setPendingDiscard] = useState<{
+    run: () => void;
+    cancel?: () => void;
+  } | null>(null);
+  const activeTabRef = useRef(activeTab);
+  activeTabRef.current = activeTab;
+  const personaDirtyRef = useRef(personaDirty);
+  personaDirtyRef.current = personaDirty;
+
+  const requestTabChange = useCallback((nextTab: string) => {
+    if (nextTab === activeTabRef.current) {
+      return;
+    }
+    if (activeTabRef.current === 'personas' && personaDirtyRef.current) {
+      setPendingDiscard({ run: () => setActiveTab(nextTab) });
+      return;
+    }
+    setActiveTab(nextTab);
+  }, []);
 
   const applyPersonaRoute = useCallback((next: PersonaRoute) => {
     setPersonaRoute(next);
@@ -102,7 +122,7 @@ export function SettingsApp({ onThemeChange }: SettingsAppProps): JSX.Element {
   }, []);
 
   useEffect(() => {
-    const applyTarget = (target: SettingsOpenTarget | null | undefined): void => {
+    const applyTargetNow = (target: SettingsOpenTarget | null | undefined): void => {
       if (target?.tab) {
         setActiveTab(target.tab === 'commands' ? 'apps' : target.tab);
       }
@@ -128,6 +148,18 @@ export function SettingsApp({ onThemeChange }: SettingsAppProps): JSX.Element {
         }
         setDetailRoute({ kind: 'pack-runs', packId: target.miniAppsReportPackId });
       }
+    };
+    const applyTarget = (target: SettingsOpenTarget | null | undefined): void => {
+      if (!target) {
+        return;
+      }
+      const nextTab = target.tab ? (target.tab === 'commands' ? 'apps' : target.tab) : activeTabRef.current;
+      const changesTab = nextTab !== activeTabRef.current;
+      if (activeTabRef.current === 'personas' && personaDirtyRef.current && changesTab) {
+        setPendingDiscard({ run: () => applyTargetNow(target) });
+        return;
+      }
+      applyTargetNow(target);
     };
     const unsubscribe = window.electronAPI.onSettingsNavigate?.(applyTarget);
     void window.electronAPI
@@ -359,7 +391,7 @@ export function SettingsApp({ onThemeChange }: SettingsAppProps): JSX.Element {
         </div>
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto px-6 pb-4">
-        <SettingsShell nav={nav} active={activeTab} onNavigate={setActiveTab}>
+        <SettingsShell nav={nav} active={activeTab} onNavigate={requestTabChange}>
           {activeTab === 'general' && (
             <GeneralTab config={config} onChange={updateConfig} onThemeChange={onThemeChange} />
           )}
@@ -398,6 +430,7 @@ export function SettingsApp({ onThemeChange }: SettingsAppProps): JSX.Element {
               enabled
               route={personaRoute}
               onRouteChange={applyPersonaRoute}
+              onDirtyChange={setPersonaDirty}
             />
           )}
           {activeTab === 'apps' && config && (
@@ -482,6 +515,25 @@ export function SettingsApp({ onThemeChange }: SettingsAppProps): JSX.Element {
         description={TEXT.SETTINGS_IMPORT_DESCRIPTION}
         confirmLabel={TEXT.SETTINGS_IMPORT_CONFIRM}
         onConfirm={() => { if (confirmImport) { void applyImport(confirmImport); } }}
+      />
+      <ConfirmationModal
+        open={pendingDiscard !== null}
+        onOpenChange={(open) => {
+          if (open) {
+            return;
+          }
+          pendingDiscard?.cancel?.();
+          setPendingDiscard(null);
+        }}
+        title={TEXT.PERSONA_DISCARD_TITLE}
+        description={TEXT.PERSONA_DISCARD_DESCRIPTION}
+        confirmLabel={TEXT.PERSONA_DISCARD_CONFIRM}
+        cancelLabel={TEXT.PERSONA_DISCARD_CANCEL}
+        onConfirm={() => {
+          const action = pendingDiscard;
+          setPendingDiscard(null);
+          action?.run();
+        }}
       />
       <div id="notification-container" className="notification-container" />
     </div>

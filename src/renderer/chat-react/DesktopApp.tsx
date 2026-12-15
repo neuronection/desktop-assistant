@@ -211,7 +211,6 @@ export function DesktopApp(): JSX.Element {
     personaNotice,
     personaPickerOpen,
     switchPersona,
-    undoPersonaSwitch,
     stopAndSwitchPersona,
     openPersonaPicker,
     closePersonaPicker,
@@ -781,7 +780,6 @@ export function DesktopApp(): JSX.Element {
                     <PersonaSwitchStrip
                       pendingName={personaPending?.name ?? null}
                       sending={sending}
-                      onUndo={undoPersonaSwitch}
                       onStopAndSwitch={() => void stopAndSwitchPersona()}
                       notice={personaBlockedReason ?? personaNotice}
                       onDismissNotice={personaBlockedReason ? undefined : dismissPersonaNotice}

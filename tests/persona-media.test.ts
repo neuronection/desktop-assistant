@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { inflateSync } from 'node:zlib';
 import {
   MAX_AVATAR_DECODED_BYTES,
   MAX_TAG_IMAGE_DECODED_BYTES,
@@ -272,6 +273,62 @@ describe('plan 248 persona media validation hardening', () => {
       expect(bytes.toString('latin1')).not.toContain('XMP ');
       expect(bytes.toString('latin1')).not.toContain(secret);
     }
+  });
+
+  it('honors PNG tRNS transparency for 8-bit and 16-bit samples after canonical re-encode', () => {
+    const canonicalPixels = (result: ReturnType<typeof normalizePersonaImageDataUrl>): number[] => {
+      expect(result.ok).toBe(true);
+      if (!result.ok) {
+        return [];
+      }
+      const bytes = Buffer.from(result.image.dataUrl.split(',')[1], 'base64');
+      expect(bytes.readUInt32BE(16)).toBe(2); // width
+      expect(bytes.readUInt8(25)).toBe(6); // RGBA output (tRNS => alpha)
+      let offset = 8;
+      const idat: Buffer[] = [];
+      while (offset < bytes.length) {
+        const length = bytes.readUInt32BE(offset);
+        const type = bytes.subarray(offset + 4, offset + 8).toString('ascii');
+        if (type === 'IDAT') {
+          idat.push(bytes.subarray(offset + 8, offset + 8 + length));
+        }
+        offset += 12 + length;
+      }
+      const raw = inflateSync(Buffer.concat(idat));
+      // first row filter byte, then two RGBA pixels
+      return [raw[4], raw[8]];
+    };
+
+    // 8-bit grayscale: tRNS stores the sample value as a 16-bit integer
+    // (0x0080 = 128), not a left-shifted value.
+    const gray8 = makePng({
+      width: 2,
+      height: 1,
+      colorType: 0,
+      bitDepth: 8,
+      pixel: (x) => [x === 0 ? 0 : 128],
+      trns: Buffer.from([0x00, 0x80]),
+    });
+    expect(
+      canonicalPixels(
+        normalizePersonaImageDataUrl(toDataUrl('png', gray8), MAX_AVATAR_DECODED_BYTES, 'avatar')
+      )
+    ).toEqual([255, 0]);
+
+    // 16-bit grayscale: the tRNS sample is compared directly at 16-bit precision.
+    const gray16 = makePng({
+      width: 2,
+      height: 1,
+      colorType: 0,
+      bitDepth: 16,
+      pixel: (x) => [x === 0 ? 0x1234 : 0xabcd],
+      trns: Buffer.from([0x12, 0x34]),
+    });
+    expect(
+      canonicalPixels(
+        normalizePersonaImageDataUrl(toDataUrl('png', gray16), MAX_AVATAR_DECODED_BYTES, 'avatar')
+      )
+    ).toEqual([0, 255]);
   });
 
   it('rejects a payload whose canonical re-encode exceeds the decoded cap', () => {

@@ -1,5 +1,44 @@
 ## [Unreleased]
 
+### Local personas: evaluation follow-up fixes (plan 248)
+
+- Saving an unrelated persona edit no longer wipes machine locale provenance or
+  review state: the editor draft/payload forwards `source: 'machine'` for
+  existing machine rows, and `PersonaService.update` reconciles locale rows by
+  locale identity so unchanged rows preserve `source`, `sourceHash`,
+  `reviewedBy` and `reviewedAt`; changing locale content or provenance clears
+  review, and forged `reviewedBy`/`reviewedAt`/`sourceHash`/`authored` fields
+  are rejected at both the IPC schema and service boundary.
+- `PersonaLocalesEditor` now receives the source locale row (non-removable,
+  marked Source) so its badge, fields and inherited fallback placeholders
+  render, editing source fields updates the draft, and the source locale is no
+  longer offered in add-locale; needs-review machine rows display the
+  needs-review warning instead of being shadowed by the library source-badge
+  precedence.
+- Icon/accent tokens are validated on create/update against the contract
+  vocabularies (typed `invalid_input` with `reason: 'icon' | 'accent'`);
+  migration 010 normalizes legacy user rows as well as built-in seeds to the
+  contract fallback, and the editor writes normalized fallback tokens when
+  loading an older row.
+- The editor dirty guard now also covers settings tab switches, hash/route
+  changes, controlled persona-route/personaId changes and settings navigation,
+  with discard confirmation; clean, read-only and unedited drafts never prompt.
+- Editor Duplicate/Delete/default actions use the shared `personaActionRules`
+  (Delete hidden for archived/built-in/imported rows; archived duplicate stays
+  consistent with the card grid). Unrelated persona deletions no longer raise
+  the unavailable notice in chat windows. Fixed the duplicate-tag fallback
+  message, PNG 8/16-bit tRNS sample comparison, and added `aria-busy` to the
+  editor loading state.
+- Added a Playwright smoke (`tests/e2e/persona-manage.spec.ts`) for Manage
+  layering/hit-test, plus editor/jsdom round-trip tests. Fixed the settings
+  window `ready-to-show`/pending-navigation race so Manage opens a visible
+  settings window on the personas tab (the pending deep link survives until
+  the renderer pulls it). Removed dead `persona-options.ts` helpers and unused
+  picker adapter props (`onCreate`, `onDuplicate`, `onUndo`).
+- List/bootstrap media still embed the bounded base64 data URLs (per-persona
+  caps enforced); thumbnail/lazy asset references are documented as deferred to
+  plan 253.
+
 ### Local personas: card grid, page editor, source language and picker polish (plan 248)
 
 - Adopted `@neuronection/assistant-ui@^0.99.0`: Settings → Personas is now a

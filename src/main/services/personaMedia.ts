@@ -337,7 +337,7 @@ function canonicalizePng(bytes: Buffer): Buffer {
         if (
           transparency &&
           transparency.length >= 2 &&
-          raw === transparency.readUInt16BE(0) >> (16 - bitDepth)
+          raw === transparency.readUInt16BE(0)
         ) {
           a = 0;
         }
@@ -351,9 +351,9 @@ function canonicalizePng(bytes: Buffer): Buffer {
         if (
           transparency &&
           transparency.length >= 6 &&
-          rx === transparency.readUInt16BE(0) >> (16 - bitDepth) &&
-          gx === transparency.readUInt16BE(2) >> (16 - bitDepth) &&
-          bx === transparency.readUInt16BE(4) >> (16 - bitDepth)
+          rx === transparency.readUInt16BE(0) &&
+          gx === transparency.readUInt16BE(2) &&
+          bx === transparency.readUInt16BE(4)
         ) {
           a = 0;
         }

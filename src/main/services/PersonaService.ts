@@ -17,6 +17,14 @@ import {
 } from '@main/ai/personas/types';
 import type { AppConfig } from '@shared/config/AppConfig';
 import {
+  PERSONA_DEFAULT_ACCENT,
+  PERSONA_DEFAULT_ICON,
+  isPersonaAccentToken,
+  isPersonaIconToken,
+  normalizePersonaAccentToken,
+  normalizePersonaIconToken,
+} from '@shared/personas';
+import {
   MAX_AVATAR_DECODED_BYTES,
   MAX_PERSONA_MEDIA_DECODED_BYTES,
   MAX_TAG_IMAGE_DECODED_BYTES,
@@ -143,6 +151,20 @@ interface NormalizedLocale {
   contentHash: string;
   source: 'authored' | 'machine';
   sourceHash: string;
+  reviewedBy: string | null;
+  reviewedAt: Date | null;
+}
+
+interface ExistingLocaleRow {
+  locale: string;
+  name: string;
+  description: string;
+  languageNotes: string;
+  contentHash: string;
+  source: string;
+  sourceHash: string | null;
+  reviewedBy: string | null;
+  reviewedAt: Date | null;
 }
 
 export function personaLocaleContentHash(
@@ -397,6 +419,8 @@ export class PersonaService {
     }
     const avatar = media.avatar ?? null;
     const tags = media.tags ?? [];
+    const icon = input.icon === undefined ? PERSONA_DEFAULT_ICON : input.icon;
+    const accent = input.accent === undefined ? PERSONA_DEFAULT_ACCENT : input.accent;
 
     const prisma = this.getClient();
     if (await this.nameTaken(prisma, normalized)) {
@@ -414,8 +438,8 @@ export class PersonaService {
             name,
             nameNormalized: normalized,
             description: trimText(input.description, MAX_DESCRIPTION),
-            icon: trimText(input.icon, 40) || 'sparkles',
-            accent: trimText(input.accent, 40) || 'neutral',
+            icon,
+            accent,
             avatar: avatar ? (avatar as unknown as Prisma.InputJsonValue) : Prisma.DbNull,
             tags: tags as unknown as Prisma.InputJsonValue,
             status: 'published',
@@ -581,7 +605,11 @@ export class PersonaService {
     };
     let nextLocales: NormalizedLocale[] | null = null;
     if (input.locales !== undefined) {
-      const resolved = this.resolveLocaleInputs(input.locales, localeSourceBase);
+      const resolved = this.resolveLocaleInputs(
+        input.locales,
+        localeSourceBase,
+        current?.locales ?? []
+      );
       if (!resolved.ok) {
         return resolved;
       }
@@ -590,6 +618,8 @@ export class PersonaService {
     const nextSourceHash = current
       ? localeSourceHash(localeSourceBase, current.locales)
       : null;
+    const icon = input.icon === undefined ? normalizePersonaIconToken(row.icon) : input.icon;
+    const accent = input.accent === undefined ? normalizePersonaAccentToken(row.accent) : input.accent;
 
     const now = this.options.now?.() ?? new Date();
     const nextVersion = (current?.version ?? 0) + 1;
@@ -622,6 +652,8 @@ export class PersonaService {
                         status: 'published',
                         source: locale.source,
                         sourceHash: locale.sourceHash,
+                        reviewedBy: locale.reviewedBy,
+                        reviewedAt: locale.reviewedAt,
                         contentHash: locale.contentHash,
                       })),
                     },
@@ -685,8 +717,8 @@ export class PersonaService {
             name,
             nameNormalized: normalized,
             description,
-            icon: input.icon === undefined ? row.icon : trimText(input.icon, 40) || 'sparkles',
-            accent: input.accent === undefined ? row.accent : trimText(input.accent, 40) || 'neutral',
+            icon,
+            accent,
             ...(media.avatar !== undefined
               ? {
                   avatar: media.avatar
@@ -791,8 +823,8 @@ export class PersonaService {
             name,
             nameNormalized: normalizePersonaName(name),
             description: row.description,
-            icon: row.icon,
-            accent: row.accent,
+            icon: normalizePersonaIconToken(row.icon),
+            accent: normalizePersonaAccentToken(row.accent),
             avatar: copiedAvatar
               ? (copiedAvatar as unknown as Prisma.InputJsonValue)
               : Prisma.DbNull,
@@ -1052,6 +1084,12 @@ export class PersonaService {
     } else if (options.requirePrompt) {
       return { ok: false, error: 'invalid_input', reason: 'prompt' };
     }
+    if (input.icon !== undefined && !isPersonaIconToken(input.icon)) {
+      return { ok: false, error: 'invalid_input', reason: 'icon' };
+    }
+    if (input.accent !== undefined && !isPersonaAccentToken(input.accent)) {
+      return { ok: false, error: 'invalid_input', reason: 'accent' };
+    }
     if (input.toolRules && input.toolRules.length > MAX_TOOL_RULES) {
       return { ok: false, error: 'invalid_input', reason: 'tool_rules' };
     }
@@ -1184,7 +1222,8 @@ export class PersonaService {
    */
   private resolveLocaleInputs(
     inputs: PersonaLocaleInput[] | undefined,
-    sourceBase: LocaleSourceBase
+    sourceBase: LocaleSourceBase,
+    existingRows: readonly ExistingLocaleRow[] = []
   ):
     | { ok: true; rows: NormalizedLocale[] }
     | { ok: false; error: PersonaErrorCode; reason?: string; key?: string } {
@@ -1192,6 +1231,15 @@ export class PersonaService {
       return { ok: true, rows: [] };
     }
     const seen = new Set<string>();
+    const allowedKeys = new Set([
+      'locale',
+      'name',
+      'description',
+      'languageNotes',
+      'promptTemplate',
+      'source',
+    ]);
+    const reservedReviewKeys = new Set(['reviewedBy', 'reviewedAt', 'sourceHash', 'id', 'versionId']);
     const drafted: Array<{
       locale: PersonaLocaleCode;
       name: string;
@@ -1201,6 +1249,17 @@ export class PersonaService {
       declaredSource: 'authored' | 'machine';
     }> = [];
     for (const input of inputs) {
+      if (!input || typeof input !== 'object' || Array.isArray(input)) {
+        return { ok: false, error: 'invalid_input', reason: 'locale_input' };
+      }
+      const rawRecord = input as unknown as Record<string, unknown>;
+      const key = Object.keys(rawRecord);
+      if (key.some((name) => reservedReviewKeys.has(name))) {
+        return { ok: false, error: 'invalid_input', reason: 'locale_review' };
+      }
+      if (key.some((name) => !allowedKeys.has(name))) {
+        return { ok: false, error: 'invalid_input', reason: 'locale_input' };
+      }
       if (input.promptTemplate !== undefined) {
         return { ok: false, error: 'prompt_unsupported' };
       }
@@ -1242,15 +1301,67 @@ export class PersonaService {
       });
     }
     const sourceHash = localeSourceHash(sourceBase, drafted);
-    const rows: NormalizedLocale[] = drafted.map((row) => ({
-      locale: row.locale,
-      name: row.name,
-      description: row.description,
-      languageNotes: row.languageNotes,
-      contentHash: row.contentHash,
-      source: row.declaredSource,
-      sourceHash: row.declaredSource === 'machine' ? sourceHash : row.contentHash,
-    }));
+    const existingByLocale = new Map(existingRows.map((row) => [row.locale, row]));
+    const rows: NormalizedLocale[] = drafted.map((row) => {
+      const existing = existingByLocale.get(row.locale);
+      const computedSourceHash = row.declaredSource === 'machine' ? sourceHash : row.contentHash;
+      if (!existing) {
+        return {
+          locale: row.locale,
+          name: row.name,
+          description: row.description,
+          languageNotes: row.languageNotes,
+          contentHash: row.contentHash,
+          source: row.declaredSource,
+          sourceHash: computedSourceHash,
+          reviewedBy: null,
+          reviewedAt: null,
+        };
+      }
+      const sameSource = existing.source === row.declaredSource;
+      const sameContent = existing.contentHash === row.contentHash;
+      if (!sameSource) {
+        return {
+          locale: row.locale,
+          name: row.name,
+          description: row.description,
+          languageNotes: row.languageNotes,
+          contentHash: row.contentHash,
+          source: row.declaredSource,
+          sourceHash: computedSourceHash,
+          reviewedBy: null,
+          reviewedAt: null,
+        };
+      }
+      if (row.declaredSource === 'authored') {
+        return {
+          locale: row.locale,
+          name: row.name,
+          description: row.description,
+          languageNotes: row.languageNotes,
+          contentHash: row.contentHash,
+          source: 'authored',
+          sourceHash: row.contentHash,
+          reviewedBy: sameContent ? existing.reviewedBy : null,
+          reviewedAt: sameContent ? existing.reviewedAt : null,
+        };
+      }
+      const sourceUnchanged =
+        existing.sourceHash !== null && existing.sourceHash === sourceHash;
+      const preserveReview = sameContent && sourceUnchanged;
+      return {
+        locale: row.locale,
+        name: row.name,
+        description: row.description,
+        languageNotes: row.languageNotes,
+        contentHash: row.contentHash,
+        source: 'machine',
+        sourceHash:
+          sameContent && existing.sourceHash !== null ? existing.sourceHash : computedSourceHash,
+        reviewedBy: preserveReview ? existing.reviewedBy : null,
+        reviewedAt: preserveReview ? existing.reviewedAt : null,
+      };
+    });
     rows.sort(
       (a, b) => PERSONA_LOCALES.indexOf(a.locale) - PERSONA_LOCALES.indexOf(b.locale)
     );

@@ -2840,6 +2840,7 @@
   "PERSONA_TAGS_HINT": "Έως {max} ετικέτες. Οι ετικέτες έχουν 1–32 χαρακτήρες.",
   "PERSONA_TAG_COUNT": "{count} / {max} ετικέτες",
   "PERSONA_TAG_ERROR_DUPLICATE": "Το «{label}» χρησιμοποιείται ήδη.",
+  "PERSONA_TAG_ERROR_DUPLICATE_FALLBACK": "Αυτή η ετικέτα χρησιμοποιείται ήδη.",
   "PERSONA_TAG_ERROR_EMPTY": "Εισαγάγετε ετικέτα.",
   "PERSONA_TAG_ERROR_ICON_LONG": "Τα εικονίδια πρέπει να έχουν έως 16 χαρακτήρες.",
   "PERSONA_TAG_ERROR_LABEL_LONG": "Οι ετικέτες πρέπει να έχουν έως 32 χαρακτήρες.",

@@ -11,7 +11,6 @@ export interface PersonaSwitchStripProps {
   pendingName?: string | null;
   /** A turn is streaming: offer the explicit stop-and-switch path. */
   sending?: boolean;
-  onUndo?: () => void;
   onStopAndSwitch?: () => void;
   /** A blocked/transient explanation (deleted pin, pending approval, failure). */
   notice?: string | null;

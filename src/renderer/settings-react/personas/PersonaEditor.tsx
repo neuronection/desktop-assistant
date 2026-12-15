@@ -39,11 +39,16 @@ import {
   type PersonaVersionHistoryLabels,
 } from '@neuronection/assistant-ui/persona-version-history';
 import { localeOptions } from '@neuronection/assistant-ui/languages';
+import { personaActionRules } from '@neuronection/assistant-ui/persona-list';
 import { Bot, Copy, Save, Trash2 } from 'lucide-react';
 import type { ToolAppView } from '@shared/apps';
 import { TEXT, interpolate } from '@shared/constants/text';
 import { SHIPPED_LOCALES } from '@shared/i18n';
-import { PERSONA_ICON_TOKENS } from '@shared/personas';
+import {
+  PERSONA_ICON_TOKENS,
+  normalizePersonaAccentToken,
+  normalizePersonaIconToken,
+} from '@shared/personas';
 import type {
   PersonaCreateInput,
   PersonaDetailView,
@@ -83,6 +88,8 @@ interface LocaleDraft {
   name: string;
   description: string;
   languageNotes: string;
+  /** Only machine provenance is client-declarable; authored is implicit. */
+  source?: 'machine';
 }
 
 interface LocaleFieldError {
@@ -129,6 +136,7 @@ function localeDraftRows(
       name: entry.name,
       description: entry.description,
       languageNotes: entry.languageNotes,
+      ...(entry.source === 'machine' ? { source: 'machine' as const } : {}),
     });
   }
   return [...rowsByLocale.values()];
@@ -157,8 +165,8 @@ function draftFromDetail(detail: PersonaDetailView): Draft {
   return {
     name: detail.name,
     description: detail.description,
-    icon: detail.icon || 'sparkles',
-    accent: detail.accent || 'neutral',
+    icon: normalizePersonaIconToken(detail.icon),
+    accent: normalizePersonaAccentToken(detail.accent),
     avatar: detail.avatar?.dataUrl ?? null,
     tags: detail.tags.map((tag) => ({ ...tag })),
     promptTemplate: detail.promptTemplate,
@@ -192,8 +200,8 @@ function toInput(draft: Draft): PersonaCreateInput {
   return {
     name: draft.name.trim(),
     description: draft.description.trim(),
-    icon: draft.icon,
-    accent: draft.accent,
+    icon: normalizePersonaIconToken(draft.icon),
+    accent: normalizePersonaAccentToken(draft.accent),
     avatar: draft.avatar ? { dataUrl: draft.avatar } : null,
     tags: draft.tags,
     promptTemplate: draft.promptTemplate,
@@ -211,6 +219,7 @@ function toInput(draft: Draft): PersonaCreateInput {
         name: locale.name.trim(),
         description: locale.description.trim(),
         languageNotes: locale.languageNotes.trim(),
+        ...(locale.source === 'machine' ? { source: 'machine' as const } : {}),
       })),
     toolRules: draft.toolRules,
     skillDefaults: draft.skillDefaults,
@@ -281,6 +290,8 @@ export interface PersonaEditorProps {
   onOpenPersona: (id: string) => void;
   onDeleted: () => void;
   onRefresh: () => void;
+  /** Reports the effective dirty state so the settings shell can guard tab/route changes. */
+  onDirtyChange?: (dirty: boolean) => void;
 }
 
 export function PersonaEditor(props: PersonaEditorProps): JSX.Element {
@@ -297,6 +308,7 @@ export function PersonaEditor(props: PersonaEditorProps): JSX.Element {
   const [formError, setFormError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
+  const [confirmDiscardRoute, setConfirmDiscardRoute] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [defaultBusy, setDefaultBusy] = useState(false);
@@ -307,6 +319,17 @@ export function PersonaEditor(props: PersonaEditorProps): JSX.Element {
   const nameRef = useRef<HTMLInputElement>(null);
   const promptRef = useRef<HTMLTextAreaElement>(null);
   const loadSeq = useRef(0);
+  const loadedPersonaIdRef = useRef<string | null | undefined>(undefined);
+
+  const builtIn = detail?.scope === 'built-in';
+  const imported = detail?.imported === true;
+  const archived = detail?.status === 'archived';
+  const readOnly = builtIn || imported || archived;
+  const dirty = !isNew && draftKey(draft) !== initialKey;
+  const newDirty = isNew && draftKey(draft) !== initialKey;
+  const effectivelyDirty = dirty || newDirty;
+  const onDirtyChangeRef = useRef(props.onDirtyChange);
+  onDirtyChangeRef.current = props.onDirtyChange;
 
   const load = useCallback(async () => {
     if (props.personaId === null) {
@@ -336,7 +359,7 @@ export function PersonaEditor(props: PersonaEditorProps): JSX.Element {
       setDetail(result.persona);
       setDraft(next);
       setInitialKey(draftKey(next));
-      setActiveLocale(next.defaultLocale);
+      setActiveLocale(next.locales[0]?.locale ?? next.defaultLocale);
       setErrors({});
       setLocaleErrors({});
       setFormError(null);
@@ -352,15 +375,33 @@ export function PersonaEditor(props: PersonaEditorProps): JSX.Element {
   }, [props.personaId]);
 
   useEffect(() => {
+    const nextId = props.personaId;
+    if (loadedPersonaIdRef.current === undefined) {
+      loadedPersonaIdRef.current = nextId;
+      void load();
+      return;
+    }
+    if (loadedPersonaIdRef.current === nextId) {
+      return;
+    }
+    if (effectivelyDirty) {
+      setConfirmDiscardRoute(true);
+      return;
+    }
+    loadedPersonaIdRef.current = nextId;
     void load();
-  }, [load]);
+  }, [effectivelyDirty, load, props.personaId]);
 
-  const builtIn = detail?.scope === 'built-in';
-  const imported = detail?.imported === true;
-  const archived = detail?.status === 'archived';
-  const readOnly = builtIn || imported || archived;
-  const dirty = !isNew && draftKey(draft) !== initialKey;
-  const newDirty = isNew && draftKey(draft) !== initialKey;
+  useEffect(() => {
+    onDirtyChangeRef.current?.(effectivelyDirty);
+  }, [effectivelyDirty]);
+
+  useEffect(
+    () => () => {
+      onDirtyChangeRef.current?.(false);
+    },
+    []
+  );
 
   const analysis = useMemo(() => analyzeTemplate(draft.promptTemplate), [draft.promptTemplate]);
   const restricted = draft.toolRules.some((rule) => rule.mode === 'allow');
@@ -504,7 +545,6 @@ export function PersonaEditor(props: PersonaEditorProps): JSX.Element {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
-  const effectivelyDirty = dirty || newDirty;
   useEffect(() => {
     if (!effectivelyDirty) {
       return;
@@ -653,43 +693,55 @@ export function PersonaEditor(props: PersonaEditorProps): JSX.Element {
     [detail?.locales]
   );
 
-  const localizedRows = useMemo<PersonaLocaleRow[]>(
-    () =>
-      draft.locales
-        .filter((row) => row.locale !== draft.defaultLocale)
-        .map((row) => {
-          const meta = detailLocaleMeta.get(row.locale);
-          const localized = Boolean(
-            row.name.trim() || row.description.trim() || row.languageNotes.trim()
-          );
-          return {
-            locale: row.locale,
-            name: row.name,
-            description: row.description,
-            languageNotes: row.languageNotes,
-            source: meta?.source,
-            status: meta?.needsReview ? 'needs-review' : meta?.status,
-            localized,
-            removable: true,
-          };
-        }),
-    [detailLocaleMeta, draft.defaultLocale, draft.locales]
-  );
+  const localizedRows = useMemo<PersonaLocaleRow[]>(() => {
+    const sourceMeta = detailLocaleMeta.get(draft.defaultLocale);
+    const sourceRow: PersonaLocaleRow = {
+      locale: draft.defaultLocale,
+      name: draft.name,
+      description: draft.description,
+      languageNotes: draft.languageNotes,
+      source: 'source',
+      status: sourceMeta?.status,
+      localized: true,
+      removable: false,
+    };
+    const rows = draft.locales
+      .filter((row) => row.locale !== draft.defaultLocale)
+      .map((row) => {
+        const meta = detailLocaleMeta.get(row.locale);
+        const localized = Boolean(
+          row.name.trim() || row.description.trim() || row.languageNotes.trim()
+        );
+        const needsReview = meta?.needsReview === true;
+        return {
+          locale: row.locale,
+          name: row.name,
+          description: row.description,
+          languageNotes: row.languageNotes,
+          // Library 0.99.2 precedence shows source before needs-review; omit the
+          // source badge on needs-review rows so the warning stays visible here
+          // (the review panel below keeps the machine/review context).
+          source: needsReview ? undefined : meta?.source ?? row.source,
+          status: needsReview ? 'needs-review' : meta?.status,
+          localized,
+          removable: true,
+        };
+      });
+    return [sourceRow, ...rows];
+  }, [detailLocaleMeta, draft.defaultLocale, draft.description, draft.languageNotes, draft.locales, draft.name]);
 
   const activeLocaleMeta = detailLocaleMeta.get(activeLocale) ?? null;
   const localeRowForActive = localizedRows.find((row) => row.locale === activeLocale) ?? null;
 
   useEffect(() => {
-    if (localizedRows.length === 0) {
-      if (activeLocale !== draft.defaultLocale) {
-        setActiveLocale(draft.defaultLocale);
-      }
+    if (localizedRows.some((row) => row.locale === activeLocale)) {
       return;
     }
-    if (!localizedRows.some((row) => row.locale === activeLocale)) {
-      setActiveLocale(localizedRows[0].locale);
+    const next = localizedRows.find((row) => row.source !== 'source') ?? localizedRows[0];
+    if (next) {
+      setActiveLocale(next.locale);
     }
-  }, [activeLocale, draft.defaultLocale, localizedRows]);
+  }, [activeLocale, localizedRows]);
 
   const handleLocaleChange = useCallback(
     (locale: string, patch: Partial<PersonaLocaleRow>) => {
@@ -810,6 +862,7 @@ export function PersonaEditor(props: PersonaEditorProps): JSX.Element {
       <div
         className="flex items-center justify-center gap-2 py-16 text-sm opacity-70"
         role="status"
+        aria-busy="true"
         data-capture="persona-editor"
       >
         <Spinner size="md" />
@@ -863,6 +916,20 @@ export function PersonaEditor(props: PersonaEditorProps): JSX.Element {
     activeLocale !== draft.defaultLocale;
   const reviewDate =
     activeLocaleMeta?.reviewedAt ? formatPersonaDate(activeLocaleMeta.reviewedAt) : null;
+  const actionRules = personaActionRules({
+    rowLocked: readOnly,
+    copyable: detail?.copyable === true,
+    isDefault: detail?.isDefault,
+    archived,
+    hasSetDefault: Boolean(detail),
+    hasDuplicate: Boolean(detail),
+    hasDelete: Boolean(detail),
+  });
+  const defaultEditable =
+    Boolean(detail) &&
+    detail!.status === 'published' &&
+    !archived &&
+    (detail!.isDefault || actionRules.setDefault);
 
   return (
     <div className="min-w-0 space-y-6 pb-6" data-capture="persona-editor">
@@ -909,7 +976,7 @@ export function PersonaEditor(props: PersonaEditorProps): JSX.Element {
                 {TEXT.PERSONA_EDITOR_SAVE}
               </Button>
             )}
-            {detail?.copyable && (
+            {detail && actionRules.duplicate && (
               <Button
                 variant="outline"
                 size="sm"
@@ -920,7 +987,7 @@ export function PersonaEditor(props: PersonaEditorProps): JSX.Element {
                 {interpolate(TEXT.PERSONA_DUPLICATE, { name: detail.name })}
               </Button>
             )}
-            {detail && detail.scope === 'user' && !detail.imported && (
+            {detail && actionRules.delete && (
               <Button
                 variant="outline"
                 size="sm"
@@ -1248,7 +1315,7 @@ export function PersonaEditor(props: PersonaEditorProps): JSX.Element {
             sourceLocale={draft.defaultLocale}
             onSourceLocaleChange={readOnly ? undefined : handleSourceLocaleChange}
             sourceLocaleOptions={localeElementOptions}
-            availableLocales={[...SHIPPED_LOCALES]}
+            availableLocales={[...SHIPPED_LOCALES].filter((code) => code !== draft.defaultLocale)}
             onAddLocale={readOnly ? undefined : handleAddLocale}
             onRemoveLocale={readOnly ? undefined : handleRemoveLocale}
             onChange={handleLocaleChange}
@@ -1302,7 +1369,7 @@ export function PersonaEditor(props: PersonaEditorProps): JSX.Element {
               label={TEXT.PERSONA_DEFAULT_SWITCH}
               currentValue={TEXT.PERSONA_DEFAULT_SWITCH_HINT}
               checked={detail.isDefault}
-              disabled={detail.status !== 'published' || defaultBusy}
+              disabled={!defaultEditable || defaultBusy}
               onCheckedChange={(checked) => void setDefault(checked)}
             />
           </section>
@@ -1362,6 +1429,23 @@ export function PersonaEditor(props: PersonaEditorProps): JSX.Element {
         onConfirm={() => {
           setConfirmDiscard(false);
           props.onBack();
+        }}
+      />
+      <ConfirmationModal
+        open={confirmDiscardRoute}
+        onOpenChange={(open) => {
+          if (!open) {
+            setConfirmDiscardRoute(false);
+          }
+        }}
+        title={TEXT.PERSONA_DISCARD_TITLE}
+        description={TEXT.PERSONA_DISCARD_DESCRIPTION}
+        confirmLabel={TEXT.PERSONA_DISCARD_CONFIRM}
+        cancelLabel={TEXT.PERSONA_DISCARD_CANCEL}
+        onConfirm={() => {
+          setConfirmDiscardRoute(false);
+          loadedPersonaIdRef.current = props.personaId;
+          void load();
         }}
       />
       <ConfirmationModal
@@ -1481,7 +1565,7 @@ function applyOperationError(
         return;
       }
       if (reason === 'duplicate_tag') {
-        setFormError(TEXT.PERSONA_TAG_ERROR_DUPLICATE.replace('{label}', ''));
+        setFormError(TEXT.PERSONA_TAG_ERROR_DUPLICATE_FALLBACK);
         return;
       }
       if (reason === 'tag_icon') {

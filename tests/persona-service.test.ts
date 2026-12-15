@@ -752,6 +752,168 @@ describe('plan 87d localized metadata', () => {
     }
   });
 
+  it('reconciles editor-shaped locale payloads, preserving machine provenance and review only when content and source are unchanged', async () => {
+    const { service } = await openFresh();
+    const created = await service.create({
+      name: 'Machine source',
+      description: 'Source description',
+      promptTemplate: 'Prompt.',
+      locales: [{ locale: 'el', name: 'Μετάφραση', source: 'machine' }],
+    });
+    expect(created.ok).toBe(true);
+    if (!created.ok) {
+      return;
+    }
+    const greek = created.persona.locales.find((row) => row.locale === 'el')!;
+    const reviewed = await service.reviewLocale(created.persona.id, {
+      locale: 'el',
+      contentHash: greek.contentHash,
+    });
+    expect(reviewed.ok).toBe(true);
+    if (!reviewed.ok) {
+      return;
+    }
+    const original = reviewed.persona.locales.find((row) => row.locale === 'el')!;
+    expect(original).toMatchObject({
+      source: 'machine',
+      reviewedBy: 'local',
+      needsReview: false,
+    });
+
+    // Editor `toInput` always sends the locales array; an unrelated save must
+    // keep the machine row and its audited review.
+    const editorPayload = (overrides: Record<string, unknown> = {}) => ({
+      name: 'Machine source',
+      description: 'Source description',
+      icon: 'sparkles' as const,
+      accent: 'neutral' as const,
+      promptTemplate: 'Prompt.',
+      responseLanguage: 'auto',
+      languageNotes: '',
+      defaultLocale: 'en',
+      locales: [
+        {
+          locale: 'el',
+          name: 'Μετάφραση',
+          description: '',
+          languageNotes: '',
+          source: 'machine' as const,
+        },
+      ],
+      toolRules: [],
+      skillDefaults: [],
+      ...overrides,
+    });
+    const unrelated = await service.update(created.persona.id, editorPayload({ promptTemplate: 'Prompt v2.' }));
+    expect(unrelated.ok).toBe(true);
+    if (unrelated.ok) {
+      const row = unrelated.persona.locales.find((entry) => entry.locale === 'el');
+      expect(row).toMatchObject({
+        source: 'machine',
+        sourceHash: original.sourceHash,
+        reviewedBy: 'local',
+        reviewedAt: original.reviewedAt,
+        needsReview: false,
+      });
+    }
+
+    // Changing the translated content clears the review but keeps machine source.
+    const changedContent = await service.update(
+      created.persona.id,
+      editorPayload({
+        locales: [
+          {
+            locale: 'el',
+            name: 'Νέα μετάφραση',
+            description: '',
+            languageNotes: '',
+            source: 'machine',
+          },
+        ],
+      })
+    );
+    expect(changedContent.ok).toBe(true);
+    if (changedContent.ok) {
+      const row = changedContent.persona.locales.find((entry) => entry.locale === 'el');
+      expect(row).toMatchObject({
+        source: 'machine',
+        reviewedBy: null,
+        reviewedAt: null,
+        needsReview: true,
+      });
+    }
+
+    // Re-review, then change the source description while forwarding the same
+    // machine row: review clears again and needs-review is flagged.
+    const reviewedAgain = await service.reviewLocale(created.persona.id, {
+      locale: 'el',
+      contentHash: changedContent.ok ? changedContent.persona.locales[0].contentHash : '',
+    });
+    expect(reviewedAgain.ok).toBe(true);
+    const changedSource = await service.update(
+      created.persona.id,
+      editorPayload({
+        description: 'Changed source description',
+        locales: [
+          {
+            locale: 'el',
+            name: 'Νέα μετάφραση',
+            description: '',
+            languageNotes: '',
+            source: 'machine',
+          },
+        ],
+      })
+    );
+    expect(changedSource.ok).toBe(true);
+    if (changedSource.ok) {
+      expect(changedSource.persona.locales[0]).toMatchObject({
+        source: 'machine',
+        reviewedBy: null,
+        reviewedAt: null,
+        needsReview: true,
+      });
+    }
+
+    // Omitting the source declaration switches the row to authored and clears review.
+    const changedToAuthored = await service.update(
+      created.persona.id,
+      editorPayload({
+        description: 'Changed source description',
+        locales: [{ locale: 'el', name: 'Νέα μετάφραση', description: '', languageNotes: '' }],
+      })
+    );
+    expect(changedToAuthored.ok).toBe(true);
+    if (changedToAuthored.ok) {
+      const row = changedToAuthored.persona.locales[0];
+      expect(row).toMatchObject({
+        source: 'authored',
+        reviewedBy: null,
+        reviewedAt: null,
+        needsReview: false,
+      });
+      expect(row.sourceHash).toBe(row.contentHash);
+    }
+
+    for (const forged of [
+      { reviewedBy: 'local' },
+      { reviewedAt: '2026-12-15T00:00:00.000Z' },
+      { sourceHash: 'a'.repeat(64) },
+      { source: 'authored' },
+    ]) {
+      await expect(
+        service.update(created.persona.id, {
+          locales: [{ locale: 'el', name: 'Forged', ...forged } as never],
+        })
+      ).resolves.toMatchObject({ ok: false, error: 'invalid_input' });
+    }
+    await expect(
+      service.update(created.persona.id, {
+        locales: [{ locale: 'el', name: 'Forged', reviewedBy: 'local' } as never],
+      })
+    ).resolves.toEqual({ ok: false, error: 'invalid_input', reason: 'locale_review' });
+  });
+
   it('accepts and persists defaultLocale source-language editing on create and update', async () => {
     const { service } = await openFresh();
     const created = await service.create({
@@ -812,6 +974,47 @@ describe('plan 87d localized metadata', () => {
     await expect(
       service.reviewLocale(builtIn!.id, { locale: 'en', contentHash: 'a'.repeat(64) })
     ).resolves.toEqual({ ok: false, error: 'read_only' });
+  });
+});
+
+describe('persona icon and accent vocabulary', () => {
+  it('rejects invalid icon/accent on create and update, and normalizes legacy values on unrelated update', async () => {
+    const { client, service } = await openFresh();
+    await expect(
+      service.create({ name: 'Bad icon', promptTemplate: 'x', icon: 'target' })
+    ).resolves.toEqual({ ok: false, error: 'invalid_input', reason: 'icon' });
+    await expect(
+      service.create({ name: 'Bad accent', promptTemplate: 'x', accent: 'amber' })
+    ).resolves.toEqual({ ok: false, error: 'invalid_input', reason: 'accent' });
+
+    const created = await service.create({
+      name: 'Valid tokens',
+      promptTemplate: 'x',
+      icon: 'compass',
+      accent: 'warning',
+    });
+    expect(created.ok).toBe(true);
+    if (!created.ok) {
+      return;
+    }
+    expect(created.persona).toMatchObject({ icon: 'compass', accent: 'warning' });
+    await expect(
+      service.update(created.persona.id, { icon: 'target' })
+    ).resolves.toEqual({ ok: false, error: 'invalid_input', reason: 'icon' });
+    await expect(
+      service.update(created.persona.id, { accent: 'amber' })
+    ).resolves.toEqual({ ok: false, error: 'invalid_input', reason: 'accent' });
+
+    const legacy = await createUserPersona(client, { name: 'Legacy tokens' });
+    await client.persona.update({
+      where: { id: legacy.personaId },
+      data: { icon: 'target', accent: 'amber' },
+    });
+    const normalized = await service.update(legacy.personaId, { description: 'Unrelated save' });
+    expect(normalized.ok).toBe(true);
+    if (normalized.ok) {
+      expect(normalized.persona).toMatchObject({ icon: 'sparkles', accent: 'neutral' });
+    }
   });
 });
 

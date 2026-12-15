@@ -163,10 +163,8 @@ describe('Settings → Personas list', () => {
     await waitFor(() =>
       expect(harness.api.duplicatePersona).toHaveBeenCalledWith(RESEARCH.id)
     );
-    expect(await screen.findByLabelText(TEXT.PERSONA_FIELD_NAME)).toBeTruthy();
-    expect((screen.getByLabelText(TEXT.PERSONA_FIELD_NAME) as HTMLInputElement).value).toBe(
-      'Research copy'
-    );
+    await waitFor(() => expect(document.querySelector('#persona-name')).not.toBeNull());
+    expect((document.querySelector('#persona-name') as HTMLInputElement).value).toBe('Research copy');
 
     fireEvent.click(screen.getByRole('button', { name: TEXT.PERSONA_EDITOR_BACK }));
     await screen.findByRole('link', { name: 'Edit General assistant' });
@@ -183,8 +181,9 @@ describe('Settings → Personas list', () => {
     await renderList();
 
     fireEvent.click(screen.getByRole('button', { name: TEXT.PERSONA_CREATE }));
-    const name = await screen.findByLabelText(TEXT.PERSONA_FIELD_NAME);
-    expect((name as HTMLInputElement).value).toBe('');
+    await waitFor(() => expect(document.querySelector('#persona-name')).not.toBeNull());
+    const name = document.querySelector('#persona-name') as HTMLInputElement;
+    expect(name.value).toBe('');
     expect(screen.queryByRole('group', { name: TEXT.PERSONA_LIST_CAPTION })).toBeNull();
   });
 

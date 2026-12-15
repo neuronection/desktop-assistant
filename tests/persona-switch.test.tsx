@@ -300,6 +300,43 @@ describe('persona switch semantics', () => {
     expect((document.querySelector('textarea') as HTMLTextAreaElement).value).toBe('');
   });
 
+  it('ignores an unrelated persona deletion without showing the unavailable notice', async () => {
+    const OTHER = makePersona({
+      id: 'persona-other',
+      key: 'user-other',
+      scope: 'user',
+      name: 'Other persona',
+      isDefault: false,
+    });
+    window.history.replaceState({}, '', '/?conversation=conv-1');
+    const harness = installPersonaHarness({
+      config: personaConfig(),
+      bootstrap: makeBootstrap({
+        personas: [GENERAL, RESEARCH, OTHER],
+        pinned: { personaId: GENERAL.id, locale: null },
+      }),
+      conversation: makeConversation({ personaId: GENERAL.id }),
+    });
+    render(<DesktopApp />);
+    await screen.findByRole('textbox');
+    await waitFor(() => expect(screen.getByRole('button', { name: /Persona: General assistant/ })).toBeTruthy());
+    await openPicker();
+    chooseRow('Research');
+    expect(screen.getByRole('button', { name: pendingName('Research') })).toBeTruthy();
+
+    harness.setBootstrap(
+      makeBootstrap({
+        personas: [GENERAL, RESEARCH],
+        pinned: { personaId: GENERAL.id, locale: null },
+      })
+    );
+    act(() => harness.emitPersonaDeleted(OTHER.id));
+
+    await waitFor(() => expect(harness.api.getPersonaBootstrap).toHaveBeenCalled());
+    expect(screen.getByRole('button', { name: pendingName('Research') })).toBeTruthy();
+    expect(screen.queryByText(TEXT.PERSONA_PERSONA_UNAVAILABLE)).toBeNull();
+  });
+
   it('clears a pending switch and refreshes when the persona is deleted in another window', async () => {
     window.history.replaceState({}, '', '/?conversation=conv-1');
     const harness = installPersonaHarness({

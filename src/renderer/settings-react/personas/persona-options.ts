@@ -11,10 +11,9 @@ import {
   WandSparkles,
   type LucideIcon,
 } from 'lucide-react';
-import type { AdminResourceTableLabels } from '@neuronection/assistant-ui/admin-resource-table';
 import type { TemplatePromptFieldLabels, TemplateVariable } from '@neuronection/assistant-ui/template-prompt-field';
 import type { ToolAccessItem, ToolAccessMatrixLabels } from '@neuronection/assistant-ui/tool-access-matrix';
-import { localeLabel, localeOptions } from '@neuronection/assistant-ui/languages';
+import { localeLabel } from '@neuronection/assistant-ui/languages';
 import type { ToolAppView } from '@shared/apps';
 import { TEXT, interpolate } from '@shared/constants/text';
 import { SHIPPED_LOCALES } from '@shared/i18n';
@@ -93,35 +92,9 @@ export function accentLabel(token: string): string {
   }
 }
 
-export function accentSwatchClass(token: string): string {
-  switch (token) {
-    case 'primary':
-      return 'bg-[var(--as-primary)]';
-    case 'ai':
-      return 'bg-[var(--as-ai,var(--as-primary))]';
-    case 'success':
-      return 'bg-[var(--as-success)]';
-    case 'warning':
-      return 'bg-[var(--as-warning)]';
-    default:
-      return 'bg-[var(--as-muted-fg)]';
-  }
-}
-
-export function joinClass(...values: Array<string | null | false | undefined>): string {
-  return values.filter(Boolean).join(' ');
-}
-
 // ---------------------------------------------------------------------------
 // Reply language / locale metadata
 // ---------------------------------------------------------------------------
-
-export function responseLanguageOptions(): { value: string; label: string }[] {
-  return [
-    { value: 'auto', label: TEXT.PERSONA_FIELD_RESPONSE_LANGUAGE_AUTO },
-    ...localeOptions([...SHIPPED_LOCALES]),
-  ];
-}
 
 export function isShippedResponseLanguage(code: string | undefined): boolean {
   if (!code || code === 'auto') {
@@ -138,56 +111,6 @@ export function replyLanguageName(code: string | undefined): string | null {
   }
   const label = localeLabel(code);
   return label ? label.label : code;
-}
-
-export interface PersonaLocaleRow {
-  code: string;
-  label: string;
-  /** Editable variant value (empty means inherit from the source persona). */
-  name: string;
-  description: string;
-  languageNotes: string;
-  /** Read-only fallback shown as the placeholder for an inherited row. */
-  inheritedName: string;
-  inheritedDescription: string;
-  localized: boolean;
-  isSource: boolean;
-  status: string | null;
-  source: string | null;
-}
-
-/**
- * The six shipped locale rows. The source locale falls back to the persona's
- * own name/description; any other missing variant is shown as not localized
- * (never as a raw key). Rows are editable in v1 (name/description/notes);
- * instructions stay shared and English-only.
- */
-export function localeRows(
-  detail: Pick<PersonaDetailView, 'name' | 'description' | 'defaultLocale' | 'locales'> | null,
-  fallback: { name?: string; description?: string } = {}
-): PersonaLocaleRow[] {
-  const defaultLocale = detail?.defaultLocale || 'en';
-  const sourceName = detail?.name || fallback.name || '';
-  const sourceDescription = detail?.description || fallback.description || '';
-  return SHIPPED_LOCALES.map((code) => {
-    const variant = (detail?.locales ?? [])
-      .filter((entry) => entry.locale.toLowerCase() === code.toLowerCase())
-      .sort((a, b) => b.revision - a.revision)[0];
-    const isSource = code.toLowerCase() === defaultLocale.toLowerCase();
-    return {
-      code,
-      label: localeLabel(code)?.label ?? code,
-      name: variant?.name ?? '',
-      description: variant?.description ?? '',
-      languageNotes: variant?.languageNotes ?? '',
-      inheritedName: sourceName,
-      inheritedDescription: sourceDescription,
-      localized: isSource || Boolean(variant),
-      isSource,
-      status: variant?.status ?? null,
-      source: variant?.source ?? null,
-    };
-  });
 }
 
 // ---------------------------------------------------------------------------
@@ -425,31 +348,6 @@ export function toolMatrixLabels(): Partial<ToolAccessMatrixLabels> {
     staleReason: TEXT.PERSONA_MATRIX_STALE_REASON,
     remove: TEXT.PERSONA_MATRIX_REMOVE,
     removeTool: (label) => interpolate(TEXT.PERSONA_MATRIX_REMOVE_TOOL, { label }),
-  };
-}
-
-export function personaLabels(): Partial<AdminResourceTableLabels> {
-  return {
-    searchLabel: TEXT.PERSONA_SEARCH_LABEL,
-    searchPlaceholder: TEXT.PERSONA_LIST_SEARCH_PLACEHOLDER,
-    filtersLabel: TEXT.PERSONA_LIST_FILTERS,
-    actions: TEXT.PERSONA_ACTIONS,
-    selectAll: TEXT.PERSONA_SELECT_ALL,
-    selectRow: (label) => interpolate(TEXT.PERSONA_SELECT_ROW, { label }),
-    status: TEXT.PERSONA_STATUS,
-    scope: TEXT.PERSONA_LIST_FILTER_SCOPE,
-    defaultBadge: TEXT.PERSONA_DEFAULT_BADGE,
-    empty: TEXT.PERSONA_LIST_EMPTY,
-    emptyFiltered: TEXT.PERSONA_LIST_EMPTY_FILTERED,
-    loading: TEXT.PERSONA_LOADING,
-    resultCount: (shown, total) => interpolate(TEXT.PERSONA_RESULT_COUNT, { shown, total }),
-    selectionCount: (count) => interpolate(TEXT.PERSONA_SELECTION_COUNT, { count }),
-    clearSelection: TEXT.PERSONA_CLEAR_SELECTION,
-    bulkLimitReached: (max) => interpolate(TEXT.PERSONA_BULK_LIMIT, { max }),
-    previousPage: TEXT.PERSONA_PREVIOUS_PAGE,
-    nextPage: TEXT.PERSONA_NEXT_PAGE,
-    page: (page, total) => interpolate(TEXT.PERSONA_PAGE, { page, total }),
-    retry: TEXT.PERSONA_RETRY,
   };
 }
 

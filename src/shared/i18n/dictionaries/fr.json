@@ -2840,6 +2840,7 @@
   "PERSONA_TAGS_HINT": "Jusqu'à {max} étiquettes. Les libellés font 1 à 32 caractères.",
   "PERSONA_TAG_COUNT": "{count} / {max} étiquettes",
   "PERSONA_TAG_ERROR_DUPLICATE": "« {label} » est déjà utilisé.",
+  "PERSONA_TAG_ERROR_DUPLICATE_FALLBACK": "Ce libellé d’étiquette est déjà utilisé.",
   "PERSONA_TAG_ERROR_EMPTY": "Saisissez un libellé d'étiquette.",
   "PERSONA_TAG_ERROR_ICON_LONG": "Les icônes doivent comporter au maximum 16 caractères.",
   "PERSONA_TAG_ERROR_LABEL_LONG": "Les libellés d'étiquettes doivent comporter au maximum 32 caractères.",

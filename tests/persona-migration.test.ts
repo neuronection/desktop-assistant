@@ -158,7 +158,7 @@ describe('plan 87d persona migration (v7 -> v8)', () => {
     }
   });
 
-  it('normalizes out-of-vocabulary built-in seed icons/accent in migration 010', async () => {
+  it('normalizes out-of-vocabulary built-in and user icons/accent in migration 010', async () => {
     const { client, dbPath } = await openFresh();
     await seedBuiltIns(client);
     const research = await client.persona.findUniqueOrThrow({
@@ -190,7 +190,7 @@ describe('plan 87d persona migration (v7 -> v8)', () => {
       const focusAfter = await reopened.persona.findUniqueOrThrow({ where: { id: focus.id } });
       expect(focusAfter).toMatchObject({ icon: 'focus', accent: 'success' });
       const userAfter = await reopened.persona.findUniqueOrThrow({ where: { id: user.id } });
-      expect(userAfter).toMatchObject({ icon: 'target', accent: 'amber' });
+      expect(userAfter).toMatchObject({ icon: 'sparkles', accent: 'neutral' });
     } finally {
       await reopened.$disconnect();
     }
@@ -219,7 +219,7 @@ describe('plan 87d persona migration (v7 -> v8)', () => {
       const upgraded = await reopened.persona.findUniqueOrThrow({ where: { id: research.id } });
       expect(upgraded).toMatchObject({ icon: 'search', accent: 'ai' });
       const userAfter = await reopened.persona.findUniqueOrThrow({ where: { id: user.id } });
-      expect(userAfter).toMatchObject({ icon: 'target', accent: 'amber' });
+      expect(userAfter).toMatchObject({ icon: 'sparkles', accent: 'neutral' });
     } finally {
       await reopened.$disconnect();
     }
@@ -233,10 +233,14 @@ describe('plan 87d persona migration (v7 -> v8)', () => {
       expect(await readUserVersion(restored)).toBe(9);
       const old = await restored.persona.findUniqueOrThrow({ where: { id: research.id } });
       expect(old).toMatchObject({ icon: 'compass', accent: 'teal' });
+      const oldUser = await restored.persona.findUniqueOrThrow({ where: { id: user.id } });
+      expect(oldUser).toMatchObject({ icon: 'target', accent: 'amber' });
       expect(await bootDatabase(restored, SCHEMA_SQL, restoredPath)).toBe('upgraded');
       expect(await readUserVersion(restored)).toBe(SCHEMA_VERSION);
       const normalized = await restored.persona.findUniqueOrThrow({ where: { id: research.id } });
       expect(normalized).toMatchObject({ icon: 'search', accent: 'ai' });
+      const normalizedUser = await restored.persona.findUniqueOrThrow({ where: { id: user.id } });
+      expect(normalizedUser).toMatchObject({ icon: 'sparkles', accent: 'neutral' });
     } finally {
       await restored.$disconnect();
     }

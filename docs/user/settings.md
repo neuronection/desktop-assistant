@@ -172,17 +172,21 @@ persona row stays readable and read-only.
   Back-to-personas navigation. The settings window keeps a single settings
   navigation (no app sidebar) while a persona page is open.
 - **Editor** — name, one-line description, avatar picker, tag editor
-  (icon/logo), full contract icon and accent pickers, instructions with
-  `{{variable}}` chips and a sample preview, reply language Combobox (Auto
-  plus the six shipped languages), language notes, the native tool matrix,
-  app-skill `Always`/`Off` Combobox, localized metadata editor (locale
-  dropdown with source/authored/machine/needs-review/not-localized badges,
-  add/remove locale, source-language selector for `defaultLocale` and per-locale
-  name/description/notes fields), locale review action for machine rows,
-  personal default switch and read-only version history with compare/diff.
-  Instructions stay shared and English-only. Desktop has no version-restore
-  API and version snapshots do not carry identity/media, so history is
-  explicitly read-only (no Restore button).
+  (icon/logo), full contract icon and accent pickers (older invalid tokens
+  display and save as the contract fallback), instructions with `{{variable}}`
+  chips and a sample preview, reply language Combobox (Auto plus the six
+  shipped languages), language notes, the native tool matrix, app-skill
+  `Always`/`Off` Combobox, localized metadata editor (locale dropdown with
+  source/authored/machine/needs-review/not-localized badges, the source row
+  included with inherited fallback placeholders, add/remove locale with the
+  source excluded from addable options, source-language selector for
+  `defaultLocale` and per-locale name/description/notes fields), locale review
+  action for machine rows, personal default switch and read-only version
+  history with compare/diff. Instructions stay shared and English-only. Desktop
+  has no version-restore API and version snapshots do not carry identity/media,
+  so history is explicitly read-only (no Restore button). Editor actions follow
+  the shared persona rules (Delete is hidden for archived/built-in/imported
+  rows; Duplicate stays available for copyable archived rows).
 - **Media** — avatar (≤ 96 KiB decoded) and tag logos (≤ 32 KiB each, at most
   8 tags; avatar + tags ≤ 350 KiB decoded) accept PNG, JPEG or WebP data URLs
   only — remote URLs, SVG, animated images and unsupported formats are
@@ -190,9 +194,10 @@ persona row stays readable and read-only.
   to a canonical PNG/JPEG/WebP before saving.
 - **Locale review state** — a localized row can be marked machine-generated and
   later reviewed with **Mark as reviewed**; review is pinned to the exact
-  content hash and recorded with an audit event, while changing the source
-  text clears the review. Imported pre-persona rows stay read-only and render
-  their original instructions literally.
+  content hash and recorded with an audit event. Saving unrelated persona
+  changes preserves a machine row's source and review; changing the localized
+  content or the source text clears the review. Imported pre-persona rows stay
+  read-only and render their original instructions literally.
 - **Picker and launcher** — the header picker, full-window dialog and compact
   launcher inline picker render avatars, tags, tag filters, search, unavailable
   reasons and the pending persona identity with the accessible name
@@ -209,7 +214,8 @@ persona row stays readable and read-only.
 - **Built-in and imported rows are read-only** — Duplicate to customize a
   built-in. An existing “Custom (imported)” persona stays read-only.
 - **Saving** — every save creates a new version; unsaved edits guard Back,
-  window close and `Ctrl/Cmd+S`, and a failed save keeps your draft.
+  settings tab switches, route/hash/persona changes, window close and
+  `Ctrl/Cmd+S` with a discard confirmation, and a failed save keeps your draft.
 
 ## Integrations
 

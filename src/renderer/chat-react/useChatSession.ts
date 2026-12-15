@@ -482,12 +482,28 @@ export function useChatSession(options: UseChatSessionOptions = {}) {
       if (!payload?.personaId) {
         return;
       }
-      setPersonaPendingId((prev) => (prev === payload.personaId ? null : prev));
-      setPersonaNotice((prev) => prev ?? TEXT.PERSONA_PERSONA_UNAVAILABLE);
+      const deletedId = payload.personaId;
+      const relevant =
+        deletedId === personaPendingId ||
+        deletedId === personaPinnedId ||
+        deletedId === personaCurrentId ||
+        deletedId === personaDefaultId;
+      setPersonaPendingId((prev) => (prev === deletedId ? null : prev));
+      if (relevant) {
+        setPersonaNotice((prev) => prev ?? TEXT.PERSONA_PERSONA_UNAVAILABLE);
+      }
       void refreshPersonas(activeId);
     });
     return () => unsubscribe?.();
-  }, [activeId, personaEnabled, refreshPersonas]);
+  }, [
+    activeId,
+    personaCurrentId,
+    personaDefaultId,
+    personaEnabled,
+    personaPendingId,
+    personaPinnedId,
+    refreshPersonas,
+  ]);
 
   useEffect(() => {
     if (!personaBootstrap || !personaPendingId) {

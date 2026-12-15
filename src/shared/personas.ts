@@ -75,6 +75,27 @@ export const PERSONA_ACCENT_TOKENS = ['primary', 'ai', 'success', 'warning', 'ne
 
 export type PersonaAccentToken = (typeof PERSONA_ACCENT_TOKENS)[number];
 
+export const PERSONA_DEFAULT_ICON: PersonaIconToken = 'sparkles';
+export const PERSONA_DEFAULT_ACCENT: PersonaAccentToken = 'neutral';
+
+export function isPersonaIconToken(value: unknown): value is PersonaIconToken {
+  return typeof value === 'string' && (PERSONA_ICON_TOKENS as readonly string[]).includes(value);
+}
+
+export function isPersonaAccentToken(value: unknown): value is PersonaAccentToken {
+  return (
+    typeof value === 'string' && (PERSONA_ACCENT_TOKENS as readonly string[]).includes(value)
+  );
+}
+
+export function normalizePersonaIconToken(value: unknown): PersonaIconToken {
+  return isPersonaIconToken(value) ? value : PERSONA_DEFAULT_ICON;
+}
+
+export function normalizePersonaAccentToken(value: unknown): PersonaAccentToken {
+  return isPersonaAccentToken(value) ? value : PERSONA_DEFAULT_ACCENT;
+}
+
 export const DESKTOP_PERSONA_VARIABLES = [
   'now',
   'today',
