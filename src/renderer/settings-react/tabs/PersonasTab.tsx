@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState, type JSX } from 'react';
+import { useCallback, useEffect, useRef, useState, type JSX } from 'react';
+import { ConfirmationModal } from '@neuronection/assistant-ui/confirmation-modal';
 import type { ToolAppView } from '@shared/apps';
 import { TEXT, interpolate } from '@shared/constants/text';
 import type {
@@ -12,6 +13,7 @@ import { PersonaList, type PersonaListFeedback } from '../personas/PersonaList';
 import {
   parsePersonaHash,
   personaRouteHash,
+  samePersonaRoute,
   type PersonaRoute,
 } from '../personas/route';
 
@@ -21,9 +23,16 @@ export interface PersonasTabProps {
   /** Controlled route from the settings window (hash / deep-link target). */
   route?: PersonaRoute;
   onRouteChange?: (route: PersonaRoute) => void;
+  /** Reports editor dirty state so the settings shell can guard tab changes. */
+  onDirtyChange?: (dirty: boolean) => void;
 }
 
-export function PersonasTab({ enabled, route: controlledRoute, onRouteChange }: PersonasTabProps): JSX.Element | null {
+export function PersonasTab({
+  enabled,
+  route: controlledRoute,
+  onRouteChange,
+  onDirtyChange,
+}: PersonasTabProps): JSX.Element | null {
   const [personas, setPersonas] = useState<PersonaView[]>([]);
   const [toolCatalog, setToolCatalog] = useState<PersonaToolCatalogEntry[]>([]);
   const [toolRows, setToolRows] = useState<ToolCatalogEntry[]>([]);
@@ -31,20 +40,53 @@ export function PersonasTab({ enabled, route: controlledRoute, onRouteChange }: 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<PersonaListFeedback | null>(null);
-  const [internalRoute, setInternalRoute] = useState<PersonaRoute>(
-    () => parsePersonaHash(typeof window !== 'undefined' ? window.location.hash : '') ?? { kind: 'list' }
+  const [editorDirty, setEditorDirty] = useState(false);
+  const [pendingRoute, setPendingRoute] = useState<{
+    route: PersonaRoute;
+    previousHash: string;
+    controlled: boolean;
+  } | null>(null);
+  const [displayedRoute, setDisplayedRoute] = useState<PersonaRoute>(
+    () =>
+      controlledRoute ??
+      parsePersonaHash(typeof window !== 'undefined' ? window.location.hash : '') ?? { kind: 'list' }
   );
+  const lastControlledRoute = useRef<PersonaRoute | undefined>(controlledRoute);
 
-  const route = controlledRoute ?? internalRoute;
   const setRoute = useCallback(
     (next: PersonaRoute) => {
-      if (controlledRoute === undefined) {
-        setInternalRoute(next);
-      }
+      setDisplayedRoute(next);
       onRouteChange?.(next);
     },
-    [controlledRoute, onRouteChange]
+    [onRouteChange]
   );
+
+  useEffect(() => {
+    if (controlledRoute === undefined) {
+      lastControlledRoute.current = undefined;
+      return;
+    }
+    const previous = lastControlledRoute.current;
+    lastControlledRoute.current = controlledRoute;
+    if (!previous) {
+      if (!samePersonaRoute(controlledRoute, displayedRoute)) {
+        setDisplayedRoute(controlledRoute);
+      }
+      return;
+    }
+    if (samePersonaRoute(controlledRoute, displayedRoute)) {
+      return;
+    }
+    if (editorDirty) {
+      setPendingRoute({
+        route: controlledRoute,
+        previousHash: personaRouteHash(displayedRoute),
+        controlled: true,
+      });
+      return;
+    }
+    setDisplayedRoute(controlledRoute);
+  }, [controlledRoute, displayedRoute, editorDirty]);
 
   useEffect(() => {
     if (controlledRoute !== undefined) {
@@ -52,13 +94,33 @@ export function PersonasTab({ enabled, route: controlledRoute, onRouteChange }: 
     }
     const onHashChange = (): void => {
       const parsed = parsePersonaHash(window.location.hash);
-      if (parsed) {
-        setInternalRoute(parsed);
+      if (!parsed) {
+        return;
       }
+      if (samePersonaRoute(parsed, displayedRoute)) {
+        return;
+      }
+      if (editorDirty) {
+        setPendingRoute({
+          route: parsed,
+          previousHash: personaRouteHash(displayedRoute),
+          controlled: false,
+        });
+        return;
+      }
+      setDisplayedRoute(parsed);
     };
     window.addEventListener('hashchange', onHashChange);
     return () => window.removeEventListener('hashchange', onHashChange);
-  }, [controlledRoute]);
+  }, [controlledRoute, displayedRoute, editorDirty]);
+
+  const handleEditorDirty = useCallback(
+    (dirty: boolean) => {
+      setEditorDirty(dirty);
+      onDirtyChange?.(dirty);
+    },
+    [onDirtyChange]
+  );
 
   const loadAll = useCallback(
     async (initial: boolean) => {
@@ -112,13 +174,13 @@ export function PersonasTab({ enabled, route: controlledRoute, onRouteChange }: 
       }
       setPersonas((prev) => prev.filter((persona) => persona.id !== payload.personaId));
       setFeedback({ kind: 'status', text: TEXT.PERSONA_DELETED });
-      if (route.kind === 'edit' && route.id === payload.personaId) {
+      if (displayedRoute.kind === 'edit' && displayedRoute.id === payload.personaId) {
         setRoute({ kind: 'list' });
       }
       refresh();
     });
     return () => unsubscribe?.();
-  }, [enabled, refresh, route, setRoute]);
+  }, [displayedRoute, enabled, refresh, setRoute]);
 
   const openNew = useCallback(() => {
     setFeedback(null);
@@ -195,14 +257,14 @@ export function PersonasTab({ enabled, route: controlledRoute, onRouteChange }: 
         }
         setFeedback({ kind: 'status', text: TEXT.PERSONA_DELETED });
         refresh();
-        if (route.kind === 'edit' && route.id === persona.id) {
+        if (displayedRoute.kind === 'edit' && displayedRoute.id === persona.id) {
           setRoute({ kind: 'list' });
         }
       } catch {
         setFeedback({ kind: 'alert', text: TEXT.PERSONA_DELETE_FAILED });
       }
     },
-    [refresh, route, setRoute]
+    [displayedRoute, refresh, setRoute]
   );
 
   const handleDeleted = useCallback(() => {
@@ -215,28 +277,63 @@ export function PersonasTab({ enabled, route: controlledRoute, onRouteChange }: 
     return null;
   }
 
-  if (route.kind !== 'list') {
+  if (displayedRoute.kind !== 'list') {
     return (
-      <PersonaEditor
-        personaId={route.kind === 'edit' ? route.id : null}
-        personas={personas}
-        toolCatalog={toolCatalog}
-        toolRows={toolRows}
-        apps={apps}
-        onBack={() => {
-          if (route.kind === 'edit') {
-            const hash = personaRouteHash({ kind: 'list' });
-            if (controlledRoute === undefined && window.location.hash.startsWith('#/settings/personas')) {
-              window.history.replaceState(null, '', hash);
+      <>
+        <PersonaEditor
+          key={displayedRoute.kind === 'edit' ? `edit:${displayedRoute.id}` : 'create'}
+          personaId={displayedRoute.kind === 'edit' ? displayedRoute.id : null}
+          personas={personas}
+          toolCatalog={toolCatalog}
+          toolRows={toolRows}
+          apps={apps}
+          onBack={() => {
+            if (displayedRoute.kind === 'edit') {
+              const hash = personaRouteHash({ kind: 'list' });
+              if (controlledRoute === undefined && window.location.hash.startsWith('#/settings/personas')) {
+                window.history.replaceState(null, '', hash);
+              }
             }
-          }
-          setRoute({ kind: 'list' });
-        }}
-        onSaved={handleSaved}
-        onOpenPersona={(id) => setRoute({ kind: 'edit', id })}
-        onDeleted={handleDeleted}
-        onRefresh={refresh}
-      />
+            setRoute({ kind: 'list' });
+          }}
+          onSaved={handleSaved}
+          onOpenPersona={(id) => setRoute({ kind: 'edit', id })}
+          onDeleted={handleDeleted}
+          onRefresh={refresh}
+          onDirtyChange={handleEditorDirty}
+        />
+        <ConfirmationModal
+          open={pendingRoute !== null}
+          onOpenChange={(open) => {
+            if (open) {
+              return;
+            }
+            if (pendingRoute) {
+              window.history.replaceState(null, '', pendingRoute.previousHash);
+              if (pendingRoute.controlled) {
+                onRouteChange?.(displayedRoute);
+              }
+            }
+            setPendingRoute(null);
+          }}
+          title={TEXT.PERSONA_DISCARD_TITLE}
+          description={TEXT.PERSONA_DISCARD_DESCRIPTION}
+          confirmLabel={TEXT.PERSONA_DISCARD_CONFIRM}
+          cancelLabel={TEXT.PERSONA_DISCARD_CANCEL}
+          onConfirm={() => {
+            if (!pendingRoute) {
+              return;
+            }
+            const next = pendingRoute.route;
+            const wasControlled = pendingRoute.controlled;
+            setPendingRoute(null);
+            setDisplayedRoute(next);
+            if (wasControlled) {
+              onRouteChange?.(next);
+            }
+          }}
+        />
+      </>
     );
   }
 

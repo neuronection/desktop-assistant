@@ -2840,6 +2840,7 @@
   "PERSONA_TAGS_HINT": "最多 {max} 个标签。标签长度为 1–32 个字符。",
   "PERSONA_TAG_COUNT": "{count} / {max} 个标签",
   "PERSONA_TAG_ERROR_DUPLICATE": "“{label}”已被使用。",
+  "PERSONA_TAG_ERROR_DUPLICATE_FALLBACK": "该标签已被使用。",
   "PERSONA_TAG_ERROR_EMPTY": "请输入标签。",
   "PERSONA_TAG_ERROR_ICON_LONG": "图标不得超过 16 个字符。",
   "PERSONA_TAG_ERROR_LABEL_LONG": "标签不得超过 32 个字符。",

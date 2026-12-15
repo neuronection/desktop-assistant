@@ -128,9 +128,17 @@ templates locally; there is no preview IPC channel.
 `[{ label, icon?, imageUrl? }]`, default `[]`) are additive columns landed by
 schema v9 (`009-persona-media-tags`; existing rows read `avatar: null`,
 `tags: []`). Schema v10 (`010-persona-seed-icon-accent`) normalizes existing
-built-in seed rows onto the contract icon/accent vocabularies. Types
-(`PersonaAvatar`, `PersonaTag`) appear on list and detail views; create/update
-accept optional `avatar` and `tags`.
+built-in seed rows to their seed icon/accent and normalizes any other
+out-of-vocabulary user/legacy row to the contract fallback (`sparkles` /
+`neutral`). Types (`PersonaAvatar`, `PersonaTag`) appear on list and detail
+views; create/update accept optional `avatar` and `tags`.
+
+- **Icon/accent vocabulary**: create/update validate `icon` against
+  `PERSONA_ICON_TOKENS` and `accent` against `PERSONA_ACCENT_TOKENS` and return
+  typed `invalid_input` (`reason: 'icon' | 'accent'`) for unknown tokens; an
+  update that omits them normalizes a legacy stored value to the fallback. The
+  editor normalizes legacy tokens when loading a draft and always writes valid
+  contract tokens.
 
 - **Avatar**: `data:image/(png|jpeg|webp);base64,...`, decoded ≤ 96 KiB
   (`200000`-char ceiling at the IPC zod boundary), magic bytes must match the
@@ -176,8 +184,17 @@ hard-coding `source = 'authored'`:
   keep `sourceHash = contentHash` for compatibility.
 - Locale views expose `sourceHash`, `reviewedBy`, `reviewedAt` and
   `needsReview` (machine row with no review, or whose `sourceHash` no longer
-  matches the current source content). Saving a new version clears review when
-  the source changes; replacing a locale always creates fresh unreviewed rows.
+  matches the current source content). On update the server reconciles the
+  submitted locale rows against the current version by locale identity:
+  unchanged rows (same source and content, source hash unchanged) preserve
+  `source`, `sourceHash`, `reviewedBy` and `reviewedAt` across the new version;
+  changing a locale row's content or provenance clears review and flags
+  `needsReview`; changing the source locale's content clears machine review
+  while keeping the old `sourceHash` until re-review. The editor forwards
+  `source: 'machine'` for existing machine rows so unrelated saves preserve the
+  row, while clients still cannot send `reviewedBy`, `reviewedAt`, `sourceHash`
+  or `source: 'authored'` (strict IPC schema plus a service-side rejection with
+  `reason: 'locale_review'`).
 - `personas:review-locale` takes `{ personaId, locale, contentHash }` (settings
   scope). It requires the current-version row and exact `contentHash`, sets
   `reviewedBy = 'local'` / `reviewedAt = now`, and emits a bounded
@@ -223,17 +240,26 @@ declare the same `personas` tab and `tools.personas` domain.
   language notes (≤500), native `ToolAccessMatrix` (the persona narrows
   `personaSelectable` tools; it never grants; destructive rows still approve),
   app-skill `Always`/`Off` Combobox, `PersonaLocalesEditor` (locale dropdown
-  with source/authored/machine/needs-review/not-localized badges, add/remove
-  rows, per-locale name/description/notes and source-language selector for
-  `defaultLocale`), audited locale review controls, personal default switch,
-  and read-only `PersonaVersionHistory` + `TextDiffView` compare.
+  with source/authored/machine/needs-review/not-localized badges, the source
+  row included as a non-removable `source` row whose fields edit the persona's
+  source metadata and provide inherited placeholders, add/remove rows with the
+  source locale excluded from addable options, per-locale
+  name/description/notes and source-language selector for `defaultLocale`;
+  needs-review machine rows show the warning badge instead of being shadowed by
+  the library's source-badge precedence), audited locale review controls,
+  personal default switch, and read-only `PersonaVersionHistory` +
+  `TextDiffView` compare. Editor actions use the shared `personaActionRules`
+  (Delete is hidden for built-in/imported/archived rows; archived user rows
+  keep Duplicate like the card grid).
 - **History decision**: desktop has no restore API and version snapshots do
   not carry identity/media fields, so the history is explicitly read-only
   with a visible note and no Restore affordance (not a misleading dead
   button). Every save creates a new version.
 - **Write path**: create/update through the typed `personas:*` IPC; built-in
   and imported rows are read-only; a save error keeps the draft; dirty edits
-  guard Back, `beforeunload` and Ctrl/Cmd+S. `defaultLocale` is validated
+  guard Back, `beforeunload`, Ctrl/Cmd+S, settings tab switches, hash/route
+  changes and persona-page changes with a discard confirmation (clean,
+  read-only, and unedited drafts never prompt). `defaultLocale` is validated
   against the canonical shipped set (`en/el/es/de/fr/zh-Hans`) and stored on
   the persona version; `defaultLocale` changes update the locale source base.
   Media payloads map between desktop camelCase (`avatar.dataUrl`,
@@ -244,6 +270,12 @@ declare the same `personas` tab and `tools.personas` domain.
   `revision = 1` and a SHA-256 over `locale:name:description:languageNotes`.
   Instructions stay shared and English-only in v1; a localized prompt field is
   refused with the typed `prompt_unsupported` error.
+- **List/bootstrap media budget**: avatar and tag images on list/bootstrap rows
+  are still embedded base64 data URLs, bounded per persona by the media caps
+  (avatar ≤ 96 KiB, tag image ≤ 32 KiB, avatar + tags ≤ 350 KiB). Thumbnail /
+  lazy asset-reference storage is deliberately deferred to plan 253
+  (server-mediated content-addressed assets), which keeps the existing
+  `dataURL` shape for desktop compatibility. No external image fetch is used.
 - **A11y/i18n**: shared pickers use radio/combobox semantics and 44 px
   `max-sm` targets, fieldsets/legends for icon/accent/tool groups remain where
   the library renders them, labelled fields, `role=alert` inline errors, no
@@ -251,12 +283,11 @@ declare the same `personas` tab and `tools.personas` domain.
   persona names/descriptions rendered as data (never `t()`). Card grid and
   editor are in axe scans.
 - **Picker actions**: picker rows (header popover, dialog, compact inline
-  panel) are select-only. The adapters do not forward `onDuplicate` (the
-  library 0.99.1 compatibility no-op) and do not pass `onCreate`, so no
-  per-row Duplicate or New persona footer renders; Manage personas remains
-  exposed (header action in 0.99.1, footer button in 0.99.0) and opens
-  Settings → Personas. Duplicate stays on the list cards and editor. The
-  compact panel keeps its 460 px max height.
+  panel) are select-only. The adapters no longer declare or forward
+  `onCreate`/`onDuplicate` props, so no per-row Duplicate or New persona footer
+  renders; Manage personas remains exposed and opens Settings → Personas.
+  Duplicate stays on the list cards and editor. The compact panel keeps its
+  460 px max height.
 
 ## Legacy free-text prompt and imported rows
 
@@ -287,7 +318,12 @@ rollback kill-switch. Existing “Custom (imported)” rows (provenance
 - `tests/persona-config.test.ts` — `personas.enabled` default-on/merge/save and explicit off
 - `tests/configVersion.test.ts` — schema v3 one-time persona flag migration
 - `tests/personasSettings.test.tsx` — list states, search/filters, row actions
-- `tests/personaEditor.test.tsx` — fields, validation, tools/skills/locale,
-  dirty guard, Ctrl/Cmd+S, save-error draft, axe
+- `tests/personaEditor.test.tsx` — fields, validation, tools/skills/locale
+  (source row, inherited fallbacks), dirty guards (Back, beforeunload, tab,
+  hash/route/personaId), Ctrl/Cmd+S, save-error draft, axe
+- `tests/persona-locale-roundtrip.test.tsx` — editor payload → real
+  `PersonaService.update` provenance/review round trip
+- `tests/e2e/persona-manage.spec.ts` — launcher Manage closes the picker, hides
+  the launcher, opens settings and the editor input passes a hit test
 - `tests/settings-map.test.ts` — `tools.personas` + the `personas` tab arrays
 - `tests/adminSurface.test.ts` — empty route manifest, `n/a`, no persona admin config

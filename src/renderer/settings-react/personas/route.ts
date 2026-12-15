@@ -12,6 +12,13 @@ export type PersonaRoute =
 
 export const PERSONA_ROUTE_PREFIX = '#/settings/personas';
 
+export function samePersonaRoute(a: PersonaRoute, b: PersonaRoute): boolean {
+  if (a.kind !== b.kind) {
+    return false;
+  }
+  return a.kind !== 'edit' || b.kind !== 'edit' || a.id === b.id;
+}
+
 export function parsePersonaHash(hash: string): PersonaRoute | null {
   const trimmed = hash.trim();
   if (!trimmed.startsWith(PERSONA_ROUTE_PREFIX)) {

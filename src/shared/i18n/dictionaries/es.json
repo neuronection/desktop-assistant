@@ -2840,6 +2840,7 @@
   "PERSONA_TAGS_HINT": "Hasta {max} etiquetas. Las etiquetas tienen 1–32 caracteres.",
   "PERSONA_TAG_COUNT": "{count} / {max} etiquetas",
   "PERSONA_TAG_ERROR_DUPLICATE": "«{label}» ya está en uso.",
+  "PERSONA_TAG_ERROR_DUPLICATE_FALLBACK": "Esta etiqueta ya está en uso.",
   "PERSONA_TAG_ERROR_EMPTY": "Introduce una etiqueta.",
   "PERSONA_TAG_ERROR_ICON_LONG": "Los iconos deben tener 16 caracteres o menos.",
   "PERSONA_TAG_ERROR_LABEL_LONG": "Las etiquetas deben tener 32 caracteres o menos.",

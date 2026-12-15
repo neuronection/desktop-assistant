@@ -130,6 +130,7 @@ describe('launcher persona selector', () => {
     await waitFor(() =>
       expect(harness.api.onSettingsOpen).toHaveBeenCalledWith({ tab: 'personas' })
     );
+    expect(screen.queryByRole('region', { name: TEXT.PERSONA_PANEL_TITLE })).toBeNull();
     expect(harness.api.hideWindow).toHaveBeenCalled();
   });
 });

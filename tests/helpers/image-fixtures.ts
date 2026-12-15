@@ -41,7 +41,8 @@ export function makePng(options: {
   width?: number;
   height?: number;
   colorType?: 0 | 2 | 3 | 6;
-  bitDepth?: 1 | 8;
+  bitDepth?: 1 | 8 | 16;
+  trns?: Buffer;
   pixel?: (x: number, y: number) => number[];
   randomSeed?: number;
   extraChunks?: Buffer[];
@@ -104,6 +105,11 @@ export function makePng(options: {
           raw[offset] = pixel[c] ?? 0;
           offset += 1;
         }
+      } else if (bitDepth === 16) {
+        for (let c = 0; c < channels; c += 1) {
+          raw.writeUInt16BE(pixel[c] ?? 0, offset);
+          offset += 2;
+        }
       } else {
         // 1-bit grayscale fixture (0 or 255)
         const bit = (pixel[0] ?? 0) >= 128 ? 1 : 0;
@@ -127,6 +133,7 @@ export function makePng(options: {
   const idat = options.idatOverride ?? deflateSync(raw, { level: 9 });
   const chunks: Buffer[] = [pngChunk('IHDR', ihdr)];
   if (palette) chunks.push(pngChunk('PLTE', palette));
+  if (options.trns) chunks.push(pngChunk('tRNS', options.trns));
   if (options.extraChunks) chunks.push(...options.extraChunks);
   chunks.push(pngChunk('IDAT', idat));
   chunks.push(pngChunk('IEND', Buffer.alloc(0)));

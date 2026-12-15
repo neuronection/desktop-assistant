@@ -69,7 +69,6 @@ describe('persona accessibility', () => {
         onSelect={vi.fn()}
         onSetDefault={vi.fn()}
         onManage={vi.fn()}
-        onCreate={vi.fn()}
         size="sm"
       />
     );

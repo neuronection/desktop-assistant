@@ -64,8 +64,6 @@ function Harness({ personas = [GENERAL, RESEARCH, FOCUS, MINE, LANG], currentId 
       onSelect={vi.fn()}
       onSetDefault={vi.fn()}
       onManage={vi.fn()}
-      onCreate={vi.fn()}
-      onDuplicate={vi.fn()}
       size="sm"
     />
   );

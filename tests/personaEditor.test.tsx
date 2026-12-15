@@ -1,10 +1,14 @@
 // @vitest-environment jsdom
-import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import axe from 'axe-core';
 import { PersonasTab } from '@renderer/settings-react/tabs/PersonasTab';
-import { TEXT } from '@shared/constants/text';
+import { PersonaEditor } from '@renderer/settings-react/personas/PersonaEditor';
+import { SettingsApp } from '@renderer/settings-react/SettingsApp';
+import { DEFAULT_CONFIG } from '@shared/config/AppConfig';
+import { TEXT, interpolate } from '@shared/constants/text';
 import {
+  GENERAL,
   IMPORTED,
   MINE,
   installSettingsApi,
@@ -64,7 +68,7 @@ async function openNew(): Promise<void> {
 }
 
 function nameInput(): HTMLInputElement {
-  return screen.getByLabelText(TEXT.PERSONA_FIELD_NAME) as HTMLInputElement;
+  return document.querySelector('#persona-name') as HTMLInputElement;
 }
 
 function instructions(): HTMLTextAreaElement {
@@ -188,11 +192,84 @@ describe('Persona editor', () => {
     expect(screen.queryByRole('button', { name: TEXT.PERSONA_EDITOR_SAVE })).toBeNull();
   });
 
+  it('opens archived user personas read-only with no Delete but keeps Duplicate', async () => {
+    const details = makeDetailMap();
+    details[MINE.id] = { ...details[MINE.id], status: 'archived' };
+    installSettingsApi({ details });
+    await openEditor('My analyst');
+    expect(document.querySelector('#persona-name')?.hasAttribute('disabled')).toBe(true);
+    expect(screen.getByText(TEXT.PERSONA_EDITOR_ARCHIVED_HINT)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: TEXT.PERSONA_DELETE_CONFIRM })).toBeNull();
+    expect(screen.queryByRole('button', { name: TEXT.PERSONA_EDITOR_SAVE })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Duplicate My analyst' })).toBeTruthy();
+  });
+
+  it('includes the source locale row, shows inherited fallbacks, and does not offer the source locale to add', async () => {
+    installSettingsApi();
+    await openEditor('My analyst');
+
+    // No localized rows: the source row itself keeps the editor populated
+    // instead of rendering the empty state.
+    expect(within(localeEditor()).queryByText(TEXT.PERSONA_LOCALES_EMPTY)).toBeNull();
+    expect(within(localeEditor()).getByText(TEXT.PERSONA_LOCALES_SOURCE)).toBeTruthy();
+    expect((localeField(TEXT.PERSONA_FIELD_NAME) as HTMLInputElement).value).toBe('My analyst');
+    expect((localeField(TEXT.PERSONA_FIELD_DESCRIPTION) as HTMLInputElement).value).toBe(
+      'Short answers'
+    );
+
+    // Editing source fields edits the persona draft.
+    fireEvent.change(localeField(TEXT.PERSONA_FIELD_NAME), {
+      target: { value: 'Analyst source' },
+    });
+    expect(nameInput().value).toBe('Analyst source');
+
+    await addLocale('Ελληνικά');
+    await waitFor(() =>
+      expect(localeField(TEXT.PERSONA_FIELD_NAME).getAttribute('placeholder')).toBe(
+        interpolate(TEXT.PERSONA_LOCALES_SOURCE_FALLBACK, { value: 'Analyst source' })
+      )
+    );
+    expect(localeField(TEXT.PERSONA_FIELD_DESCRIPTION).getAttribute('placeholder')).toBe(
+      interpolate(TEXT.PERSONA_LOCALES_SOURCE_FALLBACK, { value: 'Short answers' })
+    );
+  });
+
+  it('does not offer the source locale in the add-locale combobox', async () => {
+    installSettingsApi();
+    await openEditor('My analyst');
+    fireEvent.click(screen.getByRole('combobox', { name: TEXT.PERSONA_LOCALES_ADD_LABEL }));
+    expect(screen.queryByRole('option', { name: /English/ })).toBeNull();
+  });
+
+  it('normalizes a legacy icon/accent token to the contract fallback when saving', async () => {
+    const details = makeDetailMap();
+    details[MINE.id] = { ...details[MINE.id], icon: 'target', accent: 'amber' };
+    const harness = installSettingsApi({ details });
+    await openEditor('My analyst');
+    save();
+    await waitFor(() =>
+      expect(harness.api.updatePersona).toHaveBeenCalledWith(
+        MINE.id,
+        expect.objectContaining({ icon: 'sparkles', accent: 'neutral' })
+      )
+    );
+  });
+
+  it('shows a readable duplicate-tag fallback message without empty label quotes', async () => {
+    installSettingsApi({
+      updateResult: { ok: false, error: 'invalid_input', reason: 'duplicate_tag' },
+    });
+    await openEditor('My analyst');
+    save();
+    expect(await screen.findByText(TEXT.PERSONA_TAG_ERROR_DUPLICATE_FALLBACK)).toBeTruthy();
+    expect(screen.queryByText('“” is already used.')).toBeNull();
+  });
+
   it('guards dirty edits on Back and on beforeunload', async () => {
     installSettingsApi();
     await openEditor('My analyst');
 
-    fireEvent.change(screen.getByLabelText(TEXT.PERSONA_FIELD_DESCRIPTION), {
+    fireEvent.change(document.querySelector('#persona-description') as HTMLInputElement, {
       target: { value: 'Edited description' },
     });
     const unload = new Event('beforeunload', { cancelable: true });
@@ -318,7 +395,8 @@ describe('Persona editor', () => {
     installSettingsApi();
     await openEditor('My analyst');
 
-    expect(within(localeEditor()).getByText(TEXT.PERSONA_LOCALES_EMPTY)).toBeTruthy();
+    expect(within(localeEditor()).queryByText(TEXT.PERSONA_LOCALES_EMPTY)).toBeNull();
+    expect(within(localeEditor()).getByText(TEXT.PERSONA_LOCALES_SOURCE)).toBeTruthy();
     await addLocale('Ελληνικά');
     expect(localeField(TEXT.PERSONA_FIELD_NAME)).toBeTruthy();
     expect(localeField(TEXT.PERSONA_FIELD_DESCRIPTION)).toBeTruthy();
@@ -327,7 +405,8 @@ describe('Persona editor', () => {
     fireEvent.click(
       within(localeEditor()).getByRole('button', { name: /Remove Ελληνικά/ })
     );
-    expect(within(localeEditor()).getByText(TEXT.PERSONA_LOCALES_EMPTY)).toBeTruthy();
+    expect(within(localeEditor()).getByText(TEXT.PERSONA_LOCALES_SOURCE)).toBeTruthy();
+    expect(within(localeEditor()).queryByRole('button', { name: /Remove/ })).toBeNull();
   });
 
   it('saves edited locale metadata and omits the empty rows', async () => {
@@ -439,6 +518,50 @@ describe('Persona editor', () => {
     expect(harness.api.updatePersona).not.toHaveBeenCalled();
   });
 
+  it('forwards machine provenance on save so unrelated edits preserve the locale row', async () => {
+    const details = makeDetailMap();
+    details[MINE.id] = {
+      ...details[MINE.id],
+      locales: [
+        {
+          id: 'locale-el',
+          locale: 'el',
+          revision: 1,
+          name: 'Αναλυτής',
+          description: '',
+          languageNotes: '',
+          status: 'published',
+          source: 'machine',
+          sourceHash: 'b'.repeat(64),
+          reviewedBy: 'local',
+          reviewedAt: '2026-12-14T10:00:00.000Z',
+          needsReview: false,
+          contentHash: 'a'.repeat(64),
+        },
+      ],
+    };
+    const harness = installSettingsApi({ details });
+    await openEditor('My analyst');
+    fireEvent.change(instructions(), { target: { value: 'Updated instructions.' } });
+    save();
+    await waitFor(() =>
+      expect(harness.api.updatePersona).toHaveBeenCalledWith(
+        MINE.id,
+        expect.objectContaining({
+          locales: [
+            {
+              locale: 'el',
+              name: 'Αναλυτής',
+              description: '',
+              languageNotes: '',
+              source: 'machine',
+            },
+          ],
+        })
+      )
+    );
+  });
+
   it('reviews a machine-generated locale with its content hash', async () => {
     const details = makeDetailMap();
     const contentHash = 'a'.repeat(64);
@@ -469,6 +592,7 @@ describe('Persona editor', () => {
       expect(screen.getByRole('button', { name: TEXT.PERSONA_LOCALES_REVIEW_ACTION })).toBeTruthy()
     );
     expect(screen.getByText(TEXT.PERSONA_LOCALES_NEEDS_REVIEW_HINT)).toBeTruthy();
+    expect(screen.getAllByText(TEXT.PERSONA_LOCALES_NEEDS_REVIEW).length).toBeGreaterThan(0);
     fireEvent.click(screen.getByRole('button', { name: TEXT.PERSONA_LOCALES_REVIEW_ACTION }));
     await waitFor(() =>
       expect(harness.api.reviewPersonaLocale).toHaveBeenCalledWith(MINE.id, {
@@ -526,6 +650,138 @@ describe('Persona editor', () => {
     );
   });
 
+  it('guards dirty hash route changes and restores the hash on cancel', async () => {
+    installSettingsApi();
+    await openEditor('My analyst');
+    fireEvent.change(document.querySelector('#persona-description') as HTMLInputElement, {
+      target: { value: 'Unsaved route edit' },
+    });
+    window.history.replaceState(null, '', '#/settings/personas/persona-general');
+    window.dispatchEvent(new HashChangeEvent('hashchange'));
+
+    expect(await screen.findByText(TEXT.PERSONA_DISCARD_TITLE)).toBeTruthy();
+    expect(nameInput().value).toBe('My analyst');
+    fireEvent.click(screen.getByRole('button', { name: TEXT.PERSONA_DISCARD_CANCEL }));
+    await waitFor(() => expect(screen.queryByText(TEXT.PERSONA_DISCARD_TITLE)).toBeNull());
+    expect(window.location.hash).toBe('#/settings/personas/persona-mine');
+    expect(nameInput().value).toBe('My analyst');
+
+    window.history.replaceState(null, '', '#/settings/personas/persona-general');
+    window.dispatchEvent(new HashChangeEvent('hashchange'));
+    expect(await screen.findByText(TEXT.PERSONA_DISCARD_TITLE)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: TEXT.PERSONA_DISCARD_CONFIRM }));
+    await waitFor(() => expect(nameInput().value).toBe('General assistant'));
+  });
+
+  it('guards dirty controlled route changes (personaId change) with discard confirm', async () => {
+    installSettingsApi();
+    const onRouteChange = vi.fn();
+    const { rerender } = render(
+      <PersonasTab
+        enabled
+        route={{ kind: 'edit', id: MINE.id }}
+        onRouteChange={onRouteChange}
+      />
+    );
+    await waitForEditor();
+    fireEvent.change(document.querySelector('#persona-description') as HTMLInputElement, {
+      target: { value: 'Unsaved controlled edit' },
+    });
+    rerender(
+      <PersonasTab
+        enabled
+        route={{ kind: 'edit', id: GENERAL.id }}
+        onRouteChange={onRouteChange}
+      />
+    );
+    expect(await screen.findByText(TEXT.PERSONA_DISCARD_TITLE)).toBeTruthy();
+    expect(nameInput().value).toBe('My analyst');
+    fireEvent.click(screen.getByRole('button', { name: TEXT.PERSONA_DISCARD_CANCEL }));
+    await waitFor(() => expect(screen.queryByText(TEXT.PERSONA_DISCARD_TITLE)).toBeNull());
+    expect(onRouteChange).toHaveBeenCalledWith({ kind: 'edit', id: MINE.id });
+    expect(nameInput().value).toBe('My analyst');
+  });
+
+  it('guards a direct PersonaEditor personaId prop change and loads on confirm', async () => {
+    installSettingsApi();
+    const props = {
+      personas: [MINE, GENERAL],
+      toolCatalog: [],
+      toolRows: [],
+      apps: [],
+      onBack: vi.fn(),
+      onSaved: vi.fn(),
+      onOpenPersona: vi.fn(),
+      onDeleted: vi.fn(),
+      onRefresh: vi.fn(),
+    };
+    const { rerender } = render(<PersonaEditor personaId={MINE.id} {...props} />);
+    await waitForEditor();
+    fireEvent.change(document.querySelector('#persona-description') as HTMLInputElement, {
+      target: { value: 'Unsaved direct edit' },
+    });
+    rerender(<PersonaEditor personaId={GENERAL.id} {...props} />);
+    expect(await screen.findByText(TEXT.PERSONA_DISCARD_TITLE)).toBeTruthy();
+    expect(nameInput().value).toBe('My analyst');
+    fireEvent.click(screen.getByRole('button', { name: TEXT.PERSONA_DISCARD_CONFIRM }));
+    await waitFor(() => expect(nameInput().value).toBe('General assistant'));
+  });
+
+  it('does not guard a route change for a clean or read-only editor', async () => {
+    installSettingsApi();
+    await openEditor('General assistant');
+    window.history.replaceState(null, '', '#/settings/personas/persona-mine');
+    window.dispatchEvent(new HashChangeEvent('hashchange'));
+    await waitFor(() => expect(nameInput().value).toBe('My analyst'));
+    expect(screen.queryByText(TEXT.PERSONA_DISCARD_TITLE)).toBeNull();
+  });
+
+  it('marks the editor loading state aria-busy', async () => {
+    const harness = installSettingsApi();
+    (harness.api.getPersona as ReturnType<typeof vi.fn>).mockImplementation(
+      () => new Promise(() => {})
+    );
+    window.history.replaceState(null, '', '#/settings/personas/persona-mine');
+    render(<PersonasTab enabled />);
+    await waitFor(() =>
+      expect(
+        document.querySelector('[data-capture="persona-editor"]')?.getAttribute('aria-busy')
+      ).toBe('true')
+    );
+  });
+
+  it('guards dirty persona edits on a settings tab switch', async () => {
+    const harness = installSettingsApi();
+    const api = harness.api as unknown as Record<string, unknown>;
+    api.loadConfig = async () => ({
+      ...DEFAULT_CONFIG,
+      personas: { enabled: true, defaultPersonaId: null },
+    });
+    api.getHotkeySettings = async () => ({});
+    api.getAppVersion = async () => '0.0.0-test';
+    api.onSettingsNavigate = () => () => {};
+    api.takePendingSettingsNav = async () => null;
+    api.getUpdateStatus = async () => ({ release: null });
+    window.history.replaceState(null, '', '#/settings/personas/persona-mine');
+    render(<SettingsApp onThemeChange={vi.fn()} />);
+    await waitForEditor();
+    fireEvent.change(document.querySelector('#persona-description') as HTMLInputElement, {
+      target: { value: 'Unsaved tab edit' },
+    });
+    const nav = await screen.findByRole('navigation', { name: /Settings sections/ });
+    fireEvent.click(within(nav).getByRole('button', { name: /Hotkeys/ }));
+    expect(await screen.findByText(TEXT.PERSONA_DISCARD_TITLE)).toBeTruthy();
+    expect(nameInput().value).toBe('My analyst');
+    fireEvent.click(screen.getByRole('button', { name: TEXT.PERSONA_DISCARD_CANCEL }));
+    await waitFor(() => expect(screen.queryByText(TEXT.PERSONA_DISCARD_TITLE)).toBeNull());
+    expect(nameInput().value).toBe('My analyst');
+
+    fireEvent.click(within(nav).getByRole('button', { name: /Hotkeys/ }));
+    expect(await screen.findByText(TEXT.PERSONA_DISCARD_TITLE)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: TEXT.PERSONA_DISCARD_CONFIRM }));
+    await waitFor(() => expect(screen.getByText('Editable Hotkeys')).toBeTruthy());
+  });
+
   it('lays out at 320 px without a fixed-width editor panel', async () => {
     installSettingsApi();
     const { container } = render(
@@ -535,7 +791,7 @@ describe('Persona editor', () => {
     );
     await screen.findByRole('link', { name: 'Edit General assistant' });
     fireEvent.click(screen.getByRole('link', { name: 'Edit My analyst' }));
-    await screen.findByLabelText(TEXT.PERSONA_FIELD_NAME);
+    await waitFor(() => expect(document.querySelector('#persona-name')).not.toBeNull());
 
     const editor = container.querySelector('[data-capture="persona-editor"]') as HTMLElement;
     expect(editor).toBeTruthy();
@@ -553,7 +809,7 @@ describe('Persona editor', () => {
     );
     await screen.findByRole('link', { name: 'Edit General assistant' });
     fireEvent.click(screen.getByRole('link', { name: 'Edit My analyst' }));
-    await screen.findByLabelText(TEXT.PERSONA_FIELD_NAME);
+    await waitFor(() => expect(document.querySelector('#persona-name')).not.toBeNull());
     await expectNoViolations(document.body);
   });
 });
