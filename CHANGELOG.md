@@ -1,5 +1,39 @@
 ## [Unreleased]
 
+### Local personas: card grid, page editor, source language and picker polish (plan 248)
+
+- Adopted `@neuronection/assistant-ui@^0.99.0`: Settings → Personas is now a
+  responsive `PersonaCardGrid` with avatar/icon, tags, scope/status/default/
+  imported/read-only badges, search, scope and tag filters, paging footer and
+  card actions honoring built-in/imported/read-only/default rules.
+- Persona pages are deep-linkable full-page routes
+  (`#/settings/personas/:id` / `#/settings/personas/new` and `settings:open`
+  `personaId`/`personaNew` targets) with Back-to-list; the editor uses the
+  shared avatar picker, tag editor, full icon/accent pickers, response-language
+  Combobox and skill Combobox (`no native selects`), shared locales editor
+  with source-language (`defaultLocale`) editing and add/remove rows, audited
+  locale review controls (`personas:review-locale`), and read-only version
+  history with compare/diff. Desktop has no restore API/version snapshots of
+  identity/media, so history is explicitly read-only (no misleading restore
+  button).
+- Source language (`defaultLocale`) is accepted end to end on persona
+  create/update/detail, validated against the shipped canonical locales and
+  stored on each immutable version; duplicate copies it.
+- Picker/header/launcher now show avatars and tag filters, use the shared
+  pending accessible name (`Persona: {name}. Change persona — Pending, applies
+  from your next message`), open inline/compact pickers taller (460 px), hide
+  the launcher when opening persona settings from the compact chrome, and no
+  longer show the redundant pending composer strip: only actionable notices
+  (deleted/unavailable persona, approval blocked) remain. Pending identity is
+  carried by the trigger badge/picker row. Picker rows are select-only: per-row
+  Duplicate actions and the New persona footer are not exposed; Manage personas
+  remains in the picker header and duplicate stays in the Settings → Personas
+  cards/editor. A successful persona deletion broadcast refreshes chat
+  bootstrap and clears a stale pending selection.
+- Settings window verified single-nav under plan 251 (exactly one settings
+  `<nav>`, no app sidebar alongside); persona card grid and editor added to
+  axe scans.
+
 ### Local personas: media hardening, provenance and audit readiness
 
 - Hardened persona media validation in the main process (no new native

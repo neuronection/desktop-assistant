@@ -14,6 +14,8 @@ export function makePersona(overrides: Partial<PersonaView> = {}): PersonaView {
     description: 'Neutral, concise, tool-first guidance',
     icon: 'sparkles',
     accent: 'neutral',
+    avatar: null,
+    tags: [],
     status: 'published',
     copyable: true,
     imported: false,
@@ -125,6 +127,7 @@ export interface PersonaHarnessOptions {
 export interface PersonaHarness {
   api: typeof window.electronAPI;
   emit: (event: TurnEvent) => void;
+  emitPersonaDeleted: (personaId: string) => void;
   getConversation: () => Conversation;
   setBootstrap: (next: PersonaBootstrapView) => void;
   setStartTurn: (next: (request: unknown) => Promise<unknown>) => void;
@@ -143,6 +146,7 @@ export function installPersonaHarness(options: PersonaHarnessOptions = {}): Pers
   );
   let active = (options.conversation ?? makeConversation()) as Conversation;
   const listeners: Array<(event: TurnEvent) => void> = [];
+  const deletedListeners: Array<(payload: { personaId: string }) => void> = [];
   const startTurn = vi.fn(
     options.startTurn ?? (async () => ({ tempMessageId: 'turn_1', queued: false }))
   );
@@ -258,6 +262,15 @@ export function installPersonaHarness(options: PersonaHarnessOptions = {}): Pers
         }
       };
     }),
+    onPersonaDeleted: vi.fn((callback: (payload: { personaId: string }) => void) => {
+      deletedListeners.push(callback);
+      return () => {
+        const index = deletedListeners.indexOf(callback);
+        if (index >= 0) {
+          deletedListeners.splice(index, 1);
+        }
+      };
+    }),
     setConversationMetadata: vi.fn(async (id: string, metadata: Conversation['metadata']) => {
       const conversation = findConversation(id);
       if (conversation) {
@@ -287,6 +300,8 @@ export function installPersonaHarness(options: PersonaHarnessOptions = {}): Pers
   return {
     api,
     emit: (event: TurnEvent) => listeners.forEach((listener) => listener(event)),
+    emitPersonaDeleted: (personaId: string) =>
+      deletedListeners.forEach((listener) => listener({ personaId })),
     getConversation: () => active,
     setBootstrap: (next: PersonaBootstrapView) => {
       bootstrap = next;

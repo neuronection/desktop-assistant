@@ -63,10 +63,16 @@ export function toPersonaItem(persona: PersonaView): PersonaItem {
     scope: toSwitcherScope(persona.scope),
     icon: PERSONA_ICON_COMPONENTS[persona.icon as keyof typeof PERSONA_ICON_COMPONENTS] ?? Sparkles,
     accent: ACCENTS.has(persona.accent) ? (persona.accent as PersonaAccent) : 'neutral',
+    avatarUrl: persona.avatar?.dataUrl,
+    tags: persona.tags,
     isDefault: persona.isDefault,
     copyable: persona.copyable,
     archived: persona.status === 'archived',
     unavailable: persona.status !== 'published',
+    unavailableReason:
+      persona.status !== 'published' && persona.status !== 'archived'
+        ? TEXT.PERSONA_UNAVAILABLE_BADGE
+        : undefined,
     rowLocked: persona.scope === 'built-in',
     replyLanguage: language
       ? language.nativeName || language.name
@@ -85,11 +91,14 @@ export function personaSwitcherLabels(): Partial<PersonaSwitcherLabels> {
     scope === 'builtin' ? TEXT.PERSONA_SCOPE_BUILTIN : TEXT.PERSONA_SCOPE_USER;
   return {
     trigger: (name) => interpolate(TEXT.PERSONA_TRIGGER_NAME, { name }),
+    pendingTrigger: (name) => interpolate(TEXT.PERSONA_PENDING_TRIGGER, { name }),
     triggerEmpty: TEXT.PERSONA_TRIGGER_EMPTY,
     pendingNote: (name) => interpolate(TEXT.PERSONA_PENDING_NOTE, { name }),
     panelTitle: TEXT.PERSONA_PANEL_TITLE,
     panelDescription: TEXT.PERSONA_PANEL_DESCRIPTION,
     searchLabel: TEXT.PERSONA_SEARCH_LABEL,
+    searchButton: TEXT.PERSONA_SEARCH_LABEL,
+    infoButton: TEXT.MENU_ABOUT,
     searchPlaceholder: TEXT.PERSONA_SEARCH_PLACEHOLDER,
     empty: TEXT.PERSONA_EMPTY,
     emptyQuery: (query) => interpolate(TEXT.PERSONA_EMPTY_QUERY, { query }),
@@ -112,6 +121,15 @@ export function personaSwitcherLabels(): Partial<PersonaSwitcherLabels> {
     scopeLabel,
     rowLabel: (name, scope) => interpolate(TEXT.PERSONA_ROW_LABEL, { name, scope }),
     searchToNarrow: TEXT.PERSONA_SEARCH_TO_NARROW,
+    filterByTags: TEXT.PERSONA_LIST_FILTER_TAGS,
+    clearFilters: TEXT.PERSONA_LIST_CLEAR_FILTERS,
+    noMatchForTags: (tags) => interpolate(TEXT.PERSONA_NO_MATCH_FOR_TAGS, { tags: tags.join(', ') }),
+    tagChipLabel: (tag) => tag.label,
+    removeTag: (tag) => interpolate(TEXT.PERSONA_LIST_REMOVE_TAG, { label: tag.label }),
+    tagsCount: (count) =>
+      count === 1 ? TEXT.PERSONA_LIST_TAG_COUNT_ONE : interpolate(TEXT.PERSONA_LIST_TAG_COUNT, { count }),
+    showAllTags: (count) => interpolate(TEXT.PERSONA_LIST_SHOW_ALL_TAGS, { count }),
+    showFewerTags: TEXT.PERSONA_LIST_SHOW_FEWER_TAGS,
   };
 }
 
@@ -132,6 +150,10 @@ export interface PersonaSwitcherControlProps {
   disabled?: boolean;
   disabledReason?: string;
   returnFocusRef?: RefObject<HTMLElement | null>;
+  enableTagFilter?: boolean;
+  tagFilterMode?: 'any' | 'all';
+  selectedTags?: string[];
+  onSelectedTagsChange?: (labels: string[]) => void;
   className?: string;
 }
 
@@ -165,16 +187,6 @@ export function PersonaSwitcherControl(props: PersonaSwitcherControlProps): JSX.
             }
           : undefined
       }
-      onDuplicate={
-        props.onDuplicate
-          ? (item) => {
-              const persona = byId.get(item.id);
-              if (persona) {
-                props.onDuplicate?.(persona);
-              }
-            }
-          : undefined
-      }
       onManage={props.onManage}
       onCreate={props.onCreate}
       loading={props.loading}
@@ -185,6 +197,10 @@ export function PersonaSwitcherControl(props: PersonaSwitcherControlProps): JSX.
       disabled={props.disabled}
       disabledReason={props.disabledReason}
       returnFocusRef={props.returnFocusRef}
+      enableTagFilter={props.enableTagFilter ?? true}
+      tagFilterMode={props.tagFilterMode}
+      selectedTags={props.selectedTags}
+      onSelectedTagsChange={props.onSelectedTagsChange}
       labels={personaSwitcherLabels()}
       className={props.className}
     />
@@ -205,6 +221,10 @@ export interface PersonaPickerDialogProps {
   onCreate?: () => void;
   onDuplicate?: (persona: PersonaView) => void;
   onRetry?: () => void;
+  enableTagFilter?: boolean;
+  tagFilterMode?: 'any' | 'all';
+  selectedTags?: string[];
+  onSelectedTagsChange?: (labels: string[]) => void;
 }
 
 /**
@@ -243,22 +263,16 @@ export function PersonaPickerDialog(props: PersonaPickerDialogProps): JSX.Elemen
                 }
               : undefined
           }
-          onDuplicate={
-            props.onDuplicate
-              ? (item) => {
-                  const persona = byId.get(item.id);
-                  if (persona) {
-                    props.onDuplicate?.(persona);
-                  }
-                }
-              : undefined
-          }
           onManage={props.onManage}
           onCreate={props.onCreate}
           loading={props.loading}
           error={props.error}
           onRetry={props.onRetry}
           onClose={() => props.onOpenChange(false)}
+          enableTagFilter={props.enableTagFilter ?? true}
+          tagFilterMode={props.tagFilterMode}
+          selectedTags={props.selectedTags}
+          onSelectedTagsChange={props.onSelectedTagsChange}
           labels={labels}
           className="max-h-[min(70vh,520px)] rounded-none border-0 shadow-none"
         />
@@ -280,6 +294,10 @@ export interface PersonaPickerPanelProps {
   onDuplicate?: (persona: PersonaView) => void;
   onRetry?: () => void;
   onClose: () => void;
+  enableTagFilter?: boolean;
+  tagFilterMode?: 'any' | 'all';
+  selectedTags?: string[];
+  onSelectedTagsChange?: (labels: string[]) => void;
   className?: string;
 }
 
@@ -316,24 +334,18 @@ export function PersonaPickerPanel(props: PersonaPickerPanelProps): JSX.Element 
             }
           : undefined
       }
-      onDuplicate={
-        props.onDuplicate
-          ? (item) => {
-              const persona = byId.get(item.id);
-              if (persona) {
-                props.onDuplicate?.(persona);
-              }
-            }
-          : undefined
-      }
       onManage={props.onManage}
       onCreate={props.onCreate}
       loading={props.loading}
       error={props.error}
       onRetry={props.onRetry}
       onClose={props.onClose}
+      enableTagFilter={props.enableTagFilter ?? true}
+      tagFilterMode={props.tagFilterMode}
+      selectedTags={props.selectedTags}
+      onSelectedTagsChange={props.onSelectedTagsChange}
       labels={labels}
-      className={['max-h-[320px] shadow-[var(--as-shadow-3)]', props.className].filter(Boolean).join(' ')}
+      className={['max-h-[460px] shadow-[var(--as-shadow-3)]', props.className].filter(Boolean).join(' ')}
     />
   );
 }

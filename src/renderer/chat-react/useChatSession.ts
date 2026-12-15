@@ -332,9 +332,16 @@ export function useChatSession(options: UseChatSessionOptions = {}) {
     setPersonaNotice(null);
   }, []);
 
-  const openPersonaSettings = useCallback((): void => {
-    void window.electronAPI.onSettingsOpen({ tab: 'personas' });
-  }, []);
+  const openPersonaSettings = useCallback(
+    (target: { personaId?: string; personaNew?: boolean } = {}): void => {
+      void window.electronAPI.onSettingsOpen({ tab: 'personas', ...target });
+    },
+    []
+  );
+
+  const openPersonaCreate = useCallback((): void => {
+    openPersonaSettings({ personaNew: true });
+  }, [openPersonaSettings]);
 
   const setPersonaDefault = useCallback(
     async (persona: PersonaView): Promise<void> => {
@@ -345,7 +352,6 @@ export function useChatSession(options: UseChatSessionOptions = {}) {
         .setPersonaDefault({ personaId: persona.id })
         .catch(() => null);
       if (result?.ok) {
-        setPersonaNotice(TEXT.PERSONA_DEFAULT_SET);
         await refreshPersonas(activeId);
       } else {
         setPersonaNotice(TEXT.PERSONA_DEFAULT_FAILED);
@@ -361,7 +367,6 @@ export function useChatSession(options: UseChatSessionOptions = {}) {
       }
       const result = await window.electronAPI.duplicatePersona(persona.id).catch(() => null);
       if (result?.ok) {
-        setPersonaNotice(TEXT.PERSONA_DUPLICATED);
         await refreshPersonas(activeId);
       } else {
         setPersonaNotice(TEXT.PERSONA_DUPLICATE_FAILED);
@@ -468,6 +473,31 @@ export function useChatSession(options: UseChatSessionOptions = {}) {
   const retryPersonas = useCallback((): void => {
     void refreshPersonas(activeId);
   }, [activeId, refreshPersonas]);
+
+  useEffect(() => {
+    if (!personaEnabled) {
+      return;
+    }
+    const unsubscribe = window.electronAPI.onPersonaDeleted?.((payload) => {
+      if (!payload?.personaId) {
+        return;
+      }
+      setPersonaPendingId((prev) => (prev === payload.personaId ? null : prev));
+      setPersonaNotice((prev) => prev ?? TEXT.PERSONA_PERSONA_UNAVAILABLE);
+      void refreshPersonas(activeId);
+    });
+    return () => unsubscribe?.();
+  }, [activeId, personaEnabled, refreshPersonas]);
+
+  useEffect(() => {
+    if (!personaBootstrap || !personaPendingId) {
+      return;
+    }
+    if (!personaBootstrap.personas.some((persona) => persona.id === personaPendingId)) {
+      setPersonaPendingId(null);
+      setPersonaNotice(TEXT.PERSONA_PERSONA_UNAVAILABLE);
+    }
+  }, [personaBootstrap, personaPendingId]);
 
   useEffect(() => {
     const terminalRunEvents = new Set(['run:finished', 'run:failed', 'run:canceled']);
@@ -2212,6 +2242,7 @@ export function useChatSession(options: UseChatSessionOptions = {}) {
     closePersonaPicker,
     dismissPersonaNotice,
     openPersonaSettings,
+    openPersonaCreate,
     setPersonaDefault,
     duplicatePersona,
     retryPersonas,

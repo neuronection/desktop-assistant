@@ -785,6 +785,8 @@ export interface PersonaCreateInput {
   variablesSchema?: Record<string, { required?: boolean }>;
   responseLanguage?: string;
   languageNotes?: string;
+  /** Source language for the persona's authored metadata (defaults to `en`). */
+  defaultLocale?: string;
   /** Localized name/description/notes rows for the canonical locale set. */
   locales?: PersonaLocaleInput[];
   toolRules?: PersonaToolRuleView[];
@@ -823,6 +825,10 @@ export interface SettingsOpenTarget {
   miniAppsReportRunId?: string;
   /** Route to the pack's own settings page (plan 53 launch menu's Configure). */
   miniAppsConfigurePackId?: string;
+  /** Deep link to a persona page editor inside Settings → Personas. */
+  personaId?: string;
+  /** Deep link to the persona creation page. */
+  personaNew?: boolean;
 }
 
 export type UpdateChannel = 'stable' | 'beta';

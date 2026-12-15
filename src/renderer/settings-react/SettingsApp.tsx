@@ -17,6 +17,12 @@ import { ToolsTab } from './tabs/ToolsTab';
 import { PersonasTab } from './tabs/PersonasTab';
 import { AppsTab } from './tabs/AppsTab';
 import type { SettingsDetailRoute } from './apps/route';
+import {
+  parsePersonaHash,
+  personaRouteHash,
+  routeForOpenTarget,
+  type PersonaRoute,
+} from './personas/route';
 import { AutomationTab } from './tabs/AutomationTab';
 import { CalendarTab } from './tabs/CalendarTab';
 import { HubTab } from './tabs/HubTab';
@@ -54,7 +60,9 @@ export interface SettingsAppProps {
 }
 
 export function SettingsApp({ onThemeChange }: SettingsAppProps): JSX.Element {
-  const [activeTab, setActiveTab] = useState('general');
+  const initialHashRoute =
+    typeof window !== 'undefined' ? parsePersonaHash(window.location.hash) : null;
+  const [activeTab, setActiveTab] = useState(initialHashRoute ? 'personas' : 'general');
   const [config, setConfig] = useState<AppConfig | null>(null);
   const [hotkeys, setHotkeys] = useState<HotkeySettings | null>(null);
   const [original, setOriginal] = useState<SettingsSnapshot | null>(null);
@@ -66,11 +74,44 @@ export function SettingsApp({ onThemeChange }: SettingsAppProps): JSX.Element {
   const [dataFocusModel, setDataFocusModel] = useState<string | null>(null);
   const [miniAppRunFocus, setMiniAppRunFocus] = useState<{ packId: string; runId: string; at: number } | null>(null);
   const [detailRoute, setDetailRoute] = useState<SettingsDetailRoute | null>(null);
+  const [personaRoute, setPersonaRoute] = useState<PersonaRoute>(
+    () => initialHashRoute ?? { kind: 'list' }
+  );
+
+  const applyPersonaRoute = useCallback((next: PersonaRoute) => {
+    setPersonaRoute(next);
+    if (typeof window !== 'undefined') {
+      const hash = personaRouteHash(next);
+      if (window.location.hash !== hash) {
+        window.history.replaceState(null, '', hash);
+      }
+    }
+  }, []);
+
+  useEffect(() => {
+    const onHashChange = (): void => {
+      const parsed = parsePersonaHash(window.location.hash);
+      if (!parsed) {
+        return;
+      }
+      setActiveTab('personas');
+      setPersonaRoute(parsed);
+    };
+    window.addEventListener('hashchange', onHashChange);
+    return () => window.removeEventListener('hashchange', onHashChange);
+  }, []);
 
   useEffect(() => {
     const applyTarget = (target: SettingsOpenTarget | null | undefined): void => {
       if (target?.tab) {
         setActiveTab(target.tab === 'commands' ? 'apps' : target.tab);
+      }
+      const nextPersonaRoute = routeForOpenTarget(target);
+      if (nextPersonaRoute) {
+        setActiveTab('personas');
+        applyPersonaRoute(nextPersonaRoute);
+      } else if (target?.tab === 'personas') {
+        applyPersonaRoute({ kind: 'list' });
       }
       if (target?.tab === 'api' && target.section && ['providers', 'models', 'tasks'].includes(target.section)) {
         setApiSection(target.section as ApiSection);
@@ -98,7 +139,7 @@ export function SettingsApp({ onThemeChange }: SettingsAppProps): JSX.Element {
       })
       .catch(() => undefined);
     return () => unsubscribe?.();
-  }, []);
+  }, [applyPersonaRoute]);
 
   const dirty = useMemo(() => {
     if (!config || !hotkeys || !original) {
@@ -353,7 +394,11 @@ export function SettingsApp({ onThemeChange }: SettingsAppProps): JSX.Element {
           {activeTab === 'hub' && config && <HubTab config={config} onChange={updateConfig} />}
           {activeTab === 'tools' && config && <ToolsTab config={config} updateConfig={updateConfig} />}
           {activeTab === 'personas' && config?.personas.enabled === true && (
-            <PersonasTab enabled />
+            <PersonasTab
+              enabled
+              route={personaRoute}
+              onRouteChange={applyPersonaRoute}
+            />
           )}
           {activeTab === 'apps' && config && (
             <AppsTab

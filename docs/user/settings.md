@@ -160,26 +160,49 @@ per-persona model. A conversation that still carries pre-persona custom
 instructions keeps using them as before; any existing **Custom (imported)**
 persona row stays readable and read-only.
 
-- **List** — search by name, description or reply language; filter by scope;
-  each row shows Yours/Built-in, published/archived and the default badge.
-  Row actions: Edit, Duplicate, Make default, Delete.
-- **Editor** — name, one-line description, icon and token accent, instructions
-  with `{{variable}}` chips and a sample preview, reply language (Auto plus the
-  six shipped languages), language notes, the native tool matrix, app-skill
-  `Always`/`Off`, editable localized metadata (name, description and language
-  notes for each shipped language; leave a row empty to inherit the source
-  text), the personal default switch and version history/diff. Instructions
-  stay shared and English-only.
+- **List** — a responsive card grid (no horizontal table scroll); search by
+  name, description, reply language or tags; filter by scope and tags; cards
+  show avatar/icon, tags, Yours/Built-in, published/archived, default,
+  imported and read-only badges. Card actions: Open/Edit, Duplicate, Make
+  default, Version history and Delete where allowed (built-in/imported rows
+  are not deletable). Loading, empty, no-results and error/Retry states are
+  explicit; a footer shows result count and paging when needed.
+- **Deep links** — each card links to a full-page editor route
+  (`#/settings/personas/:id`; create at `#/settings/personas/new`), with
+  Back-to-personas navigation. The settings window keeps a single settings
+  navigation (no app sidebar) while a persona page is open.
+- **Editor** — name, one-line description, avatar picker, tag editor
+  (icon/logo), full contract icon and accent pickers, instructions with
+  `{{variable}}` chips and a sample preview, reply language Combobox (Auto
+  plus the six shipped languages), language notes, the native tool matrix,
+  app-skill `Always`/`Off` Combobox, localized metadata editor (locale
+  dropdown with source/authored/machine/needs-review/not-localized badges,
+  add/remove locale, source-language selector for `defaultLocale` and per-locale
+  name/description/notes fields), locale review action for machine rows,
+  personal default switch and read-only version history with compare/diff.
+  Instructions stay shared and English-only. Desktop has no version-restore
+  API and version snapshots do not carry identity/media, so history is
+  explicitly read-only (no Restore button).
 - **Media** — avatar (≤ 96 KiB decoded) and tag logos (≤ 32 KiB each, at most
   8 tags; avatar + tags ≤ 350 KiB decoded) accept PNG, JPEG or WebP data URLs
   only — remote URLs, SVG, animated images and unsupported formats are
   rejected. Images are bounded, stripped of EXIF/GPS metadata and re-encoded
   to a canonical PNG/JPEG/WebP before saving.
 - **Locale review state** — a localized row can be marked machine-generated and
-  later reviewed; review is pinned to the exact content hash and recorded with
-  an audit event, while changing the source text clears the review. Imported
-  pre-persona rows stay read-only and render their original instructions
-  literally.
+  later reviewed with **Mark as reviewed**; review is pinned to the exact
+  content hash and recorded with an audit event, while changing the source
+  text clears the review. Imported pre-persona rows stay read-only and render
+  their original instructions literally.
+- **Picker and launcher** — the header picker, full-window dialog and compact
+  launcher inline picker render avatars, tags, tag filters, search, unavailable
+  reasons and the pending persona identity with the accessible name
+  `Persona: {name}. Change persona — Pending, applies from your next message`.
+  The compact inline picker grows to show more rows; Manage personas closes
+  the picker and opens Settings → Personas. Picker rows are select-only (no
+  per-row Duplicate action and no New persona footer); Duplicate remains on
+  the Settings → Personas cards and editor. The redundant pending composer
+  strip is gone; only actionable notices (deleted/unavailable persona,
+  approval blocked) remain.
 - **Tools stay narrow** — a persona can only hide tools you already have; it
   cannot unlock a new tool, widen a grant or skip an approval. Destructive
   tools still show their approval card.

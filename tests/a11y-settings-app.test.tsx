@@ -165,6 +165,36 @@ describe('SettingsApp axe scans', () => {
     await scanNoViolations(container);
   });
 
+  it('renders exactly one settings navigation and no app sidebar (plan 251)', async () => {
+    mockApi();
+    const { container } = render(<SettingsApp onThemeChange={vi.fn()} />);
+    await screen.findByRole('navigation', { name: /Settings sections/ });
+    expect(container.querySelectorAll('nav')).toHaveLength(1);
+    expect(container.querySelector('aside')).toBeNull();
+  });
+
+  it('opens a deep-linked persona page in the persons tab', async () => {
+    mockApi();
+    window.history.replaceState(null, '', '#/settings/personas/persona-1');
+    window.electronAPI.listPersonas = vi.fn(async () => []);
+    window.electronAPI.getPersonaBootstrap = vi.fn(async () => ({
+      enabled: true,
+      personas: [],
+      defaultPersonaId: null,
+      pinned: { personaId: null, locale: null },
+      toolCatalog: [],
+      unavailableTools: [],
+    }));
+    window.electronAPI.getPersona = vi.fn(async () => ({ ok: false, error: 'not_found' }));
+    window.electronAPI.getToolCatalog = vi.fn(async () => []);
+    window.electronAPI.getToolApps = vi.fn(async () => ({ apps: [], deferredSupported: false }));
+    const { container } = render(<SettingsApp onThemeChange={vi.fn()} />);
+    await screen.findByRole('navigation', { name: /Settings sections/ });
+    await waitFor(() => expect(container.querySelector('[data-capture="persona-editor"]')).not.toBeNull());
+    expect(container.querySelectorAll('nav')).toHaveLength(1);
+    window.history.replaceState(null, '', '/');
+  });
+
   it('tools tab has no axe violations', async () => {
     mockApi();
     const { container } = render(<SettingsApp onThemeChange={vi.fn()} />);
