@@ -180,30 +180,60 @@ views; create/update accept optional `avatar` and `tags`.
   export (`PersonaService.exportPortableMedia`) resolves asset refs back to
   `data_url`/`image_url`; imported/exported and legacy rows keep `data_url`.
 - **Upload pipeline:** `personaMedia:upload` (settings scope, strict zod)
-  accepts a png/jpeg/webp data URL ≤ 5 MiB raw, validates magic/MIME/dimensions/
-  pixels/animation, strips EXIF/GPS via re-encode, rejects SVG/GIF-animation/
-  decompression bombs and remote URLs, downscales PNG to avatar ≤ 512×512 /
-  tag ≤ 128×128, enforces decoded caps (avatar ≤ 96 KiB, tag ≤ 32 KiB) and
-  writes content-addressed blobs + small bounded thumbnails (avatar ≤ 128×128
-  ≤ 32 KiB, tag ≤ 64×64 ≤ 16 KiB). Canonical bytes are SHA-256 addressed; the
-  same upload dedupes.
+  accepts a png/jpeg/webp data URL ≤ 5 MiB raw plus an optional renderer
+  `thumbDataUrl`, validates magic/MIME/dimensions/pixels/animation, strips
+  EXIF/GPS via re-encode, rejects SVG/GIF-animation/decompression bombs and
+  remote URLs, downscales PNG to avatar ≤ 512×512 / tag ≤ 128×128, enforces
+  decoded caps (avatar ≤ 96 KiB, tag ≤ 32 KiB) and writes content-addressed
+  blobs + bounded thumbnails (avatar ≤ 128×128 ≤ 32 KiB, tag ≤ 64×64 ≤ 16 KiB).
+  JPEG/WebP thumbnails are real resized/re-encoded images: the renderer sends a
+  separate bounded thumbnail (validated for magic/MIME/dimensions/cap), and
+  main falls back to an injectable thumbnailer (`nativeImage` in Electron;
+  tests inject a deterministic stub). An oversized JPEG/WebP without either a
+  renderer thumbnail or generator is rejected with
+  `avatar_thumbnail_required`/`tag_image_thumbnail_required` rather than
+  reusing canonical bytes. Canonical bytes are SHA-256 addressed; the same
+  upload dedupes.
+- **Upload guards:** uploads are bounded per service session: 30 attempts per
+  60 s window, at most 4 in-flight uploads, and aggregate store caps of 500
+  asset rows / 64 MiB (`bytes + thumbBytes`). Refusals are typed
+  `rate_limited` (`upload_rate_limited`, `upload_in_flight`) or `quota_exceeded`
+  (`media_quota_assets`, `media_quota_bytes`); deduped uploads do not consume a
+  new slot. Limits are injected via `PersonaMediaServiceOptions.limits` for
+  tests.
 - **Storage/cleanup:** `<userData>/persona-media/{blobs,thumbs}` holds the files
-  per profile/database; `PersonaMediaAsset` (schema v11, migration 011) holds
-  per-`(sha256, kind)` metadata. `Persona.avatar`/`Persona.tags` store
-  `{ assetId, url? }` refs; `PersonaService` validates the referenced asset
-  exists with the matching kind (unknown/mismatch → typed `invalid_input`) and
-  reclaims unreferenced blobs on replace/archive/tombstone/delete; duplicates
-  share blobs and deleting one keeps them while referenced. `personaMedia:read`
-  returns a portable data URL (even when uploads are disabled);
-  `personaMedia:delete` removes only unreferenced assets;
+  per userData installation (desktop has no profiles concept);
+  `PersonaMediaAsset` (schema v11, migration 011) holds per-`(sha256, kind)`
+  metadata. `Persona.avatar`/`Persona.tags` store `{ assetId, url? }` refs;
+  `PersonaService` validates the referenced asset exists with the matching kind
+  (unknown/mismatch → typed `invalid_input`) and reclaims unreferenced blobs on
+  replace/archive/tombstone/delete/create; a boot sweep runs at startup and
+  also removes orphan blob/thumbnail files with no surviving metadata row.
+  Duplicates share blobs and deleting one keeps them while referenced.
+  `personaMedia:read` returns a portable data URL (even when uploads are
+  disabled); `personaMedia:delete` removes only unreferenced assets (the
+  editor calls it best-effort for discarded uploads).
   `PersonaMediaService.exportBundle`/`importBundle` backs up and restores
-  metadata + blobs with SHA/byte validation.
+  metadata + blobs; import re-validates each asset and thumbnail (magic/MIME,
+  canonical bytes, actual dimensions vs metadata, kind caps, SHA-256, duplicate
+  pairs) before writing. The settings **Export Config** action writes a backup
+  envelope `{ kind: 'desktop-assistant-backup', version: 1, config, personaMedia }`
+  using `personaMedia:export-bundle`, and **Import Config** restores
+  `personaMedia:import-bundle` before saving config (legacy plain-config files
+  still import). The editor's **Export JSON** resolves persona media through
+  `personas:export-portable-media` (`exportPortableMedia`) into portable
+  `data_url`/`image_url` packs; Preview JSON stays contract-valid.
 - **Renderer serving:** the privileged `persona-media:` scheme
   (`src/main/services/PersonaMediaProtocol.ts`, registered before
   `app.whenReady()` and bound at boot) serves original/thumb bytes with
   immutable private cache headers and `nosniff`. Only settings and launcher
   CSP `img-src` allow the scheme; traversal/query/unknown/cross-profile URLs
   return 404 without touching disk. No external/remote image fetch is allowed.
+  Same canonical bytes uploaded as both avatar and tag share one SHA; since the
+  protocol URL carries no kind, thumbnail reads deterministically resolve the
+  conservative tag thumbnail (≤64×64/≤16 KiB, valid for the avatar cap too)
+  when both kinds exist; typed kind lookups still serve the exact per-kind
+  thumbnail.
 - **Rollback flag:** `config.personas.mediaUploadEnabled` defaults `true`;
   `false` makes `personaMedia:upload` return typed
   `{ ok:false, error:'disabled', reason:'media_upload_disabled' }` while
@@ -358,22 +388,32 @@ declare the same `personas` tab and `tools.personas` domain.
   `renderer/shared/personaMedia.ts`:
   - `uploadPersonaPickerFile` rejects files/context over the 5 MiB raw cap
     before encoding, calls the client encoder, then
-    `personaMedia:upload({ kind, dataUrl })`; success maps the returned
-    `assetId` to `{ asset_id, url: persona-media://asset/<sha256>,
+    `personaMedia:upload({ kind, dataUrl, thumbDataUrl? })`; success maps the
+    returned `assetId` to `{ asset_id, url: persona-media://asset/<sha256>,
     thumb_url: …/thumb }` for the library, and the editor stores authored
     `{ assetId, url: /api/v1/personas/media/<sha256> }` refs (no runtime URLs
     or base64 in draft state). Disabled/unavailable/rejected uploads throw the
     library's typed `upload` error so its `fallbackToEncode` path runs the
     existing local data-URL encode seamlessly; non-recoverable size/type/decode
-    errors surface inline.
-  - `encodePersonaUploadFile` crops/downscales square client-side before IPC
-    (avatar ≤ 512×512, tag logo ≤ 128×128, no upscale) and encodes WebP/PNG/
-    JPEG under the canonical decoded caps (96/32 KiB), which closes the main
-    process's PNG-only downscale / JPEG+WebP dimension+size rejection caveat
-    for the renderer flow (the main check stays authoritative for every
-    caller). The picker's crop modal applies non-default crop/zoom before
-    `onUpload`, so the handler center-squares the resulting file rather than
-    re-applying offsets.
+    errors surface inline. Uploaded-but-unsaved asset ids are tracked and
+    `personaMedia:delete` is called best-effort on reset/discard/unmount;
+    referenced assets remain protected by the service.
+  - `encodePersonaUploadFile` / `encodePersonaUploadAssets` crop/downscale
+    square client-side before IPC (avatar ≤ 512×512, tag logo ≤ 128×128, no
+    upscale), encode WebP/PNG/JPEG under the canonical decoded caps (96/32 KiB)
+    and produce a separate bounded thumbnail (avatar ≤ 128×128 ≤ 32 KiB, tag
+    ≤ 64×64 ≤ 16 KiB). Note: the library's custom crop modal (`cropImageFile`)
+    emits a 128×128 avatar / 32×32 tag WebP before `onUpload`, so custom-crop
+    uploads are intentionally capped by that source size and encode to 128/32
+    rather than the uncropped 512/128 targets; the handler still re-encodes and
+    bounds them. The main check stays authoritative for every caller.
+  - **Description indicator:** the editor shows **Source** only for built-in
+    rows (the seed-owned description) and **Custom** for user, imported and new
+    personas, including after editing a user description.
+  - **Portable export:** **Export JSON** writes the contract persona-pack with
+    media resolved to `data_url`/`image_url` via
+    `exportPersonaPortableMedia`/`readPersonaMedia`; **Preview JSON** remains
+    the contract projection of the current draft.
   - Upload progress uses the library's `aria-busy` status/progress labels
     (`onProgress(null → 45 → 100)`), drag/drop/paste and the keyboard crop/zoom
     dialog come from the shared picker, and remove resets avatar/tag refs.
@@ -410,8 +450,10 @@ rollback kill-switch. Existing “Custom (imported)” rows (provenance
   magic/corrupt/animation/dimension/pixel/decompression, metadata strip and
   canonical re-encode
 - `tests/persona-media-upload.test.ts` / `persona-media-store.test.ts` — plan
-  253 upload downscale/thumbnails/5 MiB cap, content-addressed store, cleanup,
-  duplicate sharing, portable export, backup/restore, rollback flag
+  253 upload downscale/PNG shrink + JPEG/WebP thumbnail seam/thumb validation/
+  5 MiB cap, content-addressed store, rate/in-flight/aggregate quota guards,
+  create + boot/orphan cleanup, same-bytes kind thumbnail resolution, duplicate
+  sharing, portable export, hardened bundle backup/restore, rollback flag
 - `tests/persona-media-ipc.test.ts` / `persona-media-protocol.test.ts` — media
   IPC validation/scope/rollback/codegen and `persona-media:` protocol/CSP
   traversal/unknown/cross-profile security
@@ -442,8 +484,9 @@ rollback kill-switch. Existing “Custom (imported)” rows (provenance
   matrix/Ctrl+S/reset confirmation, asset-ref save payloads, axe and six-locale
   key completeness
 - `tests/personaMediaUi.test.tsx` — upload handler 5 MiB pre-check/success/
-  disabled fallback/error, picker upload wiring, protocol thumbnails in cards
-  and picker, data-URL compatibility and remote-URL rejection
+  disabled fallback/error, renderer canvas encode/crop dimensions and thumbnail
+  send, picker upload wiring, protocol thumbnails in cards and picker, data-URL
+  compatibility and remote-URL rejection
 - `tests/persona-locale-roundtrip.test.tsx` — editor payload → real
   `PersonaService.update` provenance/review round trip
 - `tests/e2e/persona-manage.spec.ts` — launcher Manage closes the picker, hides

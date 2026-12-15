@@ -1,4 +1,4 @@
-import { personaMediaToContract } from '@shared/personas';
+import { personaMediaToContract, type ContractPersonaMedia } from '@shared/personas';
 import type {
   PersonaAvatar,
   PersonaDetailView,
@@ -68,9 +68,11 @@ function personaPackKey(name: string, detail: PersonaDetailView | null): string 
 export function buildPersonaPackPreview(input: {
   detail: PersonaDetailView | null;
   draft: PersonaPackDraft;
+  /** Optional portable media (data-URL resolved) for file export. */
+  mediaOverride?: ContractPersonaMedia;
 }): Record<string, unknown> {
   const { detail, draft } = input;
-  const media = personaMediaToContract({ avatar: draft.avatar, tags: draft.tags });
+  const media = input.mediaOverride ?? personaMediaToContract({ avatar: draft.avatar, tags: draft.tags });
   const scope = detail?.scope === 'built-in' ? 'built-in' : 'user';
   const status = detail?.status ?? 'draft';
   const currentVersion =

@@ -62,7 +62,7 @@ export function PersonaSectionRow({
             aria-hidden="true"
             className={[
               'size-4 shrink-0 text-[var(--as-muted-fg)] transition-transform duration-150 motion-reduce:transition-none',
-              expanded ? 'rotate-90' : '',
+              expanded ? 'rotate-90' : 'rtl:rotate-180',
             ]
               .filter(Boolean)
               .join(' ')}

@@ -122,7 +122,10 @@ export function registerPersonasIpc(deps: PersonasIpcDeps, registerFn: RegisterF
     if (!deps.mediaService) {
       return { ok: false as const, error: 'disabled' as const, reason: 'media_unavailable' };
     }
-    return deps.mediaService.upload(input.kind, { dataUrl: input.dataUrl });
+    return deps.mediaService.upload(input.kind, {
+      dataUrl: input.dataUrl,
+      ...(input.thumbDataUrl !== undefined ? { thumbDataUrl: input.thumbDataUrl } : {}),
+    });
   });
 
   register(IPC['personaMedia:read'], async (_event, input) => {
@@ -137,6 +140,24 @@ export function registerPersonasIpc(deps: PersonasIpcDeps, registerFn: RegisterF
       return { ok: false as const, error: 'disabled' as const, reason: 'media_unavailable' };
     }
     return deps.mediaService.deleteUnreferenced(input);
+  });
+
+  register(IPC['personaMedia:export-bundle'], async () => {
+    if (!deps.mediaService) {
+      return { version: 1 as const, assets: [] };
+    }
+    return deps.mediaService.exportBundle();
+  });
+
+  register(IPC['personaMedia:import-bundle'], async (_event, bundle) => {
+    if (!deps.mediaService) {
+      return { ok: false as const, error: 'disabled' as const, reason: 'media_unavailable' };
+    }
+    return deps.mediaService.importBundle(bundle);
+  });
+
+  register(IPC['personas:export-portable-media'], async (_event, id) => {
+    return personaService.exportPortableMedia(id);
   });
 
   register(IPC['personas:set-conversation'], async (_event, conversationId: string, input: { personaId: string; locale?: string | null }) => {

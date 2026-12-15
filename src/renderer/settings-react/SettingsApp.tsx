@@ -6,7 +6,7 @@ import { SettingsShell, type SettingsNavItem } from '@neuronection/assistant-ui/
 import { AppConfig, DEFAULT_CONFIG, mergeWithDefaults, validateConfig } from '@shared/config/AppConfig';
 import { HotkeySettings } from '@shared/types';
 import { ThemeType } from '@shared/constants/themes';
-import type { SettingsOpenTarget } from '@shared/types';
+import type { PersonaMediaBundle, SettingsOpenTarget } from '@shared/types';
 import { TEXT, interpolate } from '@shared/constants/text';
 import { NotificationService } from '@renderer/services/NotificationService';
 import { GeneralTab } from './tabs/GeneralTab';
@@ -302,10 +302,22 @@ export function SettingsApp({ onThemeChange }: SettingsAppProps): JSX.Element {
       return;
     }
     try {
+      const mediaBundle =
+        typeof window.electronAPI.exportPersonaMediaBundle === 'function'
+          ? await window.electronAPI.exportPersonaMediaBundle()
+          : undefined;
+      const payload = mediaBundle
+        ? {
+            kind: 'desktop-assistant-backup',
+            version: 1,
+            config,
+            personaMedia: mediaBundle,
+          }
+        : config;
       const filePath = await window.electronAPI.saveFile({
         title: TEXT.SETTINGS_EXPORT_DIALOG_TITLE,
         defaultPath: `desktop-assistant-settings-${new Date().toISOString().split('T')[0]}.json`,
-        content: JSON.stringify(config, null, 2),
+        content: JSON.stringify(payload, null, 2),
         filters: [{ name: 'JSON Files', extensions: ['json'] }],
       });
       if (filePath) {
@@ -329,22 +341,65 @@ export function SettingsApp({ onThemeChange }: SettingsAppProps): JSX.Element {
         NotificationService.showError(TEXT.SETTINGS_IMPORT_INVALID_JSON);
         return;
       }
-      if (!validateConfig(parsed as Partial<AppConfig>)) {
+      let configPart: unknown = parsed;
+      let personaMedia: PersonaMediaBundle | undefined;
+      if (
+        parsed &&
+        typeof parsed === 'object' &&
+        !Array.isArray(parsed) &&
+        (parsed as { kind?: unknown }).kind === 'desktop-assistant-backup'
+      ) {
+        const record = parsed as { version?: unknown; config?: unknown; personaMedia?: unknown };
+        const media = record.personaMedia;
+        if (
+          record.version !== 1 ||
+          (media !== undefined &&
+            (!media ||
+              typeof media !== 'object' ||
+              Array.isArray(media) ||
+              (media as { version?: unknown }).version !== 1 ||
+              !Array.isArray((media as { assets?: unknown }).assets)))
+        ) {
+          NotificationService.showError(TEXT.SETTINGS_IMPORT_INCOMPATIBLE);
+          return;
+        }
+        configPart = record.config;
+        personaMedia = media as PersonaMediaBundle | undefined;
+      }
+      if (!validateConfig(configPart as Partial<AppConfig>)) {
         NotificationService.showError(TEXT.SETTINGS_IMPORT_INCOMPATIBLE);
         return;
       }
-      setConfirmImport(parsed as AppConfig);
+      setConfirmImport({
+        config: configPart as AppConfig,
+        ...(personaMedia ? { personaMedia } : {}),
+      });
     } catch (error) {
       NotificationService.showError(interpolate(TEXT.SETTINGS_IMPORT_FAILED, { error: error instanceof Error ? error.message : String(error) }));
     }
   }, []);
 
-  const [confirmImport, setConfirmImport] = useState<AppConfig | null>(null);
-  const applyImport = useCallback(async (imported: AppConfig) => {
+  const [confirmImport, setConfirmImport] = useState<{
+    config: AppConfig;
+    personaMedia?: PersonaMediaBundle;
+  } | null>(null);
+  const applyImport = useCallback(async (imported: { config: AppConfig; personaMedia?: PersonaMediaBundle }) => {
     setConfirmImport(null);
     setSaving(true);
     try {
-      const effective = mergeWithDefaults(imported);
+      if (
+        imported.personaMedia &&
+        typeof window.electronAPI.importPersonaMediaBundle === 'function'
+      ) {
+        const restored = await window.electronAPI.importPersonaMediaBundle(imported.personaMedia);
+        if (!restored.ok) {
+          NotificationService.showError(
+            interpolate(TEXT.SETTINGS_IMPORT_FAILED, { error: restored.reason })
+          );
+          return;
+        }
+      }
+      const effective = mergeWithDefaults(imported.config);
       await window.electronAPI.saveConfig(effective);
       const hotkeySettings = await window.electronAPI.getHotkeySettings();
       setConfig(effective);

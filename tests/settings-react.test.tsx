@@ -314,6 +314,65 @@ describe('SettingsApp', () => {
     expect(await screen.findByText('Transcription')).toBeTruthy();
     expect(within(shell).getByRole('button', { name: /Voice/ })).toBeTruthy();
   });
+
+  it('includes persona media in Export Config and restores it on Import Config', async () => {
+    const bundle = {
+      version: 1 as const,
+      assets: [
+        {
+          sha256: 'a'.repeat(64),
+          kind: 'avatar' as const,
+          contentType: 'image/png',
+          width: 4,
+          height: 4,
+          bytes: 4,
+          thumbWidth: 4,
+          thumbHeight: 4,
+          thumbBytes: 4,
+          thumbContentType: 'image/png',
+          dataBase64: 'AAAA',
+          thumbBase64: 'AAAA',
+        },
+      ],
+    };
+    const saveFile = vi.fn(async () => '/tmp/backup.json');
+    const importPersonaMediaBundle = vi.fn(async () => ({ ok: true as const, imported: 1 }));
+    const saveConfig = vi.fn(async () => true);
+    window.electronAPI = {
+      getAppVersion: vi.fn(async () => '0.0.0-test'),
+      loadConfig: vi.fn(async () => DEFAULT_CONFIG),
+      getHotkeySettings: vi.fn(async () => ({})),
+      exportPersonaMediaBundle: vi.fn(async () => bundle),
+      importPersonaMediaBundle,
+      saveFile,
+      openFile: vi.fn(async () => ({
+        content: JSON.stringify({
+          kind: 'desktop-assistant-backup',
+          version: 1,
+          config: DEFAULT_CONFIG,
+          personaMedia: bundle,
+        }),
+      })),
+      saveConfig,
+    } as unknown as typeof window.electronAPI;
+    render(<SettingsApp onThemeChange={vi.fn()} />);
+    await screen.findByRole('navigation', { name: /Settings sections/ });
+    fireEvent.click(screen.getByRole('button', { name: TEXT.SETTINGS_EXPORT_CONFIG }));
+    await waitFor(() => expect(saveFile).toHaveBeenCalled());
+    const exported = JSON.parse(
+      (saveFile.mock.calls[0] as unknown as [{ content: string }])[0].content
+    ) as { kind: string; personaMedia: typeof bundle };
+    expect(exported.kind).toBe('desktop-assistant-backup');
+    expect(exported.personaMedia).toEqual(bundle);
+
+    fireEvent.click(screen.getByRole('button', { name: TEXT.SETTINGS_IMPORT_CONFIG }));
+    await screen.findByText(TEXT.SETTINGS_IMPORT_TITLE);
+    fireEvent.click(screen.getByRole('button', { name: TEXT.SETTINGS_IMPORT_CONFIRM }));
+    await waitFor(() =>
+      expect(importPersonaMediaBundle).toHaveBeenCalledWith(bundle)
+    );
+    expect(saveConfig).toHaveBeenCalled();
+  });
 });
 
 describe('HotkeysTab', () => {

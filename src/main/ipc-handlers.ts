@@ -721,6 +721,20 @@ export function setupIpcHandlers(
     rootDir: () => join(getAppDataPath(), 'persona-media'),
     isUploadEnabled: () => configService.getConfig().personas?.mediaUploadEnabled !== false,
   });
+  // Boot sweep: reclaim abandoned uploads and orphan blob/thumb files.
+  void personaMediaService
+    .reclaimUnreferenced()
+    .then((result) => {
+      if (result.removed > 0) {
+        console.log(`[personas] media boot sweep removed ${result.removed} unreferenced asset rows`);
+      }
+    })
+    .catch((error) =>
+      console.warn(
+        '[personas] media boot sweep failed:',
+        error instanceof Error ? error.message : String(error)
+      )
+    );
   const personaService = new PersonaService(() => databaseService.getClient(), {
     media: personaMediaService,
     toolCatalog: () =>

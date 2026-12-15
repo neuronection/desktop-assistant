@@ -331,7 +331,7 @@
           "viewport": "launcher-personas",
           "id": "pick",
           "file": "launcher-personas-launcher-personas--pick.png",
-          "caption": "Built-in and personal personas, with the current one marked.",
+          "caption": "Built-in and personal personas with avatars, tags, search and the current one marked.",
           "holdMs": 2400
         },
         {
@@ -346,7 +346,7 @@
           "viewport": "launcher-personas-320",
           "id": "pick",
           "file": "launcher-personas-launcher-personas-320--pick.png",
-          "caption": "Built-in and personal personas, with the current one marked.",
+          "caption": "Built-in and personal personas with avatars, tags, search and the current one marked.",
           "holdMs": 2400
         }
       ]
@@ -377,7 +377,7 @@
           "viewport": "launcher-personas",
           "id": "pick",
           "file": "launcher-personas-dark-launcher-personas--pick.png",
-          "caption": "Built-in and personal personas, with the current one marked.",
+          "caption": "Built-in and personal personas with avatars, tags, search and the current one marked.",
           "holdMs": 2400
         },
         {
@@ -392,7 +392,7 @@
           "viewport": "launcher-personas-320",
           "id": "pick",
           "file": "launcher-personas-dark-launcher-personas-320--pick.png",
-          "caption": "Built-in and personal personas, with the current one marked.",
+          "caption": "Built-in and personal personas with avatars, tags, search and the current one marked.",
           "holdMs": 2400
         }
       ]
@@ -458,8 +458,8 @@
     {
       "name": "settings-personas",
       "group": "Settings",
-      "caption": "Settings → Personas — built-in and personal behavior presets, each with a narrow-only tool matrix.",
-      "narration": "Personas change tone, role and the tools an assistant may use — never the trust boundary. The list shows built-in and personal rows; the editor keeps the tool matrix honest and the draft safe.",
+      "caption": "Settings → Personas — built-in and personal behavior presets with identity/media editor and narrow-only tool summary rows.",
+      "narration": "Personas change tone, role and the tools an assistant may use — never the trust boundary. The list shows built-in and personal rows; the editor keeps the identity block, media upload, summary rows and draft safe.",
       "viewports": [
         "settings",
         "settings-320"
@@ -473,7 +473,7 @@
           "viewport": "settings",
           "id": "list",
           "file": "settings-personas-settings--list.png",
-          "caption": "Personas — built-in defaults plus your own, with scope, status and default badges.",
+          "caption": "Personas — built-in defaults plus your own, with avatars, tags, scope, status and default badges.",
           "holdMs": 2400,
           "still": true
         },
@@ -481,14 +481,14 @@
           "viewport": "settings",
           "id": "editor",
           "file": "settings-personas-settings--editor.png",
-          "caption": "New persona — name, instructions, reply language and the narrow-only tool matrix.",
+          "caption": "New persona — identity block with avatar, name/key, description and tags, then prompt and compact summary rows.",
           "holdMs": 2600
         },
         {
           "viewport": "settings-320",
           "id": "list",
           "file": "settings-personas-settings-320--list.png",
-          "caption": "Personas — built-in defaults plus your own, with scope, status and default badges.",
+          "caption": "Personas — built-in defaults plus your own, with avatars, tags, scope, status and default badges.",
           "holdMs": 2400,
           "still": true
         },
@@ -496,7 +496,7 @@
           "viewport": "settings-320",
           "id": "editor",
           "file": "settings-personas-settings-320--editor.png",
-          "caption": "New persona — name, instructions, reply language and the narrow-only tool matrix.",
+          "caption": "New persona — identity block with avatar, name/key, description and tags, then prompt and compact summary rows.",
           "holdMs": 2600
         }
       ]
@@ -504,8 +504,8 @@
     {
       "name": "settings-personas-dark",
       "group": "Settings",
-      "caption": "Settings → Personas in the dark theme — list and editor at 880 and 320 px.",
-      "narration": "The persona settings surface keeps its list, editor and locale rows readable in the dark theme.",
+      "caption": "Settings → Personas in the dark theme — list and identity/media editor at 880 and 320 px.",
+      "narration": "The persona settings surface keeps its list, media editor, summary rows and locale rows readable in the dark theme.",
       "viewports": [
         "settings",
         "settings-320"
@@ -519,7 +519,7 @@
           "viewport": "settings",
           "id": "list",
           "file": "settings-personas-dark-settings--list.png",
-          "caption": "Personas — built-in defaults plus your own, in the dark theme.",
+          "caption": "Personas — built-in defaults plus your own, with avatars and tags, in the dark theme.",
           "holdMs": 2400,
           "still": true
         },
@@ -527,14 +527,14 @@
           "viewport": "settings",
           "id": "editor",
           "file": "settings-personas-dark-settings--editor.png",
-          "caption": "New persona — the editor and its locale rows in the dark theme.",
+          "caption": "New persona — the identity block, summary rows and locale editor in the dark theme.",
           "holdMs": 2600
         },
         {
           "viewport": "settings-320",
           "id": "list",
           "file": "settings-personas-dark-settings-320--list.png",
-          "caption": "Personas — built-in defaults plus your own, in the dark theme.",
+          "caption": "Personas — built-in defaults plus your own, with avatars and tags, in the dark theme.",
           "holdMs": 2400,
           "still": true
         },
@@ -542,7 +542,7 @@
           "viewport": "settings-320",
           "id": "editor",
           "file": "settings-personas-dark-settings-320--editor.png",
-          "caption": "New persona — the editor and its locale rows in the dark theme.",
+          "caption": "New persona — the identity block, summary rows and locale editor in the dark theme.",
           "holdMs": 2600
         }
       ]

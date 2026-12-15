@@ -400,6 +400,8 @@ readable).
 | Channel | Direction | Scope | Request | Response | Bridge | Summary |
 |---|---|---|---|---|---|---|
 | `personaMedia:delete` | invoke | settings | `[object]` | `unknown` | deletePersonaMedia (invoke) | delete an unreferenced local persona media asset (referenced assets → typed `invalid_input` reason `asset_referenced`; blobs shared by duplicates survive while referenced) |
+| `personaMedia:export-bundle` | invoke | settings | `[]` | `unknown` | exportPersonaMediaBundle (invoke) | export the local persona media store as a portable backup bundle (metadata + base64 blobs/thumbnails for every asset row); used by Settings → Export Config |
+| `personaMedia:import-bundle` | invoke | settings | `[object]` | `unknown` | importPersonaMediaBundle (invoke) | restore a persona media backup bundle: validates each asset/thumbnail magic, canonical bytes, dimensions, kind caps and SHA-256 before writing files/rows; used by Settings → Import Config |
 | `personaMedia:read` | invoke | settings | `[object]` | `unknown` | readPersonaMedia (invoke) | read an existing local persona media asset as a portable data URL (works even when uploads are disabled; unknown asset → typed `not_found`) |
 | `personaMedia:upload` | invoke | settings | `[object]` | `unknown` | uploadPersonaMedia (invoke) | validate/re-encode a raw avatar or tag media upload (png/jpeg/webp data URL, raw ≤ 5 MiB, metadata stripped, avatar ≤ 512×512 ≤ 96 KiB, tag ≤ 128×128 ≤ 32 KiB, bounded thumbnail), store content-addressed local blobs and return `{ assetId, sha256, kind, width, height, bytes, contentType, thumbWidth, thumbHeight, thumbBytes, thumbContentType, url, thumbUrl }`; `personas.mediaUploadEnabled=false` → typed `disabled` |
 | `personas:bootstrap` | invoke | launcher, desktop, settings | `[string?]` | `unknown` | getPersonaBootstrap (invoke) | one-round-trip persona view for a header: `{ enabled, personas[], defaultPersonaId, pinned, toolCatalog[], unavailableTools[] }`; `enabled:false` with empty rows when `personas.enabled` is off (no persona read) |
@@ -407,6 +409,7 @@ readable).
 | `personas:delete` | invoke | settings | `[string]` | `unknown` | deletePersona (invoke) | tombstone a user persona (`status='archived'`, `deletedAt` set); conversations keep the pin; built-in/imported → `read_only`; broadcasts `personas:deleted` to every window |
 | `personas:deleted` | event | all | `[]` | `unknown` | onPersonaDeleted (on) | main → every window: a user persona was tombstoned (`{ personaId }`) so chat windows refresh their persona bootstrap and show the unavailable pre-send block |
 | `personas:duplicate` | invoke | launcher, desktop, settings | `[string, object?]` | `unknown` | duplicatePersona (invoke) | copy a built-in/user persona (prompt, locales, rules); unavailable tools are dropped and named, `copyable=false` → typed `copyable_false`, duplicate name → `duplicate_name` |
+| `personas:export-portable-media` | invoke | settings | `[string]` | `unknown` | exportPersonaPortableMedia (invoke) | resolve a persona's avatar/tag asset refs to portable data URLs for the persona-pack JSON export (`exportPortableMedia`); unknown persona → typed `not_found` |
 | `personas:get` | invoke | settings | `[string]` | `unknown` | getPersona (invoke) | full persona detail (versions, locales, tool rules, skill defaults); unknown/deleted → typed `not_found`, flag off → typed `disabled` |
 | `personas:list` | invoke | settings | `[]` | `unknown` | listPersonas (invoke) | built-in + user persona list rows (prompt text omitted), archived/tombstoned state included as a badge; empty when the flag is off |
 | `personas:review-locale` | invoke | settings | `[string, object]` | `unknown` | reviewPersonaLocale (invoke) | audited review of a current-version locale row: pins the review to the exact `contentHash`, sets server-controlled `reviewedBy`/`reviewedAt` and emits a bounded `[personas]` review event; clients cannot write reviewed fields on create/update |
@@ -574,4 +577,4 @@ readable).
 | `window:ui-state` | invoke | all | `[]` | `unknown` | getUiState (invoke) | chrome visibility persisted in the window-state file (history rail, inspector) — state, not a settings knob |
 | `window:ui-state-save` | invoke | all | `[object]` | `unknown` | saveUiState (invoke) | persist the chrome-visibility patch (launcher/desktop history rail, inspector) |
 
-**Channels:** 350 (283 invoke, 26 send, 41 event).
+**Channels:** 353 (286 invoke, 26 send, 41 event).

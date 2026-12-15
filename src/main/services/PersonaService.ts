@@ -559,6 +559,7 @@ export class PersonaService {
         });
         return persona.id;
       });
+      await this.reclaimMedia();
       return this.get(id);
     } catch (error) {
       if (isUniqueViolation(error)) {
