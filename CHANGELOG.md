@@ -2,7 +2,7 @@
 
 ### Local personas: media upload UX and editor polish (plan 253 renderer lane)
 
-- Adopted `@neuronection/assistant-ui@^0.99.3` and wired
+- Adopted `@neuronection/assistant-ui@^0.99.4` and wired
   `PersonaAvatarPicker`/`PersonaTagEditor` `onUpload` to `personaMedia:upload`:
   uploads are pre-checked at the 5 MiB raw cap, square-cropped/downscaled
   client-side (avatar ≤ 512×512, tag ≤ 128×128) and encoded WebP/PNG/JPEG
@@ -13,9 +13,9 @@
   preserved through duplicate and portable `data_url` rows stay compatible.
 - Cards, `PersonaSwitcher`/picker/launcher now render uploaded avatar/tag assets
   through `persona-media://asset/<sha256>[/thumb]` thumbnails (lazy, no base64
-  blobs in renderer state, deterministic fallback, remote URLs rejected). Added
-  a patch-package patch to the 0.99.3 URL validators so the local protocol
-  scheme is accepted alongside same-origin contract paths.
+  blobs in renderer state, deterministic fallback, remote URLs rejected). The
+  0.99.4 library URL validators accept this exact local protocol scheme natively
+  alongside same-origin contract paths, with no in-repo library patch.
 - Editor polish: focused identity block (avatar tile, large name, immutable
   read-only key/ID subtitle, description counter + Source/Custom indicator,
   tag editor), read-only model/runtime context row with an AI-settings link,

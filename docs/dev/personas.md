@@ -377,13 +377,12 @@ declare the same `personas` tab and `tools.personas` domain.
   - Upload progress uses the library's `aria-busy` status/progress labels
     (`onProgress(null → 45 → 100)`), drag/drop/paste and the keyboard crop/zoom
     dialog come from the shared picker, and remove resets avatar/tag refs.
-  - Library patch: `@neuronection/assistant-ui@0.99.3`'s URL validators only
-    accepted `/api/v1/personas/media/<sha>` and same-origin http(s); a
-    patch-package patch (`patches/@neuronection+assistant-ui+0.99.3.patch`)
-    extends the same validator to the exact `persona-media://asset/<sha256>[/thumb]`
-    scheme (still rejecting remote origins, credentials, queries, hashes,
-    traversal and malformed ids) so picker previews and library avatars/tags
-    can render local protocol URLs. Contract mapping for desktop IPC/preview
+  - Local protocol support is built into `@neuronection/assistant-ui@0.99.4`:
+    its URL validators accept the exact
+    `persona-media://asset/<sha256>[/thumb]` scheme (still rejecting remote
+    origins, credentials, queries, hashes, traversal and malformed ids) so
+    picker previews and library avatars/tags render local protocol URLs with no
+    in-repo patch-package fork. Contract mapping for desktop IPC/preview
     continues to use the shared `personaMediaToContract`/`personaMediaFromContract`.
 - **A11y/i18n**: shared pickers use radio/combobox semantics and 44 px
   `max-sm` targets, fieldsets/legends for icon/accent/tool groups remain where
