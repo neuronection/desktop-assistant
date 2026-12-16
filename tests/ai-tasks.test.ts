@@ -110,6 +110,45 @@ describe('modelTuning', () => {
   });
 });
 
+describe('persona_localize task assignment (plan 250)', () => {
+  it('exists as an assignable task slot defaulting to unassigned and never falls back to chat', () => {
+    expect(AiTask.PERSONA_LOCALIZE).toBe('persona_localize');
+    expect(DEFAULT_CONFIG.taskAssignments[AiTask.PERSONA_LOCALIZE]).toBeNull();
+    const cfg = config({
+      taskAssignments: { ...DEFAULT_CONFIG.taskAssignments, [AiTask.CHAT]: 'm-chat' },
+      providers: [
+        provider({
+          availableModels: [
+            {
+              id: 'm-chat',
+              name: 'Chat',
+              providerType: LLMProviderType.OPENAI,
+              providerId: 'p1',
+            },
+          ],
+        }),
+      ],
+    });
+    expect(resolveTaskModel(cfg, AiTask.PERSONA_LOCALIZE, null)).toBeNull();
+
+    const assigned = config({
+      taskAssignments: {
+        ...DEFAULT_CONFIG.taskAssignments,
+        [AiTask.PERSONA_LOCALIZE]: 'm-chat',
+      },
+      providers: cfg.providers,
+    });
+    expect(resolveTaskModel(assigned, AiTask.PERSONA_LOCALIZE, null)?.modelId).toBe('m-chat');
+  });
+
+  it('sanitizes and keeps the persona_localize assignment', () => {
+    const merged = mergeWithDefaults({
+      taskAssignments: { [AiTask.PERSONA_LOCALIZE]: 'm-localize' },
+    });
+    expect(merged.taskAssignments[AiTask.PERSONA_LOCALIZE]).toBe('m-localize');
+  });
+});
+
 describe('mergeWithDefaults ai-settings migration', () => {
   it('seeds the chat task from the legacy default chat model', () => {
     const merged = mergeWithDefaults({ defaultChatModelId: 'm-legacy' });

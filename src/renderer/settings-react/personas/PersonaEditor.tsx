@@ -40,7 +40,15 @@ import {
   type PersonaVersion,
   type PersonaVersionHistoryLabels,
 } from '@neuronection/assistant-ui/persona-version-history';
-import { localeOptions } from '@neuronection/assistant-ui/languages';
+import { localeLabel, localeOptions } from '@neuronection/assistant-ui/languages';
+import {
+  Modal,
+  ModalBody,
+  ModalContent,
+  ModalFooter,
+  ModalHeader,
+  ModalTitle,
+} from '@neuronection/assistant-ui/modal';
 import { personaActionRules } from '@neuronection/assistant-ui/persona-list';
 import { Bot, Copy, RotateCcw, Save, Trash2 } from 'lucide-react';
 import type { ToolAppView } from '@shared/apps';
@@ -58,6 +66,9 @@ import type {
   PersonaCreateInput,
   PersonaDetailView,
   PersonaErrorCode,
+  PersonaLocalizeAvailability,
+  PersonaLocalizeErrorCode,
+  PersonaLocalizedLocale,
   PersonaSkillDefaultView,
   PersonaTag,
   PersonaToolCatalogEntry,
@@ -324,6 +335,9 @@ function localeEditorLabels(): Partial<PersonaLocalesEditorLabels> {
     nameTooLong: (max) => interpolate(TEXT.PERSONA_LOCALES_NAME_TOO_LONG, { max }),
     descriptionTooLong: (max) => interpolate(TEXT.PERSONA_LOCALES_DESCRIPTION_TOO_LONG, { max }),
     languageNotesTooLong: (max) => interpolate(TEXT.PERSONA_LOCALES_NOTES_TOO_LONG, { max }),
+    generate: TEXT.PERSONA_LOCALES_GENERATE,
+    generating: TEXT.PERSONA_LOCALES_GENERATING,
+    generateNamed: (locale) => interpolate(TEXT.PERSONA_LOCALES_GENERATE_NAMED, { locale }),
     addLocaleLabel: TEXT.PERSONA_LOCALES_ADD_LABEL,
     addLocalePlaceholder: TEXT.PERSONA_LOCALES_ADD_PLACEHOLDER,
     addLocale: TEXT.PERSONA_LOCALES_ADD,
@@ -360,7 +374,14 @@ export interface PersonaEditorProps {
   onRefresh: () => void;
   /** Reports the effective dirty state so the settings shell can guard tab/route changes. */
   onDirtyChange?: (dirty: boolean) => void;
+  /** Plan 250 derived flag/task availability from the config snapshot. */
+  localizeAvailability?: PersonaLocalizeAvailability;
 }
+
+const LOCALIZE_UNAVAILABLE: PersonaLocalizeAvailability = {
+  available: false,
+  disabledReason: 'disabled',
+};
 
 export function PersonaEditor(props: PersonaEditorProps): JSX.Element {
   const isNew = props.personaId === null;
@@ -392,6 +413,13 @@ export function PersonaEditor(props: PersonaEditorProps): JSX.Element {
   const [copyState, setCopyState] = useState<'idle' | 'copied' | 'failed'>('idle');
   const [exportState, setExportState] = useState<'idle' | 'exported' | 'failed'>('idle');
   const [confirmReset, setConfirmReset] = useState(false);
+  const [localizeOpen, setLocalizeOpen] = useState(false);
+  const [localizeTargets, setLocalizeTargets] = useState<string[]>([]);
+  const [localizeOverwriteAck, setLocalizeOverwriteAck] = useState(false);
+  const [generatingLocale, setGeneratingLocale] = useState<string | null>(null);
+  const [generationErrors, setGenerationErrors] = useState<Record<string, string>>({});
+  const [localizeStatus, setLocalizeStatus] = useState<string | null>(null);
+  const [confirmMachineSave, setConfirmMachineSave] = useState(false);
 
   const nameRef = useRef<HTMLInputElement>(null);
   const promptRef = useRef<HTMLTextAreaElement>(null);
@@ -443,6 +471,8 @@ export function PersonaEditor(props: PersonaEditorProps): JSX.Element {
       setActiveLocale(next.locales[0]?.locale ?? next.defaultLocale);
       setErrors({});
       setLocaleErrors({});
+      setGenerationErrors({});
+      setLocalizeStatus(null);
       setFormError(null);
     } catch {
       if (loadSeq.current === seq) {
@@ -565,6 +595,10 @@ export function PersonaEditor(props: PersonaEditorProps): JSX.Element {
     return { fields: next, locales: localeNext };
   }, [analysis, draft, restricted, selectedToolKeys.length, userPersonas]);
 
+  const unreviewedMachineLocales = useMemo(
+    () => machineLocalesNeedingReviewAck(draft, detail),
+    [detail, draft]
+  );
   const liveValidation = useMemo(() => validate(), [validate]);
   const formValid =
     Object.keys(liveValidation.fields).length === 0 &&
@@ -611,6 +645,8 @@ export function PersonaEditor(props: PersonaEditorProps): JSX.Element {
     setActiveLocale(next.locales[0]?.locale ?? next.defaultLocale);
     setErrors({});
     setLocaleErrors({});
+    setGenerationErrors({});
+    setLocalizeStatus(null);
     setFormError(null);
     setNotice(null);
     setShowDraftDiff(false);
@@ -677,18 +713,8 @@ export function PersonaEditor(props: PersonaEditorProps): JSX.Element {
     }
   }, []);
 
-  const save = useCallback(async () => {
+  const performSave = useCallback(async () => {
     if (saving || readOnly) {
-      return;
-    }
-    const { fields: next, locales: nextLocaleErrors } = validate();
-    setErrors(next);
-    setLocaleErrors(nextLocaleErrors);
-    setFormError(null);
-    setNotice(null);
-    if (Object.keys(next).length > 0 || Object.keys(nextLocaleErrors).length > 0) {
-      setNotice(TEXT.PERSONA_SAVE_BLOCKED);
-      focusFirstError(next);
       return;
     }
     setSaving(true);
@@ -715,7 +741,28 @@ export function PersonaEditor(props: PersonaEditorProps): JSX.Element {
     } finally {
       setSaving(false);
     }
-  }, [detail, draft, focusFirstError, props, readOnly, saving, validate]);
+  }, [detail, draft, props, readOnly, saving]);
+
+  const save = useCallback(async () => {
+    if (saving || readOnly) {
+      return;
+    }
+    const { fields: next, locales: nextLocaleErrors } = validate();
+    setErrors(next);
+    setLocaleErrors(nextLocaleErrors);
+    setFormError(null);
+    setNotice(null);
+    if (Object.keys(next).length > 0 || Object.keys(nextLocaleErrors).length > 0) {
+      setNotice(TEXT.PERSONA_SAVE_BLOCKED);
+      focusFirstError(next);
+      return;
+    }
+    if (unreviewedMachineLocales.length > 0) {
+      setConfirmMachineSave(true);
+      return;
+    }
+    await performSave();
+  }, [focusFirstError, performSave, readOnly, saving, unreviewedMachineLocales, validate]);
 
   const saveRef = useRef(save);
   saveRef.current = save;
@@ -1161,6 +1208,8 @@ export function PersonaEditor(props: PersonaEditorProps): JSX.Element {
 
   const handleSourceLocaleChange = useCallback((next: string) => {
     setNotice(null);
+    setGenerationErrors({});
+    setLocalizeStatus(null);
     setDraft((prev) => {
       if (!next || next === prev.defaultLocale) {
         return prev;
@@ -1191,6 +1240,196 @@ export function PersonaEditor(props: PersonaEditorProps): JSX.Element {
     });
     setActiveLocale(next);
   }, []);
+
+  const localizeAvailability = props.localizeAvailability ?? LOCALIZE_UNAVAILABLE;
+  const targetCandidateLocales = useMemo(() => {
+    const seen = new Set<string>();
+    const codes: string[] = [];
+    for (const code of [...SHIPPED_LOCALES, ...draft.locales.map((row) => row.locale)]) {
+      if (code === draft.defaultLocale || seen.has(code)) {
+        continue;
+      }
+      seen.add(code);
+      codes.push(code);
+    }
+    return codes;
+  }, [draft.defaultLocale, draft.locales]);
+  const existingTargetLocales = useMemo(
+    () =>
+      new Set(
+        draft.locales
+          .filter(
+            (row) =>
+              row.locale !== draft.defaultLocale &&
+              Boolean(row.name.trim() || row.description.trim() || row.languageNotes.trim())
+          )
+          .map((row) => row.locale)
+      ),
+    [draft.defaultLocale, draft.locales]
+  );
+  const selectedOverwriteLocales = localizeTargets.filter((locale) =>
+    existingTargetLocales.has(locale)
+  );
+  const localizeDisabledReason =
+    localizeAvailability.disabledReason === 'disabled'
+      ? TEXT.PERSONA_LOCALES_GENERATE_DISABLED
+      : localizeAvailability.disabledReason === 'unassigned'
+        ? TEXT.PERSONA_LOCALES_GENERATE_UNASSIGNED
+        : undefined;
+
+  const openGenerateDialog = useCallback(() => {
+    if (!localizeAvailability.available || readOnly) {
+      return;
+    }
+    const preselect =
+      activeLocale !== draft.defaultLocale && targetCandidateLocales.includes(activeLocale)
+        ? [activeLocale]
+        : [];
+    setLocalizeTargets(preselect);
+    setLocalizeOverwriteAck(false);
+    setLocalizeOpen(true);
+  }, [
+    activeLocale,
+    draft.defaultLocale,
+    localizeAvailability.available,
+    readOnly,
+    targetCandidateLocales,
+  ]);
+
+  const toggleLocalizeTarget = useCallback((locale: string) => {
+    setLocalizeTargets((prev) => {
+      if (prev.includes(locale)) {
+        return prev.filter((entry) => entry !== locale);
+      }
+      if (prev.length >= 5) {
+        return prev;
+      }
+      return [...prev, locale];
+    });
+    setLocalizeOverwriteAck(false);
+  }, []);
+
+  const runLocalize = useCallback(async () => {
+    if (!localizeAvailability.available || localizeTargets.length === 0) {
+      return;
+    }
+    if (selectedOverwriteLocales.length > 0 && !localizeOverwriteAck) {
+      return;
+    }
+    const targets = [...localizeTargets];
+    const sourceLocale = draft.defaultLocale;
+    const source = {
+      name: draft.name,
+      description: draft.description,
+      languageNotes: draft.languageNotes,
+    };
+    setLocalizeOpen(false);
+    setLocalizeStatus(null);
+    setGenerationErrors((prev) => {
+      const next = { ...prev };
+      for (const locale of targets) {
+        delete next[locale];
+      }
+      return next;
+    });
+    let okCount = 0;
+    for (const locale of targets) {
+      setDraft((prev) =>
+        prev.locales.some((row) => row.locale === locale) || locale === prev.defaultLocale
+          ? prev
+          : {
+              ...prev,
+              locales: [
+                ...prev.locales,
+                { locale, name: '', description: '', languageNotes: '' },
+              ],
+            }
+      );
+      setActiveLocale(locale);
+      setGeneratingLocale(locale);
+      setLocalizeStatus(interpolate(TEXT.PERSONA_LOCALES_GENERATE_PROGRESS, { locale }));
+      try {
+        const result = await window.electronAPI.localizePersonaLocale({
+          sourceLocale,
+          source,
+          targetLocales: [locale],
+        });
+        if (!result.ok) {
+          setGenerationErrors((prev) => ({
+            ...prev,
+            [locale]: localizeErrorMessage(result.error),
+          }));
+          continue;
+        }
+        const localization: PersonaLocalizedLocale | undefined =
+          result.localizations.find((entry) => entry.locale === locale) ??
+          result.localizations[0];
+        if (!localization || localization.locale !== locale) {
+          setGenerationErrors((prev) => ({
+            ...prev,
+            [locale]: TEXT.PERSONA_LOCALES_ERROR_INVALID_OUTPUT,
+          }));
+          continue;
+        }
+        setDraft((prev) => {
+          if (locale === prev.defaultLocale) {
+            return prev;
+          }
+          const nextRow: LocaleDraft = {
+            locale,
+            name: localization.name,
+            description: localization.description,
+            languageNotes: localization.languageNotes,
+            source: 'machine',
+          };
+          const exists = prev.locales.some((row) => row.locale === locale);
+          return {
+            ...prev,
+            locales: exists
+              ? prev.locales.map((row) => (row.locale === locale ? nextRow : row))
+              : [...prev.locales, nextRow],
+          };
+        });
+        setGenerationErrors((prev) => {
+          if (!(locale in prev)) {
+            return prev;
+          }
+          const next = { ...prev };
+          delete next[locale];
+          return next;
+        });
+        okCount += 1;
+      } catch {
+        setGenerationErrors((prev) => ({
+          ...prev,
+          [locale]: TEXT.PERSONA_LOCALES_ERROR_UNKNOWN,
+        }));
+      } finally {
+        setGeneratingLocale(null);
+      }
+    }
+    if (okCount === targets.length) {
+      setLocalizeStatus(
+        interpolate(TEXT.PERSONA_LOCALES_GENERATE_DONE, { count: okCount })
+      );
+    } else {
+      setLocalizeStatus(
+        interpolate(TEXT.PERSONA_LOCALES_GENERATE_PARTIAL, {
+          ok: okCount,
+          total: targets.length,
+        })
+      );
+    }
+  }, [
+    draft.defaultLocale,
+    draft.description,
+    draft.languageNotes,
+    draft.name,
+    localizeAvailability.available,
+    localizeOverwriteAck,
+    localizeTargets,
+    selectedOverwriteLocales.length,
+  ]);
 
   if (loading) {
     return (
@@ -1760,10 +1999,24 @@ export function PersonaEditor(props: PersonaEditorProps): JSX.Element {
               onAddLocale={readOnly ? undefined : handleAddLocale}
               onRemoveLocale={readOnly ? undefined : handleRemoveLocale}
               onChange={handleLocaleChange}
+              generateAction={readOnly ? undefined : openGenerateDialog}
+              generatingLocale={generatingLocale}
+              generationErrors={generationErrors}
+              generateDisabledReason={localizeDisabledReason}
               readOnly={readOnly}
               labels={localeEditorLabels()}
               error={localeEditorError}
             />
+            {localizeStatus && (
+              <p
+                role="status"
+                aria-live="polite"
+                data-persona-localize-status=""
+                className="text-xs text-[var(--as-muted-fg)]"
+              >
+                {localizeStatus}
+              </p>
+            )}
             {localeRowForActive && activeLocaleMeta && localeReviewRow && (
               <div
                 data-as="persona-locale-review"
@@ -2178,6 +2431,115 @@ export function PersonaEditor(props: PersonaEditorProps): JSX.Element {
         busy={deleting}
         onConfirm={() => void remove()}
       />
+      <ConfirmationModal
+        open={confirmMachineSave}
+        onOpenChange={setConfirmMachineSave}
+        title={TEXT.PERSONA_MACHINE_REVIEW_TITLE}
+        description={interpolate(TEXT.PERSONA_MACHINE_REVIEW_DESCRIPTION, {
+          locales: unreviewedMachineLocales.map(localeDisplayName).join(', '),
+        })}
+        confirmLabel={TEXT.PERSONA_MACHINE_REVIEW_CONFIRM}
+        cancelLabel={TEXT.PERSONA_MACHINE_REVIEW_CANCEL}
+        busy={saving}
+        onConfirm={() => {
+          setConfirmMachineSave(false);
+          void performSave();
+        }}
+      />
+      <Modal open={localizeOpen} onOpenChange={setLocalizeOpen}>
+        <ModalContent size="md">
+          <ModalHeader>
+            <ModalTitle>{TEXT.PERSONA_LOCALES_TARGET_TITLE}</ModalTitle>
+          </ModalHeader>
+          <ModalBody className="space-y-3 text-sm">
+            <p className="text-xs opacity-70">
+              {interpolate(TEXT.PERSONA_LOCALES_TARGET_DESCRIPTION, {
+                max: 5,
+                source: localeDisplayName(draft.defaultLocale),
+              })}
+            </p>
+            <fieldset className="min-w-0 space-y-2">
+              <legend className="text-sm font-medium">
+                {TEXT.PERSONA_LOCALES_TARGET_LABEL}
+              </legend>
+              <div className="grid min-w-0 gap-1.5 sm:grid-cols-2">
+                {targetCandidateLocales.map((code) => {
+                  const checked = localizeTargets.includes(code);
+                  const atLimit = !checked && localizeTargets.length >= 5;
+                  const existing = existingTargetLocales.has(code);
+                  return (
+                    <label
+                      key={code}
+                      className="flex min-w-0 cursor-pointer items-center gap-2 rounded-[var(--as-radius-sm)] border border-[var(--as-border)] px-2 py-1.5"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        disabled={atLimit}
+                        onChange={() => toggleLocalizeTarget(code)}
+                      />
+                      <span className="min-w-0 flex-1 truncate">{localeDisplayName(code)}</span>
+                      <Badge variant={existing ? 'secondary' : 'outline'}>
+                        {existing
+                          ? TEXT.PERSONA_LOCALES_TARGET_EXISTING
+                          : TEXT.PERSONA_LOCALES_TARGET_EMPTY}
+                      </Badge>
+                    </label>
+                  );
+                })}
+              </div>
+              <p className="text-xs opacity-60">
+                {localizeTargets.length === 0
+                  ? TEXT.PERSONA_LOCALES_TARGET_NONE
+                  : localizeTargets.length >= 5
+                    ? interpolate(TEXT.PERSONA_LOCALES_TARGET_LIMIT, { max: 5 })
+                    : null}
+              </p>
+            </fieldset>
+            {selectedOverwriteLocales.length > 0 && (
+              <div
+                role="alert"
+                className="space-y-2 rounded-[var(--as-radius-sm)] border border-[var(--as-warning,#d97706)] bg-[var(--as-secondary)]/40 p-2 text-xs"
+              >
+                <p>
+                  {interpolate(TEXT.PERSONA_LOCALES_OVERWRITE_WARNING, {
+                    locales: selectedOverwriteLocales.map(localeDisplayName).join(', '),
+                  })}
+                </p>
+                <label className="flex items-start gap-2">
+                  <input
+                    type="checkbox"
+                    checked={localizeOverwriteAck}
+                    onChange={(event) => setLocalizeOverwriteAck(event.target.checked)}
+                  />
+                  <span>{TEXT.PERSONA_LOCALES_OVERWRITE_CONFIRM}</span>
+                </label>
+              </div>
+            )}
+          </ModalBody>
+          <ModalFooter className="flex justify-end gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setLocalizeOpen(false)}
+            >
+              {TEXT.PERSONA_LOCALES_GENERATE_CANCEL}
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              disabled={
+                localizeTargets.length === 0 ||
+                (selectedOverwriteLocales.length > 0 && !localizeOverwriteAck)
+              }
+              onClick={() => void runLocalize()}
+            >
+              {TEXT.PERSONA_LOCALES_GENERATE_CONFIRM}
+            </Button>
+          </ModalFooter>
+        </ModalContent>
+      </Modal>
     </div>
   );
 }
@@ -2186,6 +2548,62 @@ function personaIconForEditor(key: string) {
   return (
     PERSONA_ICONS[key as keyof typeof PERSONA_ICONS] ?? PERSONA_ICONS.sparkles
   );
+}
+
+function machineLocalesNeedingReviewAck(draft: Draft, detail: PersonaDetailView | null): string[] {
+  const metaByLocale = new Map((detail?.locales ?? []).map((entry) => [entry.locale, entry]));
+  const locales: string[] = [];
+  for (const row of draft.locales) {
+    if (row.locale === draft.defaultLocale || row.source !== 'machine') {
+      continue;
+    }
+    const hasContent = Boolean(
+      row.name.trim() || row.description.trim() || row.languageNotes.trim()
+    );
+    if (!hasContent) {
+      continue;
+    }
+    const meta = metaByLocale.get(row.locale);
+    const unreviewed =
+      !meta ||
+      meta.source !== 'machine' ||
+      meta.needsReview ||
+      row.name.trim() !== meta.name.trim() ||
+      row.description.trim() !== meta.description.trim() ||
+      row.languageNotes.trim() !== meta.languageNotes.trim();
+    if (unreviewed) {
+      locales.push(row.locale);
+    }
+  }
+  return locales;
+}
+
+function localizeErrorMessage(error: PersonaLocalizeErrorCode): string {
+  switch (error) {
+    case 'localize_disabled':
+      return TEXT.PERSONA_LOCALES_ERROR_DISABLED;
+    case 'localize_unassigned':
+      return TEXT.PERSONA_LOCALES_ERROR_UNASSIGNED;
+    case 'localize_rate_limited':
+      return TEXT.PERSONA_LOCALES_ERROR_RATE_LIMITED;
+    case 'localize_budget_exceeded':
+      return TEXT.PERSONA_LOCALES_ERROR_BUDGET;
+    case 'localize_in_progress':
+      return TEXT.PERSONA_LOCALES_ERROR_IN_PROGRESS;
+    case 'localize_provider_error':
+      return TEXT.PERSONA_LOCALES_ERROR_PROVIDER;
+    case 'localize_invalid_output':
+      return TEXT.PERSONA_LOCALES_ERROR_INVALID_OUTPUT;
+    case 'localize_invalid_request':
+      return TEXT.PERSONA_LOCALES_ERROR_INVALID_REQUEST;
+    default:
+      return TEXT.PERSONA_LOCALES_ERROR_UNKNOWN;
+  }
+}
+
+function localeDisplayName(code: string): string {
+  const label = localeLabel(code);
+  return label ? `${label.label} (${label.code})` : code;
 }
 
 function applyOperationError(

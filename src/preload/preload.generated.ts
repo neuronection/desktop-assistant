@@ -57,6 +57,7 @@ const BRIDGE_ENTRIES: ReadonlyArray<readonly [channel: string, method: string, k
   ['personas:create', 'createPersona', 'invoke'],
   ['personas:update', 'updatePersona', 'invoke'],
   ['personas:review-locale', 'reviewPersonaLocale', 'invoke'],
+  ['personas:localize', 'localizePersonaLocale', 'invoke'],
   ['personas:delete', 'deletePersona', 'invoke'],
   ['personas:deleted', 'onPersonaDeleted', 'on'],
   ['personas:duplicate', 'duplicatePersona', 'invoke'],

@@ -43,6 +43,11 @@ export interface ChatRequest {
   signal?: AbortSignal;
   /** Plan 87d attribution for the AiCall ledger (ids/hashes only). */
   persona?: TurnPersonaAttribution;
+  /**
+   * Plan 250: provider errors can echo prompt/source text. When set, audit
+   * and rethrow only a fixed code instead of the provider's message.
+   */
+  redactErrors?: boolean;
 }
 
 export interface EmbedRequest {
@@ -80,7 +85,7 @@ export class AiGateway {
   }
 
   async chat(request: ChatRequest): Promise<string> {
-    const { provider, modelId, apiKey, messages, task, overrides, signal, persona } = request;
+    const { provider, modelId, apiKey, messages, task, overrides, signal, persona, redactErrors } = request;
     const startedAt = Date.now();
     try {
       const model: ChatModelLike = this.createModel(provider, modelId, apiKey, overrides);
@@ -97,13 +102,17 @@ export class AiGateway {
       });
       return text;
     } catch (error) {
+      const message = redactErrors ? 'provider_error' : (error as Error).message;
       await this.auditRecord({
         task, providerId: provider.id, model: modelId,
         durationMs: Date.now() - startedAt, outcome: 'error',
         ...personaAuditFields(persona),
-        error: (error as Error).message,
+        error: message,
       });
-      throw new Error(`AI request failed for model ${modelId}: ${(error as Error).message}`);
+      if (redactErrors) {
+        throw new Error('AI request failed');
+      }
+      throw new Error(`AI request failed for model ${modelId}: ${message}`);
     }
   }
 

@@ -69,9 +69,10 @@ Choose which model serves each AI task:
 | **Speech** | Reading finished replies aloud |
 | **Internal plumbing** | Cheap helper for internal calls; falls back to chat |
 | **Translation (LLM engine)** | The LLM translation engine; never falls back to chat |
+| **Persona localization (AI drafts)** | Drafts localized persona metadata; never falls back to chat and also needs `personas.localizeEnabled` (off by default) |
 | **Decision** + **Decision kinds** | Fast non-chat decisions (tool dispatch, gates, choice, score) — the Decision default plus one slot per kind, assigned from transport-declaring models in [Decision models](decision-models.md) |
 
-The chat model also answers for unassigned tasks (except translation).
+The chat model also answers for unassigned tasks (except translation and persona localization).
 
 ## Voice
 
@@ -197,7 +198,13 @@ persona row stays readable and read-only.
   source for the active locale, add/remove locale with the source excluded from
   addable options, source-language selector for `defaultLocale` and per-locale
   name/description/notes fields), and the locale review action for machine
-  rows. Tool rules contain the native tool matrix, Skills the app-skill
+  rows. With `personas.localizeEnabled: true` in `config.json` and a model
+  assigned to **Persona localization** in API settings, **Generate with AI**
+  opens a target-language selector (up to five locales, source excluded);
+  existing content requires an overwrite acknowledgement. Generated rows are
+  unsaved drafts marked machine/AI-generated, with per-locale progress,
+  inline errors and retry; review and save explicitly (saving unreviewed
+  machine rows asks for acknowledgement). Tool rules contain the native tool matrix, Skills the app-skill
   `Always`/`Off` Combobox, and the collapsed **Preview JSON** row shows and
   copies the contract-valid persona-pack payload for the current saved/draft
   state (contract fields only, no secrets or internal fields), with **Export

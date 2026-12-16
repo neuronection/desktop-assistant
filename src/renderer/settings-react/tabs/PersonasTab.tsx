@@ -4,9 +4,11 @@ import type { ToolAppView } from '@shared/apps';
 import { TEXT, interpolate } from '@shared/constants/text';
 import type {
   PersonaDetailView,
+  PersonaLocalizeAvailability,
   PersonaToolCatalogEntry,
   PersonaView,
 } from '@shared/types';
+import { personaLocalizeAvailability } from '@shared/ai/personaLocalize';
 import type { ToolCatalogEntry } from '@shared/turns';
 import { PersonaEditor } from '../personas/PersonaEditor';
 import { PersonaList, type PersonaListFeedback } from '../personas/PersonaList';
@@ -25,6 +27,8 @@ export interface PersonasTabProps {
   onRouteChange?: (route: PersonaRoute) => void;
   /** Reports editor dirty state so the settings shell can guard tab changes. */
   onDirtyChange?: (dirty: boolean) => void;
+  /** Derived persona-localization availability from the settings config snapshot. */
+  localizeAvailability?: PersonaLocalizeAvailability;
 }
 
 export function PersonasTab({
@@ -32,7 +36,10 @@ export function PersonasTab({
   route: controlledRoute,
   onRouteChange,
   onDirtyChange,
+  localizeAvailability,
 }: PersonasTabProps): JSX.Element | null {
+  const [loadedLocalizeAvailability, setLoadedLocalizeAvailability] =
+    useState<PersonaLocalizeAvailability | undefined>(undefined);
   const [personas, setPersonas] = useState<PersonaView[]>([]);
   const [toolCatalog, setToolCatalog] = useState<PersonaToolCatalogEntry[]>([]);
   const [toolRows, setToolRows] = useState<ToolCatalogEntry[]>([]);
@@ -131,7 +138,7 @@ export function PersonasTab({
         setLoading(true);
       }
       try {
-        const [rows, bootstrap, catalogRows, toolApps] = await Promise.all([
+        const [rows, bootstrap, catalogRows, toolApps, loadedConfig] = await Promise.all([
           window.electronAPI.listPersonas(),
           window.electronAPI.getPersonaBootstrap(),
           window.electronAPI.getToolCatalog().catch(() => [] as ToolCatalogEntry[]),
@@ -139,11 +146,17 @@ export function PersonasTab({
             .getToolApps()
             .then((result) => result.apps ?? [])
             .catch(() => [] as ToolAppView[]),
+          window.electronAPI.loadConfig
+            ? window.electronAPI.loadConfig().catch(() => null)
+            : Promise.resolve(null),
         ]);
         setPersonas(rows);
         setToolCatalog(bootstrap.toolCatalog ?? []);
         setToolRows(catalogRows.filter((row) => row.source === 'native'));
         setApps(toolApps);
+        if (loadedConfig) {
+          setLoadedLocalizeAvailability(personaLocalizeAvailability(loadedConfig));
+        }
         setError(null);
       } catch {
         setError(TEXT.PERSONA_LOAD_FAILED);
@@ -301,6 +314,12 @@ export function PersonasTab({
           onDeleted={handleDeleted}
           onRefresh={refresh}
           onDirtyChange={handleEditorDirty}
+          localizeAvailability={
+            localizeAvailability ?? loadedLocalizeAvailability ?? {
+              available: false,
+              disabledReason: 'disabled',
+            }
+          }
         />
         <ConfirmationModal
           open={pendingRoute !== null}

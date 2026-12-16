@@ -126,6 +126,8 @@ export enum AiTask {
   TTS = 'tts',
   /** LLM-backed translation engine (plan 19); no fallback to CHAT. */
   TRANSLATE = 'translate',
+  /** Plan 250 / ADR-0087 persona metadata localization drafts; no fallback to CHAT. */
+  PERSONA_LOCALIZE = 'persona_localize',
   /** Internal helper calls (memory dedupe, title-ish work). Falls back to CHAT. */
   PLUMBING = 'plumbing',
   /**
@@ -793,6 +795,55 @@ export interface PersonaLocaleInput {
   source?: 'machine';
 }
 
+/**
+ * Plan 250 / ADR-0087 — draft-only persona metadata localization.
+ *
+ * The request carries only the three source metadata fields; no prompt,
+ * tool rule, skill or tag is ever sent or generated. The response is
+ * draft-only: main never writes persona/locale/version rows.
+ */
+export interface PersonaLocalizeSource {
+  name: string;
+  description: string;
+  languageNotes: string;
+}
+
+export interface PersonaLocalizeRequest {
+  sourceLocale: string;
+  source: PersonaLocalizeSource;
+  targetLocales: string[];
+}
+
+export interface PersonaLocalizedLocale {
+  locale: string;
+  name: string;
+  description: string;
+  languageNotes: string;
+  source: 'machine';
+  warnings?: string[];
+}
+
+export type PersonaLocalizeErrorCode =
+  | 'localize_disabled'
+  | 'localize_unassigned'
+  | 'localize_rate_limited'
+  | 'localize_budget_exceeded'
+  | 'localize_in_progress'
+  | 'localize_provider_error'
+  | 'localize_invalid_output'
+  | 'localize_invalid_request';
+
+export type PersonaLocalizeResult =
+  | { ok: true; localizations: PersonaLocalizedLocale[] }
+  | { ok: false; error: PersonaLocalizeErrorCode; reason?: string };
+
+export type PersonaLocalizeDisabledReason = 'disabled' | 'unassigned' | null;
+
+export interface PersonaLocalizeAvailability {
+  available: boolean;
+  disabledReason: PersonaLocalizeDisabledReason;
+}
+
 /** List-row projection; prompt text lives only in `PersonaDetailView`. */
 export interface PersonaView {
   id: string;
@@ -1249,6 +1300,7 @@ export interface ElectronAPI {
     id: string,
     input: { locale: string; contentHash: string }
   ) => Promise<PersonaOperationResult<PersonaDetailView>>;
+  localizePersonaLocale: (request: PersonaLocalizeRequest) => Promise<PersonaLocalizeResult>;
   uploadPersonaMedia: (input: PersonaMediaUploadInput) => Promise<PersonaMediaUploadResult>;
   readPersonaMedia: (input: { assetId: string }) => Promise<PersonaMediaReadResult>;
   deletePersonaMedia: (input: {

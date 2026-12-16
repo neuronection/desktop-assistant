@@ -1,9 +1,12 @@
 import { createHash } from 'node:crypto';
 import { vi } from 'vitest';
 import type { ToolAppView } from '@shared/apps';
+import { DEFAULT_CONFIG, mergeWithDefaults, type AppConfig } from '@shared/config/AppConfig';
 import { personaMediaUrl } from '@shared/personas';
 import type {
   PersonaDetailView,
+  PersonaLocalizeRequest,
+  PersonaLocalizeResult,
   PersonaMediaUploadInput,
   PersonaMediaUploadResult,
   PersonaOperationResult,
@@ -162,6 +165,8 @@ export interface SettingsApiOptions {
   updateResult?: PersonaOperationResult<PersonaDetailView>;
   duplicateResult?: PersonaOperationResult<PersonaDetailView>;
   uploadPersonaMedia?: (input: PersonaMediaUploadInput) => Promise<PersonaMediaUploadResult>;
+  config?: Partial<AppConfig>;
+  localizePersonaLocale?: (request: PersonaLocalizeRequest) => Promise<PersonaLocalizeResult>;
 }
 
 export interface SettingsApi {
@@ -327,6 +332,21 @@ export function installSettingsApi(options: SettingsApiOptions = {}): SettingsAp
     }
   );
 
+  const localizePersonaLocale = vi.fn(
+    async (request: PersonaLocalizeRequest): Promise<PersonaLocalizeResult> => {
+      if (options.localizePersonaLocale) {
+        return options.localizePersonaLocale(request);
+      }
+      return { ok: false, error: 'localize_disabled' };
+    }
+  );
+  const loadConfig = vi.fn(async (): Promise<AppConfig> => {
+    const base = options.config
+      ? mergeWithDefaults(options.config)
+      : mergeWithDefaults({ ...DEFAULT_CONFIG });
+    return base;
+  });
+
   const uploadPersonaMedia = vi.fn(
     async (input: PersonaMediaUploadInput): Promise<PersonaMediaUploadResult> => {
       if (options.uploadPersonaMedia) {
@@ -430,6 +450,8 @@ export function installSettingsApi(options: SettingsApiOptions = {}): SettingsAp
     duplicatePersona,
     setPersonaDefault,
     reviewPersonaLocale,
+    localizePersonaLocale,
+    loadConfig,
     onPersonaDeleted: vi.fn(() => () => {}),
     onSettingsOpen: vi.fn(async () => {}),
   } as unknown as typeof window.electronAPI;

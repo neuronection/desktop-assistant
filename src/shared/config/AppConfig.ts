@@ -49,6 +49,7 @@ import {
   mergeDecisionSettings,
 } from '../ai/decisions';
 import { uniqueModelSelectionKey } from '../ai/tasks';
+import { withPersonaLocalizeAvailability } from '../ai/personaLocalize';
 import { normalizeCustomLanguageCode, resolveLanguage } from '../languages';
 import { DEFAULT_LOCALE, isShippedLocale, normalizeLocale, type ShippedLocale } from '../i18n';
 import type { CustomLanguageEntry } from '../languages';
@@ -95,6 +96,11 @@ export interface PersonaSettings {
   defaultPersonaId: string | null;
   /** Plan 253 media upload rollback flag; false disables uploads but keeps asset refs readable. */
   mediaUploadEnabled: boolean;
+  /** Plan 250 / ADR-0087 AI metadata localization flag; off by default. */
+  localizeEnabled: boolean;
+  /** Derived config-snapshot availability (never persisted). */
+  localizeAvailable?: boolean;
+  localizeDisabledReason?: import('@shared/types').PersonaLocalizeDisabledReason;
 }
 
 export interface SearchSettings {
@@ -250,6 +256,9 @@ export interface AppConfig {
   commands: CommandsSettings;
   /** Plan 87d: local persona overlay/tool narrowing (default on; false is the rollback kill-switch). */
   personas: PersonaSettings;
+  /** Derived config-snapshot persona-localization availability (never persisted). */
+  localizeAvailable?: boolean;
+  localizeDisabledReason?: import('@shared/types').PersonaLocalizeDisabledReason;
   updates: UpdateSettings;
   usage: UsageSettings;
   egress: EgressSettings;
@@ -336,6 +345,7 @@ export const DEFAULT_CONFIG: AppConfig = {
     [AiTask.VOICE_ENDPOINT]: null,
     [AiTask.TTS]: null,
     [AiTask.TRANSLATE]: null,
+    [AiTask.PERSONA_LOCALIZE]: null,
     [AiTask.PLUMBING]: null,
     [AiTask.VISION]: null,
     [AiTask.OCR]: null,
@@ -537,6 +547,7 @@ export const DEFAULT_CONFIG: AppConfig = {
     enabled: true,
     defaultPersonaId: null,
     mediaUploadEnabled: true,
+    localizeEnabled: false,
   },
 };
 
@@ -975,8 +986,9 @@ const appConfigEnvelopeSchema = z.object({
       enabled: z.boolean().catch(true),
       defaultPersonaId: z.string().max(200).nullable().catch(null),
       mediaUploadEnabled: z.boolean().catch(true),
+      localizeEnabled: z.boolean().catch(false),
     })
-    .catch({ enabled: true, defaultPersonaId: null, mediaUploadEnabled: true }),
+    .catch({ enabled: true, defaultPersonaId: null, mediaUploadEnabled: true, localizeEnabled: false }),
   updates: z.unknown(),
   usage: usageSettingsSchema,
   egress: z
@@ -1041,7 +1053,32 @@ export function mergeWithDefaults(rawConfig: Partial<AppConfig>): AppConfig {  /
       ? config.providers
       : DEFAULT_CONFIG.providers;
   const defaultProviderId = config.defaultProviderId !== undefined ? config.defaultProviderId : DEFAULT_CONFIG.defaultProviderId;
-  return {
+  const taskAssignments: TaskAssignmentMap = (() => {
+    const merged = sanitizeTaskAssignments(config.taskAssignments);
+    if (merged[AiTask.CHAT] === null) {
+      merged[AiTask.CHAT] = config.defaultChatModelId ?? null;
+    }
+    return qualifyTaskAssignments(merged, providers);
+  })();
+  const personas: PersonaSettings = {
+    enabled:
+      typeof config.personas?.enabled === 'boolean'
+        ? config.personas.enabled
+        : DEFAULT_CONFIG.personas.enabled,
+    defaultPersonaId:
+      typeof config.personas?.defaultPersonaId === 'string' && config.personas.defaultPersonaId.trim()
+        ? config.personas.defaultPersonaId
+        : null,
+    mediaUploadEnabled:
+      typeof config.personas?.mediaUploadEnabled === 'boolean'
+        ? config.personas.mediaUploadEnabled
+        : DEFAULT_CONFIG.personas.mediaUploadEnabled,
+    localizeEnabled:
+      typeof config.personas?.localizeEnabled === 'boolean'
+        ? config.personas.localizeEnabled
+        : DEFAULT_CONFIG.personas.localizeEnabled,
+  };
+  const merged: AppConfig = {
     ...DEFAULT_CONFIG,
     ...config,
     schemaVersion: CONFIG_SCHEMA_VERSION,
@@ -1102,31 +1139,13 @@ export function mergeWithDefaults(rawConfig: Partial<AppConfig>): AppConfig {  /
       integrations: config.commands?.integrations ?? DEFAULT_CONFIG.commands.integrations,
       agentCallable: { ...DEFAULT_CONFIG.commands.agentCallable, ...config.commands?.agentCallable },
     },
-    personas: {
-      enabled:
-        typeof config.personas?.enabled === 'boolean'
-          ? config.personas.enabled
-          : DEFAULT_CONFIG.personas.enabled,
-      defaultPersonaId:
-        typeof config.personas?.defaultPersonaId === 'string' && config.personas.defaultPersonaId.trim()
-          ? config.personas.defaultPersonaId
-          : null,
-      mediaUploadEnabled:
-        typeof config.personas?.mediaUploadEnabled === 'boolean'
-          ? config.personas.mediaUploadEnabled
-          : DEFAULT_CONFIG.personas.mediaUploadEnabled,
-    },
+    personas,
     providers,
     defaultProviderId,
-    taskAssignments: (() => {
-      const merged = sanitizeTaskAssignments(config.taskAssignments);
-      if (merged[AiTask.CHAT] === null) {
-        merged[AiTask.CHAT] = config.defaultChatModelId ?? null;
-      }
-      return qualifyTaskAssignments(merged, providers);
-    })(),
+    taskAssignments,
     taskFallbackAssignments: sanitizeTaskFallbacks(config.taskFallbackAssignments),
   };
+  return withPersonaLocalizeAvailability(merged);
 }
 
 /**

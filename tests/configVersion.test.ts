@@ -19,6 +19,9 @@ describe('config schema v3 persona default-on migration', () => {
       enabled: true,
       defaultPersonaId: 'persona-1',
       mediaUploadEnabled: true,
+      localizeEnabled: false,
+      localizeAvailable: false,
+      localizeDisabledReason: 'disabled',
     });
   });
 
@@ -29,6 +32,9 @@ describe('config schema v3 persona default-on migration', () => {
       enabled: true,
       defaultPersonaId: null,
       mediaUploadEnabled: true,
+      localizeEnabled: false,
+      localizeAvailable: false,
+      localizeDisabledReason: 'disabled',
     });
   });
 
@@ -44,6 +50,9 @@ describe('config schema v3 persona default-on migration', () => {
       enabled: false,
       defaultPersonaId: null,
       mediaUploadEnabled: true,
+      localizeEnabled: false,
+      localizeAvailable: false,
+      localizeDisabledReason: 'disabled',
     });
   });
 
