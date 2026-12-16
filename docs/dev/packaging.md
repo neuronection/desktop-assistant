@@ -30,28 +30,33 @@ Configuration: `electron-builder.json` — appId
 - `src/packs/*/docs` + their `docs-tree.json` (pack documentation the
   renderer reads)
 - `assets/**` (icons, demo assets) — including the packaged app icons
-  (`icon.png`, `icon.ico`, `icon.icns`, `icon.svg`, `icon-64.png`,
-  `icon-32.ico`) and the per-platform tray icons (`tray-icon.ico` on
-  Windows, `tray-icon.png` on Linux and macOS fallback, and
+  (`icon.png`, `icon.ico`, `icon.icns`, `icon-64.png`, `icon-32.ico`)
+  and the per-platform tray icons (`tray-icon.ico` on Windows,
+  `tray-icon.png` on Linux and macOS fallback, and
   `tray-iconTemplate.png` + `@2x` on macOS, which the menu bar tints)
 
 ### Brand icons
 
 Canonical approved brand-kit files are vendored verbatim under
-`assets/icons/sources/` (`square-512.png`, `web-favicon.svg`,
-`web-favicon.ico`, `web-apple-touch-icon.png`, `mono-on-light.png`,
-`mono-on-dark.png`). Desktop Assistant has no web server or `public/` web
-asset surface, so the web favicon/apple-touch files are kept only as
-canonical source copies — no runtime favicon paths exist. Runtime icons
-are derived deterministically from those sources by
+`assets/icons/sources/` — approved 3D matte PNG renders
+(`square-512.png`, `mono-on-light.png`, `mono-on-dark.png`) plus the
+approved web favicon/touch sources (`web-favicon.ico`,
+`web-apple-touch-icon.png`). No SVG logo files are shipped or accepted:
+`assets/icons/icon.svg` and `sources/web-favicon.svg` were removed, and
+`--check` fails if any `.svg` appears under `assets/icons/`. Desktop
+Assistant has no web server or `public/` web asset surface, so the web
+favicon/apple-touch files are kept only as canonical source copies — no
+runtime favicon paths exist. Runtime icons are derived deterministically
+from the approved PNG renders by
 `python3 scripts/gen-brand-icons.py` (`npm run brand:icons`); verify the
-committed outputs with `python3 scripts/gen-brand-icons.py --check`
+committed outputs, source hashes, PNG dimensions/modes, ICO/ICNS frames,
+tray masks and SVG absence with
+`python3 scripts/gen-brand-icons.py --check`
 (`npm run brand:icons:check`) or `tests/brand-icons.test.ts`.
 
 | Runtime asset | Source | Format / sizes | Consumer |
 |---|---|---|---|
-| `assets/icons/icon.svg` | `sources/web-favicon.svg` (verbatim) | 32×32 self-contained SVG | README logo, app vector mark |
-| `assets/icons/icon.png` | `sources/square-512.png` (verbatim) | 512×512 PNG | Linux electron-builder icon, main/pack window icon (`src/main/window.ts`, `src/main/apps/windows.ts`) |
+| `assets/icons/icon.png` | `sources/square-512.png` (verbatim) | 512×512 PNG | README logo, Linux electron-builder icon, main/pack window icon (`src/main/window.ts`, `src/main/apps/windows.ts`) |
 | `assets/icons/icon-64.png` | `square-512.png` (derived) | 64×64 PNG | small runtime raster icon |
 | `assets/icons/icon.ico` | `square-512.png` (derived) | multi-size ICO: 16, 24, 32, 48, 64, 128, 256 | Windows NSIS icon (`electron-builder.json`) |
 | `assets/icons/icon-32.ico` | `square-512.png` (derived) | multi-size ICO: 16, 32, 48 | legacy Windows icon path |
@@ -64,8 +69,8 @@ committed outputs with `python3 scripts/gen-brand-icons.py --check`
 `electron-builder.json` keeps its Windows/macOS/Linux icon paths
 (`assets/icons/icon.ico`, `icon.icns`, `icon.png`); tray resolution stays
 platform-specific through `src/main/utils/trayIcon.ts`. Never hand-edit
-the generated icons — update the approved source copies and rerun the
-generator.
+the generated icons — update the approved PNG source copies and rerun
+the generator.
 
 Prisma 7 note: there are no query-engine binaries to ship (the Rust
 engine is gone; the client uses the TypeScript query compiler plus the

@@ -3,10 +3,14 @@
 ### Approved brand kit logo rollout (plan 257)
 
 - Replaced legacy gradient icons with the approved Desktop Assistant brand
-  kit: vendored canonical source copies under `assets/icons/sources/` and
-  regenerated runtime `icon.svg` (approved small-size vector), `icon.png`
-  (512×512), `icon-64.png`, multi-size `icon.ico`/`icon-32.ico`, and
-  PNG-chunk `icon.icns` from the approved square render.
+  kit PNG matte renders: vendored canonical source copies under
+  `assets/icons/sources/` and regenerated runtime `icon.png` (512×512),
+  `icon-64.png`, multi-size `icon.ico`/`icon-32.ico`, and PNG-chunk
+  `icon.icns` from the approved `square-512.png` render.
+- Removed exposed SVG logo files (`assets/icons/icon.svg` and
+  `assets/icons/sources/web-favicon.svg`); runtime icons are generated
+  from approved PNGs only and `--check` rejects any `.svg` under
+  `assets/icons/`.
 - Tray icons now derive from the approved monochrome mark: pure-black
   transparent 16/32 px macOS template masks (`tray-iconTemplate.png`,
   `tray-iconTemplate@2x.png`) and transparent monochrome
@@ -14,11 +18,12 @@
   the existing `trayIconPathFor` platform resolution unchanged.
 - Added deterministic `scripts/gen-brand-icons.py` (`npm run brand:icons`,
   `--check` / `npm run brand:icons:check`) and `tests/brand-icons.test.ts`
-  verifying dimensions, ICO frame lists, ICNS PNG chunks, SVG
-  self-containment and tray template alpha/colour invariants.
-- Updated packaging docs and README ecosystem logos (`?v=3`); desktop has
-  no web asset surface, so approved favicon/apple-touch files stay
-  documented source copies only.
+  verifying approved source hashes, PNG dimensions/modes, ICO/ICNS frame
+  lists, tray template alpha/colour masks and SVG absence.
+- Updated packaging docs, README local logo (`assets/icons/icon.png`) and
+  hub ecosystem logos (`https://neuronection.com/logos/<product>.png?v=4`
+  single images); desktop has no web asset surface, so approved
+  favicon/apple-touch files stay documented source copies only.
 
 ### Local personas: media QA follow-up (plan 253)
 
