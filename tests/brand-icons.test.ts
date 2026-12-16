@@ -185,7 +185,6 @@ function expectTransparentCorners(image: DecodedPng): void {
 }
 
 const RUNTIME_FILES = [
-  'icon.svg',
   'icon.png',
   'icon-64.png',
   'icon.ico',
@@ -199,12 +198,25 @@ const RUNTIME_FILES = [
 
 const SOURCE_FILES = [
   'square-512.png',
-  'web-favicon.svg',
   'web-favicon.ico',
   'web-apple-touch-icon.png',
   'mono-on-light.png',
   'mono-on-dark.png',
 ];
+
+function listFilesRecursive(dir: string): string[] {
+  const files: string[] = [];
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    if (entry.name.startsWith('.')) continue;
+    const path = join(dir, entry.name);
+    if (entry.isDirectory()) {
+      files.push(...listFilesRecursive(path));
+    } else if (entry.isFile()) {
+      files.push(path);
+    }
+  }
+  return files;
+}
 
 describe('brand icons', () => {
   it('ships the approved canonical source copies', () => {
@@ -223,24 +235,26 @@ describe('brand icons', () => {
     }
   });
 
-  it('maps icon.svg to the approved small-size vector, self-contained', () => {
-    const svg = readFileSync(join(iconsDir, 'icon.svg'), 'utf8');
-    const approved = readFileSync(join(sourcesDir, 'web-favicon.svg'), 'utf8');
-    expect(svg).toBe(approved);
-    expect(svg).toContain('<svg');
-    expect(svg).toMatch(/viewBox="[^"]+"/);
-    expect(svg).toMatch(/width="[^"]+"/);
-    expect(svg).toMatch(/height="[^"]+"/);
-    expect(svg).not.toMatch(/<script/i);
-    expect(svg).not.toMatch(/<foreignObject/i);
-    expect(svg).not.toMatch(/<image/i);
-    expect(svg).not.toMatch(/@import/i);
-    expect(svg).not.toMatch(/(?:href|src)\s*=\s*["']\s*(?:https?:)?\/\//i);
-    expect(svg).not.toMatch(/url\(\s*["']?\s*(?:https?:)?\/\//i);
-    const withoutNamespace = svg.replace(/xmlns(?::[a-z]+)?="http:\/\/www\.w3\.org\/2000\/svg"/g, '');
-    expect(withoutNamespace).not.toMatch(/https?:\/\//i);
-    for (const legacyColor of ['#667eea', '#764ba2', '#f093fb', '#f5576c']) {
-      expect(svg.toLowerCase()).not.toContain(legacyColor);
+  it('exposes no SVG logo files anywhere under assets/icons', () => {
+    const svgFiles = listFilesRecursive(iconsDir)
+      .filter((path) => path.toLowerCase().endsWith('.svg'))
+      .map((path) => path.slice(iconsDir.length + 1));
+    expect(svgFiles).toEqual([]);
+  });
+
+  it('ships approved matte PNG sources with expected dimensions and RGBA mode', () => {
+    const expected: Record<string, { width: number; height: number }> = {
+      'square-512.png': { width: 512, height: 512 },
+      'mono-on-light.png': { width: 256, height: 256 },
+      'mono-on-dark.png': { width: 256, height: 256 },
+      'web-apple-touch-icon.png': { width: 180, height: 180 },
+    };
+    for (const [name, size] of Object.entries(expected)) {
+      const header = parsePngHeader(readFileSync(join(sourcesDir, name)));
+      expect({ width: header.width, height: header.height }).toEqual(size);
+      expect(header.bitDepth).toBe(8);
+      expect(header.colorType).toBe(6);
+      expect(header.interlace).toBe(0);
     }
   });
 
