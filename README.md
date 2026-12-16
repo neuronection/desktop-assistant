@@ -507,14 +507,14 @@ its reasoning, and you in control of your information.
 <table>
   <tr>
     <td width="50%" align="center" valign="top">
-      <img src="https://neuronection.com/logos/health-assistant.png?v=4" height="34" alt="Health Assistant">
+      <img src="https://neuronection.com/logos/health.png?v=4" height="34" alt="Health Assistant">
       <br>
       <a href="https://neuronection.com/en/health/"><strong>Health Assistant</strong></a>
       <br><sub>Self-hosted, privacy-first health records — lab results, biomarkers, documents and AI-powered insights into your own data.</sub>
       <br><sub><a href="https://github.com/health-assistant-io/health-assistant">GitHub</a> · <a href="https://health-assistant.io">health-assistant.io</a></sub>
     </td>
     <td width="50%" align="center" valign="top">
-      <img src="https://neuronection.com/logos/career-assistant.png?v=4" height="34" alt="Career Assistant">
+      <img src="https://neuronection.com/logos/career.png?v=4" height="34" alt="Career Assistant">
       <br>
       <a href="https://neuronection.com/en/career/"><strong>Career Assistant</strong></a>
       <br><sub>A mapped universe of jobs — family tree + relation graph, AI match scoring and university pathways, built for students deciding their future.</sub>
@@ -523,14 +523,14 @@ its reasoning, and you in control of your information.
   </tr>
   <tr>
     <td width="50%" align="center" valign="top">
-      <img src="https://neuronection.com/logos/study-assistant.png?v=4" height="34" alt="Study Assistant">
+      <img src="https://neuronection.com/logos/study.png?v=4" height="34" alt="Study Assistant">
       <br>
       <a href="https://neuronection.com/en/study/"><strong>Study Assistant</strong></a>
       <br><sub>A local-first study workbench, in browser or on desktop — AI-powered course library, handwriting, chat and practice; math-first, subject-agnostic.</sub>
       <br><sub><a href="https://github.com/neuronection/study-assistant">GitHub</a> · <a href="https://github.com/neuronection/study-assistant/tree/main/docs">Docs</a></sub>
     </td>
     <td width="50%" align="center" valign="top">
-      <img src="https://neuronection.com/logos/desktop-assistant.png?v=4" height="34" alt="Desktop Assistant">
+      <img src="https://neuronection.com/logos/desktop.png?v=4" height="34" alt="Desktop Assistant">
       <br>
       <a href="https://neuronection.com/en/desktop/"><strong>Desktop Assistant</strong> <sub>· this repo</sub></a>
       <br><sub>A system-tray AI launcher for Windows, Linux and macOS — global hotkey, streaming chat, voice input, attachments; local-only history.</sub>
