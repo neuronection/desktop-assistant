@@ -88,6 +88,16 @@ Only the requests you cause:
   **Read text** (and the HUD's translate/speak actions on a waiting capture)
   send the whole screenshot to the assigned OCR or vision model. Nothing is
   sent unless you click one of those actions, and the network policy applies.
+- **AI persona localization** is **off by default** (`personas.localizeEnabled:
+  false` in `config.json`) and also requires a model assigned to the
+  **Persona localization** task. When both are enabled, clicking **Generate
+  with AI** in a persona editor sends only that persona's source `name`,
+  `description` and `languageNotes` to your configured provider and returns
+  draft suggestions; it never sends prompts, tool rules, skills or tags,
+  never saves or publishes automatically, and writes only the usual gateway
+  audit metadata (no source or generated text, no provider error text).
+  Provider data-handling/retention rules for your configured account apply to
+  that call; disable the flag or unassign the task to stop it.
 
 The update check (a plain version metadata GET) and a release download you
 approve are the only destinations that are not one of the above.

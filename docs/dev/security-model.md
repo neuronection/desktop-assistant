@@ -89,7 +89,8 @@ adds its row in the same change.
 
 | Destination | Trigger | Credentials | Notes |
 |---|---|---|---|
-| Configured AI providers (chat, vision, titles, translation LLM, embeddings, TTS, STT, decision) | a turn, a scheduled turn, a pack run, a decision point | provider key in the keyring | base URL comes from config; a localhost Ollama/LM Studio endpoint stays on the machine |
+| Configured AI providers (chat, vision, titles, translation LLM, embeddings, TTS, STT, decision, persona localization) | a turn, a scheduled turn, a pack run, a decision point, persona localization generate action | provider key in the keyring | base URL comes from config; a localhost Ollama/LM Studio endpoint stays on the machine |
+| Assigned persona-localization model | **Generate with AI** in the Persona editor, only when `personas.localizeEnabled` is on and a `persona_localize` model is assigned | provider key in the keyring | sends only localized-metadata source (`name`, `description`, `languageNotes`) as untrusted JSON data; draft-only (no writes), audited as `AiCall.task = 'persona_localize'`, default off, provider/model hidden from renderer, errors redacted |
 | The assigned OCR/vision model | **Read text** on a capture, the HUD draft translate/speak actions — only when no local `tesseract` answers | provider key in the keyring | uploads the whole capture (a screen or window) as a base64 image; audited as `AiCall.task = 'ocr'`; gated by the egress policy before the call |
 | Search providers (SearXNG, Brave, Tavily, Exa, Serper, Google PSE) | `web_search`, `/research` | search key in the keyring | SearXNG and endpoint overrides are user-provided URLs |
 | Translation services (DeepL, LibreTranslate) | `/tr`, the translate tool, the translate pad | translation key in the keyring | falls back to the LLM engine when configured |
@@ -139,6 +140,10 @@ action, not a model tool call).
 
 Every AI call (`AiCall`) and tool call (`ToolCall`) is recorded locally;
 tool args are hashed, never stored. Audit data never leaves the machine.
+Persona localization audits only request id, locale codes/target count,
+outcome/error code and model/provider/token/cost metadata — never source or
+generated text; provider error messages are redacted before audit/logging
+(`redactErrors`) and mapped to typed codes at the IPC boundary.
 
 ## Supply chain
 

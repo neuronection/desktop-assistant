@@ -15,6 +15,7 @@ import { VoiceTab } from './tabs/VoiceTab';
 import { HotkeysTab } from './tabs/HotkeysTab';
 import { ToolsTab } from './tabs/ToolsTab';
 import { PersonasTab } from './tabs/PersonasTab';
+import { personaLocalizeAvailability } from '@shared/ai/personaLocalize';
 import { AppsTab } from './tabs/AppsTab';
 import type { SettingsDetailRoute } from './apps/route';
 import {
@@ -486,6 +487,7 @@ export function SettingsApp({ onThemeChange }: SettingsAppProps): JSX.Element {
               route={personaRoute}
               onRouteChange={applyPersonaRoute}
               onDirtyChange={setPersonaDirty}
+              localizeAvailability={personaLocalizeAvailability(config)}
             />
           )}
           {activeTab === 'apps' && config && (

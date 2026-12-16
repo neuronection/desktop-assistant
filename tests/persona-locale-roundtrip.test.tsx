@@ -148,6 +148,8 @@ describe('persona editor payload → PersonaService round trip', () => {
       target: { value: 'Νέα μετάφραση' },
     });
     save();
+    expect(await screen.findByText(TEXT.PERSONA_MACHINE_REVIEW_TITLE)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: TEXT.PERSONA_MACHINE_REVIEW_CONFIRM }));
     await waitFor(() => expect(harness.api.updatePersona).toHaveBeenCalled());
     const payload = (harness.api.updatePersona as ReturnType<typeof vi.fn>).mock.calls[0][1];
     expect(payload.locales[0]).toMatchObject({ source: 'machine' });

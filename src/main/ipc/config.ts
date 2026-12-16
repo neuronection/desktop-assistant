@@ -9,6 +9,7 @@ import { register } from './register';
 import { IPC } from '@shared/ipc/registry';
 import { setLocale } from '@shared/i18n';
 import type { TrayManager } from '@main/tray';
+import { withPersonaLocalizeAvailability } from '@shared/ai/personaLocalize';
 
 /** Every channel this module registers (the teardown list consumes this). */
 
@@ -41,7 +42,7 @@ export function registerConfigIpc(deps: ConfigIpcDeps): void {
 
   register(IPC['config:load'], async () => {
     try {
-      return configService.getConfig();
+      return withPersonaLocalizeAvailability(configService.getConfig());
     } catch (error) {
       console.error('Failed to load config via IPC:', error);
       return null;

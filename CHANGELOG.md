@@ -1,5 +1,31 @@
 ## [Unreleased]
 
+### AI persona localization drafts (plan 250 / ADR-0087)
+
+- Added the dedicated `persona_localize` AI task (never falls back to chat)
+  and the default-off `personas.localizeEnabled` flag; the config snapshot
+  exposes derived `localizeAvailable` / `localizeDisabledReason` (`disabled`
+  or `unassigned`) without persisting them.
+- Added the settings-scoped, strict-zod `personas:localize` IPC channel
+  (preload + generated IPC docs) that returns draft-only localized metadata
+  (`name`, `description`, `languageNotes`, `source: 'machine'`) or typed
+  `localize_*` errors. Main resolves the task model, checks the existing usage
+  budget, applies timeout/abort, rate/in-flight/dedupe guards, sends source
+  metadata as untrusted JSON data in a code-owned prompt through the audited
+  gateway (with redacted provider errors), validates strict JSON with ≤1
+  repair retry, rejects/HTML/control/oversized output and writes no persona,
+  locale or version rows.
+- Wired **Generate with AI** in the persona locale editor through an
+  accessible target-language selector (max 5, source excluded, active
+  preselected, explicit overwrite acknowledgement for existing content),
+  sequential per-locale progress/errors/retry, machine-flagged draft rows with
+  no auto-save, untouched source row, and an explicit acknowledgement before
+  saving unreviewed machine locales. All new copy lands in the six shipped
+  dictionaries.
+- Documented privacy/provider disclosure, audit/redaction fields, task
+  assignment, IPC contract and editor behavior; added unit/IPC/editor/config
+  tests.
+
 ### Approved brand kit logo rollout (plan 257)
 
 - Replaced legacy gradient icons with the approved Desktop Assistant brand

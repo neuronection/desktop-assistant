@@ -221,6 +221,17 @@ export type PersonaAuditEvent =
       versionId: string;
       locale: string;
       contentHash: string;
+    }
+  | {
+      type: 'localize';
+      requestId: string;
+      sourceLocale: string;
+      targetLocales: string[];
+      targetCount: number;
+      outcome: 'ok' | 'error';
+      errorCode?: string;
+      providerId?: string;
+      model?: string;
     };
 
 /**
@@ -231,6 +242,15 @@ export function recordPersonaEvent(event: PersonaAuditEvent): void {
   const bounded: Record<string, unknown> = { ...event };
   if (typeof bounded.toolKey === 'string') {
     bounded.toolKey = bounded.toolKey.slice(0, 128);
+  }
+  if (event.type === 'localize') {
+    bounded.requestId = event.requestId.slice(0, 80);
+    bounded.sourceLocale = event.sourceLocale.slice(0, 35);
+    bounded.targetLocales = event.targetLocales.slice(0, 5).map((locale) => locale.slice(0, 35));
+    bounded.targetCount = Math.max(0, Math.min(5, event.targetCount));
+    if (typeof bounded.errorCode === 'string') bounded.errorCode = bounded.errorCode.slice(0, 64);
+    if (typeof bounded.providerId === 'string') bounded.providerId = bounded.providerId.slice(0, 120);
+    if (typeof bounded.model === 'string') bounded.model = bounded.model.slice(0, 200);
   }
   console.info('[personas]', JSON.stringify(bounded));
 }

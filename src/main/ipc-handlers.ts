@@ -79,6 +79,7 @@ import type { HubBusy, HubResult } from '@shared/hub';
 import { registerMemoryIpc } from '@main/ipc/memory';
 import { registerMessagesIpc } from '@main/ipc/messages';
 import { registerPersonasIpc } from '@main/ipc/personas';
+import { PersonaLocalizer } from '@main/ai/personas/localize';
 import { registerProviderIpc } from '@main/ipc/providers';
 import { registerSchedulesIpc } from '@main/ipc/schedules';
 import { registerSearchIpc } from '@main/ipc/search';
@@ -753,6 +754,14 @@ export function setupIpcHandlers(
     isEntitled: (key) => !toolPolicy.isDisabled(key),
     isGranted: (key, risk) => isPersonaGranted(toolPolicy, key, risk as ToolRiskClass),
   });
+  const personaLocalizer = new PersonaLocalizer({
+    getConfig: () => configService.getConfig(),
+    chat: (request) => aiGateway.chat(request),
+    resolveApiKey: async (providerId, fallback) =>
+      (await SecretService.getInstance().getSecret(providerSecretKey(providerId))) ?? fallback,
+    checkBudget: async (budget) =>
+      checkBudget(databaseService.isReady() ? databaseService.getClient() : null, budget),
+  });
   const turnManager = new TurnManager({
     conversations: {
       createConversation: (title, metadata) => conversationService.createConversation(title, metadata),
@@ -1383,6 +1392,7 @@ export function setupIpcHandlers(
     conversationService,
     configService,
     mediaService: personaMediaService,
+    localizer: personaLocalizer,
     toolCatalog: () =>
       toolRegistry.list().map((def) => {
         const metadata = resolveToolMetadata(def);

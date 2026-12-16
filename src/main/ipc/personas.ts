@@ -2,6 +2,7 @@ import type { ConversationService } from '@main/services/ConversationService';
 import type { MainConfigService } from '@main/services/ConfigService';
 import type { PersonaService } from '@main/services/PersonaService';
 import type { PersonaMediaService } from '@main/services/PersonaMediaService';
+import type { PersonaLocalizer } from '@main/ai/personas/localize';
 import type { PersonaBootstrapView, PersonaToolCatalogEntry } from '@shared/types';
 import { IPC } from '@shared/ipc/registry';
 import { register as registerChannel } from './register';
@@ -28,6 +29,8 @@ export interface PersonasIpcDeps {
   broadcastPersonaDeleted?: (payload: { personaId: string }) => void;
   /** Plan 253 local content-addressed persona media store. */
   mediaService?: PersonaMediaService;
+  /** Plan 250 draft-only metadata localizer (gateway/task/budget/audit path). */
+  localizer?: Pick<PersonaLocalizer, 'localize'>;
 }
 
 type RegisterFn = typeof registerChannel;
@@ -88,6 +91,20 @@ export function registerPersonasIpc(deps: PersonasIpcDeps, registerFn: RegisterF
       return { ok: false as const, error: 'disabled' as const };
     }
     return personaService.reviewLocale(id, input);
+  });
+
+  register(IPC['personas:localize'], async (_event, request) => {
+    if (!enabled()) {
+      return { ok: false as const, error: 'localize_disabled' as const };
+    }
+    const personasSettings = configService.getConfig().personas;
+    if (personasSettings?.enabled !== true || personasSettings?.localizeEnabled !== true) {
+      return { ok: false as const, error: 'localize_disabled' as const };
+    }
+    if (!deps.localizer) {
+      return { ok: false as const, error: 'localize_unassigned' as const };
+    }
+    return deps.localizer.localize(request);
   });
 
   register(IPC['personas:delete'], async (_event, id: string) => {

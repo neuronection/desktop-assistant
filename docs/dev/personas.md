@@ -95,9 +95,12 @@ emits a typed `catalog_unavailable` and binds the empty set (fail closed).
 
 ## Settings IPC and the feature flag (T3)
 
-`config.personas` is `{ enabled: boolean; defaultPersonaId: string | null }`,
-default `{ enabled: true, defaultPersonaId: null }` (the flag-off rollback path
-is covered below). The typed channels live in
+`config.personas` is `{ enabled: boolean; defaultPersonaId: string | null;
+mediaUploadEnabled: boolean; localizeEnabled: boolean }` (plus derived
+non-persisted `localizeAvailable`/`localizeDisabledReason` in the config
+snapshot), default `{ enabled: true, defaultPersonaId: null,
+mediaUploadEnabled: true, localizeEnabled: false }` (the flag-off rollback
+path is covered below). The typed channels live in
 `src/shared/ipc/registry.ts` and `src/main/ipc/personas.ts`; every request is
 validated once by the registry's zod schema before a handler runs.
 
@@ -107,6 +110,7 @@ validated once by the registry's zod schema before a handler runs.
 | `personas:list` / `personas:get` | settings | list rows / full detail |
 | `personas:create` / `:update` / `:delete` | settings | local user CRUD (new version per save) |
 | `personas:review-locale` | settings | audited locale review (content-hash pinned; server sets reviewed fields) |
+| `personas:localize` | settings | draft-only AI metadata localization (`persona_localize` task; no persona writes) |
 | `personas:deleted` | event (all) | main→window push after a tombstone: `{ personaId }` |
 | `personas:duplicate` | launcher, desktop, settings | copy a built-in/user persona |
 | `personas:set-default` | launcher, desktop, settings | owner default row (including a built-in selection) |
@@ -272,6 +276,72 @@ hard-coding `source = 'authored'`:
   `[personas]` `review` event (ids/locale/hash only, never locale text).
   Built-in/imported rows return `read_only`. Duplicate copies the locale
   fields. No new migration/schema version was needed.
+
+## AI metadata localization (plan 250 / ADR-0087)
+
+AI localization drafts localized `name`, `description` and `languageNotes`
+only — never prompts, policies, tool rules, skill variables or tags. It is
+default-off and draft-only: generation never writes a persona, locale or
+version row and never auto-saves or publishes.
+
+- **Flags and task:** `config.personas.localizeEnabled` defaults `false`;
+  `AiTask.PERSONA_LOCALIZE = 'persona_localize'` is a dedicated text task
+  assignment with **no chat fallback** (defaults unassigned). Both the flag
+  and a resolved model (and key for a non-keyless remote provider) are
+  required. The derived config snapshot carries
+  `localizeAvailable` + `localizeDisabledReason: 'disabled' |
+  'unassigned' | null` (also mirrored under `personas.`);
+  `mergeWithDefaults`/`config:load` compute them and
+  `sanitizeConfigForSave` strips them (never persisted). `config:save`
+  persists `localizeEnabled` with the rest of `personas`.
+- **IPC:** `personas:localize` is settings-scoped and strict-zod validated:
+  `{ sourceLocale, source: { name, description, languageNotes },
+  targetLocales: string[] }` (name ≤40, description ≤120, languageNotes
+  ≤500, target count 1..5). Semantic validation (canonical shipped locale
+  tags, distinct targets, target ≠ source, non-empty source name) returns
+  typed `localize_invalid_request` results; shape/cap violations fail at the
+  ipc boundary. Responses are `{ ok: true, localizations: [{ locale, name,
+  description, languageNotes, source: 'machine', warnings? }] }` or
+  `{ ok: false, error: PersonaLocalizeErrorCode, reason? }` with
+  `localize_disabled`, `localize_unassigned`, `localize_rate_limited`,
+  `localize_budget_exceeded`, `localize_in_progress`,
+  `localize_provider_error`, `localize_invalid_output`,
+  `localize_invalid_request`. Provider/model details never reach the
+  renderer; no raw provider messages or source/output text appear in IPC
+  errors, logs or `AiCall.error`.
+- **Gateway/security:** `src/main/ai/personas/localize.ts` resolves the task
+  with `resolveTaskModel`, checks the existing usage budget via
+  `UsageService.checkBudget`, enforces a 30 s timeout/abort, an in-memory
+  rate limit (10/min) plus 4 in-flight cap and a user+source-hash in-flight
+  dedupe, and calls `aiGateway.chat` with `task: 'persona_localize'` and
+  `redactErrors: true`. The code-owned system prompt receives the three
+  source fields as JSON data only; output requires strict JSON, exact target
+  locales and one strict object per locale, rejects extra fields, `<`/`>`,
+  HTML/script and control characters, normalizes whitespace, enforces
+  1..40/≤120/≤500 caps, and performs at most one repair retry. Every gateway
+  call audits an `AiCall` row (`persona_localize`, provider/model, tokens,
+  cost); one bounded `[personas]` `localize` event records request id,
+  source/target locales, target count, outcome/error code and model/provider
+  — never source or generated text.
+- **Editor UX:** `PersonaLocalesEditor` receives `generateAction`,
+  `generatingLocale`, `generationErrors` and `generateDisabledReason` from
+  the config availability (disabled explanation when the flag is off or the
+  task is unassigned). Generate opens an app-owned accessible modal listing
+  shipped target locales excluding the source (max 5, active preselected);
+  existing non-empty rows require an explicit overwrite checkbox. Requests
+  run per target sequentially with per-locale progress/error/retry and a
+  live status; results populate only draft rows with `source: 'machine'`
+  (dirty, never auto-saved), leave the source row untouched, and preserve the
+  existing review UI/`needsReview` badges. Saving/creating a persona with an
+  unreviewed machine locale (new, changed, stale or `needsReview`) shows an
+  explicit acknowledgement confirmation; it is not a hard block.
+- **Tests:** `tests/persona-localize.test.ts` (gates, caps, hostile
+  source/output, repair, timeout, budget/rate/dedupe, audit/log redaction),
+  `tests/persona-localize-ipc.test.ts` (registry/zod/scope/preload, typed
+  errors, no persona writes), `tests/persona-localize-editor.test.tsx`
+  (disabled/unassigned, dialog, draft-only generation, overwrite
+  confirmation, error/retry, save acknowledgement, axe),
+  `tests/persona-config.test.ts`, `tests/ai-tasks.test.ts`.
 
 ## Tool policy corpus wiring
 

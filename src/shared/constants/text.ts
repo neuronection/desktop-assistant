@@ -1456,6 +1456,43 @@ const TEXT_EN = {
   PERSONA_LOCALES_NEEDS_REVIEW_HINT:
     'The source text changed or this machine translation has not been reviewed yet.',
   PERSONA_LOCALES_REVIEW_DONE: 'Locale marked as reviewed',
+  PERSONA_LOCALES_GENERATE: 'Generate with AI',
+  PERSONA_LOCALES_GENERATING: 'Generating…',
+  PERSONA_LOCALES_GENERATE_NAMED: 'Generate {locale} with AI',
+  PERSONA_LOCALES_GENERATE_DISABLED: 'AI persona localization is off in the persona settings.',
+  PERSONA_LOCALES_GENERATE_UNASSIGNED: 'Assign a model to Persona localization in AI settings to generate drafts.',
+  PERSONA_LOCALES_TARGET_TITLE: 'Generate localized drafts',
+  PERSONA_LOCALES_TARGET_DESCRIPTION:
+    'Choose up to {max} target languages to draft from {source}. Name, description and language notes are sent to your configured AI provider; nothing is saved until you review and save the persona.',
+  PERSONA_LOCALES_TARGET_LABEL: 'Target languages',
+  PERSONA_LOCALES_TARGET_LIMIT: 'Choose at most {max} languages.',
+  PERSONA_LOCALES_TARGET_NONE: 'Select at least one language.',
+  PERSONA_LOCALES_TARGET_EXISTING: 'Existing content',
+  PERSONA_LOCALES_TARGET_EMPTY: 'Not localized yet',
+  PERSONA_LOCALES_OVERWRITE_WARNING:
+    'Existing draft content will be replaced for: {locales}.',
+  PERSONA_LOCALES_OVERWRITE_CONFIRM:
+    'Overwrite the existing draft content for the selected languages',
+  PERSONA_LOCALES_GENERATE_CONFIRM: 'Generate drafts',
+  PERSONA_LOCALES_GENERATE_CANCEL: 'Cancel',
+  PERSONA_LOCALES_GENERATE_PROGRESS: 'Generating {locale}…',
+  PERSONA_LOCALES_GENERATE_DONE: 'Generated drafts for {count} languages. Review and save to keep them.',
+  PERSONA_LOCALES_GENERATE_PARTIAL:
+    'Generated {ok} of {total} languages. Fix the errors and retry the failed languages.',
+  PERSONA_LOCALES_ERROR_DISABLED: 'AI persona localization is disabled.',
+  PERSONA_LOCALES_ERROR_UNASSIGNED: 'No model is assigned for persona localization.',
+  PERSONA_LOCALES_ERROR_RATE_LIMITED: 'Too many localization requests. Wait a moment and try again.',
+  PERSONA_LOCALES_ERROR_BUDGET: 'The AI usage budget is exhausted.',
+  PERSONA_LOCALES_ERROR_IN_PROGRESS: 'A localization for this source is already running.',
+  PERSONA_LOCALES_ERROR_PROVIDER: 'The AI provider could not complete the localization. Try again.',
+  PERSONA_LOCALES_ERROR_INVALID_OUTPUT: 'The AI response could not be used. Try again.',
+  PERSONA_LOCALES_ERROR_INVALID_REQUEST: 'This localization request is not valid.',
+  PERSONA_LOCALES_ERROR_UNKNOWN: 'Could not generate localized drafts. Try again.',
+  PERSONA_MACHINE_REVIEW_TITLE: 'Save unreviewed AI localizations?',
+  PERSONA_MACHINE_REVIEW_DESCRIPTION:
+    'These localized versions were AI-generated and have not been reviewed: {locales}. You can save now and mark them reviewed later.',
+  PERSONA_MACHINE_REVIEW_CONFIRM: 'Save anyway',
+  PERSONA_MACHINE_REVIEW_CANCEL: 'Keep editing',
   PERSONA_HISTORY_EMPTY: 'No versions yet.',
   PERSONA_HISTORY_COMPARE_NAMED: 'Compare version {version}',
   PERSONA_HISTORY_DIFF_EMPTY: 'Select a version to compare.',
@@ -2157,6 +2194,8 @@ const TEXT_EN = {
   API_TASK_PLUMBING_DESCRIPTION: 'Cheap helper model for internal calls (title-ish work, memory dedupe). Falls back to the chat model when unset.',
   API_TASK_TRANSLATE: 'Translation (LLM engine)',
   API_TASK_TRANSLATE_DESCRIPTION: 'Model used when the translation mode runs on the LLM (plan 19). Never falls back to the chat model — unassigned means the LLM engine is off.',
+  API_TASK_PERSONA_LOCALIZE: 'Persona localization (AI drafts)',
+  API_TASK_PERSONA_LOCALIZE_DESCRIPTION: 'Drafts localized persona name, description and language notes. Never falls back to chat; requires the persona localization feature flag and only sends metadata to the assigned provider.',
   // ADR-0036 / plan 29 (uniform ruling): the decision default row rides
   // the "Default models" section; the four kinds form the quiet
   // "Decision kinds" group — single picker each, empty = inherits from

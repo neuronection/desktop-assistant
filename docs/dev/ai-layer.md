@@ -20,6 +20,7 @@ src/main/ai/
 ├── stt.ts              sanctioned transcription exception
 ├── tts.ts              sanctioned speech synthesis
 ├── translate.ts        translation engines
+├── personas/localize.ts  plan 250 metadata localization (strict JSON, audit, guards)
 ├── embeddings.ts       sanctioned embeddings transport + EmbeddingService
 ├── semantic-ranking.ts `embed`-task resolution + `Embedding`-table store
 ├── utterance.ts        voice-endpoint verdict (auto-send judge; selectable vs the decision model)
@@ -96,9 +97,9 @@ tool-schema guard warns at bind time).
 `AiTask` (`src/shared/types.ts`) is the audit/task vocabulary:
 
 `chat`, `titles`, `stt`, `voiceEndpoint`, `tts`, `translate`,
-`plumbing`, `vision`, `embed`, plus `intent` — an **audit label only** for
-decision-model calls (never an assignment slot; the decision assignment
-surface is the `decision:<cap>` slots below).
+`persona_localize`, `plumbing`, `vision`, `embed`, plus `intent` — an
+**audit label only** for decision-model calls (never an assignment slot; the
+decision assignment surface is the `decision:<cap>` slots below).
 
 `taskAssignments` in config maps each task to a model **selection**, and
 the `decision:<capability>` slots (`decision:tool-dispatch`,
@@ -124,6 +125,15 @@ Resolution rules:
 - Most tasks fall back to the chat model when unassigned.
 - `translate` **never** falls back — unassigned means the LLM translation
   engine is off.
+- `persona_localize` **never** falls back — unassigned (or the
+  `personas.localizeEnabled` flag off) means AI persona localization is off.
+  It is a text task with strict structured JSON output: source metadata
+  (`name`, `description`, `languageNotes`) travels as untrusted JSON data
+  inside a code-owned prompt, output is validated (locale membership, caps,
+  plain text/no `<`/`>`/HTML/control chars) with at most one repair retry,
+  and the call audits as `AiCall.task = 'persona_localize'`. Provider errors
+  use `redactErrors` so provider text never reaches audit/log/IPC; token/cost
+  accounting stays in the normal `AiCall` ledger (plan 250 / ADR-0087).
 - `vision` is resolved first for image/screen-capture turns, then falls
   back to `chat`.
 - `plumbing` is the cheap internal helper (`resolveInternalModel`).

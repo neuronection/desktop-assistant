@@ -1,6 +1,6 @@
 import type { JSX, ReactElement } from 'react';
 import { TaskAssignmentPicker } from '@neuronection/assistant-ui/task-assignment-picker';
-import { ChevronDown, Languages, Send, Tag, Wrench } from 'lucide-react';
+import { ChevronDown, Languages, Send, Sparkles, Tag, Wrench } from 'lucide-react';
 import type { ModelPickerProvider } from '@neuronection/assistant-ui/model-picker';
 import { AiTask } from '@shared/types';
 import { TEXT } from '@shared/constants/text';
@@ -88,6 +88,7 @@ export function ApiTasksGroup({
                   tasks: [
                     { id: AiTask.TITLES, label: TEXT.API_TASK_TITLES, description: TEXT.API_TASK_TITLES_DESCRIPTION, requires: 'text', icon: Tag },
                     { id: AiTask.TRANSLATE, label: TEXT.API_TASK_TRANSLATE, description: TEXT.API_TASK_TRANSLATE_DESCRIPTION, requires: 'text', icon: Languages },
+                    { id: AiTask.PERSONA_LOCALIZE, label: TEXT.API_TASK_PERSONA_LOCALIZE, description: TEXT.API_TASK_PERSONA_LOCALIZE_DESCRIPTION, requires: 'text', icon: Sparkles },
                     { id: AiTask.PLUMBING, label: TEXT.API_TASK_PLUMBING, description: TEXT.API_TASK_PLUMBING_DESCRIPTION, requires: 'text', icon: Wrench },
                     { id: AiTask.VOICE_ENDPOINT, label: TEXT.API_TASK_VOICE_ENDPOINT, description: TEXT.API_TASK_VOICE_ENDPOINT_DESCRIPTION, requires: 'text', icon: Send },
                   ],
