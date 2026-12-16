@@ -29,9 +29,43 @@ Configuration: `electron-builder.json` — appId
   plus `src/main/resources/**` (SQL bootstrap + the sandbox child)
 - `src/packs/*/docs` + their `docs-tree.json` (pack documentation the
   renderer reads)
-- `assets/**` (icons, demo assets) — including the per-platform tray
-  icons (`tray-icon.ico` on Windows, `tray-icon.png` on Linux, and
+- `assets/**` (icons, demo assets) — including the packaged app icons
+  (`icon.png`, `icon.ico`, `icon.icns`, `icon.svg`, `icon-64.png`,
+  `icon-32.ico`) and the per-platform tray icons (`tray-icon.ico` on
+  Windows, `tray-icon.png` on Linux and macOS fallback, and
   `tray-iconTemplate.png` + `@2x` on macOS, which the menu bar tints)
+
+### Brand icons
+
+Canonical approved brand-kit files are vendored verbatim under
+`assets/icons/sources/` (`square-512.png`, `web-favicon.svg`,
+`web-favicon.ico`, `web-apple-touch-icon.png`, `mono-on-light.png`,
+`mono-on-dark.png`). Desktop Assistant has no web server or `public/` web
+asset surface, so the web favicon/apple-touch files are kept only as
+canonical source copies — no runtime favicon paths exist. Runtime icons
+are derived deterministically from those sources by
+`python3 scripts/gen-brand-icons.py` (`npm run brand:icons`); verify the
+committed outputs with `python3 scripts/gen-brand-icons.py --check`
+(`npm run brand:icons:check`) or `tests/brand-icons.test.ts`.
+
+| Runtime asset | Source | Format / sizes | Consumer |
+|---|---|---|---|
+| `assets/icons/icon.svg` | `sources/web-favicon.svg` (verbatim) | 32×32 self-contained SVG | README logo, app vector mark |
+| `assets/icons/icon.png` | `sources/square-512.png` (verbatim) | 512×512 PNG | Linux electron-builder icon, main/pack window icon (`src/main/window.ts`, `src/main/apps/windows.ts`) |
+| `assets/icons/icon-64.png` | `square-512.png` (derived) | 64×64 PNG | small runtime raster icon |
+| `assets/icons/icon.ico` | `square-512.png` (derived) | multi-size ICO: 16, 24, 32, 48, 64, 128, 256 | Windows NSIS icon (`electron-builder.json`) |
+| `assets/icons/icon-32.ico` | `square-512.png` (derived) | multi-size ICO: 16, 32, 48 | legacy Windows icon path |
+| `assets/icons/icon.icns` | `square-512.png` (derived) | ICNS with PNG chunks: 16, 32, 64, 128, 256, 512, 1024 | macOS DMG/zip icon (`electron-builder.json`) |
+| `assets/icons/tray-iconTemplate.png` | `sources/mono-on-light.png` alpha | 16×16 pure-black RGBA template, transparent background | macOS menu bar template (`src/main/utils/trayIcon.ts`) |
+| `assets/icons/tray-iconTemplate@2x.png` | `sources/mono-on-light.png` alpha | 32×32 pure-black RGBA template, transparent background | macOS retina template |
+| `assets/icons/tray-icon.png` | `sources/mono-on-light.png` alpha | 32×32 transparent monochrome PNG (#142e50) | Linux tray runtime, macOS fallback |
+| `assets/icons/tray-icon.ico` | `sources/mono-on-light.png` alpha | multi-size ICO: 16, 32, 48, transparent monochrome | Windows tray runtime |
+
+`electron-builder.json` keeps its Windows/macOS/Linux icon paths
+(`assets/icons/icon.ico`, `icon.icns`, `icon.png`); tray resolution stays
+platform-specific through `src/main/utils/trayIcon.ts`. Never hand-edit
+the generated icons — update the approved source copies and rerun the
+generator.
 
 Prisma 7 note: there are no query-engine binaries to ship (the Rust
 engine is gone; the client uses the TypeScript query compiler plus the
