@@ -1,5 +1,9 @@
 ## [Unreleased]
 
+### Fixed
+
+- **AI provider/model conflicts and multimodal embeddings slots.** Duplicate provider names and duplicate model ids/labels now raise specific errors instead of generic failures; embeddings models can carry `text`/`vision` input modalities while remaining slot-exclusive to the embeddings task.
+
 ### AI persona localization drafts (plan 250 / ADR-0087)
 
 - Added the dedicated `persona_localize` AI task (never falls back to chat)
