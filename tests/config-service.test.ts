@@ -301,3 +301,45 @@ describe('MainConfigService demo-mode secret handling (plan 46 S3)', () => {
     }
   });
 });
+
+describe('MainConfigService duplicate name validation', () => {
+  it('rejects duplicate provider and model names with specific errors', async () => {
+    const svc = await freshConfigService();
+    await svc.loadConfig();
+    const existing = svc.getConfig().providers[0];
+    await expect(
+      svc.addLLMProvider({
+        name: `  ${existing.name.toUpperCase()}  `,
+        type: LLMProviderType.OPENAI,
+        apiKey: '',
+        apiBase: 'https://api.openai.com/v1',
+        timeout: 30,
+        maxTokens: 2048,
+        systemPrompt: '',
+      } as any),
+    ).rejects.toThrow(/already exists/);
+
+    await expect(
+      svc.updateConfig({
+        providers: [
+          {
+            ...existing,
+            availableModels: [
+              { id: 'dupe-model', name: 'First', providerType: existing.type, providerId: existing.id },
+              { id: 'dupe-model', name: 'Second', providerType: existing.type, providerId: existing.id },
+            ],
+          },
+        ],
+      }),
+    ).rejects.toThrow(/model with id "dupe-model" already exists/i);
+
+    await expect(
+      svc.updateConfig({
+        providers: [
+          { ...existing, id: 'a', name: 'Shared Name' },
+          { ...existing, id: 'b', name: 'shared name' },
+        ],
+      }),
+    ).rejects.toThrow(/provider named "shared name" already exists/i);
+  });
+});

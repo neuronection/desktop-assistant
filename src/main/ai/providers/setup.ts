@@ -410,6 +410,24 @@ export async function setDefaultModel(
       throw new Error(`Model ${modelId} does not support embeddings.`);
     }
   }
+  // Non-chat kinds are slot-exclusive: an embeddings model may carry
+  // text/vision input modalities, but it serves only the embeddings task.
+  const declaredKind = (caps ?? []).find(
+    (cap) => cap === 'embeddings' || cap === 'stt' || cap === 'tts',
+  );
+  if (declaredKind) {
+    const expectedTask =
+      declaredKind === 'embeddings'
+        ? AiTask.EMBED
+        : declaredKind === 'stt'
+          ? AiTask.STT
+          : AiTask.TTS;
+    if (task !== expectedTask) {
+      throw new Error(
+        `${declaredKind} models are assigned to ${declaredKind} tasks only.`,
+      );
+    }
+  }
 
   const updates: Partial<AppConfig> = {
     taskAssignments: { ...config.taskAssignments, [task]: isDecisionSlot ? modelId : modelSelectionKey(providerId, modelId) },
