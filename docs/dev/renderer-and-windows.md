@@ -116,7 +116,7 @@ windows).
 - **Desktop shortcuts** — desktop-only `Ctrl+F` (focus search), `Ctrl+N`
   (new chat), `Ctrl+B` (toggle sidebar) plus the shared `Ctrl+K` palette
   and `Ctrl+/` shortcuts sheet; all read from `fixedInWindowShortcuts()`.
-- **Setup guide (plan 89)** — `SetupWizardHost` is mounted in the desktop
+- **Setup guide** — `SetupWizardHost` is mounted in the desktop
   and settings windows and uses the library `Wizard` (root import; the
   installed `./wizard` subpath lacks its `.d.ts`). Seven steps: Welcome &
   language → AI provider (extracted `ProviderSetupFlow`, provider connect
