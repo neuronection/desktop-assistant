@@ -107,7 +107,7 @@
     "@neuronection/assistant-ui": "^0.100.0",
     "@prisma/adapter-libsql": "^7.10.0",
     "@prisma/client": "^7.10.0",
-    "@typesafe-ai/sdk": "^0.6.0",
+    "@typesafe-ai/sdk": "^0.7.0",
     "electron-updater": "^6.6.4",
     "langchain": "^1.5.10",
     "lucide-react": "^1.83.0",
