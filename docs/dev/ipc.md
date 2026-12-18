@@ -216,6 +216,7 @@ readable).
 | `live:event` | event | all | `[]` | `unknown` | onLiveEvent (on) | events IPC channel. |
 | `session-sync` | event | all | `[]` | `unknown` | onSessionSync (on) | events IPC channel. |
 | `settings:navigate` | event | all | `[]` | `unknown` | onSettingsNavigate (on) | events IPC channel. |
+| `setup:open` | event | all | `[]` | `unknown` | onSetupOpen (on) | main → desktop/settings window: open the setup guide at `{ step? }` |
 
 ### files
 
@@ -449,6 +450,14 @@ readable).
 | `search:set-provider-enabled` | invoke | all | `[string, boolean]` | `unknown` | setSearchProviderEnabled (invoke) | enable/disable an instance without deleting it |
 | `search:test-provider` | invoke | all | `[string]` | `unknown` | testSearchProvider (invoke) | run a 1-result query through the instance; returns latency + result count or error |
 
+### setup
+
+| Channel | Direction | Scope | Request | Response | Bridge | Summary |
+|---|---|---|---|---|---|---|
+| `setup:complete` | invoke | all | `[object?]` | `unknown` | completeSetupWizard (invoke) | apply the staged setup patch once through main-validated config save and mark `config.onboarding.setupWizard.completedAt` (versioned); main preserves unrelated onboarding state and broadcasts config |
+| `setup:dismiss` | invoke | all | `[]` | `unknown` | dismissSetupWizard (invoke) | record `setupWizard.dismissedAt` for the current wizard version so first-run auto-open does not nag while CTAs stay visible |
+| `setup:request-open` | invoke | all | `[enum?]` | `unknown` | requestSetupWizard (invoke) | open the desktop window and launch the setup guide at an optional step (`welcome | provider | models | voice | safety | extras | review`); used by launcher CTAs and tray |
+
 ### speech
 
 | Channel | Direction | Scope | Request | Response | Bridge | Summary |
@@ -577,4 +586,4 @@ readable).
 | `window:ui-state` | invoke | all | `[]` | `unknown` | getUiState (invoke) | chrome visibility persisted in the window-state file (history rail, inspector) — state, not a settings knob |
 | `window:ui-state-save` | invoke | all | `[object]` | `unknown` | saveUiState (invoke) | persist the desktop/launcher chrome patch (history rail, collapsed sidebar, inspector visibility and tab) |
 
-**Channels:** 353 (287 invoke, 26 send, 40 event).
+**Channels:** 357 (290 invoke, 26 send, 41 event).

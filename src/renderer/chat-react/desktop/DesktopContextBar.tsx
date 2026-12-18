@@ -35,7 +35,7 @@ export function DesktopContextBar({
       data-no-drag
     >
       {hasProvider ? (
-        <div className="da-context-model">
+        <div className="da-context-model" data-context-model>
           <ModelPicker
             providers={modelProviders}
             value={activeModel ?? undefined}
@@ -59,7 +59,7 @@ export function DesktopContextBar({
           {TEXT.INSPECTOR_MODEL_STALE}
         </span>
       )}
-      {personaControl}
+      {personaControl ? <div data-context-persona>{personaControl}</div> : null}
       <div className="ml-auto flex items-center gap-1">
         <Button
           type="button"

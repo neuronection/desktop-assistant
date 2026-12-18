@@ -33,7 +33,6 @@ import { ArtifactChips } from './ArtifactChips';
 import { MiniAppRunCard } from './MiniAppRunCard';
 import { openRunReportWindow } from '@renderer/shared/runReportHost';
 import { RunReportModal } from '@renderer/shared/RunReportModal';
-import type { MessageSearchHit } from '@shared/messageSearch';
 import { OnboardingCard } from './OnboardingCard';
 import { useWindowSelection } from './useWindowSelection';
 import { slashExampleFor } from '@shared/commands';
@@ -46,6 +45,8 @@ import { DesktopSidebar } from './desktop/DesktopSidebar';
 import { DesktopWelcome, DesktopSuggestions } from './desktop/DesktopWelcome';
 import { DesktopContextBar } from './desktop/DesktopContextBar';
 import { hasConfiguredProvider } from '@shared/ai/providerPresets';
+import { SetupWizardHost } from '@renderer/shared/setup/SetupWizardHost';
+import { openSetupWizardLocal } from '@renderer/shared/setup/setupEvents';
 
 export function DesktopApp(): JSX.Element {
   const session = useChatSession({
@@ -77,9 +78,11 @@ export function DesktopApp(): JSX.Element {
     sessionsVisible,
     sidebarCollapsed,
     inspectorVisible: showInspector,
+    inspectorTab,
     setSessionsVisible: applySessionsVisible,
     setSidebarCollapsed: applySidebarCollapsed,
     setInspectorVisible: applyInspectorVisible,
+    setInspectorTab,
   } = useDesktopShellState();
   const [fullScreen, setFullScreen] = useState(false);
   const [dragOver, setDragOver] = useState(false);
@@ -364,8 +367,8 @@ export function DesktopApp(): JSX.Element {
         .join(' · ')
     : TEXT.DESKTOP_WELCOME_NO_MODEL;
   const openSetup = useCallback((): void => {
-    void window.electronAPI.onSettingsOpen({ tab: 'api' });
-  }, []);
+    openSetupWizardLocal(hasProvider ? 'welcome' : 'provider');
+  }, [hasProvider]);
   const insertSuggestion = useCallback(
     (prefix?: string): void => {
       if (prefix && input.trim() === '') {
@@ -382,6 +385,18 @@ export function DesktopApp(): JSX.Element {
     },
     [composerRef, input, setInput]
   );
+  const closeInspector = useCallback((): void => {
+    applyInspectorVisible(false);
+    window.setTimeout(() => {
+      document.querySelector<HTMLElement>('[data-inspector-toggle]')?.focus();
+    }, 0);
+  }, [applyInspectorVisible]);
+  const focusModelControl = useCallback((): void => {
+    document.querySelector<HTMLElement>('[data-context-model] button, [data-context-model] [role="combobox"]')?.focus();
+  }, []);
+  const focusPersonaControl = useCallback((): void => {
+    document.querySelector<HTMLElement>('[data-context-persona] button')?.focus();
+  }, []);
   const lastUser = [...messages].reverse().find((m) => m.role === 'user');
   const lastUserAttachments = (lastUser?.attachments ?? []).map((att) => ({ name: att.name, isImage: att.kind === 'image' }));
 
@@ -402,7 +417,7 @@ export function DesktopApp(): JSX.Element {
       sidebarVisible={sessionsVisible}
       sidebarCollapsed={sidebarCollapsed}
       inspectorVisible={showInspector}
-      onCloseInspector={() => applyInspectorVisible(false)}
+      onCloseInspector={closeInspector}
       dragOver={dragOver}
       onDragOver={(e) => {
         e.preventDefault();
@@ -438,7 +453,7 @@ export function DesktopApp(): JSX.Element {
           onOpenCommands={() => palette.requestOpen()}
           onOpenMiniApps={() => void window.electronAPI.onSettingsOpen({ tab: 'apps' })}
           onOpenMemory={() => void window.electronAPI.onSettingsOpen({ tab: 'tools', section: 'memories' })}
-          onOpenSetup={() => void window.electronAPI.onSettingsOpen({ tab: 'api' })}
+          onOpenSetup={() => openSetupWizardLocal('welcome')}
           footerDisabled={messages.length === 0}
           onClear={() => setConfirmClear(true)}
           onDuplicate={() => void duplicateConversation()}
@@ -481,7 +496,7 @@ export function DesktopApp(): JSX.Element {
                     <MessageBubble
                       key={message.id ?? index}
                       message={message}
-                      compact={true}
+                      compact={false}
                       content={
                         runMeta ? (
                           <MiniAppRunCard
@@ -527,7 +542,7 @@ export function DesktopApp(): JSX.Element {
                           {message.content && (
                           <button
                             type="button"
-                            className="mt-1 flex w-fit items-center gap-1 rounded px-1 py-0.5 text-[11px] opacity-40 transition-opacity hover:opacity-100 disabled:opacity-60"
+                            className="mt-1 flex w-fit items-center gap-1 rounded px-1 py-0.5 text-[11px] text-[var(--as-muted-fg)] transition-colors hover:text-[var(--as-fg)] disabled:text-[var(--as-muted-fg)]"
                             aria-label={TEXT.SPEECH_SPEAK_REPLY}
                             disabled={speechState === 'loading'}
                             onClick={() => void speakText(message.content)}
@@ -547,7 +562,7 @@ export function DesktopApp(): JSX.Element {
                 }}
                 live={
                   liveView ? (
-                    <ChatMessage role="assistant" content={<StreamedContent value={liveView.content} streaming={true} />} status="streaming" compact={true}>
+                    <ChatMessage role="assistant" content={<StreamedContent value={liveView.content} streaming={true} />} status="streaming" compact={false}>
                       {config?.behavior?.traceDetails ? (
                         <TraceTimeline meta={{ outcome: 'ok', steps: trace.steps }} startedAt={trace.startedAt} className="mt-1" />
                       ) : undefined}
@@ -743,7 +758,13 @@ export function DesktopApp(): JSX.Element {
           savedModelId={metadata?.modelId ?? null}
           modelProviders={pickerProviders}
           onModelChange={(modelId) => void setConversationModel(modelId)}
-          onClose={() => applyInspectorVisible(false)}
+          onClose={closeInspector}
+          title={activeTitle}
+          tab={inspectorTab}
+          onTabChange={setInspectorTab}
+          onFocusModel={focusModelControl}
+          onFocusPersona={focusPersonaControl}
+          onOpenToolsSettings={() => void window.electronAPI.onSettingsOpen({ tab: 'tools' })}
           persona={manager.getActiveConversation()?.metadata?.systemPrompt}
           personaKey={activeId ?? undefined}
           onPersonaChange={(persona) => void setConversationPersona(persona)}
@@ -797,6 +818,16 @@ export function DesktopApp(): JSX.Element {
         onConfirm={() => { if (deletingSession) { void deleteSession(deletingSession); } }}
       />
       {reportRunId && <RunReportModal runId={reportRunId} onClose={() => setReportRunId(null)} />}
+      <SetupWizardHost
+        config={config}
+        autoOpen
+        onDeepLink={(target) => void window.electronAPI.onSettingsOpen(target)}
+        onFinished={(outcome) => {
+          if (outcome === 'completed') {
+            window.setTimeout(() => composerRef.current?.focus(), 0);
+          }
+        }}
+      />
     </DesktopShell>
   );
 }

@@ -98,6 +98,7 @@ import { registerUsageIpc } from '@main/ipc/usage';
 import { registerEgressIpc } from '@main/ipc/egress';
 import { registerClipboardIpc } from '@main/ipc/clipboard';
 import { registerOnboardingIpc } from '@main/ipc/onboarding';
+import { registerSetupIpc } from '@main/ipc/setup';
 import { OnboardingService } from '@main/services/OnboardingService';
 import { ClipboardService } from '@main/services/ClipboardService';
 import { registerTranslationIpc } from '@main/ipc/translation';
@@ -523,6 +524,9 @@ export function setupIpcHandlers(
     },
     openSettings: () => {
       void windowManager.showSettingsWindow();
+    },
+    openSetupWizard: () => {
+      void windowManager.openSetupWizard();
     },
     hideLauncher: () => {
       windowManager.hideMainWindow();
@@ -1423,6 +1427,7 @@ export function setupIpcHandlers(
   registerEgressIpc();
   registerClipboardIpc({ clipboardService });
   registerOnboardingIpc({ onboardingService });
+  registerSetupIpc({ configService, windowManager, hotkeyService, trayManager });
   registerDocsIpc({ configService });
   registerAppsIpc({ configService, appService, mcpManager, contextDigests });
   registerSchedulesIpc({ scheduleService });

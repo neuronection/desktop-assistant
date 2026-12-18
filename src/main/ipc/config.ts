@@ -20,25 +20,99 @@ export interface ConfigIpcDeps {
   trayManager: Pick<TrayManager, 'refreshMenu'>;
 }
 
+/** D3: activate a changed locale, refresh main labels, reload every renderer. */
+async function applyLanguageChange(deps: ConfigIpcDeps, previous: string): Promise<void> {
+  const { configService, trayManager } = deps;
+  const next = configService.getConfig().language;
+  if (next === previous) {
+    return;
+  }
+  await setLocale(next);
+  trayManager.refreshMenu();
+  setImmediate(() => {
+    for (const window of BrowserWindow.getAllWindows()) {
+      if (!window.isDestroyed()) {
+        window.webContents.reload();
+      }
+    }
+  });
+}
+
+/**
+ * One main-validated config apply path: persists the patch and applies every
+ * config-driven side effect (config broadcast, language reload, window
+ * transparency, speech HUD, autostart, hotkeys). `preserveOnboarding` keeps
+ * the main-owned onboarding block for ordinary saves; the setup wizard
+ * passes the completion metadata it wants persisted.
+ */
+export async function applyConfigPatch(
+  deps: ConfigIpcDeps,
+  incoming: Partial<AppConfig>,
+  options: { preserveOnboarding?: boolean } = {}
+): Promise<void> {
+  const { configService, windowManager, hotkeyService } = deps;
+  const preserveOnboarding = options.preserveOnboarding !== false;
+  const config: Partial<AppConfig> = preserveOnboarding
+    ? { ...incoming, onboarding: configService.getConfig().onboarding }
+    : incoming;
+  const previousTransparent = configService.getConfig().window?.transparent;
+  const previousAutostart = configService.getConfig().preferences?.autostart ?? false;
+  const previousVoice = configService.getConfig().voice;
+  const previousLanguage = configService.getConfig().language;
+  await configService.updateConfig(config);
+
+  const broadcastConfig = configService.getConfig();
+  BrowserWindow.getAllWindows().forEach(window => {
+    window.webContents.send('config-updated', broadcastConfig);
+  });
+
+  await applyLanguageChange(deps, previousLanguage);
+
+  if (config.window && config.window.transparent !== previousTransparent) {
+    void windowManager.recreateMainWindow();
+  }
+
+  if (config.voice) {
+    const nextVoice = configService.getConfig().voice;
+    const shapeKeys = [
+      'speechHudStyle',
+      'speechHudEdgeSide',
+      'speechHudEdgeRatio',
+      'speechHudDotXRatio',
+      'speechHudDotYRatio',
+      'speechHudCorner',
+      'speechHudPosture',
+      'hudSizePreset',
+      'hudCustomSize',
+      'hudPreset',
+      'hudTextScale',
+      'hubDockText',
+      'hubDockWidth',
+    ] as const;
+    const shapeChanged = shapeKeys.some(
+      (key) => JSON.stringify(previousVoice?.[key]) !== JSON.stringify(nextVoice?.[key])
+    );
+    const protectionChanged = previousVoice?.hudContentProtection !== nextVoice?.hudContentProtection;
+    if (shapeChanged) {
+      windowManager.applySpeechHudStyle();
+    } else {
+      if (protectionChanged) {
+        windowManager.applyHudContentProtection();
+      }
+      windowManager.refreshSpeechHud();
+    }
+  }
+
+  const nextAutostart = configService.getConfig().preferences?.autostart ?? false;
+  if (nextAutostart !== previousAutostart) {
+    ResidencyService.getInstance().apply(nextAutostart);
+  }
+
+  hotkeyService.registerAll();
+}
+
 export function registerConfigIpc(deps: ConfigIpcDeps): void {
   const { configService, windowManager, hotkeyService, trayManager } = deps;
-
-  /** D3: activate a changed locale, refresh main labels, reload every renderer. */
-  const applyLanguageChange = async (previous: string): Promise<void> => {
-    const next = configService.getConfig().language;
-    if (next === previous) {
-      return;
-    }
-    await setLocale(next);
-    trayManager.refreshMenu();
-    setImmediate(() => {
-      for (const window of BrowserWindow.getAllWindows()) {
-        if (!window.isDestroyed()) {
-          window.webContents.reload();
-        }
-      }
-    });
-  };
 
   register(IPC['config:load'], async () => {
     try {
@@ -51,60 +125,7 @@ export function registerConfigIpc(deps: ConfigIpcDeps): void {
 
   register(IPC['config:save'], async (event, config: Partial<AppConfig>) => {
     try {
-      config = { ...config, onboarding: configService.getConfig().onboarding };
-      const previousTransparent = configService.getConfig().window?.transparent;
-      const previousAutostart = configService.getConfig().preferences?.autostart ?? false;
-      const previousVoice = configService.getConfig().voice;
-      const previousLanguage = configService.getConfig().language;
-      await configService.updateConfig(config);
-
-      BrowserWindow.getAllWindows().forEach(window => {
-        window.webContents.send('config-updated', config);
-      });
-
-      await applyLanguageChange(previousLanguage);
-
-      if (config.window && config.window.transparent !== previousTransparent) {
-        void windowManager.recreateMainWindow();
-      }
-
-      if (config.voice) {
-        const nextVoice = configService.getConfig().voice;
-        const shapeKeys = [
-          'speechHudStyle',
-          'speechHudEdgeSide',
-          'speechHudEdgeRatio',
-          'speechHudDotXRatio',
-          'speechHudDotYRatio',
-          'speechHudCorner',
-          'speechHudPosture',
-          'hudSizePreset',
-          'hudCustomSize',
-          'hudPreset',
-          'hudTextScale',
-          'hubDockText',
-          'hubDockWidth',
-        ] as const;
-        const shapeChanged = shapeKeys.some(
-          (key) => JSON.stringify(previousVoice?.[key]) !== JSON.stringify(nextVoice?.[key])
-        );
-        const protectionChanged = previousVoice?.hudContentProtection !== nextVoice?.hudContentProtection;
-        if (shapeChanged) {
-          windowManager.applySpeechHudStyle();
-        } else {
-          if (protectionChanged) {
-            windowManager.applyHudContentProtection();
-          }
-          windowManager.refreshSpeechHud();
-        }
-      }
-
-      const nextAutostart = configService.getConfig().preferences?.autostart ?? false;
-      if (nextAutostart !== previousAutostart) {
-        ResidencyService.getInstance().apply(nextAutostart);
-      }
-
-      hotkeyService.registerAll();
+      await applyConfigPatch(deps, config);
       return true;
     } catch (error) {
       console.error('Failed to save config via IPC:', error);
@@ -116,7 +137,7 @@ export function registerConfigIpc(deps: ConfigIpcDeps): void {
     try {
       const previousLanguage = configService.getConfig().language;
       await configService.resetToDefaults()
-      await applyLanguageChange(previousLanguage);
+      await applyLanguageChange(deps, previousLanguage);
       ResidencyService.getInstance().apply(configService.getConfig().preferences?.autostart ?? false);
     } catch (error) {
       console.error('Failed to save config via IPC:', error);
@@ -138,7 +159,7 @@ export function registerConfigIpc(deps: ConfigIpcDeps): void {
       const previousLanguage = configService.getConfig().language;
       const imported = await configService.importConfig(configJson);
       if (imported) {
-        await applyLanguageChange(previousLanguage);
+        await applyLanguageChange(deps, previousLanguage);
       }
       return imported;
     } catch (error) {

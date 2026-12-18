@@ -3,7 +3,6 @@ import { join } from 'path';
 import { EventEmitter } from 'events';
 import { TEXT, interpolate } from '@shared/constants/index';
 import { trayBadgeSupport } from '@shared/notifications';
-import { hasConfiguredProvider } from '@shared/ai/providerPresets';
 import { MainConfigService } from '@main/services/ConfigService';
 import { getAssetsPath } from '@main/utils/config';
 import { trayIconPathFor } from '@main/utils/trayIcon';
@@ -152,25 +151,19 @@ export class TrayManager extends EventEmitter {
     return this.speechState !== null && this.speechState.state !== 'idle';
   }
 
-  private hasNoProviders(): boolean {
-    return !hasConfiguredProvider(MainConfigService.getInstance().getLLMProviders());
-  }
-
   private updateVersion: string | null = null;
 
   private updateTrayMenu(): void {
     if (!this.tray) return;
 
-    const setupEntry = this.hasNoProviders()
-      ? [
-          {
-            label: TEXT.SETUP_TRAY_ITEM,
-            click: () => {
-              this.emit('open-setup');
-            }
-          },
-        ]
-      : [];
+    const setupEntry = [
+      {
+        label: TEXT.SETUP_TRAY_ITEM,
+        click: () => {
+          this.emit('open-setup');
+        }
+      },
+    ];
 
     const updateEntry =
       this.updateVersion !== null

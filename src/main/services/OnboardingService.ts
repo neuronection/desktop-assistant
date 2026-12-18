@@ -1,6 +1,6 @@
 import { desktopCapturer, shell, systemPreferences } from 'electron';
 import type { AppConfig } from '@shared/config/AppConfig';
-import type { OnboardingPermission, OnboardingPermissionKind, OnboardingStatus } from '@shared/onboarding';
+import { DEFAULT_SETUP_WIZARD_STATE, type OnboardingPermission, type OnboardingPermissionKind, type OnboardingStatus } from '@shared/onboarding';
 import { hasConfiguredProvider } from '@shared/ai/providerPresets';
 
 interface PreferencesLike {
@@ -75,6 +75,7 @@ export class OnboardingService {
       clipboardEnabled: config.clipboard.enabled,
       providerConfigured: hasConfiguredProvider(config.providers),
       completed: config.onboarding?.completed === true,
+      setupWizard: config.onboarding?.setupWizard ?? { ...DEFAULT_SETUP_WIZARD_STATE },
     };
   }
 
@@ -118,14 +119,16 @@ export class OnboardingService {
   }
 
   async complete(): Promise<void> {
+    const current = this.deps.getConfig();
     await this.deps.updateConfig({
-      onboarding: { completed: true, completedAt: new Date().toISOString() },
+      onboarding: { ...current.onboarding, completed: true, completedAt: new Date().toISOString() },
     });
     this.deps.onChanged?.();
   }
 
   async reset(): Promise<void> {
-    await this.deps.updateConfig({ onboarding: { completed: false, completedAt: null } });
+    const current = this.deps.getConfig();
+    await this.deps.updateConfig({ onboarding: { ...current.onboarding, completed: false, completedAt: null } });
     this.deps.onChanged?.();
   }
 }

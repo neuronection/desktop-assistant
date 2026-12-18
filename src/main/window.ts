@@ -41,6 +41,7 @@ import {
   type SpeechHudStyle,
 } from '@shared/speechHud';
 import type { AppConfig } from '@shared/config/AppConfig';
+import type { SetupWizardStepId } from '@shared/onboarding';
 import { buildSpeechHudMenuTemplate } from '@main/speechHudMenu';
 import { resizeTargetChanged } from '@main/windowResize';
 import { attachRenderCrashRecovery } from '@main/windowCrash';
@@ -1750,6 +1751,27 @@ export class WindowManager extends EventEmitter {
 
   public getDesktopWindow(): BrowserWindow | null {
     return this.desktopWindow;
+  }
+
+  /** Show the desktop window and launch the setup guide there (tray/launcher entry points). */
+  public async openSetupWizard(step?: SetupWizardStepId): Promise<void> {
+    await this.showDesktopWindow();
+    const win = this.desktopWindow;
+    if (!win || win.isDestroyed()) {
+      return;
+    }
+    const payload = step ? { step } : {};
+    const send = (): void => {
+      if (!win.isDestroyed()) {
+        win.webContents.send('setup:open', payload);
+      }
+    };
+    if (win.webContents.isLoading()) {
+      win.webContents.once('did-finish-load', send);
+    } else {
+      send();
+    }
+    win.focus();
   }
 
   /**

@@ -71,5 +71,8 @@ export function fixedInWindowShortcuts(): InWindowShortcut[] {
     { keys: 'Ctrl+D', label: TEXT.HOTKEYS_FIXED_DESKTOP },
     { keys: 'Ctrl+K', label: TEXT.HOTKEYS_FIXED_PALETTE },
     { keys: 'Ctrl+/', label: TEXT.HOTKEYS_FIXED_SHORTCUTS },
+    { keys: 'Ctrl+F', label: TEXT.HOTKEYS_FIXED_DESKTOP_SEARCH },
+    { keys: 'Ctrl+N', label: TEXT.HOTKEYS_FIXED_DESKTOP_NEW },
+    { keys: 'Ctrl+B', label: TEXT.HOTKEYS_FIXED_DESKTOP_SIDEBAR },
   ];
 }

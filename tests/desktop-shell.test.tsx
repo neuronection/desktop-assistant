@@ -4,6 +4,8 @@ import { cleanup, render, screen, fireEvent, waitFor } from '@testing-library/re
 import { DesktopApp } from '@renderer/chat-react/DesktopApp';
 import { DEFAULT_CONFIG } from '@shared/config/AppConfig';
 import { TEXT } from '@shared/constants/text';
+import axe from 'axe-core';
+import { fixedInWindowShortcuts } from '@shared/shortcuts';
 import type { CommandCatalogSnapshot, TurnEvent } from '@shared/types';
 
 beforeAll(() => {
@@ -25,7 +27,20 @@ beforeAll(() => {
 afterEach(cleanup);
 
 const CATALOG: CommandCatalogSnapshot = {
-  entries: [],
+  entries: [
+    {
+      id: 'tool:translate',
+      kind: 'tool',
+      title: 'Translate',
+      category: 'tools',
+      aliases: ['tr', 'translate'],
+      slash: 'tr',
+      source: 'native',
+      scopes: { palette: true, agent: false },
+      args: [],
+      toolName: 'translate',
+    },
+  ],
   recent: [],
   pins: [],
 };
@@ -119,8 +134,6 @@ describe('desktop shell sidebar and shortcuts', () => {
     await waitFor(() => expect(api.onSettingsOpen).toHaveBeenCalledWith({ tab: 'apps' }));
     fireEvent.click(screen.getByRole('button', { name: TEXT.DESKTOP_NAV_MEMORY }));
     await waitFor(() => expect(api.onSettingsOpen).toHaveBeenCalledWith({ tab: 'tools', section: 'memories' }));
-    fireEvent.click(screen.getByRole('button', { name: TEXT.DESKTOP_SETUP_GUIDE }));
-    await waitFor(() => expect(api.onSettingsOpen).toHaveBeenCalledWith({ tab: 'api' }));
     expect(nav).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: TEXT.DESKTOP_NAV_COMMANDS }));
@@ -173,8 +186,8 @@ describe('desktop welcome stage and context bar', () => {
     expect(screen.getByText(TEXT.DESKTOP_WELCOME_TITLE)).toBeTruthy();
     expect(screen.getByText(TEXT.DESKTOP_WELCOME_NO_MODEL)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: TEXT.DESKTOP_SETUP_CTA }));
-    await waitFor(() => expect(api.onSettingsOpen).toHaveBeenCalledWith({ tab: 'api' }));
-    expect(screen.getByRole('group', { name: TEXT.DESKTOP_SUGGESTIONS_LABEL })).toBeTruthy();
+    expect(await screen.findByRole('dialog', { name: TEXT.SETUP_WIZARD_TITLE })).toBeTruthy();
+    expect(screen.getByText(TEXT.SETUP_WIZARD_STEP_PROVIDER)).toBeTruthy();
   });
 
   it('wires suggestion cards to insert a real command and focus the composer without sending', async () => {
@@ -210,5 +223,43 @@ describe('desktop welcome stage and context bar', () => {
     expect(bar.textContent).toContain('GPT-4o');
     const speak = screen.getByRole('button', { name: TEXT.INSPECTOR_SPEAK });
     expect(speak.getAttribute('aria-pressed')).toBe('false');
+  });
+});
+
+
+describe('desktop shell accessibility and shortcut registry', () => {
+  it('lists the desktop shortcuts in the shared in-window registry', () => {
+    const byKeys = new Map(fixedInWindowShortcuts().map((entry) => [entry.keys, entry.label]));
+    expect(byKeys.get('Ctrl+F')).toBe(TEXT.HOTKEYS_FIXED_DESKTOP_SEARCH);
+    expect(byKeys.get('Ctrl+N')).toBe(TEXT.HOTKEYS_FIXED_DESKTOP_NEW);
+    expect(byKeys.get('Ctrl+B')).toBe(TEXT.HOTKEYS_FIXED_DESKTOP_SIDEBAR);
+  });
+
+  it('has axe-clean collapsed rail, context panel tabs, search results and palette states', async () => {
+    mockApi({ getOnboardingStatus: undefined as never });
+    const { container } = render(<DesktopApp />);
+    await screen.findByRole('textbox');
+
+    fireEvent.click(screen.getByRole('button', { name: TEXT.DESKTOP_SIDEBAR_COLLAPSE }));
+    expect(await screen.findByRole('button', { name: TEXT.DESKTOP_SIDEBAR_EXPAND })).toBeTruthy();
+    expect((await axe.run(container)).violations.map((violation) => violation.id)).toEqual([]);
+    fireEvent.click(screen.getByRole('button', { name: TEXT.DESKTOP_SIDEBAR_EXPAND }));
+
+    fireEvent.click(screen.getByRole('button', { name: TEXT.DESKTOP_SHOW_INSPECTOR }));
+    expect(await screen.findByRole('tab', { name: TEXT.INSPECTOR_TAB_SESSION })).toBeTruthy();
+    for (const tabLabel of [TEXT.INSPECTOR_TAB_ACTIVITY, TEXT.INSPECTOR_TAB_TOOLS]) {
+      fireEvent.click(screen.getByRole('tab', { name: tabLabel }));
+      expect((await axe.run(container)).violations.map((violation) => violation.id)).toEqual([]);
+    }
+
+    const search = screen.getByRole('searchbox', { name: TEXT.DESKTOP_SEARCH_LABEL });
+    fireEvent.change(search, { target: { value: 'cat' } });
+    expect((await axe.run(container)).violations.map((violation) => violation.id)).toEqual([]);
+    fireEvent.change(search, { target: { value: '' } });
+
+    const input = screen.getByRole('textbox');
+    fireEvent.change(input, { target: { value: '/' } });
+    await screen.findByRole('listbox', { name: /commands/i });
+    expect((await axe.run(container)).violations.map((violation) => violation.id)).toEqual([]);
   });
 });

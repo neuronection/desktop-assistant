@@ -1508,6 +1508,10 @@ export interface ElectronAPI {
 
   onSettingsOpen: (target?: SettingsOpenTarget) => Promise<void>;
   onSettingsNavigate: (callback: (target: SettingsOpenTarget) => void) => () => void;
+  onSetupOpen: (callback: (payload: { step?: import('./onboarding').SetupWizardStepId }) => void) => () => void;
+  requestSetupWizard: (step?: import('./onboarding').SetupWizardStepId) => Promise<boolean>;
+  completeSetupWizard: (patch?: Partial<import('./config/AppConfig').AppConfig>) => Promise<boolean>;
+  dismissSetupWizard: () => Promise<boolean>;
 
   getCalendarCatalog: () => Promise<import('./connectors').CalendarCatalogView>;
   listCalendarAccounts: () => Promise<import('./connectors').ConnectorAccountView[]>;

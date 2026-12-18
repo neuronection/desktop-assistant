@@ -71,6 +71,8 @@ export interface ApiTabProps {
   onSectionChange?: (section: ApiSection) => void;
   /** Setup-wizard persistence (plan 21): reload the main-owned config after a preset setup. */
   onSetupComplete?: () => void;
+  /** Host-owned master setup guide entry (SettingsApp); standalone falls back to the local provider wizard. */
+  onOpenSetupWizard?: (preset?: AnyPresetKey) => void;
   /** Open Data & Cost → Prices focused on a model (display-only cost link). */
   onOpenDataCost?: (modelId: string) => void;
 }
@@ -89,6 +91,7 @@ export function ApiTab({
   section: sectionProp,
   onSectionChange,
   onSetupComplete,
+  onOpenSetupWizard,
   onOpenDataCost,
 }: ApiTabProps): JSX.Element {
   const [internalSection, setInternalSection] =
@@ -116,6 +119,10 @@ export function ApiTab({
   const firstRunCard = !hasConfiguredProvider(providers);
 
   const openSetupWizard = (preset?: AnyPresetKey): void => {
+    if (onOpenSetupWizard) {
+      onOpenSetupWizard(preset);
+      return;
+    }
     setSetupInitialPreset(preset ?? null);
     setSetupOpen(true);
   };

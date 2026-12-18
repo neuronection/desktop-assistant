@@ -28,6 +28,7 @@ export const BUILTIN_ACTIONS = [
   'nav:toggle-expand',
   'nav:open-desktop',
   'nav:open-settings',
+  'nav:open-setup',
   'nav:hide-launcher',
   'nav:quit',
   'nav:clear-conversation',

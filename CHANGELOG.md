@@ -1,5 +1,36 @@
 ## [Unreleased]
 
+### Desktop mode redesign and setup guide (plan 89)
+
+- **Three-zone desktop workspace:** the desktop window now renders a
+  collapsible sidebar (256 px expanded / 64 px icon rail, brand + **Local**
+  identity, one unified search over conversation titles and message content
+  with grouped results and keyboard navigation, compact nav group for
+  Chats/Commands/Mini-apps/Memory, Setup guide entry, themed/labelled
+  session list), a centered `ChatPanel variant="page"` column with the
+  integrated top bar and a composer context bar (model picker, persona
+  picker, per-conversation Speak toggle), and the tabbed **Context** panel
+  (Session / Activity / Tools) that docks at ≥1240 px and overlays below,
+  with persisted `desktopSidebarCollapsed` and `inspectorTab` UI state.
+- **Welcome hero and composer polish:** `ChatWelcome` hero with active
+  model/persona/Local context and capability-backed suggestion cards
+  (inserts real slash commands without sending), setup CTA/run-setup-guide
+  button, onboarding card placement, raised composer styling and desktop
+  shortcuts `Ctrl+F` / `Ctrl+N` / `Ctrl+B` (documented in the shortcuts
+  sheet).
+- **Complete re-runnable setup guide:** library `Wizard` shell with seven
+  steps (Welcome & language, AI provider, Models & tasks, Voice & speech,
+  Safety/permissions/privacy, Optional integrations, Review & finish),
+  staged draft applied atomically on Finish via main-validated
+  `setup:complete` (provider connect persists immediately), versioned
+  `onboarding.setupWizard` metadata, `setup:dismiss`/`setup:open`/
+  `setup:request-open` plumbing, once-per-version first-desktop auto-open,
+  `/setup` command, and entry points in the desktop hero/sidebar, palette,
+  tray, Settings → General and Settings → API (extracted shared
+  `ProviderSetupFlow`; no duplicated provider wizard code).
+- **Docs:** updated launcher/desktop, getting-started, settings and
+  renderer/windows guides; IPC docs/preload regenerated.
+
 ### Audit remediation wave 1 — default approvals, BYO calendar truth, shell-confinement honesty, hotkey/launcher fixes
 
 - **Default tool verification is now Cautious.** The shipped `tools.classDefaults.stateChanging` default moves from the old Trusted-workspace `never` to `standard`: state-changing, network and capture tools ask until approved, and destructive tools keep every-call confirmation. Config schema v4 flips the old persisted `never` default once; an explicit v4 Trusted-workspace choice is preserved and remains an opt-in preset. Read-only network/capture tools — `web_fetch`, `web_search`, `translate`, `mcp_resource`, `screen_capture`, `recall_screenshot` — plus `clipboard_read` have built-in always-ask defaults unless overridden per tool. Settings copy, six dictionaries, user/dev guides, README and `docs/capabilities.json` now state the Cautious default and the opt-in Trusted-workspace behavior truthfully.

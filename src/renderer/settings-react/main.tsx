@@ -14,6 +14,7 @@ import { AppConfig } from '@shared/config/AppConfig';
 import { applyTheme } from './theme';
 import { NotificationService } from '@renderer/services/NotificationService';
 import { applyRendererLocale } from '@renderer/shared/i18nBootstrap';
+import { installSetupOpenBridge } from '@renderer/shared/setup/setupEvents';
 
 /** Deterministic capture override (mirrors the speech-overlay `capTheme`). */
 function captureTheme(): ThemeType | null {
@@ -26,6 +27,7 @@ function captureTheme(): ThemeType | null {
 
 async function bootstrap(): Promise<void> {
   installErrorReporting();
+  installSetupOpenBridge();
   const container = document.getElementById('settings-root');
   if (!container) {
     console.error('Settings root element not found!');
