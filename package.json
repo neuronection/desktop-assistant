@@ -102,7 +102,7 @@
     "@langchain/google": "^0.2.20",
     "@langchain/langgraph": "^1.7.5",
     "@langchain/mcp-adapters": "^1.1.4",
-    "@langchain/openai": "^1.5.11",
+    "@langchain/openai": "^1.8.8",
     "@libsql/client": "^0.18.0",
     "@neuronection/assistant-ui": "^0.100.0",
     "@prisma/adapter-libsql": "^7.10.0",
