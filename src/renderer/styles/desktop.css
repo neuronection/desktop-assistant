@@ -508,7 +508,7 @@
 .da-desktop-context-bar {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 6px;
   min-width: 0;
 }
 
@@ -525,13 +525,37 @@
 
 .da-desktop-context-bar [data-context-persona] {
   min-width: 0;
-  max-width: 150px;
+  max-width: 144px;
+  overflow: hidden;
 }
 
 .da-desktop-context-bar [data-context-persona] > *,
 .da-desktop-context-bar [data-context-persona] button {
   min-width: 0;
   max-width: 100%;
+}
+
+.da-desktop-context-bar [data-as='persona-header-identity'] {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+}
+
+.da-desktop-context-bar [data-as='persona-trigger'] {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+}
+
+.da-desktop-context-bar [data-as='persona-trigger'] bdi {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.da-context-speak {
+  margin-inline-start: 2px;
+  padding-inline-start: 4px;
+  border-inline-start: 1px solid var(--as-border);
 }
 
 .da-context-stale {
