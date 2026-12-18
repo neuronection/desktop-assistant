@@ -2989,5 +2989,20 @@
   "DESKTOP_SESSION_EMPTY": "Δεν υπάρχουν συνομιλίες ακόμα.",
   "DESKTOP_SESSION_NO_RESULTS": "Δεν βρέθηκαν συνομιλίες.",
   "DESKTOP_SESSION_SEARCH": "Αναζήτηση συνομιλιών",
-  "DESKTOP_SESSION_SEARCH_PLACEHOLDER": "Αναζήτηση συνομιλιών"
+  "DESKTOP_SESSION_SEARCH_PLACEHOLDER": "Αναζήτηση συνομιλιών",
+  "DESKTOP_WELCOME_TITLE": "Τι μπορώ να κάνω για εσάς;",
+  "DESKTOP_WELCOME_NO_MODEL": "Ρυθμίστε έναν πάροχο AI για να ξεκινήσετε",
+  "DESKTOP_SUGGESTIONS_LABEL": "Προτάσεις",
+  "DESKTOP_SUGGESTION_ASK": "Ρωτήστε οτιδήποτε",
+  "DESKTOP_SUGGESTION_ASK_HINT": "Ξεκινήστε να γράφετε",
+  "DESKTOP_SUGGESTION_CAPTURE": "Λήψη & ερώτηση",
+  "DESKTOP_SUGGESTION_CAPTURE_HINT": "/screenshot",
+  "DESKTOP_SUGGESTION_WEB": "Αναζήτηση στον ιστό",
+  "DESKTOP_SUGGESTION_WEB_HINT": "/web ερώτημα",
+  "DESKTOP_SUGGESTION_TRANSLATE": "Μετάφραση κειμένου",
+  "DESKTOP_SUGGESTION_TRANSLATE_HINT": "/tr",
+  "DESKTOP_SETUP_CTA": "Ρύθμιση του Desktop Assistant",
+  "DESKTOP_RUN_SETUP_GUIDE": "Εκτέλεση οδηγού ρύθμισης",
+  "DESKTOP_COMPOSER_HINT": "Enter για αποστολή · Shift+Enter για νέα γραμμή · Ctrl+K για εντολές",
+  "DESKTOP_CONTEXT_BAR_LABEL": "Πλαίσιο μηνύματος"
 }

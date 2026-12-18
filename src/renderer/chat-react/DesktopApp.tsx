@@ -33,7 +33,6 @@ import { ArtifactChips } from './ArtifactChips';
 import { MiniAppRunCard } from './MiniAppRunCard';
 import { openRunReportWindow } from '@renderer/shared/runReportHost';
 import { RunReportModal } from '@renderer/shared/RunReportModal';
-import { SetupEmptyStateCta } from './SetupEmptyStateCta';
 import type { MessageSearchHit } from '@shared/messageSearch';
 import { OnboardingCard } from './OnboardingCard';
 import { useWindowSelection } from './useWindowSelection';
@@ -44,6 +43,9 @@ import { DesktopShell } from './desktop/DesktopShell';
 import { DesktopTopbar } from './desktop/DesktopTopbar';
 import { useDesktopShellState } from './desktop/useDesktopShellState';
 import { DesktopSidebar } from './desktop/DesktopSidebar';
+import { DesktopWelcome, DesktopSuggestions } from './desktop/DesktopWelcome';
+import { DesktopContextBar } from './desktop/DesktopContextBar';
+import { hasConfiguredProvider } from '@shared/ai/providerPresets';
 
 export function DesktopApp(): JSX.Element {
   const session = useChatSession({
@@ -353,6 +355,33 @@ export function DesktopApp(): JSX.Element {
       .catch(() => undefined);
   }, []);
 
+  const hasProvider = hasConfiguredProvider(config?.providers);
+  const showWelcome = messages.length === 0 && !liveView && !sending && !miniApps.surface;
+  const staleModel = Boolean(metadata?.modelId) && activeModel === null;
+  const welcomeSubtitle = activeModelLabel
+    ? [personaEnabled ? personaCurrent?.name : null, activeModelLabel, TEXT.DESKTOP_LOCAL_BADGE]
+        .filter(Boolean)
+        .join(' · ')
+    : TEXT.DESKTOP_WELCOME_NO_MODEL;
+  const openSetup = useCallback((): void => {
+    void window.electronAPI.onSettingsOpen({ tab: 'api' });
+  }, []);
+  const insertSuggestion = useCallback(
+    (prefix?: string): void => {
+      if (prefix && input.trim() === '') {
+        setInput(prefix);
+      }
+      window.setTimeout(() => {
+        const el = composerRef.current;
+        el?.focus();
+        if (prefix && el) {
+          const end = el.value.length;
+          el.setSelectionRange?.(end, end);
+        }
+      }, 0);
+    },
+    [composerRef, input, setInput]
+  );
   const lastUser = [...messages].reverse().find((m) => m.role === 'user');
   const lastUserAttachments = (lastUser?.attachments ?? []).map((att) => ({ name: att.name, isImage: att.kind === 'image' }));
 
@@ -423,23 +452,6 @@ export function DesktopApp(): JSX.Element {
           title={
             <DesktopTopbar
               title={activeTitle}
-              identity={
-                personaEnabled ? (
-                  <PersonaHeaderIdentity
-                    personas={personaRows}
-                    currentId={personaCurrentId}
-                    pendingId={personaPendingId}
-                    loading={personaLoading}
-                    error={personaError}
-                    onSelect={switchPersona}
-                    onSetDefault={(persona) => void setPersonaDefault(persona)}
-                    onManage={() => openPersonaSettings()}
-                    onRetry={retryPersonas}
-                    size="md"
-                    className="max-w-48"
-                  />
-                ) : undefined
-              }
               sessionsVisible={sessionsVisible}
               onToggleSessions={() => applySessionsVisible(!sessionsVisible)}
               inspectorVisible={showInspector}
@@ -544,19 +556,23 @@ export function DesktopApp(): JSX.Element {
                   ) : undefined
                 }
                 emptyState={
-                  <div>
-                    <OnboardingCard />
-                    <div className="p-6 text-center text-sm opacity-50">
+                  showWelcome ? (
+                    <DesktopWelcome
+                      subtitle={welcomeSubtitle}
+                      hasProvider={hasProvider}
+                      onOpenSetup={openSetup}
+                    />
+                  ) : (
+                    <div className="p-6 text-center text-sm text-[var(--as-muted-fg)]">
                       {TEXT.LAUNCHER_EMPTY_STATE}
-                      <SetupEmptyStateCta providers={config?.providers} />
                     </div>
-                  </div>
+                  )
                 }
               />
             </div>
           }
           composer={
-            <div data-no-drag className="contents">
+            <div data-no-drag className="da-desktop-composer-column flex flex-col gap-2">
               <FlowCard
                 phase={trace.phase}
                 steps={trace.steps}
@@ -616,6 +632,33 @@ export function DesktopApp(): JSX.Element {
                 />
               )}
               {miniApps.surface}
+              <DesktopContextBar
+                modelProviders={pickerProviders}
+                activeModel={activeModel}
+                hasProvider={hasProvider}
+                staleModel={staleModel}
+                onModelChange={(modelId) => void setConversationModel(modelId)}
+                onOpenSetup={openSetup}
+                personaControl={
+                  personaEnabled ? (
+                    <PersonaHeaderIdentity
+                      personas={personaRows}
+                      currentId={personaCurrentId}
+                      pendingId={personaPendingId}
+                      loading={personaLoading}
+                      error={personaError}
+                      onSelect={switchPersona}
+                      onSetDefault={(persona) => void setPersonaDefault(persona)}
+                      onManage={() => openPersonaSettings()}
+                      onRetry={retryPersonas}
+                      size="md"
+                      className="max-w-48"
+                    />
+                  ) : undefined
+                }
+                speak={manager.getActiveConversation()?.metadata?.speakReplies}
+                onSpeakChange={(speak) => void setConversationSpeak(speak)}
+              />
               <Composer
                 value={input}
                 onValueChange={setInput}
@@ -678,6 +721,13 @@ export function DesktopApp(): JSX.Element {
                 }
                 textareaRef={composerRef}
               />
+              {showWelcome && (
+                <>
+                  <DesktopSuggestions onSuggestion={insertSuggestion} />
+                  <p className="da-desktop-composer-hint">{TEXT.DESKTOP_COMPOSER_HINT}</p>
+                  <OnboardingCard />
+                </>
+              )}
             </div>
           }
         />

@@ -165,3 +165,50 @@ describe('desktop shell sidebar and shortcuts', () => {
     expect((screen.getByRole('searchbox', { name: TEXT.DESKTOP_SEARCH_LABEL }) as HTMLInputElement).value).toBe('');
   });
 });
+
+describe('desktop welcome stage and context bar', () => {
+  it('shows the welcome hero with a setup CTA when no provider is configured', async () => {
+    const api = mockApi();
+    await renderDesktop();
+    expect(screen.getByText(TEXT.DESKTOP_WELCOME_TITLE)).toBeTruthy();
+    expect(screen.getByText(TEXT.DESKTOP_WELCOME_NO_MODEL)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: TEXT.DESKTOP_SETUP_CTA }));
+    await waitFor(() => expect(api.onSettingsOpen).toHaveBeenCalledWith({ tab: 'api' }));
+    expect(screen.getByRole('group', { name: TEXT.DESKTOP_SUGGESTIONS_LABEL })).toBeTruthy();
+  });
+
+  it('wires suggestion cards to insert a real command and focus the composer without sending', async () => {
+    const api = mockApi();
+    await renderDesktop();
+    fireEvent.click(screen.getByRole('button', { name: new RegExp(TEXT.DESKTOP_SUGGESTION_WEB) }));
+    await waitFor(() => {
+      const input = screen.getByRole('textbox') as HTMLTextAreaElement;
+      expect(input.value).toBe('/web ');
+      expect(document.activeElement).toBe(input);
+    });
+    expect(api.startTurn).not.toHaveBeenCalled();
+  });
+
+  it('shows model and persona context in the hero subtitle and the context bar controls', async () => {
+    const provider = {
+      ...DEFAULT_CONFIG.providers[0],
+      apiKeyHint: 'sk-…1234',
+      availableModels: [{ id: 'gpt-4o', name: 'GPT-4o' }],
+    };
+    mockApi({
+      loadConfig: vi.fn(async () => ({
+        ...DEFAULT_CONFIG,
+        providers: [provider],
+        defaultChatModelId: `provider-model:${JSON.stringify([provider.id, 'gpt-4o'])}`,
+      })),
+    });
+    await renderDesktop();
+    expect(screen.getAllByText(/GPT-4o/).length).toBeGreaterThan(0);
+    expect(screen.getByRole('button', { name: TEXT.DESKTOP_RUN_SETUP_GUIDE })).toBeTruthy();
+    const bar = screen.getByRole('group', { name: TEXT.DESKTOP_CONTEXT_BAR_LABEL });
+    expect(bar).toBeTruthy();
+    expect(bar.textContent).toContain('GPT-4o');
+    const speak = screen.getByRole('button', { name: TEXT.INSPECTOR_SPEAK });
+    expect(speak.getAttribute('aria-pressed')).toBe('false');
+  });
+});

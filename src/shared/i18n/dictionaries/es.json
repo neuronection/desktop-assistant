@@ -2989,5 +2989,20 @@
   "DESKTOP_SESSION_EMPTY": "Aún no hay conversaciones.",
   "DESKTOP_SESSION_NO_RESULTS": "No se encontraron conversaciones.",
   "DESKTOP_SESSION_SEARCH": "Buscar conversaciones",
-  "DESKTOP_SESSION_SEARCH_PLACEHOLDER": "Buscar conversaciones"
+  "DESKTOP_SESSION_SEARCH_PLACEHOLDER": "Buscar conversaciones",
+  "DESKTOP_WELCOME_TITLE": "¿En qué puedo ayudarte?",
+  "DESKTOP_WELCOME_NO_MODEL": "Configura un proveedor de IA para empezar",
+  "DESKTOP_SUGGESTIONS_LABEL": "Sugerencias",
+  "DESKTOP_SUGGESTION_ASK": "Pregunta lo que quieras",
+  "DESKTOP_SUGGESTION_ASK_HINT": "Empieza a escribir",
+  "DESKTOP_SUGGESTION_CAPTURE": "Capturar y preguntar",
+  "DESKTOP_SUGGESTION_CAPTURE_HINT": "/screenshot",
+  "DESKTOP_SUGGESTION_WEB": "Buscar en la web",
+  "DESKTOP_SUGGESTION_WEB_HINT": "/web consulta",
+  "DESKTOP_SUGGESTION_TRANSLATE": "Traducir texto",
+  "DESKTOP_SUGGESTION_TRANSLATE_HINT": "/tr",
+  "DESKTOP_SETUP_CTA": "Configurar Desktop Assistant",
+  "DESKTOP_RUN_SETUP_GUIDE": "Ejecutar guía de configuración",
+  "DESKTOP_COMPOSER_HINT": "Enter para enviar · Shift+Enter para nueva línea · Ctrl+K para comandos",
+  "DESKTOP_CONTEXT_BAR_LABEL": "Contexto del mensaje"
 }

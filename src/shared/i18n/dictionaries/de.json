@@ -2989,5 +2989,20 @@
   "DESKTOP_SESSION_EMPTY": "Noch keine Unterhaltungen.",
   "DESKTOP_SESSION_NO_RESULTS": "Keine Unterhaltungen gefunden.",
   "DESKTOP_SESSION_SEARCH": "Unterhaltungen durchsuchen",
-  "DESKTOP_SESSION_SEARCH_PLACEHOLDER": "Unterhaltungen durchsuchen"
+  "DESKTOP_SESSION_SEARCH_PLACEHOLDER": "Unterhaltungen durchsuchen",
+  "DESKTOP_WELCOME_TITLE": "Womit kann ich Ihnen helfen?",
+  "DESKTOP_WELCOME_NO_MODEL": "Richten Sie einen KI-Anbieter ein, um zu beginnen",
+  "DESKTOP_SUGGESTIONS_LABEL": "Vorschläge",
+  "DESKTOP_SUGGESTION_ASK": "Etwas fragen",
+  "DESKTOP_SUGGESTION_ASK_HINT": "Tippen beginnen",
+  "DESKTOP_SUGGESTION_CAPTURE": "Erfassen & fragen",
+  "DESKTOP_SUGGESTION_CAPTURE_HINT": "/screenshot",
+  "DESKTOP_SUGGESTION_WEB": "Im Web suchen",
+  "DESKTOP_SUGGESTION_WEB_HINT": "/web Suchbegriff",
+  "DESKTOP_SUGGESTION_TRANSLATE": "Text übersetzen",
+  "DESKTOP_SUGGESTION_TRANSLATE_HINT": "/tr",
+  "DESKTOP_SETUP_CTA": "Desktop Assistant einrichten",
+  "DESKTOP_RUN_SETUP_GUIDE": "Einrichtungsassistent ausführen",
+  "DESKTOP_COMPOSER_HINT": "Enter zum Senden · Shift+Enter für neue Zeile · Ctrl+K für Befehle",
+  "DESKTOP_CONTEXT_BAR_LABEL": "Nachrichtenkontext"
 }

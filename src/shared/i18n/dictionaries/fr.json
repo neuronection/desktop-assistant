@@ -2989,5 +2989,20 @@
   "DESKTOP_SESSION_EMPTY": "Aucune discussion pour l'instant.",
   "DESKTOP_SESSION_NO_RESULTS": "Aucune discussion trouvée.",
   "DESKTOP_SESSION_SEARCH": "Rechercher des discussions",
-  "DESKTOP_SESSION_SEARCH_PLACEHOLDER": "Rechercher des discussions"
+  "DESKTOP_SESSION_SEARCH_PLACEHOLDER": "Rechercher des discussions",
+  "DESKTOP_WELCOME_TITLE": "Comment puis-je vous aider ?",
+  "DESKTOP_WELCOME_NO_MODEL": "Configurez un fournisseur d'IA pour commencer",
+  "DESKTOP_SUGGESTIONS_LABEL": "Suggestions",
+  "DESKTOP_SUGGESTION_ASK": "Posez une question",
+  "DESKTOP_SUGGESTION_ASK_HINT": "Commencez à taper",
+  "DESKTOP_SUGGESTION_CAPTURE": "Capturer et demander",
+  "DESKTOP_SUGGESTION_CAPTURE_HINT": "/screenshot",
+  "DESKTOP_SUGGESTION_WEB": "Rechercher sur le web",
+  "DESKTOP_SUGGESTION_WEB_HINT": "/web requête",
+  "DESKTOP_SUGGESTION_TRANSLATE": "Traduire du texte",
+  "DESKTOP_SUGGESTION_TRANSLATE_HINT": "/tr",
+  "DESKTOP_SETUP_CTA": "Configurer Desktop Assistant",
+  "DESKTOP_RUN_SETUP_GUIDE": "Lancer le guide de configuration",
+  "DESKTOP_COMPOSER_HINT": "Entrée pour envoyer · Maj+Entrée pour une nouvelle ligne · Ctrl+K pour les commandes",
+  "DESKTOP_CONTEXT_BAR_LABEL": "Contexte du message"
 }
