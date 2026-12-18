@@ -20,7 +20,7 @@ src/main/ai/
 ├── stt.ts              sanctioned transcription exception
 ├── tts.ts              sanctioned speech synthesis
 ├── translate.ts        translation engines
-├── personas/localize.ts  plan 250 metadata localization (strict JSON, audit, guards)
+├── personas/localize.ts  metadata localization (strict JSON, audit, guards)
 ├── embeddings.ts       sanctioned embeddings transport + EmbeddingService
 ├── semantic-ranking.ts `embed`-task resolution + `Embedding`-table store
 ├── utterance.ts        voice-endpoint verdict (auto-send judge; selectable vs the decision model)
@@ -133,7 +133,7 @@ Resolution rules:
   plain text/no `<`/`>`/HTML/control chars) with at most one repair retry,
   and the call audits as `AiCall.task = 'persona_localize'`. Provider errors
   use `redactErrors` so provider text never reaches audit/log/IPC; token/cost
-  accounting stays in the normal `AiCall` ledger (plan 250 / ADR-0087).
+  accounting stays in the normal `AiCall` ledger.
 - `vision` is resolved first for image/screen-capture turns, then falls
   back to `chat`.
 - `plumbing` is the cheap internal helper (`resolveInternalModel`).
