@@ -365,3 +365,21 @@
     transition: none;
   }
 }
+
+.da-sidebar-history-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  padding: 2px 4px 0 8px;
+}
+
+.da-sidebar-history-header .da-sidebar-section-label {
+  padding: 0;
+}
+
+.da-sidebar-quick-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}

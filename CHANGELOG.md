@@ -30,6 +30,12 @@
   `ProviderSetupFlow`; no duplicated provider wizard code).
 - **Docs:** updated launcher/desktop, getting-started, settings and
   renderer/windows guides; IPC docs/preload regenerated.
+- **Auto-expanded launcher on longer conversations:** summoning the launcher
+  on an active conversation with more than one user or assistant message now
+  opens expanded mode so the full exchange is visible; single-exchange
+  conversations stay compact. The desktop sidebar's Chats/Commands/
+  Mini-apps/Memory/Setup guide navigation moved to a single compact header
+  row, freeing the history list.
 
 ### Audit remediation wave 1 — default approvals, BYO calendar truth, shell-confinement honesty, hotkey/launcher fixes
 

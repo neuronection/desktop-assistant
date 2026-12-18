@@ -54,6 +54,14 @@ compact context line); turns without tools or decision steps keep the
 plain badge. That row is the **single** toggle — the timeline opens
 with its steps already listed, so there is no second collapse level.
 
+### Opening a conversation with history
+
+Summoning the launcher on an active conversation that has more than one user
+or assistant message opens it directly in **expanded mode**, so the full
+exchange is visible instead of only the latest reply. Conversations with a
+single exchange stay in the compact bar. `Escape` still collapses back to
+compact.
+
 ### Growing and resizing
 
 The window measures its content and grows or shrinks automatically. A
@@ -119,10 +127,10 @@ full three-zone workspace.
   pill (local-only, no account), a full-width **New chat** button, one
   unified **search** field for conversation titles and message content
   (grouped results, keyboard Up/Down/Enter, `Ctrl+F` focuses it), a compact
-  nav group (**Chats**, **Commands**, **Mini-apps**, **Memory**), a
-  date-grouped conversation list (hover to **rename**, **export**,
-  **delete**), a **Setup guide** entry, and **Duplicate** / **Clear**
-  actions at the foot. Clear still asks for confirmation and acts on the
+  compact nav row (**Chats** heading + icon actions for **Commands**,
+  **Mini-apps**, **Memory**, **Setup guide**), a date-grouped conversation
+  list (hover to **rename**, **export**, **delete**), and **Duplicate** /
+  **Clear** actions at the foot. Clear still asks for confirmation and acts on the
   active conversation. The header toggle collapses the sidebar to a 64 px
   icon rail (`Ctrl+B` shows/hides it) and its close button hides it in
   place; both states persist in `window-state.json`.

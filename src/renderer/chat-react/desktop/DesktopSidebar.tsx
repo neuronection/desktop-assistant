@@ -184,10 +184,6 @@ export const DesktopSidebar = memo(function DesktopSidebar({
       <div className="da-sidebar-header flex items-center gap-1.5 px-1 pt-1">
         <DesktopMark className="h-5 w-5 shrink-0 text-[var(--as-primary)]" aria-hidden />
         <span className="min-w-0 flex-1 truncate text-[13px] font-semibold">{TEXT.DESKTOP_APP_TITLE}</span>
-        <span className="da-local-pill" title={TEXT.DESKTOP_LOCAL_HINT} aria-label={TEXT.DESKTOP_LOCAL_HINT}>
-          <span className="da-local-dot" aria-hidden />
-          {TEXT.DESKTOP_LOCAL_BADGE}
-        </span>
         <Button
           type="button"
           variant="ghost"
@@ -232,33 +228,40 @@ export const DesktopSidebar = memo(function DesktopSidebar({
         inputRef={searchInputRef}
       />
 
-      <nav aria-label={TEXT.DESKTOP_NAV_LABEL} className="da-sidebar-nav flex flex-col gap-0.5">
-        <button
-          type="button"
-          className="da-sidebar-nav-item"
-          data-active="true"
-          aria-current="page"
-          onClick={() => handleNav('chats')}
-        >
-          <MessageSquare className="h-4 w-4 shrink-0" aria-hidden />
-          <span className="truncate">{TEXT.DESKTOP_NAV_CHATS}</span>
-        </button>
-        <span className="da-sidebar-section-label">{TEXT.DESKTOP_NAV_TOOLS_GROUP}</span>
-        {NAV_ITEMS.slice(1).map((item) => {
-          const Icon = item.icon;
-          return (
-            <button
-              key={item.id}
-              type="button"
-              className="da-sidebar-nav-item"
-              onClick={() => handleNav(item.id)}
-            >
-              <Icon className="h-4 w-4 shrink-0" aria-hidden />
-              <span className="truncate">{navLabel(item.labelKey)}</span>
-            </button>
-          );
-        })}
-      </nav>
+      <div className="da-sidebar-history-header">
+        <span className="da-sidebar-section-label">{TEXT.DESKTOP_NAV_CHATS}</span>
+        <nav aria-label={TEXT.DESKTOP_NAV_LABEL} className="da-sidebar-quick-actions">
+          {NAV_ITEMS.slice(1).map((item) => {
+            const Icon = item.icon;
+            const label = navLabel(item.labelKey);
+            return (
+              <Button
+                key={item.id}
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="da-desktop-icon-button-sm"
+                title={label}
+                aria-label={label}
+                onClick={() => handleNav(item.id)}
+              >
+                <Icon className="h-4 w-4" aria-hidden />
+              </Button>
+            );
+          })}
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            className="da-desktop-icon-button-sm"
+            title={TEXT.DESKTOP_SETUP_GUIDE}
+            aria-label={TEXT.DESKTOP_SETUP_GUIDE}
+            onClick={onOpenSetup}
+          >
+            <BookOpen className="h-4 w-4" aria-hidden />
+          </Button>
+        </nav>
+      </div>
 
       <div ref={historyRef} tabIndex={-1} className="da-sidebar-history min-h-0 flex-1 overflow-y-auto p-1 outline-none">
         {!query.trim() && (
@@ -278,10 +281,6 @@ export const DesktopSidebar = memo(function DesktopSidebar({
       </div>
 
       <div className="da-sidebar-footer space-y-1">
-        <button type="button" className="da-sidebar-nav-item" onClick={onOpenSetup}>
-          <BookOpen className="h-4 w-4 shrink-0" aria-hidden />
-          <span className="truncate">{TEXT.DESKTOP_SETUP_GUIDE}</span>
-        </button>
         <ConversationRailFooter disabled={footerDisabled} onClear={onClear} onDuplicate={onDuplicate} />
         <div className="da-sidebar-status flex items-center gap-1.5 px-1 pb-1" title={TEXT.DESKTOP_LOCAL_HINT}>
           <span className="da-local-dot" aria-hidden />

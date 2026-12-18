@@ -87,6 +87,20 @@ export function launcherReducer(state: LauncherState, action: LauncherAction): L
   }
 }
 
+/** Auto-open the expanded launcher when the active conversation has more than one exchange. */
+export function shouldExpandForHistory(messages: ReadonlyArray<{ role?: string }>): boolean {
+  let userCount = 0;
+  let assistantCount = 0;
+  for (const message of messages) {
+    if (message.role === 'user') {
+      userCount += 1;
+    } else if (message.role === 'assistant') {
+      assistantCount += 1;
+    }
+  }
+  return userCount > 1 || assistantCount > 1;
+}
+
 export function phaseLabel(phase: TurnPhase | null, steps: TurnTraceStep[]): string {
   const active = [...steps].reverse().find((step) => step.endedAt === undefined);
   if (active?.phase === 'tool_call' || active?.phase === 'tool_result') {

@@ -9,7 +9,7 @@ import { ThemeType } from '@shared/constants/themes';
 import { WINDOW_SIZE, getWindowSize } from '@shared/constants/window';
 import { TEXT, interpolate } from '@shared/constants/text';
 import { AiTask, WindowState } from '@shared/types';
-import { initialLauncherState, launcherReducer } from './launcherState';
+import { initialLauncherState, launcherReducer, shouldExpandForHistory } from './launcherState';
 import { RESPONSE_PANEL_CHROME_PX, compactWindowHeight, desiredResponsePanelHeight } from './launcherLayout';
 import { useLauncherResize } from './useLauncherResize';
 import { scrollTranscriptToResponseStart, type TranscriptResponseTarget } from './transcriptScroll';
@@ -100,6 +100,7 @@ export function ChatApp(_props: ChatAppProps): JSX.Element {
 
   const launcherUiRef = useRef(launcher.ui);
   launcherUiRef.current = launcher.ui;
+  const bootExpandPendingRef = useRef(true);
 
   useEffect(() => {
     if (typeof window.electronAPI.getUiState !== 'function') {
@@ -131,6 +132,7 @@ export function ChatApp(_props: ChatAppProps): JSX.Element {
 
   const session = useChatSession({
     onSessionChanged: () => {
+      bootExpandPendingRef.current = false;
       exitManualResize();
       // Expanded mode is a full-size surface — new/select/clear happen in
       // place instead of collapsing the window back to the compact bar.
@@ -162,6 +164,7 @@ export function ChatApp(_props: ChatAppProps): JSX.Element {
     activeId,
     config,
     messages,
+    ready,
     attachments,
     setAttachments,
     input,
@@ -600,6 +603,51 @@ export function ChatApp(_props: ChatAppProps): JSX.Element {
     window.addEventListener('blur', onHide);
     return () => window.removeEventListener('blur', onHide);
   }, []);
+
+  const autoExpandRef = useLatestRef({
+    ui: launcher.ui,
+    messages,
+    hasMiniApp: Boolean(miniApps.miniApp),
+    sending,
+    liveActive,
+    liveState: liveSnapshot?.state,
+  });
+
+  useLayoutEffect(() => {
+    const maybeAutoExpand = (): void => {
+      const current = autoExpandRef.current;
+      if (current.ui === 'expanded' || current.hasMiniApp || current.sending || current.liveActive) {
+        return;
+      }
+      if (!shouldExpandForHistory(current.messages)) {
+        return;
+      }
+      dispatch({ type: 'auto_expand' });
+      window.setTimeout(() => composerRef.current?.focus(), 0);
+    };
+    const unsubscribe = window.electronAPI?.onFocusInput?.(maybeAutoExpand);
+    window.addEventListener('focus', maybeAutoExpand);
+    return () => {
+      unsubscribe?.();
+      window.removeEventListener('focus', maybeAutoExpand);
+    };
+  }, [autoExpandRef, composerRef]);
+
+  useEffect(() => {
+    if (!ready || !bootExpandPendingRef.current) {
+      return;
+    }
+    bootExpandPendingRef.current = false;
+    if (
+      launcher.ui === 'idle' &&
+      !miniApps.miniApp &&
+      !liveActive &&
+      !sending &&
+      shouldExpandForHistory(messages)
+    ) {
+      dispatch({ type: 'auto_expand' });
+    }
+  }, [ready, launcher.ui, messages, miniApps.miniApp, liveActive, sending]);
 
   const keyStateRef = useLatestRef({
     launcherUi: launcher.ui,
