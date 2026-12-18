@@ -3,6 +3,7 @@ import { Button } from '@neuronection/assistant-ui/button';
 import { ModelPicker, type ModelPickerProvider } from '@neuronection/assistant-ui/model-picker';
 import { Volume2 } from 'lucide-react';
 import { TEXT } from '@shared/constants/text';
+import { modelPickerLabels } from '../modelOptions';
 
 export interface DesktopContextBarProps {
   modelProviders: ModelPickerProvider[];
@@ -29,6 +30,7 @@ export function DesktopContextBar({
   speak,
   onSpeakChange,
 }: DesktopContextBarProps): JSX.Element {
+  const pickerLabels = modelPickerLabels();
   return (
     <div
       className="da-desktop-context-bar"
@@ -47,11 +49,14 @@ export function DesktopContextBar({
             value={activeModel ?? undefined}
             onChange={(selection: string | null) => onModelChange(selection || null)}
             clearable={false}
-            nullOption={{ label: TEXT.INSPECTOR_CLEAR_MODEL_LABEL }}
-            clearLabel={TEXT.INSPECTOR_CLEAR_MODEL_LABEL}
-            label={TEXT.INSPECTOR_MODEL_LABEL}
+            nullOption={{ label: pickerLabels.placeholder }}
+            clearLabel={pickerLabels.clearLabel}
+            label={pickerLabels.label}
             hideLabel={true}
-            placeholder={TEXT.INSPECTOR_CLEAR_MODEL_LABEL}
+            placeholder={pickerLabels.placeholder}
+            searchLabel={pickerLabels.searchLabel}
+            searchPlaceholder={pickerLabels.searchPlaceholder}
+            emptyLabel={pickerLabels.emptyLabel}
             className="h-8 w-full text-xs"
           />
         </div>

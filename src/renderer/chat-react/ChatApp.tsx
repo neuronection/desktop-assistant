@@ -3,7 +3,7 @@ import { Button } from '@neuronection/assistant-ui/button';
 import { ConfirmationModal } from '@neuronection/assistant-ui/confirmation-modal';
 import { ChatPanel } from '@neuronection/assistant-ui/chat-panel';
 import { ChatSessionList } from '@neuronection/assistant-ui/chat-session-list';
-import { Check, ChevronDown, Ellipsis, Heart, History, LayoutGrid, Plus, Settings, UserRound, X } from 'lucide-react';
+import { Check, ChevronDown, Ellipsis, Heart, History, LayoutGrid, Plus, Search, Settings, UserRound, X } from 'lucide-react';
 import { PersonaAvatar } from '@neuronection/assistant-ui/persona-switcher';
 import { ThemeType } from '@shared/constants/themes';
 import { WINDOW_SIZE, getWindowSize } from '@shared/constants/window';
@@ -39,9 +39,9 @@ import { ResizeHandle } from './ResizeHandle';
 import { beginDialog, endDialog, isDialogOpen } from './dialogGuard';
 import { NOTICE_ACTION_TIMEOUT_MS, NOTICE_EVENT, NOTICE_TIMEOUT_MS, nextNotice, noticeActionFor, notificationNotice, toNoticeEvent, type NoticeAction, type NoticeState } from './notice';
 import { hasConfiguredProvider } from '@shared/ai/providerPresets';
-import { isDecisionModel, modelSelectionKey, resolveTaskModel } from '@shared/ai/tasks';
-import { providerDisplayNames } from '@shared/ai/modelLabel';
+import { modelSelectionKey, resolveTaskModel } from '@shared/ai/tasks';
 import { DesktopContextBar } from './desktop/DesktopContextBar';
+import { buildPickerProviders, filterModelProviders } from './modelOptions';
 import { findActiveDownload } from './DownloadCard';
 import { ExpandableTraceMeta } from './TraceTimeline';
 import { NoticeBanner } from './NoticeBanner';
@@ -258,6 +258,7 @@ export function ChatApp(_props: ChatAppProps): JSX.Element {
   const [menuOpen, setMenuOpen] = useState(false);
   const [modeMenuOpen, setModeMenuOpen] = useState(false);
   const [modelMenuOpen, setModelMenuOpen] = useState(false);
+  const [modelQuery, setModelQuery] = useState('');
   const [fundOpen, setFundOpen] = useState(false);
   const activeDownload = useMemo(() => findActiveDownload(trace.steps), [trace]);
   const selection = useWindowSelection(true);
@@ -785,6 +786,12 @@ export function ChatApp(_props: ChatAppProps): JSX.Element {
   }, [launcher.ui]);
 
   useEffect(() => {
+    if (!modelMenuOpen) {
+      setModelQuery('');
+    }
+  }, [modelMenuOpen]);
+
+  useEffect(() => {
     if (launcher.ui !== 'thinking' && launcher.ui !== 'idle' && launcher.ui !== 'failed') {
       return;
     }
@@ -1027,25 +1034,10 @@ export function ChatApp(_props: ChatAppProps): JSX.Element {
   const activeModel = resolvedModel ? modelSelectionKey(resolvedModel.provider.id, resolvedModel.model.id) : null;
   const activeModelLabel = resolvedModel ? `${resolvedModel.provider.name} · ${resolvedModel.model.name}` : null;
   const staleModel = Boolean(activeMetadata?.modelId) && activeModel === null;
-  const providerNames = useMemo(
-    () => providerDisplayNames(config?.providers ?? []),
-    [config]
-  );
-  const pickerProviders = useMemo(
-    () =>
-      (config?.providers ?? []).map((provider) => ({
-        id: provider.id,
-        name: providerNames.get(provider.id) ?? provider.name,
-        models: [...new Map(
-          [...(provider.customModels ?? []), ...(provider.availableModels ?? [])]
-            .filter((model) => !isDecisionModel(provider, model))
-            .map((model) => [model.id, model])
-        ).values()].map((model) => ({
-          id: modelSelectionKey(provider.id, model.id),
-          name: model.name,
-        })),
-      })),
-    [config, providerNames]
+  const pickerProviders = useMemo(() => buildPickerProviders(config), [config]);
+  const filteredModelProviders = useMemo(
+    () => filterModelProviders(pickerProviders, modelQuery),
+    [pickerProviders, modelQuery]
   );
   const expandedContextBar = (
     <DesktopContextBar
@@ -1098,29 +1090,48 @@ export function ChatApp(_props: ChatAppProps): JSX.Element {
       ? resolvedModel.model.name
       : TEXT.LAUNCHER_MODEL_NONE;
   const compactModelMenu = modelMenuOpen ? (
-    <div
-      data-model-menu
-      role="listbox"
-      aria-label={TEXT.LAUNCHER_MODEL_PANEL_LABEL}
-      className="da-rise da-compact-model-menu self-end"
-    >
-      {activeMetadata?.modelId && (
-        <button
-          type="button"
-          role="option"
-          aria-selected={activeModel === null}
-          className="da-compact-model-option"
-          onClick={() => {
-            void setConversationModel(null);
-            setModelMenuOpen(false);
+    <div data-model-menu data-no-drag className="da-rise da-compact-model-menu self-end">
+      <div className="da-compact-model-search">
+        <Search className="h-3.5 w-3.5 shrink-0 text-[var(--as-muted-fg)]" aria-hidden />
+        <input
+          autoFocus
+          type="search"
+          role="searchbox"
+          aria-label={TEXT.LAUNCHER_MODEL_SEARCH_LABEL}
+          placeholder={TEXT.LAUNCHER_MODEL_SEARCH_PLACEHOLDER}
+          value={modelQuery}
+          onChange={(event) => setModelQuery(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key !== 'Enter') {
+              return;
+            }
+            const first = filteredModelProviders.flatMap((provider) => provider.models)[0];
+            if (first) {
+              event.preventDefault();
+              void setConversationModel(first.id);
+              setModelMenuOpen(false);
+            }
           }}
-        >
-          <span className="min-w-0 flex-1 truncate">{TEXT.INSPECTOR_CLEAR_MODEL_LABEL}</span>
-          {activeModel === null && <Check className="h-3.5 w-3.5 shrink-0" aria-hidden />}
-        </button>
-      )}
-      {pickerProviders.map((provider) =>
-        provider.models.length > 0 ? (
+          className="min-w-0 flex-1 bg-transparent text-xs outline-none placeholder:text-[var(--as-muted-fg)]"
+        />
+      </div>
+      <div role="listbox" aria-label={TEXT.LAUNCHER_MODEL_PANEL_LABEL} className="da-compact-model-list">
+        {activeMetadata?.modelId && !modelQuery.trim() && (
+          <button
+            type="button"
+            role="option"
+            aria-selected={activeModel === null}
+            className="da-compact-model-option"
+            onClick={() => {
+              void setConversationModel(null);
+              setModelMenuOpen(false);
+            }}
+          >
+            <span className="min-w-0 flex-1 truncate">{TEXT.INSPECTOR_CLEAR_MODEL_LABEL}</span>
+            {activeModel === null && <Check className="h-3.5 w-3.5 shrink-0" aria-hidden />}
+          </button>
+        )}
+        {filteredModelProviders.map((provider) => (
           <div key={provider.id} role="group" aria-label={provider.name} className="pb-1">
             <p className="da-compact-model-provider">{provider.name}</p>
             {provider.models.map((model) => {
@@ -1143,11 +1154,13 @@ export function ChatApp(_props: ChatAppProps): JSX.Element {
               );
             })}
           </div>
-        ) : null
-      )}
-      {pickerProviders.every((provider) => provider.models.length === 0) && (
-        <p className="px-2 py-2 text-xs text-[var(--as-muted-fg)]">{TEXT.LAUNCHER_MODEL_EMPTY}</p>
-      )}
+        ))}
+        {pickerProviders.every((provider) => provider.models.length === 0) ? (
+          <p className="px-2 py-2 text-xs text-[var(--as-muted-fg)]">{TEXT.LAUNCHER_MODEL_EMPTY}</p>
+        ) : filteredModelProviders.length === 0 ? (
+          <p className="px-2 py-2 text-xs text-[var(--as-muted-fg)]">{TEXT.LAUNCHER_MODEL_NO_MATCHES}</p>
+        ) : null}
+      </div>
     </div>
   ) : null;
 
@@ -1173,6 +1186,7 @@ export function ChatApp(_props: ChatAppProps): JSX.Element {
             openModelSetup();
             return;
           }
+          setModelQuery('');
           setModelMenuOpen((open) => !open);
         }}
       >
@@ -1443,6 +1457,7 @@ export function ChatApp(_props: ChatAppProps): JSX.Element {
     <div
       role="main"
       aria-label={TEXT.LAUNCHER_ROLE_LABEL}
+      onPointerDown={onHeaderPointerDown}
       className="chat-drag-root relative flex h-screen overflow-hidden rounded-[var(--da-window-radius,24px)] border border-[var(--as-border)] bg-[linear-gradient(160deg,var(--bg-window-start),var(--bg-window-end))] text-[var(--as-fg)]"
     >
       {launcher.ui === 'expanded' ? (
@@ -1485,7 +1500,7 @@ export function ChatApp(_props: ChatAppProps): JSX.Element {
               />
             </aside>
           )}
-          <div className="min-w-0 flex-1" onPointerDown={onHeaderPointerDown}>
+          <div className="min-w-0 flex-1">
             <ChatPanel
               variant="bubble"
               title={

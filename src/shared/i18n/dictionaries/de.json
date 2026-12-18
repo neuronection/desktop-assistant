@@ -3155,5 +3155,8 @@
   "LAUNCHER_MODEL_PICKER_ARIA": "Unterhaltungsmodell",
   "LAUNCHER_MODEL_NONE": "Modell auswählen",
   "LAUNCHER_MODEL_PANEL_LABEL": "Modell wählen",
-  "LAUNCHER_MODEL_EMPTY": "Keine Modelle verfügbar. Fügen Sie Modelle unter Einstellungen → API hinzu."
+  "LAUNCHER_MODEL_EMPTY": "Keine Modelle verfügbar. Fügen Sie Modelle unter Einstellungen → API hinzu.",
+  "LAUNCHER_MODEL_SEARCH_LABEL": "Modelle durchsuchen",
+  "LAUNCHER_MODEL_SEARCH_PLACEHOLDER": "Modelle durchsuchen…",
+  "LAUNCHER_MODEL_NO_MATCHES": "Keine passenden Modelle."
 }

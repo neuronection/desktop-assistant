@@ -1,5 +1,8 @@
 ## [Unreleased]
 
+- **Model search in compact launcher:** the compact model chooser now has fuzzy search across model and provider names, matching the expanded/desktop picker labels. Shared `modelOptions` projection + filtering now backs all three surfaces.
+- **Smooth window dragging:** replaced the window-relative client-coordinate drag loop with screen-coordinate drag sessions captured in main (`window:move-start`/`update`/`end`), so drag updates use absolute deltas from the drag origin, apply one window position per frame, and work consistently in compact launcher, expanded launcher and desktop windows (including multi-monitor clamping). Interactive surfaces opt out via `data-no-drag`.
+
 - **Compact launcher model selection:** the compact launcher composer toolbar now has a discreet active-model chip that opens an in-flow scrollable chooser (per provider, with **Use default model** when an override is set), or launches the setup guide when no provider is configured. Chooses per-conversation model overrides through the existing metadata path.
 
 - **Desktop window brand icon:** the desktop window (plus Settings and the result viewer) now passes the approved `assets/icons/icon.png` (verbatim `square-512.png` from the brand kit) to `BrowserWindow`, matching the launcher and pack windows in the taskbar/dock/window switcher.

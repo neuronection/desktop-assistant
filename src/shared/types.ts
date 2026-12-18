@@ -1266,7 +1266,9 @@ export interface ElectronAPI {
   resizeWindow: (width: number|null, height: number|null) => void;
   resizeCornerStart: (corner: ResizeCorner) => Promise<void>;
   resizeCornerUpdate: (dx: number, dy: number) => Promise<void>;
-  moveWindowBy: (dx: number, dy: number) => Promise<void>;
+  beginWindowMove: () => Promise<void>;
+  updateWindowMove: (dx: number, dy: number) => Promise<void>;
+  endWindowMove: () => Promise<void>;
   resizeCornerEnd: () => Promise<void>;
   hideWindow: () => void;
   showWindow: () => void;

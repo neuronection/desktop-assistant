@@ -577,7 +577,9 @@ readable).
 | `window:hide` | invoke | all | `[]` | `unknown` | hideWindow (invoke) | window IPC channel. |
 | `window:maximize` | invoke | all | `[]` | `unknown` | toggleMaximizeWindow (invoke) | toggle maximize on the calling window |
 | `window:minimize` | invoke | all | `[]` | `unknown` | minimizeWindow (invoke) | window IPC channel. |
-| `window:move-by` | invoke | all | `[number, number]` | `unknown` | moveWindowBy (invoke) | window IPC channel. |
+| `window:move-end` | invoke | all | `[]` | `unknown` | endWindowMove (invoke) | finish dragging the calling window |
+| `window:move-start` | invoke | all | `[]` | `unknown` | beginWindowMove (invoke) | begin dragging the calling window; captures its origin bounds |
+| `window:move-update` | invoke | all | `[number, number]` | `unknown` | updateWindowMove (invoke) | window drag frame: total screen delta from drag start |
 | `window:resize` | invoke | all | `[unknown, unknown]` | `unknown` | resizeWindow (invoke) | window IPC channel. |
 | `window:resize-corner-end` | invoke | all | `[]` | `unknown` | resizeCornerEnd (invoke) | window IPC channel. |
 | `window:resize-corner-start` | invoke | all | `[unknown]` | `unknown` | resizeCornerStart (invoke) | window IPC channel. |
@@ -586,4 +588,4 @@ readable).
 | `window:ui-state` | invoke | all | `[]` | `unknown` | getUiState (invoke) | chrome visibility persisted in the window-state file (history rail, inspector) — state, not a settings knob |
 | `window:ui-state-save` | invoke | all | `[object]` | `unknown` | saveUiState (invoke) | persist the desktop/launcher chrome patch (history rail, collapsed sidebar, inspector visibility and tab) |
 
-**Channels:** 357 (290 invoke, 26 send, 41 event).
+**Channels:** 359 (292 invoke, 26 send, 41 event).

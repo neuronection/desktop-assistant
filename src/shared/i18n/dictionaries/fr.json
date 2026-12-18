@@ -3155,5 +3155,8 @@
   "LAUNCHER_MODEL_PICKER_ARIA": "Modèle de la discussion",
   "LAUNCHER_MODEL_NONE": "Choisir un modèle",
   "LAUNCHER_MODEL_PANEL_LABEL": "Choisir un modèle",
-  "LAUNCHER_MODEL_EMPTY": "Aucun modèle disponible. Ajoutez-en dans Paramètres → Réglages API."
+  "LAUNCHER_MODEL_EMPTY": "Aucun modèle disponible. Ajoutez-en dans Paramètres → Réglages API.",
+  "LAUNCHER_MODEL_SEARCH_LABEL": "Rechercher des modèles",
+  "LAUNCHER_MODEL_SEARCH_PLACEHOLDER": "Rechercher des modèles…",
+  "LAUNCHER_MODEL_NO_MATCHES": "Aucun modèle ne correspond."
 }

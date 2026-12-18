@@ -9,21 +9,9 @@ body {
   overflow: hidden;
 }
 
-/* Frameless window: the root drags by its background (empty margins, gaps,
-   header strip); every interactive or scrollable region opts out. */
-.chat-drag-root {
-  -webkit-app-region: drag;
-}
-
-.chat-drag-root [data-no-drag],
-.chat-drag-root button,
-.chat-drag-root input,
-.chat-drag-root textarea,
-.chat-drag-root select,
-.chat-drag-root a,
-.chat-drag-root [role="button"] {
-  -webkit-app-region: no-drag;
-}
+/* Frameless window: pointer-down on non-interactive surfaces starts a
+   screen-coordinate drag through useWindowHeaderDrag; controls and
+   scrollable/selectable regions opt out with [data-no-drag]. */
 
 /* Launcher transitions (plan 10 §2): entrance rise for strip/panel/meta/
    error/menus; native sizing is one measured setBounds per change
@@ -65,7 +53,6 @@ body {
 /* The expanded panel header doubles as the window drag handle (desktop +
    launcher-mode buttons live there and opt out below). */
 .chat-drag-root [data-as='chat-panel-header'] {
-  -webkit-app-region: drag;
   cursor: grab;
 }
 
@@ -74,7 +61,6 @@ body {
 }
 
 .chat-drag-root [data-as='chat-panel-header'] button {
-  -webkit-app-region: no-drag;
   cursor: pointer;
 }
 
@@ -233,16 +219,30 @@ body {
 }
 
 .da-compact-model-menu {
+  display: flex;
+  flex-direction: column;
   width: 16rem;
   max-width: 100%;
-  max-height: 16rem;
-  overflow-y: auto;
   padding: 0.375rem;
   border: 1px solid var(--as-border);
   border-radius: var(--as-radius-lg);
   background: var(--as-surface-raised);
   color: var(--as-fg);
   box-shadow: var(--as-shadow-2);
+}
+
+.da-compact-model-search {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.125rem 0.375rem 0.375rem;
+  margin-bottom: 0.125rem;
+  border-bottom: 1px solid var(--as-border);
+}
+
+.da-compact-model-list {
+  max-height: 13rem;
+  overflow-y: auto;
 }
 
 .da-compact-model-provider {

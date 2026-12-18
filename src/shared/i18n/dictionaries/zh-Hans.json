@@ -3155,5 +3155,8 @@
   "LAUNCHER_MODEL_PICKER_ARIA": "对话模型",
   "LAUNCHER_MODEL_NONE": "选择模型",
   "LAUNCHER_MODEL_PANEL_LABEL": "选择模型",
-  "LAUNCHER_MODEL_EMPTY": "没有可用的模型。请在“设置 → API 设置”中添加模型。"
+  "LAUNCHER_MODEL_EMPTY": "没有可用的模型。请在“设置 → API 设置”中添加模型。",
+  "LAUNCHER_MODEL_SEARCH_LABEL": "搜索模型",
+  "LAUNCHER_MODEL_SEARCH_PLACEHOLDER": "搜索模型…",
+  "LAUNCHER_MODEL_NO_MATCHES": "没有匹配的模型。"
 }

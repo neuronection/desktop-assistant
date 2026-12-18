@@ -174,6 +174,7 @@ export class WindowManager extends EventEmitter {
   private saveBoundsDebounce: NodeJS.Timeout | null = null;
   private saveDesktopBoundsDebounce: NodeJS.Timeout | null = null;
   private cornerResize: ({ corner: ResizeCorner } & { x: number; y: number; width: number; height: number }) | null = null;
+  private windowMove: { window: BrowserWindow; x: number; y: number; width: number; height: number; lastX: number; lastY: number } | null = null;
 
   constructor() {
     super();
@@ -2142,17 +2143,36 @@ export class WindowManager extends EventEmitter {
     this.cornerResize = null;
   }
 
-  moveMainWindowBy(dx: number, dy: number): void {
-    if (!this.mainWindow || this.mainWindow.isDestroyed()) {
+  beginWindowMove(window: BrowserWindow | null): void {
+    if (!window || window.isDestroyed()) {
       return;
     }
-    const [x, y] = this.mainWindow.getPosition();
-    const [width, height] = this.mainWindow.getSize();
-    const workArea = screen.getDisplayMatching({ x, y, width, height }).workArea;
-    const moved = computeMovedPosition(x, y, dx, dy, width, height, workArea);
-    if (moved.x !== x || moved.y !== y) {
-      this.mainWindow.setPosition(moved.x, moved.y);
+    const [x, y] = window.getPosition();
+    const [width, height] = window.getSize();
+    this.windowMove = { window, x, y, width, height, lastX: x, lastY: y };
+  }
+
+  updateWindowMove(dx: number, dy: number): void {
+    const move = this.windowMove;
+    if (!move || move.window.isDestroyed()) {
+      return;
     }
+    const targetX = move.x + dx;
+    const targetY = move.y + dy;
+    const display = screen.getDisplayNearestPoint({
+      x: Math.round(targetX + move.width / 2),
+      y: Math.round(targetY + move.height / 2),
+    });
+    const moved = computeMovedPosition(move.x, move.y, dx, dy, move.width, move.height, display.workArea);
+    if (moved.x !== move.lastX || moved.y !== move.lastY) {
+      move.lastX = moved.x;
+      move.lastY = moved.y;
+      move.window.setPosition(moved.x, moved.y);
+    }
+  }
+
+  endWindowMove(): void {
+    this.windowMove = null;
   }
 
   public centerWindow(window: BrowserWindow | null): void {

@@ -121,6 +121,49 @@ describe('compact launcher model selection', () => {
     expect(list).toBeTruthy();
   });
 
+  it('filters models by fuzzy search and closes on Escape', async () => {
+    mockApi(configuredConfig());
+    render(<ChatApp onThemeChange={vi.fn()} />);
+    await screen.findByRole('textbox');
+    const chip = await screen.findByTestId('launcher-model-button');
+    fireEvent.click(chip);
+    const search = await screen.findByRole('searchbox', { name: TEXT.LAUNCHER_MODEL_SEARCH_LABEL });
+    expect(search.getAttribute('placeholder')).toBe(TEXT.LAUNCHER_MODEL_SEARCH_PLACEHOLDER);
+
+    fireEvent.change(search, { target: { value: 'mini' } });
+    expect(screen.getByRole('option', { name: 'GPT-4o mini' })).toBeTruthy();
+    expect(screen.queryByRole('option', { name: 'GPT-4o' })).toBeNull();
+
+    fireEvent.change(search, { target: { value: 'zzz-no-match' } });
+    expect(screen.getByText(TEXT.LAUNCHER_MODEL_NO_MATCHES)).toBeTruthy();
+    expect(screen.queryByRole('option')).toBeNull();
+
+    fireEvent.change(search, { target: { value: 'openai' } });
+    expect(screen.getAllByRole('option')).toHaveLength(2);
+
+    fireEvent.keyDown(document, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('searchbox', { name: TEXT.LAUNCHER_MODEL_SEARCH_LABEL })).toBeNull());
+  });
+
+  it('picks the first search result on Enter', async () => {
+    const api = mockApi(configuredConfig());
+    render(<ChatApp onThemeChange={vi.fn()} />);
+    await screen.findByRole('textbox');
+    const sync = window.electronAPI.onSessionSync as unknown as ReturnType<typeof vi.fn>;
+    const syncHandler = sync.mock.calls[0]?.[0] as ((id: string) => void) | undefined;
+    syncHandler?.('conv-1');
+    fireEvent.click(await screen.findByTestId('launcher-model-button'));
+    const search = await screen.findByRole('searchbox', { name: TEXT.LAUNCHER_MODEL_SEARCH_LABEL });
+    fireEvent.change(search, { target: { value: 'mini' } });
+    fireEvent.keyDown(search, { key: 'Enter' });
+    await waitFor(() =>
+      expect(api.setConversationMetadata).toHaveBeenCalledWith(
+        'conv-1',
+        expect.objectContaining({ modelId: 'gpt-4o-mini', modelProviderId: provider.id })
+      )
+    );
+  });
+
   it('opens the setup guide instead of a menu when no provider is configured', async () => {
     const api = mockApi(mergeWithDefaults({ ...DEFAULT_CONFIG }));
     render(<ChatApp onThemeChange={vi.fn()} />);

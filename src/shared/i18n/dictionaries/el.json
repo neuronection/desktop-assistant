@@ -3155,5 +3155,8 @@
   "LAUNCHER_MODEL_PICKER_ARIA": "Μοντέλο συνομιλίας",
   "LAUNCHER_MODEL_NONE": "Επιλογή μοντέλου",
   "LAUNCHER_MODEL_PANEL_LABEL": "Επιλέξτε μοντέλο",
-  "LAUNCHER_MODEL_EMPTY": "Δεν υπάρχουν διαθέσιμα μοντέλα. Προσθέστε μοντέλα στις Ρυθμίσεις → API."
+  "LAUNCHER_MODEL_EMPTY": "Δεν υπάρχουν διαθέσιμα μοντέλα. Προσθέστε μοντέλα στις Ρυθμίσεις → API.",
+  "LAUNCHER_MODEL_SEARCH_LABEL": "Αναζήτηση μοντέλων",
+  "LAUNCHER_MODEL_SEARCH_PLACEHOLDER": "Αναζήτηση μοντέλων…",
+  "LAUNCHER_MODEL_NO_MATCHES": "Κανένα μοντέλο δεν ταιριάζει."
 }
