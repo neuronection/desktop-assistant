@@ -3,7 +3,7 @@ import { Button } from '@neuronection/assistant-ui/button';
 import { ConfirmationModal } from '@neuronection/assistant-ui/confirmation-modal';
 import { ChatPanel } from '@neuronection/assistant-ui/chat-panel';
 import { ChatSessionList } from '@neuronection/assistant-ui/chat-session-list';
-import { Ellipsis, Heart, History, LayoutGrid, Plus, Settings, UserRound, X } from 'lucide-react';
+import { Check, ChevronDown, Ellipsis, Heart, History, LayoutGrid, Plus, Settings, UserRound, X } from 'lucide-react';
 import { PersonaAvatar } from '@neuronection/assistant-ui/persona-switcher';
 import { ThemeType } from '@shared/constants/themes';
 import { WINDOW_SIZE, getWindowSize } from '@shared/constants/window';
@@ -257,6 +257,7 @@ export function ChatApp(_props: ChatAppProps): JSX.Element {
   const [updateVersion, setUpdateVersion] = useState<string | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [modeMenuOpen, setModeMenuOpen] = useState(false);
+  const [modelMenuOpen, setModelMenuOpen] = useState(false);
   const [fundOpen, setFundOpen] = useState(false);
   const activeDownload = useMemo(() => findActiveDownload(trace.steps), [trace]);
   const selection = useWindowSelection(true);
@@ -672,7 +673,9 @@ export function ChatApp(_props: ChatAppProps): JSX.Element {
     closePalette: palette.close,
     attachMenuOpen,
     modeMenuOpen,
+    modelMenuOpen,
     closeModeMenu: () => setModeMenuOpen(false),
+    closeModelMenu: () => setModelMenuOpen(false),
   });
 
   useLayoutEffect(() => {
@@ -707,6 +710,11 @@ export function ChatApp(_props: ChatAppProps): JSX.Element {
         e.preventDefault();
         setShortcutsOpen(false);
         current.requestPalette();
+        return;
+      }
+      if (e.key === 'Escape' && current.modelMenuOpen) {
+        e.preventDefault();
+        current.closeModelMenu();
         return;
       }
       if (e.key === 'Escape' && current.modeMenuOpen) {
@@ -755,6 +763,26 @@ export function ChatApp(_props: ChatAppProps): JSX.Element {
     document.addEventListener('pointerdown', onPointerDown, true);
     return () => document.removeEventListener('pointerdown', onPointerDown, true);
   }, [modeMenuOpen]);
+
+  useEffect(() => {
+    if (!modelMenuOpen) {
+      return undefined;
+    }
+    const onPointerDown = (event: PointerEvent): void => {
+      const target = event.target as HTMLElement | null;
+      if (!target?.closest('[data-model-menu]')) {
+        setModelMenuOpen(false);
+      }
+    };
+    document.addEventListener('pointerdown', onPointerDown, true);
+    return () => document.removeEventListener('pointerdown', onPointerDown, true);
+  }, [modelMenuOpen]);
+
+  useEffect(() => {
+    if (launcher.ui === 'expanded') {
+      setModelMenuOpen(false);
+    }
+  }, [launcher.ui]);
 
   useEffect(() => {
     if (launcher.ui !== 'thinking' && launcher.ui !== 'idle' && launcher.ui !== 'failed') {
@@ -911,111 +939,6 @@ export function ChatApp(_props: ChatAppProps): JSX.Element {
       : interpolate(TEXT.PERSONA_TRIGGER_NAME, { name: launcherPersona.name })
     : TEXT.PERSONA_TRIGGER_EMPTY;
 
-  const launcherToolbar = (
-    <>
-      {personaEnabled && (
-        <Button
-          ref={launcherPersonaButtonRef}
-          type="button"
-          variant="ghost"
-          size="icon"
-          data-testid="launcher-persona-button"
-          className={`relative size-7 ${
-            personaPickerOpen
-              ? 'bg-[var(--as-secondary)] opacity-100'
-              : 'opacity-80 hover:opacity-100'
-          }`}
-          title={launcherPersonaLabel}
-          aria-label={launcherPersonaLabel}
-          aria-expanded={personaPickerOpen}
-          aria-controls={personaPickerOpen ? 'compact-persona-picker' : undefined}
-          onClick={() => {
-            setMenuOpen(false);
-            setModeMenuOpen(false);
-            setShortcutsOpen(false);
-            if (personaPickerOpen) {
-              closePersonaPicker();
-              return;
-            }
-            openPersonaPicker();
-          }}
-        >
-          {launcherPersona ? (
-            <PersonaAvatar persona={toPersonaItem(launcherPersona)} size="sm" />
-          ) : (
-            <UserRound className="h-3.5 w-3.5" aria-hidden />
-          )}
-          {personaPendingId && (
-            <span
-              aria-hidden
-              className="absolute right-0.5 top-0.5 size-1.5 rounded-full bg-[var(--as-warning)]"
-            />
-          )}
-        </Button>
-      )}
-      <Button
-        type="button"
-        variant="ghost"
-        size="icon"
-        data-mode-menu
-        data-expand-hint={panelClamped || undefined}
-        className={`size-7 ${
-          panelClamped
-            ? 'bg-[var(--as-primary)]/15 text-[var(--as-primary)] ring-1 ring-[var(--as-primary)]/40 hover:bg-[var(--as-primary)]/25'
-            : 'opacity-60 hover:opacity-100'
-        }`}
-        title={TEXT.SWITCH_VIEW_ARIA}
-        aria-label={TEXT.SWITCH_VIEW_ARIA}
-        aria-haspopup="menu"
-        aria-expanded={modeMenuOpen}
-        onClick={() => {
-          if (personaPickerOpen) closePersonaPicker();
-          setMenuOpen(false);
-          setShortcutsOpen(false);
-          setModeMenuOpen((open) => !open);
-        }}
-      >
-        <LayoutGrid className="h-3.5 w-3.5" aria-hidden />
-      </Button>
-      <Button
-        type="button"
-        variant="ghost"
-        size="icon"
-        className="size-7 opacity-35 transition-opacity hover:opacity-100 hover:text-rose-400"
-        title={TEXT.LAUNCHER_SUPPORT_TITLE}
-        aria-label={TEXT.LAUNCHER_SUPPORT_TITLE}
-        onClick={() => {
-          if (personaPickerOpen) closePersonaPicker();
-          setFundOpen(true);
-        }}
-      >
-        <Heart className="h-3.5 w-3.5" aria-hidden />
-      </Button>
-      <Button
-        type="button"
-        variant="ghost"
-        size="icon"
-        className="relative size-7"
-        title={TEXT.LAUNCHER_MORE_BUTTON}
-        aria-haspopup="menu"
-        aria-expanded={menuOpen}
-        onClick={() => {
-          if (personaPickerOpen) closePersonaPicker();
-          setShortcutsOpen(false);
-          setMenuOpen((open) => !open);
-        }}
-      >
-        <Ellipsis className="h-3.5 w-3.5" aria-hidden />
-        {updateVersion !== null && (
-          <span
-            aria-hidden
-            className="bg-primary absolute right-1.5 top-1.5 size-1.5 rounded-full"
-          />
-        )}
-      </Button>
-    </>
-  );
-
   const insertContext = useCallback(
     (text: string): void => {
       setInput((prev) => (prev ? `${prev}\n${text}` : text));
@@ -1159,6 +1082,208 @@ export function ChatApp(_props: ChatAppProps): JSX.Element {
       speak={manager.getActiveConversation()?.metadata?.speakReplies}
       onSpeakChange={(speak) => void setConversationSpeak(speak)}
     />
+  );
+
+  const hasConfiguredModelProvider = hasConfiguredProvider(config?.providers);
+  const openModelSetup = (): void => {
+    if (typeof window.electronAPI.requestSetupWizard === 'function') {
+      void window.electronAPI.requestSetupWizard('provider');
+    } else {
+      void window.electronAPI.onSettingsOpen({ tab: 'api' });
+    }
+  };
+  const compactModelChipLabel = !hasConfiguredModelProvider
+    ? TEXT.SETUP_CARD_TITLE
+    : resolvedModel
+      ? resolvedModel.model.name
+      : TEXT.LAUNCHER_MODEL_NONE;
+  const compactModelMenu = modelMenuOpen ? (
+    <div
+      data-model-menu
+      role="listbox"
+      aria-label={TEXT.LAUNCHER_MODEL_PANEL_LABEL}
+      className="da-rise da-compact-model-menu self-end"
+    >
+      {activeMetadata?.modelId && (
+        <button
+          type="button"
+          role="option"
+          aria-selected={activeModel === null}
+          className="da-compact-model-option"
+          onClick={() => {
+            void setConversationModel(null);
+            setModelMenuOpen(false);
+          }}
+        >
+          <span className="min-w-0 flex-1 truncate">{TEXT.INSPECTOR_CLEAR_MODEL_LABEL}</span>
+          {activeModel === null && <Check className="h-3.5 w-3.5 shrink-0" aria-hidden />}
+        </button>
+      )}
+      {pickerProviders.map((provider) =>
+        provider.models.length > 0 ? (
+          <div key={provider.id} role="group" aria-label={provider.name} className="pb-1">
+            <p className="da-compact-model-provider">{provider.name}</p>
+            {provider.models.map((model) => {
+              const selected = activeModel === model.id;
+              return (
+                <button
+                  key={model.id}
+                  type="button"
+                  role="option"
+                  aria-selected={selected}
+                  className="da-compact-model-option"
+                  onClick={() => {
+                    void setConversationModel(model.id);
+                    setModelMenuOpen(false);
+                  }}
+                >
+                  <span className="min-w-0 flex-1 truncate">{model.name}</span>
+                  {selected && <Check className="h-3.5 w-3.5 shrink-0" aria-hidden />}
+                </button>
+              );
+            })}
+          </div>
+        ) : null
+      )}
+      {pickerProviders.every((provider) => provider.models.length === 0) && (
+        <p className="px-2 py-2 text-xs text-[var(--as-muted-fg)]">{TEXT.LAUNCHER_MODEL_EMPTY}</p>
+      )}
+    </div>
+  ) : null;
+
+  const launcherToolbar = (
+    <>
+      <Button
+        type="button"
+        variant="ghost"
+        size="sm"
+        data-model-menu
+        data-testid="launcher-model-button"
+        className="da-launcher-model-chip h-7 max-w-32 gap-1 px-1.5 text-[11px] font-medium"
+        title={activeModelLabel ? `${TEXT.LAUNCHER_MODEL_PICKER_ARIA}: ${activeModelLabel}` : TEXT.LAUNCHER_MODEL_PICKER_ARIA}
+        aria-label={activeModelLabel ? `${TEXT.LAUNCHER_MODEL_PICKER_ARIA}: ${activeModelLabel}` : TEXT.LAUNCHER_MODEL_PICKER_ARIA}
+        aria-haspopup="listbox"
+        aria-expanded={modelMenuOpen}
+        onClick={() => {
+          setMenuOpen(false);
+          setModeMenuOpen(false);
+          setShortcutsOpen(false);
+          if (personaPickerOpen) closePersonaPicker();
+          if (!hasConfiguredModelProvider) {
+            openModelSetup();
+            return;
+          }
+          setModelMenuOpen((open) => !open);
+        }}
+      >
+        <span className="min-w-0 truncate">{compactModelChipLabel}</span>
+        <ChevronDown className="h-3 w-3 shrink-0 opacity-70" aria-hidden />
+      </Button>
+      {personaEnabled && (
+        <Button
+          ref={launcherPersonaButtonRef}
+          type="button"
+          variant="ghost"
+          size="icon"
+          data-testid="launcher-persona-button"
+          className={`relative size-7 ${
+            personaPickerOpen
+              ? 'bg-[var(--as-secondary)] opacity-100'
+              : 'opacity-80 hover:opacity-100'
+          }`}
+          title={launcherPersonaLabel}
+          aria-label={launcherPersonaLabel}
+          aria-expanded={personaPickerOpen}
+          aria-controls={personaPickerOpen ? 'compact-persona-picker' : undefined}
+          onClick={() => {
+            setMenuOpen(false);
+            setModeMenuOpen(false);
+            setModelMenuOpen(false);
+            setShortcutsOpen(false);
+            if (personaPickerOpen) {
+              closePersonaPicker();
+              return;
+            }
+            openPersonaPicker();
+          }}
+        >
+          {launcherPersona ? (
+            <PersonaAvatar persona={toPersonaItem(launcherPersona)} size="sm" />
+          ) : (
+            <UserRound className="h-3.5 w-3.5" aria-hidden />
+          )}
+          {personaPendingId && (
+            <span
+              aria-hidden
+              className="absolute right-0.5 top-0.5 size-1.5 rounded-full bg-[var(--as-warning)]"
+            />
+          )}
+        </Button>
+      )}
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon"
+        data-mode-menu
+        data-expand-hint={panelClamped || undefined}
+        className={`size-7 ${
+          panelClamped
+            ? 'bg-[var(--as-primary)]/15 text-[var(--as-primary)] ring-1 ring-[var(--as-primary)]/40 hover:bg-[var(--as-primary)]/25'
+            : 'opacity-60 hover:opacity-100'
+        }`}
+        title={TEXT.SWITCH_VIEW_ARIA}
+        aria-label={TEXT.SWITCH_VIEW_ARIA}
+        aria-haspopup="menu"
+        aria-expanded={modeMenuOpen}
+        onClick={() => {
+          if (personaPickerOpen) closePersonaPicker();
+          setMenuOpen(false);
+          setModelMenuOpen(false);
+          setShortcutsOpen(false);
+          setModeMenuOpen((open) => !open);
+        }}
+      >
+        <LayoutGrid className="h-3.5 w-3.5" aria-hidden />
+      </Button>
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon"
+        className="size-7 opacity-35 transition-opacity hover:opacity-100 hover:text-rose-400"
+        title={TEXT.LAUNCHER_SUPPORT_TITLE}
+        aria-label={TEXT.LAUNCHER_SUPPORT_TITLE}
+        onClick={() => {
+          if (personaPickerOpen) closePersonaPicker();
+          setModelMenuOpen(false);
+          setFundOpen(true);
+        }}
+      >
+        <Heart className="h-3.5 w-3.5" aria-hidden />
+      </Button>
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon"
+        className="relative size-7"
+        title={TEXT.LAUNCHER_MORE_BUTTON}
+        aria-haspopup="menu"
+        aria-expanded={menuOpen}
+        onClick={() => {
+          if (personaPickerOpen) closePersonaPicker();
+          setModelMenuOpen(false);
+          setShortcutsOpen(false);
+          setMenuOpen((open) => !open);
+        }}
+      >
+        <Ellipsis className="h-3.5 w-3.5" aria-hidden />
+        {updateVersion !== null && (
+          <span
+            aria-hidden
+            className="bg-primary absolute right-1.5 top-1.5 size-1.5 rounded-full"
+          />
+        )}
+      </Button>
+    </>
   );
 
   const composer = (
@@ -1529,6 +1654,7 @@ export function ChatApp(_props: ChatAppProps): JSX.Element {
               personaPicker={compactPersonaPicker}
               conversationMeta={conversationMeta}
             />
+            {compactModelMenu}
             {modeMenuOpen && (
               <div
                 data-mode-menu

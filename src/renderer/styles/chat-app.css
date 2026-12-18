@@ -221,3 +221,61 @@ body {
     transition: none;
   }
 }
+
+
+/* Compact launcher model picker (in-flow above the composer, like the view menu). */
+.chat-drag-root .da-launcher-model-chip {
+  min-width: 0;
+  max-width: 8rem;
+  padding-inline: 0.375rem;
+  border-radius: var(--as-radius);
+  color: var(--as-fg);
+}
+
+.da-compact-model-menu {
+  width: 16rem;
+  max-width: 100%;
+  max-height: 16rem;
+  overflow-y: auto;
+  padding: 0.375rem;
+  border: 1px solid var(--as-border);
+  border-radius: var(--as-radius-lg);
+  background: var(--as-surface-raised);
+  color: var(--as-fg);
+  box-shadow: var(--as-shadow-2);
+}
+
+.da-compact-model-provider {
+  padding: 0.375rem 0.5rem 0.125rem;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--as-muted-fg);
+}
+
+.da-compact-model-option {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  min-height: 28px;
+  padding: 0.25rem 0.5rem;
+  border: 0;
+  border-radius: var(--as-radius-sm);
+  background: transparent;
+  color: inherit;
+  font-size: 12px;
+  text-align: start;
+  cursor: pointer;
+}
+
+.da-compact-model-option:hover,
+.da-compact-model-option[aria-selected='true'] {
+  background: var(--as-secondary);
+}
+
+.da-compact-model-option:focus-visible {
+  outline: 2px solid var(--as-focus-ring);
+  outline-offset: -2px;
+}

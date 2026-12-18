@@ -3151,5 +3151,9 @@
   "HOTKEYS_FIXED_DESKTOP_SEARCH": "Focus recherche (bureau)",
   "HOTKEYS_FIXED_DESKTOP_NEW": "Nouvelle discussion (bureau)",
   "HOTKEYS_FIXED_DESKTOP_SIDEBAR": "Basculer la barre latérale (bureau)",
-  "DESKTOP_SESSION_ACTIONS": "Actions de la discussion"
+  "DESKTOP_SESSION_ACTIONS": "Actions de la discussion",
+  "LAUNCHER_MODEL_PICKER_ARIA": "Modèle de la discussion",
+  "LAUNCHER_MODEL_NONE": "Choisir un modèle",
+  "LAUNCHER_MODEL_PANEL_LABEL": "Choisir un modèle",
+  "LAUNCHER_MODEL_EMPTY": "Aucun modèle disponible. Ajoutez-en dans Paramètres → Réglages API."
 }
