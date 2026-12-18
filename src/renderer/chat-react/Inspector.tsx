@@ -125,7 +125,7 @@ export function Inspector(props: InspectorProps): JSX.Element {
   return (
     <div data-no-drag className="flex h-full flex-col border-l border-[var(--as-border)] text-sm">
       <div className="flex items-center justify-between px-3 pt-3">
-        <span className="text-xs font-semibold opacity-80">{TEXT.DESKTOP_INSPECTOR_TITLE}</span>
+        <h2 className="text-xs font-semibold opacity-80">{TEXT.DESKTOP_INSPECTOR_TITLE}</h2>
         {props.onClose && (
           <Button
             variant="ghost"

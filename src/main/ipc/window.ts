@@ -88,11 +88,16 @@ export function registerWindowIpc(deps: WindowIpcDeps): void {
     return MainConfigService.getInstance().uiState();
   });
 
-  register(IPC['window:ui-state-save'], async (_event, patch: { launcherHistoryVisible?: boolean; desktopHistoryVisible?: boolean; inspectorVisible?: boolean }) => {
+  register(IPC['window:ui-state-save'], async (_event, patch: import('@shared/types').UiState) => {
+    const tab = patch.inspectorTab === 'session' || patch.inspectorTab === 'activity' || patch.inspectorTab === 'tools'
+      ? patch.inspectorTab
+      : undefined;
     const clean = {
       ...(typeof patch.launcherHistoryVisible === 'boolean' ? { launcherHistoryVisible: patch.launcherHistoryVisible } : {}),
       ...(typeof patch.desktopHistoryVisible === 'boolean' ? { desktopHistoryVisible: patch.desktopHistoryVisible } : {}),
+      ...(typeof patch.desktopSidebarCollapsed === 'boolean' ? { desktopSidebarCollapsed: patch.desktopSidebarCollapsed } : {}),
       ...(typeof patch.inspectorVisible === 'boolean' ? { inspectorVisible: patch.inspectorVisible } : {}),
+      ...(tab !== undefined ? { inspectorTab: tab } : {}),
     };
     if (Object.keys(clean).length > 0) {
       await MainConfigService.getInstance().updateWindowSettings(clean);

@@ -72,6 +72,7 @@ export function SettingsApp({ onThemeChange }: SettingsAppProps): JSX.Element {
   const [confirmReset, setConfirmReset] = useState(false);
   const [focusCommandId, setFocusCommandId] = useState<string | null>(null);
   const [apiSection, setApiSection] = useState<ApiSection>('providers');
+  const [toolsSection, setToolsSection] = useState<string>('tools');
   const [dataFocusModel, setDataFocusModel] = useState<string | null>(null);
   const [miniAppRunFocus, setMiniAppRunFocus] = useState<{ packId: string; runId: string; at: number } | null>(null);
   const [detailRoute, setDetailRoute] = useState<SettingsDetailRoute | null>(null);
@@ -136,6 +137,9 @@ export function SettingsApp({ onThemeChange }: SettingsAppProps): JSX.Element {
       }
       if (target?.tab === 'api' && target.section && ['providers', 'models', 'tasks'].includes(target.section)) {
         setApiSection(target.section as ApiSection);
+      }
+      if (target?.tab === 'tools' && target.section) {
+        setToolsSection(target.section);
       }
       setFocusCommandId(target?.commandId ?? null);
       if (target?.miniAppsConfigurePackId) {
@@ -480,7 +484,7 @@ export function SettingsApp({ onThemeChange }: SettingsAppProps): JSX.Element {
             />
           )}
           {activeTab === 'hub' && config && <HubTab config={config} onChange={updateConfig} />}
-          {activeTab === 'tools' && config && <ToolsTab config={config} updateConfig={updateConfig} />}
+          {activeTab === 'tools' && config && <ToolsTab initialSection={toolsSection as import('./tabs/ToolsTab').ToolSection} config={config} updateConfig={updateConfig} />}
           {activeTab === 'personas' && config?.personas.enabled === true && (
             <PersonasTab
               enabled

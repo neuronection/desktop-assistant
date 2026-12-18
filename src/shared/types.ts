@@ -444,14 +444,20 @@ export interface WindowStateData {
   /** Chrome visibility (plan 78 phase 3) — state, not a setting; absent = the app default. */
   launcherHistoryVisible?: boolean;
   desktopHistoryVisible?: boolean;
+  desktopSidebarCollapsed?: boolean;
   inspectorVisible?: boolean;
+  inspectorTab?: InspectorTab;
 }
+
+export type InspectorTab = 'session' | 'activity' | 'tools';
 
 /** The chrome-visibility subset of the window state (read/written by the renderers). */
 export interface UiState {
   launcherHistoryVisible?: boolean;
   desktopHistoryVisible?: boolean;
+  desktopSidebarCollapsed?: boolean;
   inspectorVisible?: boolean;
+  inspectorTab?: InspectorTab;
 }
 
 export enum InputMode {

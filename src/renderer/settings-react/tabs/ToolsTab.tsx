@@ -95,6 +95,9 @@ export interface ToolsTabProps {
 
 export function ToolsTab({ initialSection = 'tools', config, updateConfig }: ToolsTabProps = {}): JSX.Element {
   const [section, setSection] = useState<ToolSection>(initialSection);
+  useEffect(() => {
+    setSection(initialSection);
+  }, [initialSection]);
   const [catalog, setCatalog] = useState<ToolCatalogEntry[]>([]);
   const [classDefaults, setClassDefaults] = useState<ToolClassDefaults>({});
   const [roots, setRoots] = useState<string[]>([]);
