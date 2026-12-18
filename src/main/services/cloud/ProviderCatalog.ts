@@ -98,14 +98,12 @@ export function calendarScopes(row: ProviderRow): { read: string[]; write: strin
 /**
  * The OAuth client id for a provider, in resolution order:
  *
- * 1. the environment (`DESKTOP_<ID>_CLIENT_ID`) — self-hosters and forks;
- * 2. the **bundled family-registered id** — the shipped build (ADR-0042 §5,
- *    the GNOME Online Accounts model: the user just clicks "Sign in");
+ * 1. the environment / loaded `.env` (`DESKTOP_<ID>_CLIENT_ID`) — the
+ *    supported BYO path in this release (repo root `.env` in dev,
+ *    `<userData>/.env` in a packaged build);
+ * 2. the optional bundled map — empty in this release (reserved for a
+ *    future family registration, see `bundledClientIds.ts`);
  * 3. `null` — `needs-config`, surfaced honestly rather than as a crash.
- *
- * Env wins so an operator can point a build at their own registration
- * without recompiling; the bundled id is what makes the out-of-the-box path
- * work with no cloud console.
  */
 export function clientIdFor(row: ProviderRow, env: NodeJS.ProcessEnv = process.env): string | null {
   const fromEnv = env[clientIdEnvFor(row.id)]?.trim();

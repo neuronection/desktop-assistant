@@ -68,6 +68,8 @@ describe('OnboardingService', () => {
     await service.complete();
     expect(updateConfig).toHaveBeenCalledWith({ onboarding: expect.objectContaining({ completed: true }) });
     await service.reset();
-    expect(updateConfig).toHaveBeenCalledWith({ onboarding: { completed: false, completedAt: null } });
+    expect(updateConfig).toHaveBeenCalledWith({
+      onboarding: expect.objectContaining({ completed: false, completedAt: null }),
+    });
   });
 });

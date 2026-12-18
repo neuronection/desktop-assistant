@@ -455,8 +455,10 @@ describe('voice auto-send', () => {
   });
 
   it('drags the window by the expanded panel header background', async () => {
-    const moveWindowBy = vi.fn(async () => {});
-    mockChatApi({ moveWindowBy });
+    const beginWindowMove = vi.fn(async () => {});
+    const updateWindowMove = vi.fn(async () => {});
+    const endWindowMove = vi.fn(async () => {});
+    mockChatApi({ beginWindowMove, updateWindowMove, endWindowMove });
 
     render(<ChatApp onThemeChange={() => {}} />);
     await screen.findByTitle(TEXT.COMPOSER_VOICE_INPUT);
@@ -467,18 +469,51 @@ describe('voice auto-send', () => {
     expect(header).toBeTruthy();
 
     const title = header.querySelector('.truncate') as HTMLElement;
-    fireEvent.pointerDown(title, { button: 0, clientX: 100, clientY: 20 });
-    fireEvent.pointerMove(window, { clientX: 160, clientY: 45 });
+    fireEvent.pointerDown(title, { button: 0, screenX: 100, screenY: 20 });
+    fireEvent.pointerMove(window, { screenX: 130, screenY: 30 });
+    fireEvent.pointerMove(window, { screenX: 160, screenY: 45 });
     fireEvent.pointerUp(window);
 
-    expect(moveWindowBy).toHaveBeenCalledWith(60, 25);
-    moveWindowBy.mockClear();
+    expect(beginWindowMove).toHaveBeenCalledTimes(1);
+    expect(updateWindowMove).toHaveBeenNthCalledWith(1, 30, 10);
+    expect(updateWindowMove).toHaveBeenNthCalledWith(2, 60, 25);
+    expect(endWindowMove).toHaveBeenCalledTimes(1);
+    beginWindowMove.mockClear();
+    updateWindowMove.mockClear();
+    endWindowMove.mockClear();
 
     const button = header.querySelector('button') as HTMLElement;
-    fireEvent.pointerDown(button, { button: 0, clientX: 300, clientY: 20 });
-    fireEvent.pointerMove(window, { clientX: 400, clientY: 60 });
+    fireEvent.pointerDown(button, { button: 0, screenX: 300, screenY: 20 });
+    fireEvent.pointerMove(window, { screenX: 400, screenY: 60 });
     fireEvent.pointerUp(window);
-    expect(moveWindowBy).not.toHaveBeenCalled();
+    expect(beginWindowMove).not.toHaveBeenCalled();
+    expect(updateWindowMove).not.toHaveBeenCalled();
+  });
+
+  it('drags the compact launcher from background chrome but not interactive controls', async () => {
+    const beginWindowMove = vi.fn(async () => {});
+    const updateWindowMove = vi.fn(async () => {});
+    const endWindowMove = vi.fn(async () => {});
+    mockChatApi({ beginWindowMove, updateWindowMove, endWindowMove });
+
+    render(<ChatApp onThemeChange={() => {}} />);
+    await screen.findByTitle(TEXT.COMPOSER_VOICE_INPUT);
+    const root = screen.getByRole('main');
+    fireEvent.pointerDown(root, { button: 0, screenX: 10, screenY: 10 });
+    fireEvent.pointerMove(window, { screenX: 30, screenY: 15 });
+    fireEvent.pointerCancel(window);
+    expect(beginWindowMove).toHaveBeenCalledTimes(1);
+    expect(updateWindowMove).toHaveBeenCalledWith(20, 5);
+    expect(endWindowMove).toHaveBeenCalledTimes(1);
+    beginWindowMove.mockClear();
+    updateWindowMove.mockClear();
+
+    const input = screen.getByRole('textbox');
+    fireEvent.pointerDown(input, { button: 0, screenX: 10, screenY: 10 });
+    fireEvent.pointerMove(window, { screenX: 40, screenY: 20 });
+    fireEvent.pointerUp(window);
+    expect(beginWindowMove).not.toHaveBeenCalled();
+    expect(updateWindowMove).not.toHaveBeenCalled();
   });
 
   it('keeps dictating when the endpoint model judges the phrase incomplete', async () => {

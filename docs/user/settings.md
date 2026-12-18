@@ -31,6 +31,12 @@ working without the media bundle.
 | **Offer clipboard on summon** | Off | Offer a chip if the clipboard changed; nothing is read unless you click |
 | **Show "insert selection" button** | Off | Adds an "insert my selection" button (X11 Linux only) |
 
+The **Setup guide** card above the theme controls shows when the guided
+setup was last completed (or that it has not been completed yet) and has a
+**Run setup guide** button that reopens the same seven-step guide at step 1.
+The guide is safe to re-run: it pre-fills your current choices and deletes
+nothing.
+
 ## API Settings
 
 Three sub-tabs: **Providers**, **Models**, **Tasks**.
@@ -38,8 +44,8 @@ Three sub-tabs: **Providers**, **Models**, **Tasks**.
 ### Providers
 
 - A **Set up AI** card on first run (also reachable from the chat empty
-  state and the tray menu) walks through connecting a provider with your
-  own API key.
+  state, the desktop setup guide and the tray menu) opens the master setup
+  guide at its **AI provider** step.
 - **Add provider** opens the same wizard. A **Custom / manual** card
   covers any OpenAI-compatible endpoint.
 - Each provider row has a **Test** connection action, a masked key hint,
@@ -127,9 +133,11 @@ Segmented sections: **Tools**, **Folders**, **Memories**, **Usage**,
 **Web search**, **Translation**, **Decisions**.
 
 - **Tools** — class-level **Default verification** with presets
-  (Cautious, Trusted workspace *(default)*, Fully manual), then the native
+  (Cautious *(default)*, Trusted workspace, Fully manual), then the native
   tool catalog with search, category and risk/status filters, and per-tool
-  details. See [tools and approvals](tools-and-approvals.md).
+  details. By default state-changing, network and capture tools ask before
+  running; Trusted workspace is an explicit opt-in for built-in
+  state-changing tools. See [tools and approvals](tools-and-approvals.md).
 - **Folders** — granted folders, the document index, and the folder
   picker.
 - **Memories** — the memory manager and smart-merge controls. See

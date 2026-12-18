@@ -1,4 +1,4 @@
-export const CONFIG_SCHEMA_VERSION = 3;
+export const CONFIG_SCHEMA_VERSION = 4;
 
 type RawConfig = Record<string, unknown>;
 
@@ -72,6 +72,20 @@ const CONFIG_UPGRADES: Record<number, (config: RawConfig) => RawConfig> = {
   3: (config) => {
     const personas = isPlainObject(config.personas) ? config.personas : {};
     return { ...config, personas: { ...personas, enabled: true } };
+  },
+  // v4: Cautious becomes the default verification preset. Profiles persisted
+  // `stateChanging: 'never'` from the old Trusted-workspace default flip once
+  // to `standard`; after v4 an explicit Trusted-workspace choice is respected.
+  4: (config) => {
+    const tools = isPlainObject(config.tools) ? config.tools : {};
+    const classDefaults = isPlainObject(tools.classDefaults) ? tools.classDefaults : {};
+    if (classDefaults.stateChanging === 'never') {
+      return {
+        ...config,
+        tools: { ...tools, classDefaults: { ...classDefaults, stateChanging: 'standard' } },
+      };
+    }
+    return config;
   },
 };
 

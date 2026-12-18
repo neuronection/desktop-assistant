@@ -203,7 +203,6 @@ readable).
 | `config-updated` | event | all | `[]` | `unknown` | onConfigUpdate (on) | events IPC channel. |
 | `focus-input` | event | all | `[]` | `unknown` | onFocusInput (on) | events IPC channel. |
 | `hotkey:start-live` | event | all | `[]` | `unknown` | onStartLive (on) | events IPC channel. |
-| `hotkey:start-recording` | event | all | `[]` | `unknown` | — | events IPC channel. |
 | `hotkey:stop-speaking` | event | all | `[]` | `unknown` | onStopSpeaking (on) | events IPC channel. |
 | `launcher:compose-text` | event | launcher | `[]` | `unknown` | onLauncherComposeText (on) | main → launcher: place text in the composer — `append` keeps the draft (OCR insert), `replace` starts a new one (search prefill), then focus the input |
 | `launcher:new-conversation` | event | all | `[]` | `unknown` | onLauncherNewConversation (on) | events IPC channel. |
@@ -217,6 +216,7 @@ readable).
 | `live:event` | event | all | `[]` | `unknown` | onLiveEvent (on) | events IPC channel. |
 | `session-sync` | event | all | `[]` | `unknown` | onSessionSync (on) | events IPC channel. |
 | `settings:navigate` | event | all | `[]` | `unknown` | onSettingsNavigate (on) | events IPC channel. |
+| `setup:open` | event | all | `[]` | `unknown` | onSetupOpen (on) | main → desktop/settings window: open the setup guide at `{ step? }` |
 
 ### files
 
@@ -426,7 +426,7 @@ readable).
 | `provider:delete` | invoke | settings | `[string]` | `unknown` | deleteProvider (invoke) | providers IPC channel. |
 | `provider:set-default` | invoke | settings | `[string]` | `unknown` | setDefaultProvider (invoke) | providers IPC channel. |
 | `provider:set-default-model` | invoke | settings | `[string, string, string?]` | `unknown` | setDefaultModel (invoke) | `(providerId, modelId, task?)` → upsert the model onto that provider (`customModels`), bind `taskAssignments[task ?? 'chat']` (`task` ∈ chat/vision/stt; vision and stt bindings require the matching capability) as the provider-qualified `provider-model:[…]` selection (decision slots stay bare), set `defaultProviderId`; cross-provider ids rejected |
-| `provider:setup-preset` | invoke | settings | `[string, string, string?, object?]` | `unknown` | setupProviderFromPreset (invoke) | one-click BYOK setup: `(presetKey, apiKey, name?, options?)` — `name` (optional, ≤80 chars) applies to newly created rows only; adopted rows keep their name; an empty `apiKey` resolves the existing row's stored keyring key (on-demand re-setup, D18); `options` (`SetupPresetOptions`: `curatedIds`/`bindChat`/`bindVision`/`bindStt`) rides the editable review modal — omitted = preset defaults. Fetch-first (D1): the catalog is fetched with the key under an `AbortController` (provider timeout); failure classifies via `classifyProviderError` (`src/shared/ai/providerErrors.ts`) and persists nothing. Success **appends** the curated catalog into `availableModels` (D17 `curatedModels` allowlist matched against exact ids and dated-snapshot suffixes; full-catalog fallback + `curatedMissed` flag on preset-list drift; inferred caps persisted, existing rows healed), gap-fills the empty `taskAssignments` slots — CHAT/VISION from the preferred or first curated match, STT from the preset's `sttModel` (openai: `whisper-1`) — and adopts existing rows idempotently via `presetKey` (manual rows with the same `type + apiBase` are adopted, earliest first — D6). Broadcasts `config-updated` on success |
+| `provider:setup-preset` | invoke | settings | `[string, string, string?, object?]` | `unknown` | setupProviderFromPreset (invoke) | one-click BYOK setup: `(presetKey, apiKey, name?, options?)` — `name` (optional, ≤80 chars) applies to newly created rows only; adopted rows keep their name; an empty `apiKey` resolves the existing row's stored keyring key (on-demand re-setup, D18); `options` (`SetupPresetOptions`: `curatedIds`/`bindChat`/`bindVision`/`bindStt`/`bindEmbeddings`/`bindDecision`) rides the editable review modal — omitted = preset defaults. Fetch-first (D1): the catalog is fetched with the key under an `AbortController` (provider timeout); failure classifies via `classifyProviderError` (`src/shared/ai/providerErrors.ts`) and persists nothing. Success **appends** the curated catalog into `availableModels` (D17 `curatedModels` allowlist matched against exact ids and dated-snapshot suffixes; full-catalog fallback + `curatedMissed` flag on preset-list drift; inferred caps persisted, existing rows healed), gap-fills the empty `taskAssignments` slots — CHAT/VISION from the preferred or first curated match, STT from the preset's `sttModel` (openai: `whisper-1`) — and adopts existing rows idempotently via `presetKey` (manual rows with the same `type + apiBase` are adopted, earliest first — D6). Broadcasts `config-updated` on success |
 | `provider:update` | invoke | settings | `[object]` | `unknown` | updateProvider (invoke) | providers IPC channel. |
 
 ### schedules
@@ -449,6 +449,14 @@ readable).
 | `search:save-provider` | invoke | all | `[object]` | `unknown` | saveSearchProvider (invoke) | create/update an instance; `key` is stripped into the keyring on receipt (`''` clears it) |
 | `search:set-provider-enabled` | invoke | all | `[string, boolean]` | `unknown` | setSearchProviderEnabled (invoke) | enable/disable an instance without deleting it |
 | `search:test-provider` | invoke | all | `[string]` | `unknown` | testSearchProvider (invoke) | run a 1-result query through the instance; returns latency + result count or error |
+
+### setup
+
+| Channel | Direction | Scope | Request | Response | Bridge | Summary |
+|---|---|---|---|---|---|---|
+| `setup:complete` | invoke | all | `[object?]` | `unknown` | completeSetupWizard (invoke) | apply the staged setup patch once through main-validated config save and mark `config.onboarding.setupWizard.completedAt` (versioned); main preserves unrelated onboarding state and broadcasts config |
+| `setup:dismiss` | invoke | all | `[]` | `unknown` | dismissSetupWizard (invoke) | record `setupWizard.dismissedAt` for the current wizard version so first-run auto-open does not nag while CTAs stay visible |
+| `setup:request-open` | invoke | all | `[enum?]` | `unknown` | requestSetupWizard (invoke) | open the desktop window and launch the setup guide at an optional step (`welcome | provider | models | voice | safety | extras | review`); used by launcher CTAs and tray |
 
 ### speech
 
@@ -569,13 +577,15 @@ readable).
 | `window:hide` | invoke | all | `[]` | `unknown` | hideWindow (invoke) | window IPC channel. |
 | `window:maximize` | invoke | all | `[]` | `unknown` | toggleMaximizeWindow (invoke) | toggle maximize on the calling window |
 | `window:minimize` | invoke | all | `[]` | `unknown` | minimizeWindow (invoke) | window IPC channel. |
-| `window:move-by` | invoke | all | `[number, number]` | `unknown` | moveWindowBy (invoke) | window IPC channel. |
+| `window:move-end` | send | all | `[]` | `unknown` | endWindowMove (send) | finish dragging the calling window |
+| `window:move-start` | send | all | `[]` | `unknown` | beginWindowMove (send) | begin dragging the calling window; captures its origin bounds |
+| `window:move-update` | send | all | `[number, number]` | `unknown` | updateWindowMove (send) | window drag frame: total screen delta from drag start |
 | `window:resize` | invoke | all | `[unknown, unknown]` | `unknown` | resizeWindow (invoke) | window IPC channel. |
 | `window:resize-corner-end` | invoke | all | `[]` | `unknown` | resizeCornerEnd (invoke) | window IPC channel. |
 | `window:resize-corner-start` | invoke | all | `[unknown]` | `unknown` | resizeCornerStart (invoke) | window IPC channel. |
 | `window:resize-corner-update` | invoke | all | `[number, number]` | `unknown` | resizeCornerUpdate (invoke) | window IPC channel. |
 | `window:show` | invoke | all | `[]` | `unknown` | showWindow (invoke) | window IPC channel. |
 | `window:ui-state` | invoke | all | `[]` | `unknown` | getUiState (invoke) | chrome visibility persisted in the window-state file (history rail, inspector) — state, not a settings knob |
-| `window:ui-state-save` | invoke | all | `[object]` | `unknown` | saveUiState (invoke) | persist the chrome-visibility patch (launcher/desktop history rail, inspector) |
+| `window:ui-state-save` | invoke | all | `[object]` | `unknown` | saveUiState (invoke) | persist the desktop/launcher chrome patch (history rail, collapsed sidebar, inspector visibility and tab) |
 
-**Channels:** 354 (287 invoke, 26 send, 41 event).
+**Channels:** 359 (289 invoke, 29 send, 41 event).

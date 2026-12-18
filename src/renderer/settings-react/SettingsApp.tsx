@@ -31,6 +31,8 @@ import { NotificationsTab } from './tabs/NotificationsTab';
 import { AboutTab } from './tabs/AboutTab';
 import { UpdatesSection } from './UpdatesSection';
 import { DataCostTab } from './tabs/DataCostTab';
+import { SetupWizardHost } from '@renderer/shared/setup/SetupWizardHost';
+import { openSetupWizardLocal } from '@renderer/shared/setup/setupEvents';
 
 interface SettingsSnapshot {
   config: AppConfig;
@@ -72,6 +74,7 @@ export function SettingsApp({ onThemeChange }: SettingsAppProps): JSX.Element {
   const [confirmReset, setConfirmReset] = useState(false);
   const [focusCommandId, setFocusCommandId] = useState<string | null>(null);
   const [apiSection, setApiSection] = useState<ApiSection>('providers');
+  const [toolsSection, setToolsSection] = useState<string>('tools');
   const [dataFocusModel, setDataFocusModel] = useState<string | null>(null);
   const [miniAppRunFocus, setMiniAppRunFocus] = useState<{ packId: string; runId: string; at: number } | null>(null);
   const [detailRoute, setDetailRoute] = useState<SettingsDetailRoute | null>(null);
@@ -122,8 +125,8 @@ export function SettingsApp({ onThemeChange }: SettingsAppProps): JSX.Element {
     return () => window.removeEventListener('hashchange', onHashChange);
   }, []);
 
-  useEffect(() => {
-    const applyTargetNow = (target: SettingsOpenTarget | null | undefined): void => {
+  const applySettingsTarget = useCallback(
+    (target: SettingsOpenTarget | null | undefined): void => {
       if (target?.tab) {
         setActiveTab(target.tab === 'commands' ? 'apps' : target.tab);
       }
@@ -137,6 +140,9 @@ export function SettingsApp({ onThemeChange }: SettingsAppProps): JSX.Element {
       if (target?.tab === 'api' && target.section && ['providers', 'models', 'tasks'].includes(target.section)) {
         setApiSection(target.section as ApiSection);
       }
+      if (target?.tab === 'tools' && target.section) {
+        setToolsSection(target.section);
+      }
       setFocusCommandId(target?.commandId ?? null);
       if (target?.miniAppsConfigurePackId) {
         setDetailRoute({ kind: 'pack-config', packId: target.miniAppsConfigurePackId });
@@ -149,7 +155,11 @@ export function SettingsApp({ onThemeChange }: SettingsAppProps): JSX.Element {
         }
         setDetailRoute({ kind: 'pack-runs', packId: target.miniAppsReportPackId });
       }
-    };
+    },
+    [applyPersonaRoute]
+  );
+
+  useEffect(() => {
     const applyTarget = (target: SettingsOpenTarget | null | undefined): void => {
       if (!target) {
         return;
@@ -157,10 +167,10 @@ export function SettingsApp({ onThemeChange }: SettingsAppProps): JSX.Element {
       const nextTab = target.tab ? (target.tab === 'commands' ? 'apps' : target.tab) : activeTabRef.current;
       const changesTab = nextTab !== activeTabRef.current;
       if (activeTabRef.current === 'personas' && personaDirtyRef.current && changesTab) {
-        setPendingDiscard({ run: () => applyTargetNow(target) });
+        setPendingDiscard({ run: () => applySettingsTarget(target) });
         return;
       }
-      applyTargetNow(target);
+      applySettingsTarget(target);
     };
     const unsubscribe = window.electronAPI.onSettingsNavigate?.(applyTarget);
     void window.electronAPI
@@ -172,7 +182,7 @@ export function SettingsApp({ onThemeChange }: SettingsAppProps): JSX.Element {
       })
       .catch(() => undefined);
     return () => unsubscribe?.();
-  }, [applyPersonaRoute]);
+  }, [applyPersonaRoute, applySettingsTarget]);
 
   const dirty = useMemo(() => {
     if (!config || !hotkeys || !original) {
@@ -449,7 +459,13 @@ export function SettingsApp({ onThemeChange }: SettingsAppProps): JSX.Element {
       <div className="min-h-0 flex-1 overflow-y-auto px-6 pb-4">
         <SettingsShell nav={nav} active={activeTab} onNavigate={requestTabChange}>
           {activeTab === 'general' && (
-            <GeneralTab config={config} onChange={updateConfig} onThemeChange={onThemeChange} />
+            <GeneralTab
+              config={config}
+              onChange={updateConfig}
+              onThemeChange={onThemeChange}
+              setupCompletedAt={config.onboarding?.setupWizard?.completedAt ?? null}
+              onRunSetupGuide={() => openSetupWizardLocal('welcome')}
+            />
           )}
           {activeTab === 'api' && (
             <ApiTab
@@ -458,6 +474,7 @@ export function SettingsApp({ onThemeChange }: SettingsAppProps): JSX.Element {
               section={apiSection}
               onSectionChange={setApiSection}
               onSetupComplete={() => void adoptMainConfig()}
+              onOpenSetupWizard={() => openSetupWizardLocal('provider')}
               onOpenDataCost={(modelId) => {
                 setDataFocusModel(modelId);
                 setActiveTab('data');
@@ -480,7 +497,7 @@ export function SettingsApp({ onThemeChange }: SettingsAppProps): JSX.Element {
             />
           )}
           {activeTab === 'hub' && config && <HubTab config={config} onChange={updateConfig} />}
-          {activeTab === 'tools' && config && <ToolsTab config={config} updateConfig={updateConfig} />}
+          {activeTab === 'tools' && config && <ToolsTab initialSection={toolsSection as import('./tabs/ToolsTab').ToolSection} config={config} updateConfig={updateConfig} />}
           {activeTab === 'personas' && config?.personas.enabled === true && (
             <PersonasTab
               enabled
@@ -593,6 +610,12 @@ export function SettingsApp({ onThemeChange }: SettingsAppProps): JSX.Element {
         }}
       />
       <div id="notification-container" className="notification-container" />
+      <SetupWizardHost
+        config={config}
+        onReloadConfig={() => adoptMainConfig()}
+        onDeepLink={(target) => applySettingsTarget(target)}
+      />
+
     </div>
   );
 }

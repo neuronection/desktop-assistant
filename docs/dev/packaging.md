@@ -56,7 +56,7 @@ tray masks and SVG absence with
 
 | Runtime asset | Source | Format / sizes | Consumer |
 |---|---|---|---|
-| `assets/icons/icon.png` | `sources/square-512.png` (verbatim) | 512×512 PNG | README logo, Linux electron-builder icon, main/pack window icon (`src/main/window.ts`, `src/main/apps/windows.ts`) |
+| `assets/icons/icon.png` | `sources/square-512.png` (verbatim) | 512×512 PNG | README logo, Linux electron-builder icon, launcher/desktop/settings/result/pack window icon (`src/main/window.ts`, `src/main/apps/windows.ts`) |
 | `assets/icons/icon-64.png` | `square-512.png` (derived) | 64×64 PNG | small runtime raster icon |
 | `assets/icons/icon.ico` | `square-512.png` (derived) | multi-size ICO: 16, 24, 32, 48, 64, 128, 256 | Windows NSIS icon (`electron-builder.json`) |
 | `assets/icons/icon-32.ico` | `square-512.png` (derived) | multi-size ICO: 16, 32, 48 | legacy Windows icon path |
@@ -162,4 +162,7 @@ Releases run only in CI; local `npm run dist` is for testing packaging.
   release so signed silent updates remain a config flip. A loopback
   E2E feed is available behind `DESKTOP_UPDATE_E2E=1` +
   `DESKTOP_UPDATE_E2E_URL` and never activates in production builds.
-- The `.env` file is dev/CLI-only; packaged builds never read it.
+- Packaged builds read `<userData>/.env` (dev/source runs read the repo-root
+  `.env`) through `src/main/loadEnv.ts`; a real shell environment variable
+  wins. Use it for BYO calendar OAuth client values (see
+  `docs/user/calendar.md`); values are never logged.

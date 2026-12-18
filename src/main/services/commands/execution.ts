@@ -205,6 +205,12 @@ async function dispatchBuiltin(deps: CommandServiceDeps, action: BuiltinAction, 
     case 'nav:open-settings':
       deps.actions.openSettings();
       return { status: 'done' };
+    case 'nav:open-setup':
+      if (!deps.actions.openSetupWizard) {
+        return { status: 'error', error: TEXT.COMMAND_SYSTEM_UNAVAILABLE };
+      }
+      deps.actions.openSetupWizard();
+      return { status: 'done' };
     case 'nav:hide-launcher':
       deps.actions.hideLauncher();
       return { status: 'done' };

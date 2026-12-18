@@ -70,11 +70,19 @@ conveniences. A simulated `ctrl+c` once sent SIGINT to a focused terminal
 
 - **Policy engine** risk classes + grants + kill switch + class defaults
   decide run/approve/deny (see [tools-and-policy.md](tools-and-policy.md)).
-- **Filesystem confinement**: file and shell tools resolve every path
-  against granted roots; traversal is rejected.
+- **Filesystem confinement**: file tools resolve every path against granted
+  roots; traversal is rejected. Shell commands run with a working directory
+  inside granted roots, but the command itself is not filesystem-sandboxed
+  (it runs with the OS user's access and confirms every call).
 - **MCP output is untrusted input.** Server tools are namespaced, default
   to state-changing, and their results are treated as observations, never
   as instructions.
+- **Default approval policy (Cautious)**: local read-only tools run;
+  state-changing, network and capture tools ask until approved; destructive
+  tools confirm every call. `BUILT_IN_TOOL_DEFAULTS` adds always-ask defaults
+  for `clipboard_read`, `screen_capture`, `recall_screenshot`, `web_fetch`,
+  `web_search`, `translate` and `mcp_resource`. Trusted workspace is an
+  explicit opt-in preset for built-in state-changing tools.
 - **SSRF guard**: `net-guard.ts` validates DNS-resolved targets and every
   redirect hop for `web_fetch` and `download_file`.
 - **Approvals default-deny**: main auto-denies after 60 s; resolution is

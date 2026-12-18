@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import '@neuronection/assistant-ui/styles.css';
 import '@renderer/styles/motion.css';
 import '@renderer/styles/chat-app.css';
+import '@renderer/styles/desktop.css';
 import '@renderer/styles/theme.css';
 import '@renderer/styles/notifications.css';
 import { ChatApp } from './ChatApp';
@@ -15,6 +16,7 @@ import { AppConfig } from '@shared/config/AppConfig';
 import { applyTheme } from '@renderer/settings-react/theme';
 import { NotificationService } from '@renderer/services/NotificationService';
 import { applyRendererLocale } from '@renderer/shared/i18nBootstrap';
+import { installSetupOpenBridge } from '@renderer/shared/setup/setupEvents';
 
 const isDesktopMode = new URLSearchParams(window.location.search).get('mode') === 'desktop';
 
@@ -33,6 +35,7 @@ function applyOverlayTheme(themeType: ThemeType): void {
 
 async function bootstrap(): Promise<void> {
   installErrorReporting();
+  installSetupOpenBridge();
   const container = document.getElementById('app');
   if (!container) {
     console.error('Fatal: #app container not found!');

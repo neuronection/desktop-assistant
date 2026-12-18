@@ -9,21 +9,9 @@ body {
   overflow: hidden;
 }
 
-/* Frameless window: the root drags by its background (empty margins, gaps,
-   header strip); every interactive or scrollable region opts out. */
-.chat-drag-root {
-  -webkit-app-region: drag;
-}
-
-.chat-drag-root [data-no-drag],
-.chat-drag-root button,
-.chat-drag-root input,
-.chat-drag-root textarea,
-.chat-drag-root select,
-.chat-drag-root a,
-.chat-drag-root [role="button"] {
-  -webkit-app-region: no-drag;
-}
+/* Frameless window: pointer-down on non-interactive surfaces starts a
+   screen-coordinate drag through useWindowHeaderDrag; controls and
+   scrollable/selectable regions opt out with [data-no-drag]. */
 
 /* Launcher transitions (plan 10 §2): entrance rise for strip/panel/meta/
    error/menus; native sizing is one measured setBounds per change
@@ -65,7 +53,6 @@ body {
 /* The expanded panel header doubles as the window drag handle (desktop +
    launcher-mode buttons live there and opt out below). */
 .chat-drag-root [data-as='chat-panel-header'] {
-  -webkit-app-region: drag;
   cursor: grab;
 }
 
@@ -74,8 +61,16 @@ body {
 }
 
 .chat-drag-root [data-as='chat-panel-header'] button {
-  -webkit-app-region: no-drag;
   cursor: pointer;
+}
+
+/* ChatPanel's actions wrapper scrolls horizontally for narrow headers; the
+   expanded launcher's ViewSwitcher popover lives inside it and must not be
+   clipped to the header strip. */
+.chat-drag-root [data-as='chat-panel-header'] > div:not(:first-child) {
+  position: relative;
+  z-index: 20;
+  overflow: visible;
 }
 
 /* Composer layout (permanent): the input row is always two-line — the
@@ -211,4 +206,77 @@ body {
   [data-as="chat-message-actions"] button {
     transition: none;
   }
+}
+
+
+/* Compact launcher model picker (in-flow above the composer, like the view menu). */
+.chat-drag-root .da-launcher-model-chip {
+  min-width: 0;
+  max-width: 8rem;
+  padding-inline: 0.375rem;
+  border-radius: var(--as-radius);
+  color: var(--as-fg);
+}
+
+.da-compact-model-menu {
+  display: flex;
+  flex-direction: column;
+  width: 16rem;
+  max-width: 100%;
+  padding: 0.375rem;
+  border: 1px solid var(--as-border);
+  border-radius: var(--as-radius-lg);
+  background: var(--as-surface-raised);
+  color: var(--as-fg);
+  box-shadow: var(--as-shadow-2);
+}
+
+.da-compact-model-search {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.125rem 0.375rem 0.375rem;
+  margin-bottom: 0.125rem;
+  border-bottom: 1px solid var(--as-border);
+}
+
+.da-compact-model-list {
+  max-height: 13rem;
+  overflow-y: auto;
+}
+
+.da-compact-model-provider {
+  padding: 0.375rem 0.5rem 0.125rem;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--as-muted-fg);
+}
+
+.da-compact-model-option {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  min-height: 28px;
+  padding: 0.25rem 0.5rem;
+  border: 0;
+  border-radius: var(--as-radius-sm);
+  background: transparent;
+  color: inherit;
+  font-size: 12px;
+  text-align: start;
+  cursor: pointer;
+}
+
+.da-compact-model-option:hover,
+.da-compact-model-option[data-active],
+.da-compact-model-option[aria-selected='true'] {
+  background: var(--as-secondary);
+}
+
+.da-compact-model-option:focus-visible {
+  outline: 2px solid var(--as-focus-ring);
+  outline-offset: -2px;
 }

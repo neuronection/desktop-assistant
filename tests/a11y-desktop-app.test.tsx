@@ -7,6 +7,7 @@ import { Inspector } from '@renderer/chat-react/Inspector';
 import { modelSelectionKey } from '@shared/ai/tasks';
 import { AppConfig, DEFAULT_CONFIG } from '@shared/config/AppConfig';
 import type { TurnEvent } from '@shared/types';
+import { TEXT } from '@shared/constants/text';
 
 beforeAll(() => {
   if (!('ResizeObserver' in window)) {
@@ -245,7 +246,7 @@ describe('Desktop message search axe', () => {
   it('has no violations with search results', async () => {
     mockDesktopApi();
     const { container } = render(<DesktopApp />);
-    const search = await screen.findByRole('searchbox', { name: 'Search messages' });
+    const search = await screen.findByRole('searchbox', { name: TEXT.DESKTOP_SEARCH_LABEL });
     fireEvent.change(search, { target: { value: 'cat' } });
     expect(await screen.findByText('Cats')).toBeTruthy();
     const results = await axe.run(container);

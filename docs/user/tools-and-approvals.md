@@ -1,18 +1,28 @@
 # Tools and approvals
 
 The assistant can act on your computer through **tools**. Every tool
-declares a risk class. By default (**Trusted workspace**) read-only and
-built-in state-changing tools run without asking; clipboard reads and
-destructive tools still confirm. This page explains what exists and how to
-stay in control.
+declares a risk class. By default (**Cautious**) local read-only tools run
+silently; state-changing, network and screen-capture tools ask until you
+approve them; clipboard reads and destructive tools ask every time. The
+opt-in **Trusted workspace** preset lets built-in state-changing tools run
+without asking — network, capture and destructive tools still ask unless you
+change them per tool. This page explains what exists and how to stay in
+control.
 
 ## Risk classes
 
 | Class | Meaning | Default behavior |
 |---|---|---|
-| **read-only** | Observes, never changes anything | Runs silently |
-| **state-changing** | Changes something on your machine | Runs by default (Trusted workspace); asks under Cautious / Fully manual |
+| **read-only** | Observes, never changes anything | Local tools run silently; network and capture tools ask by default |
+| **state-changing** | Changes something on your machine | Asks until approved (Cautious); runs without asking only under the opt-in Trusted workspace preset or with a grant |
 | **destructive** | Can lose data or power down | Confirms **every single call** |
+
+Network and capture tools are read-only by risk class but leave the machine
+or read sensitive screens, so they start as **Always ask**: `web_fetch`,
+`web_search`, `translate`, `mcp_resource`, `screen_capture` and
+`recall_screenshot`. Override any of them per tool in Details if you accept
+the exposure. Clipboard reads (`clipboard_read`) are in the same always-ask
+group.
 
 Destructive tools are locked: no setting and no grant can auto-approve
 them.
@@ -42,12 +52,18 @@ Representative tools:
 
 ### Files are confined to granted folders
 
-File and shell tools may only touch folders you grant. Add one with
+File tools may only touch folders you grant. Add one with
 **Settings → Tools → Folders → Add folder** (an OS folder picker). Every
-path is resolved against a granted root; traversal is rejected. If the
+file path is resolved against a granted root; traversal is rejected. If the
 model tries a path outside your roots, the app raises an approval naming
 the folder — you can allow it **once**, for **this session**, or
 **always** (which adds it to granted roots).
+
+`run_shell` is different: its **working directory** is confined to granted
+folders, but the command itself is **not filesystem-sandboxed** — it runs
+with your OS user's permissions and can read or change anything your account
+can. Shell calls are destructive and confirm every time; read the command
+on the approval card before allowing it.
 
 ### Undo file changes
 
@@ -69,6 +85,9 @@ again.
 
 `run_shell` runs batch-only commands with a working directory confined to
 granted folders, a scrubbed environment, a hard timeout, and output caps.
+The working directory is the only path confinement — the command itself is
+not sandboxed and can reach anything your OS account can; every call asks for
+approval.
 
 ### Downloads
 
@@ -115,8 +134,8 @@ risk class. Presets:
 
 | Preset | Behavior |
 |---|---|
-| **Cautious** | Read-only runs silently; state-changing tools ask until approved |
-| **Trusted workspace** *(default)* | Built-in state-changing tools run without asking; clipboard reads and destructive actions still ask |
+| **Cautious** *(default)* | Local read-only tools run silently; state-changing, network and capture tools ask until approved |
+| **Trusted workspace** *(opt-in)* | Built-in state-changing tools run without asking; network, capture, clipboard and destructive tools still ask unless overridden per tool |
 | **Fully manual** | Every call asks, including read-only |
 | **Custom** | The defaults were changed by hand |
 

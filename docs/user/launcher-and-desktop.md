@@ -54,6 +54,37 @@ compact context line); turns without tools or decision steps keep the
 plain badge. That row is the **single** toggle — the timeline opens
 with its steps already listed, so there is no second collapse level.
 
+### Opening a conversation with history
+
+Summoning the launcher on an active conversation that has more than one user
+or assistant message opens it directly in **expanded mode**, so the full
+exchange is visible instead of only the latest reply. Conversations with a
+single exchange stay in the compact bar. `Escape` still collapses back to
+compact.
+
+In expanded mode the composer footer carries the **model** picker, the
+**persona** picker and the **Speak replies** toggle next to attach, capture,
+dictation, live and send, matching the desktop window. The header **View**
+button switches between Compact, Expanded and Desktop.
+
+The compact launcher's composer toolbar also carries a discreet **model
+chip** showing the active chat model. Clicking it opens an in-flow model
+chooser above the composer (per provider, plus **Use default model** when an
+override is set) with fuzzy **model search** — type to filter by model or
+provider name, use `↑`/`↓` (plus `Home`/`End`) to move through matches,
+`Enter` to pick the highlighted model, or `Escape` to close and return focus
+to the chip. The compact chooser, expanded launcher and desktop model pickers
+all share the same provider projection, fuzzy filter and localized search
+labels, so provider-name search and the no-match state behave identically
+everywhere; the compact chooser stays in flow so it never clips at the
+compact window size. When no provider is configured yet, the chip opens the
+setup guide at the AI provider step.
+
+Sending a follow-up message from compact mode (a second or later user message
+in the conversation) also expands automatically, so the earlier exchange stays
+visible while the new reply streams; the very first message stays in the
+compact bar.
+
 ### Growing and resizing
 
 The window measures its content and grows or shrinks automatically. A
@@ -113,35 +144,76 @@ skipped so that attaching files still works.
 ## The desktop window
 
 Press `Ctrl+D` in the launcher (or choose **Open desktop mode**) for the
-full window.
+full three-zone workspace.
 
-- **Session sidebar** — your conversations, docked on the left. The
-  header's **History** button toggles it, and its ✕ closes it in place
-  (same control the expanded launcher carries). Hovering a conversation
-  reveals **rename** (in place), **export** (Markdown) and **delete**; the
-  list groups by **Today / Yesterday / Earlier**. **Clear** sits at the foot
-  of that rail (with a confirmation), not in the title bar — it acts on the
-  conversation you are reading, and **Duplicate** copies it and opens the
-  copy. Both the rail and the inspector remember whether they were open
-  from one launch to the next.
-- **Full-height transcript** — the whole conversation with markdown,
-  code, math and diagrams.
+- **Sidebar (conversations and navigation)** — brand header (state and
+  **Local** identity live in the footer status row, local-only, no
+  account), one unified **search** field for conversation titles and
+  message content (grouped results, keyboard Up/Down/Enter, `Ctrl+F`
+  focuses it) with a compact **New chat** icon button beside it, a compact
+  nav row (**Chats** heading + icon actions for **Commands**, **Mini-apps**,
+  **Memory**, **Setup guide**), and a date-grouped conversation list where
+  each row shows the title with a second-line relative time and a single
+  **⋯** actions menu (**Rename**, **Export**, **Delete**) so the full title
+  area stays usable; **Duplicate** / **Clear** sit at the foot. Clear still
+  asks for confirmation and acts on the active conversation. Slim
+  arrow-less scrollbars use the full sidebar edge without extra padding.
+  The header toggle collapses the sidebar to a 64 px icon rail (`Ctrl+B`
+  shows/hides it) and its close button hides it in place; both states
+  persist in `window-state.json`.
+- **Conversation area** — a centered reading/composition column. The
+  integrated top bar carries the sidebar toggle, the conversation title,
+  the **Context** panel toggle, Settings, the View switcher, full screen,
+  minimize and hide-to-tray. Drag on the empty header area and
+  double-click to maximize. The empty state is a welcome hero with active
+  model/persona/Local context, a **Set up Desktop Assistant** (or **Run
+  setup guide**) action and four capability-backed suggestion cards
+  (ask anything, capture & ask, web search, translate — each inserts its
+  real slash command into the composer without sending).
+- **Composer** — the raised input card keeps attachments, screen capture,
+  microphone/dictation, live conversation and send on its bottom toolbar;
+  the same bottom row now carries the **model** picker (default or
+  per-conversation override; borderless until hovered or focused; pick
+  **Use default model** in its menu to clear an override; stale-model
+  warning, or **Set up AI** when no provider is configured), the **persona**
+  picker and the per-conversation **Speak replies** toggle. Suggestions, the in-flow command palette (`/` /
+  `Ctrl+K`) and the hint line (`Enter` to send, `Shift+Enter` newline,
+  `Ctrl+K` commands) stay with the composer; run confirmation cards (flow,
+  approval, download) dock above it.
+- **Context panel** — the right-hand panel (header ✕ or the top-bar toggle)
+  has three library tabs: **Session** (conversation summary, local
+  workspace, branches tree, read-only model/persona summaries with quick
+  links to their composer controls, last message attachments, export to
+  Markdown/JSON), **Activity** (turn outcome/model/duration badges, turn
+  receipt, trace timeline with expandable step detail and copy), and
+  **Tools** (searchable tool catalog + **Tool permissions** deep link).
+  The selected tab and open state persist. At shell widths under 1240 px
+  the panel opens as an overlay sheet with a scrim; `Escape` closes it and
+  returns focus to the toggle. The panel defaults closed and docks beside
+  the conversation only on wide windows.
 - **Drag and drop** — drop files anywhere to attach them.
-- **Inspector** — a right-hand panel (its header closes it, like the
-  conversation rail) with:
-  - the live or persisted **trace timeline**, with step details,
-  - **turn metadata** (model, token counts, durations),
-  - the last message's **attachments**,
-  - a searchable **tool catalog**,
-  - a per-conversation **model override** and **persona**,
-  - a per-conversation **Speak replies** toggle ("Speak all replies in
-    this conversation"),
-  - **export** to Markdown or JSON.
 - **Full screen** — the header's full-screen button switches the window
-  in and out of full screen; double-clicking the title bar toggles
+  in and out of full screen; double-clicking the empty top bar toggles
   maximize.
 - **Remembered geometry** — window bounds and maximized state persist;
   the window **hides instead of closing**.
+
+**Desktop shortcuts:** `Ctrl+F` focuses the unified search, `Ctrl+N` starts
+a new chat, `Ctrl+B` toggles the sidebar, `Ctrl+K` starts a command,
+`Ctrl+/` opens the shortcuts sheet. The shortcuts sheet lists the
+desktop-only rows alongside the launcher's in-window chords.
+
+**Setup guide:** the desktop hero/sidebar, command palette (`/setup`), tray
+**Set up AI…**, Settings → General **Run setup guide**, and Settings → API
+Settings **Set up AI** all open the same seven-step guide (Welcome &
+language → AI provider → Models & tasks → Voice & speech → Safety,
+permissions & privacy → Optional integrations → Review & finish). It
+opens automatically once on a first desktop launch until you finish or
+dismiss it; **Skip for now** or closing records a dismissal so it does not
+nag, while all entry points stay available for re-runs. Provider connect
+persists immediately; language, voice, safety/privacy and task changes are
+staged and applied once on **Finish**, and re-running never deletes
+providers, models, conversations, personas or other data.
 
 Both the desktop header and the expanded launcher's header (also the
 drag handle) carry one **View** control instead of separate launcher /
@@ -177,7 +249,9 @@ ignored (resolution is idempotent).
   the window disappears, untick **Settings → General → Transparent
   window** from the tray menu.
 - **Frameless + rounded** — the window is drag-movable from empty areas;
-  controls opt out of dragging.
+  controls opt out of dragging. Drags follow screen coordinates from a
+  captured window origin, so the window tracks the cursor smoothly across
+  the launcher, expanded view and desktop window.
 - **Residency** — autostart is per-OS: an XDG autostart file on Linux, a
   login item on Windows/macOS.
 

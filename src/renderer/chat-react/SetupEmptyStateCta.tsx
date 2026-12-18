@@ -10,7 +10,17 @@ export function SetupEmptyStateCta({ providers }: { providers?: LLMProvider[] })
   }
   return (
     <div className="mt-3">
-      <Button variant="outline" size="sm" onClick={() => void window.electronAPI.onSettingsOpen({ tab: 'api' })}>
+      <Button
+        variant="outline"
+        size="sm"
+        onClick={() => {
+          if (typeof window.electronAPI.requestSetupWizard === 'function') {
+            void window.electronAPI.requestSetupWizard('provider');
+          } else {
+            void window.electronAPI.onSettingsOpen({ tab: 'api' });
+          }
+        }}
+      >
         {TEXT.SETUP_EMPTY_STATE_CTA}
       </Button>
     </div>

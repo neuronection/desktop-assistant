@@ -245,14 +245,27 @@ describe('desktop mini apps', () => {
     expect(await screen.findByText('Today')).toBeTruthy();
     expect(screen.getByText('Earlier')).toBeTruthy();
 
-    fireEvent.click(screen.getAllByRole('button', { name: 'Rename' })[0]);
+    const openRowMenu = (index: number) => {
+      fireEvent.pointerDown(screen.getAllByRole('button', { name: TEXT.DESKTOP_SESSION_ACTIONS })[index], {
+        button: 0,
+        ctrlKey: false,
+      });
+    };
+
+    openRowMenu(0);
+    fireEvent.click(await screen.findByRole('menuitem', { name: TEXT.DESKTOP_SESSION_RENAME }));
     const input = await screen.findByRole('textbox', { name: 'Conversation title' });
     fireEvent.change(input, { target: { value: 'Renamed chat' } });
     fireEvent.keyDown(input, { key: 'Enter' });
     await waitFor(() => expect(api.updateConversation).toHaveBeenCalledWith('c1', 'Renamed chat'));
 
-    fireEvent.click(screen.getAllByRole('button', { name: 'Export' })[0]);
+    openRowMenu(0);
+    fireEvent.click(await screen.findByRole('menuitem', { name: TEXT.DESKTOP_SESSION_EXPORT }));
     await waitFor(() => expect(api.saveFile).toHaveBeenCalledWith(expect.objectContaining({ content: expect.stringContaining('Today chat') })));
+
+    openRowMenu(1);
+    fireEvent.click(await screen.findByRole('menuitem', { name: TEXT.DELETE_BUTTON }));
+    expect(await screen.findByText(TEXT.CONFIRM_DELETE_TITLE)).toBeTruthy();
   });
 
   it('maximizes on a title-bar double-click, but not on its buttons', async () => {

@@ -4,8 +4,9 @@ Desktop Assistant is an AI assistant that lives in your system tray. A
 global hotkey summons it from anywhere; ask a question, paste a
 screenshot, dictate a thought, or let it act on your computer (destructive
 actions always confirm). Your conversation history, memory and settings
-stay on your machine — the only traffic that leaves is the AI calls you
-configure yourself.
+stay on your machine. Outbound traffic is limited to the providers and
+services you configure plus the update check/download you trigger — see
+[Privacy and security](privacy-and-security.md) for the full list.
 
 New here? Read **[Getting started](getting-started.md)** first.
 
@@ -18,7 +19,14 @@ New here? Read **[Getting started](getting-started.md)** first.
 | [Chat and attachments](chat-and-attachments.md) | Streaming replies, markdown, PDFs, images, screen capture, history, export |
 | [Voice](voice.md) | Dictation, auto-send, spoken replies, live conversation |
 | [The hub](hub.md) | The always-available HUD: mode-aware controls, text mode, response Copy, quick actions, sizes and Studio presets |
+| [Clipboard history](clipboard.md) | Opt-in, encrypted text history: capture, search, pins, retention, pause and clear |
+| [Notifications](notifications.md) | The local notifications inbox, unread filter, tray badge and click routing |
 | [Commands and the palette](commands.md) | `/` commands, the command palette, custom commands, app launcher, web search, mini apps |
+| [Mini-apps](mini-apps.md) | Bundled packs, reports, launching and managing mini-apps |
+| [Mini-app safety](mini-apps-safety.md) | What a pack can never do: validation, consent, capability limits and quarantine |
+| [Mini-app sources](mini-apps-sources.md) | Extension sources: git/local pipelines, consent and updates |
+| [Mini-app troubleshooting](mini-apps-troubleshooting.md) | Fixing common pack, import and run problems |
+| [Usage and cost](usage-and-cost.md) | Token usage, cost ledger, budgets and the per-turn receipt |
 | [Tools and approvals](tools-and-approvals.md) | What the assistant can do, risk classes, approval cards, folders, downloads, audit |
 | [Calendar accounts](calendar.md) | Connect Google or Microsoft 365 calendars; the chat tools, consent, and disconnecting |
 | [MCP servers](apps-and-mcp.md) | Connect MCP servers and reviewed presets (Home Assistant), scope and budgets |
@@ -38,8 +46,10 @@ Summon with a hotkey (default `Control+Space`), type, press Enter. The
 window stays a few pixels tall until the answer starts, then grows as far
 as it needs. Press `Ctrl+E` for the full transcript or `Ctrl+D` to keep
 watching in the desktop window. Type `/` for commands, `Ctrl+K` for the
-palette. Read-only and built-in state-changing tools run by default;
-destructive tools confirm every single time — change this under
+palette. By default local read-only tools run silently; state-changing,
+network and capture tools ask until approved; destructive tools confirm every
+single time. **Trusted workspace** (built-in state-changing tools run without
+asking) is an opt-in preset — change this under
 **Settings → Tools → Default verification**.
 
 ## Where to get help

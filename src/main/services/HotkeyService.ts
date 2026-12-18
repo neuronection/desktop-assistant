@@ -379,7 +379,8 @@ export class HotkeyService {
         this.windowManager.showSettingsWindow();
         break;
       case HotkeyAction.StartRecording:
-        this.windowManager.getMainWindow()?.webContents.send('hotkey:start-recording');
+        this.windowManager.showMainWindow();
+        this.windowManager.startDictation();
         break;
       case HotkeyAction.ToggleExpand:
         this.windowManager.getMainWindow()?.webContents.send('launcher:toggle-expand');

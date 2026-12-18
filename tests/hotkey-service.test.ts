@@ -32,6 +32,7 @@ const freshService = async () => {
     showSettingsWindow: vi.fn(),
     showMainWindow: vi.fn(),
     showDesktopWindow: vi.fn(),
+    startDictation: vi.fn(),
     getMainWindow: vi.fn(() => ({ webContents: { send: vi.fn() } })),
   };
   const { HotkeyService } = await import('@main/services/HotkeyService');
@@ -63,6 +64,14 @@ describe('HotkeyService (plan 46 S2)', () => {
     expect(windowManager.toggleMainWindow).toHaveBeenCalledTimes(1);
     shortcuts.get('CommandOrControl+,')!();
     expect(windowManager.showSettingsWindow).toHaveBeenCalledTimes(1);
+  });
+
+  it('StartRecording shows the launcher and starts dictation', async () => {
+    const { service, windowManager } = await freshService();
+    (service as unknown as { executeAction: (action: HotkeyAction) => void }).executeAction(HotkeyAction.StartRecording);
+    expect(windowManager.showMainWindow).toHaveBeenCalledTimes(1);
+    expect(windowManager.startDictation).toHaveBeenCalledTimes(1);
+    expect(windowManager.getMainWindow().webContents.send).not.toHaveBeenCalled();
   });
 
   it('routes command hotkeys to the command runner, skipping colliding accelerators', async () => {

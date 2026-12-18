@@ -32,6 +32,12 @@ export interface EffectiveVerification {
  */
 const BUILT_IN_TOOL_DEFAULTS: Record<string, ToolVerificationSettings> = {
   clipboard_read: { mode: 'always_ask' },
+  screen_capture: { mode: 'always_ask' },
+  recall_screenshot: { mode: 'always_ask' },
+  web_fetch: { mode: 'always_ask' },
+  web_search: { mode: 'always_ask' },
+  translate: { mode: 'always_ask' },
+  mcp_resource: { mode: 'always_ask' },
 };
 
 /**

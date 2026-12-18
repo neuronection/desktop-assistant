@@ -2,7 +2,8 @@ import { mkdir, mkdtemp, readdir, rm, utimes, writeFile } from 'node:fs/promises
 import { stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { RegionCapture } from '@main/services/capture/region';
+import { readFileSync } from 'node:fs';
+import { RegionCapture, clipboardImageReader } from '@main/services/capture/region';
 import {
   captureTempDir,
   ensureCaptureTempDir,
@@ -145,5 +146,50 @@ describe('region tool probing', () => {
     });
     expect(await capture.available()).toBe(false);
     expect(await capture.capture()).toBeNull();
+  });
+});
+
+
+describe('region capture clipboard reader (Windows snipping overlay)', () => {
+  const item = (types: string[], payloadType: string, bytes: Buffer) => ({
+    types,
+    async getType(type: string): Promise<Blob> {
+      if (type !== payloadType) throw new Error('unexpected type');
+      return new Blob([bytes]);
+    },
+  });
+
+  it('maps an empty Electron clipboard to null and an image item to PNG bytes', async () => {
+    const empty = clipboardImageReader({ read: async () => [] });
+    expect(await empty()).toBeNull();
+    const png = clipboardImageReader({
+      read: async () => [item(['text/plain', 'image/png'], 'image/png', Buffer.from('png-bytes'))],
+    });
+    expect(await png()).toEqual(Buffer.from('png-bytes'));
+  });
+
+  it('captures the Windows snipping result from the clipboard and encodes it', async () => {
+    let reads = 0;
+    let nowMs = 0;
+    const capture = new RegionCapture({
+      platform: 'win32',
+      exec: async () => '',
+      sleep: async (ms) => {
+        nowMs += ms;
+      },
+      now: () => nowMs,
+      readClipboardImage: async () => {
+        reads += 1;
+        return reads === 1 ? null : Buffer.from('clipboard-png');
+      },
+      encodeImage: () => ({ jpeg: Buffer.from('jpeg'), width: 100, height: 80 }),
+    });
+    expect(await capture.available()).toBe(true);
+    expect(await capture.capture()).toEqual({ jpeg: Buffer.from('jpeg'), width: 100, height: 80 });
+  });
+
+  it('wires the clipboard reader in the production capture service', () => {
+    const source = readFileSync(join(process.cwd(), 'src/main/ipc-handlers.ts'), 'utf8');
+    expect(source).toContain('readClipboardImage: clipboardImageReader(clipboard)');
   });
 });

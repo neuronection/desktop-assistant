@@ -9,6 +9,7 @@ import type { ToolPolicyEngine } from '@main/ai/tools/policy';
 import { register } from './register';
 import { IPC } from '@shared/ipc/registry';
 import { TEXT } from '@shared/constants/text';
+import { logLine } from '@main/log';
 
 /** Every channel this module registers (the teardown list consumes this). */
 
@@ -175,7 +176,9 @@ export function registerSystemIpc(deps: SystemIpcDeps): void {
   });
 
   register(IPC['system:renderer-error'], (_event, payload: { message: string; stack?: string; source: 'error' | 'unhandledrejection' | 'boundary' }) => {
-    console.error(`[renderer-error:${payload.source}]`, payload.message, payload.stack ?? '');
+    const line = `[renderer-error:${payload.source}] ${payload.message}${payload.stack ? ` ${payload.stack}` : ''}`;
+    console.error(line);
+    logLine('error', line.slice(0, 8000));
   });
 
   register(IPC['clipboard:write-text'], async (_event, text: string) => {

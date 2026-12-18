@@ -145,7 +145,7 @@ describe('ShortcutsSheet (plan 59 S2)', () => {
     await screen.findByText('Toggle App Window');
     const scroll = screen.getByTestId('shortcuts-scroll');
     expect(scroll.className).toContain('overflow-y-auto');
-    expect(scroll.className).toContain('max-h-[22rem]');
+    expect(scroll.className).toContain('max-h-[26rem]');
     expect(scroll.contains(screen.getByText('Toggle App Window'))).toBe(true);
     expect(screen.getByRole('dialog').getAttribute('aria-modal')).toBeNull();
     expect(container.querySelector('[aria-modal="true"]')).toBeNull();
@@ -184,7 +184,7 @@ describe('shortcuts sheet layout guard (plan 59, two-column rework)', () => {
   it('pins the grid mechanics in the component source (jsdom cannot lay out)', () => {
     const source = readFileSync(join(process.cwd(), 'src/renderer/chat-react/ShortcutsSheet.tsx'), 'utf8');
     const scroll = source.slice(source.indexOf('data-testid="shortcuts-scroll"'));
-    expect(scroll).toContain('max-h-[22rem]');
+    expect(scroll).toContain('max-h-[26rem]');
     expect(scroll).toContain('overflow-y-auto');
     const grid = scroll.slice(0, scroll.indexOf('</div>'));
     expect(grid).toContain('grid grid-cols-2 items-start');

@@ -172,9 +172,13 @@ function makePolicy(overrides: { alwaysAsk?: string[] } = {}): ToolPolicyEngine 
     toolGrants: {},
     disabledTools: [],
     grantedRoots: [],
-    toolSettings: Object.fromEntries(
-      (overrides.alwaysAsk ?? []).map((name) => [name, { mode: 'always_ask' as const }])
-    ),
+    toolSettings: {
+      web_search: { mode: 'standard' as const },
+      web_fetch: { mode: 'standard' as const },
+      ...Object.fromEntries(
+        (overrides.alwaysAsk ?? []).map((name) => [name, { mode: 'always_ask' as const }])
+      ),
+    },
     classDefaults: {},
   }));
 }

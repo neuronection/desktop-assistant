@@ -48,6 +48,7 @@ export interface BuiltinActionHandlers {
   toggleExpand(): void;
   openDesktop(): void;
   openSettings(): void;
+  openSetupWizard?(): void;
   hideLauncher(): void;
   quit(): void;
   /** Palette system verbs (plan 79 phase 3); absent in tests/fixtures that do not install them. */

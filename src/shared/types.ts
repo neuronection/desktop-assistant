@@ -444,14 +444,20 @@ export interface WindowStateData {
   /** Chrome visibility (plan 78 phase 3) — state, not a setting; absent = the app default. */
   launcherHistoryVisible?: boolean;
   desktopHistoryVisible?: boolean;
+  desktopSidebarCollapsed?: boolean;
   inspectorVisible?: boolean;
+  inspectorTab?: InspectorTab;
 }
+
+export type InspectorTab = 'session' | 'activity' | 'tools';
 
 /** The chrome-visibility subset of the window state (read/written by the renderers). */
 export interface UiState {
   launcherHistoryVisible?: boolean;
   desktopHistoryVisible?: boolean;
+  desktopSidebarCollapsed?: boolean;
   inspectorVisible?: boolean;
+  inspectorTab?: InspectorTab;
 }
 
 export enum InputMode {
@@ -1260,7 +1266,9 @@ export interface ElectronAPI {
   resizeWindow: (width: number|null, height: number|null) => void;
   resizeCornerStart: (corner: ResizeCorner) => Promise<void>;
   resizeCornerUpdate: (dx: number, dy: number) => Promise<void>;
-  moveWindowBy: (dx: number, dy: number) => Promise<void>;
+  beginWindowMove: () => void;
+  updateWindowMove: (dx: number, dy: number) => void;
+  endWindowMove: () => void;
   resizeCornerEnd: () => Promise<void>;
   hideWindow: () => void;
   showWindow: () => void;
@@ -1502,6 +1510,10 @@ export interface ElectronAPI {
 
   onSettingsOpen: (target?: SettingsOpenTarget) => Promise<void>;
   onSettingsNavigate: (callback: (target: SettingsOpenTarget) => void) => () => void;
+  onSetupOpen: (callback: (payload: { step?: import('./onboarding').SetupWizardStepId }) => void) => () => void;
+  requestSetupWizard: (step?: import('./onboarding').SetupWizardStepId) => Promise<boolean>;
+  completeSetupWizard: (patch?: Partial<import('./config/AppConfig').AppConfig>) => Promise<boolean>;
+  dismissSetupWizard: () => Promise<boolean>;
 
   getCalendarCatalog: () => Promise<import('./connectors').CalendarCatalogView>;
   listCalendarAccounts: () => Promise<import('./connectors').ConnectorAccountView[]>;

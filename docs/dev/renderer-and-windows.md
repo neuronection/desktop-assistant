@@ -43,12 +43,15 @@ Key chat-react modules:
 | Module | Responsibility |
 |---|---|
 | `ChatApp.tsx` | Launcher; Escape ladder, `Ctrl+E`/`Ctrl+D`/`Ctrl+K`, window resize budget |
-| `DesktopApp.tsx` | Desktop window (`?mode=desktop` branch in `main.tsx`) |
+| `DesktopApp.tsx` | Desktop window composition root (`?mode=desktop` branch in `main.tsx`) |
+| `desktop/*` | Desktop shell (`DesktopShell`, `DesktopTopbar`, `DesktopSidebar`, `DesktopSearch`, `DesktopWelcome`, `DesktopContextBar`, `useDesktopShellState`) — layout state + unified search; turn/session logic stays in `useChatSession` |
+| `shared/setup/*` | Shared setup guide: `SetupWizardHost` + `useSetupWizardState` + `steps/*`; `providerSetup/*` is the single extracted provider setup flow reused by the guide and Settings → API (`SetupWizard.tsx` is a thin Modal wrapper) |
+| `styles/desktop.css` | Desktop-only tokens/layout under `.da-desktop-shell` (container queries; launcher CSS untouched) |
 | `useChatSession.ts` | Shared session/turn wiring — never fork turn logic per window |
 | `ipcTransport.ts` + chat-core `useChatStream` | Turn stream over the preload bridge |
 | `launcherState.ts` | The launcher state machine reducer |
 | `turnTraceStore.ts` / `turnEventsMap.ts` | Trace state; `TurnEvent.node` mapping (the library has no `resumed`) |
-| `Composer.tsx`, `ApprovalCard.tsx`, `FlowCard.tsx`, `DownloadCard.tsx`, `Inspector.tsx`, `TurnReceipt.tsx`, `CommandPalette.tsx` | UI surfaces (the inspector hosts the per-turn receipt) |
+| `Composer.tsx`, `ApprovalCard.tsx`, `FlowCard.tsx`, `DownloadCard.tsx`, `Inspector.tsx`, `TurnReceipt.tsx`, `CommandPalette.tsx` | UI surfaces (Inspector is the tabbed desktop Context panel: Session / Activity / Tools; the receipt lives in Activity) |
 | `areas/LauncherMetaRow.tsx` + `TraceStrip.tsx` + `TraceStepList.tsx` | The persistent meta line above the composer; live status is one line, steps expand on demand |
 | `LauncherMenu.tsx`, `RecentSpeechPanel.tsx`, `ShortcutsSheet.tsx` | In-flow launcher chrome: the ⋯ menu, the speech replay ring and the shortcuts cheat sheet (`Ctrl+/`, `hotkeys:shortcuts`, read live per open) |
 | `CaptureSourcePanel.tsx` / `CaptureTextPanel.tsx` | The capture-mode grid and the extracted-text panel; modes that cannot work here are absent from the grid |
@@ -95,15 +98,53 @@ windows).
   (`transcriptScroll.ts`) so the transcript starts at the latest reply
   (live row first, then the last assistant message), not at the top of
   the conversation.
-- **Desktop** — full window with the session sidebar, transcript,
-  inspector, and native OS resizing. Bounds and maximized state persist;
-  it hides instead of closing.
+- **Desktop** — full three-zone shell: a collapsible sidebar (expanded
+  256 px / 64 px icon rail; refactor state in `useDesktopShellState`),
+  `ChatPanel variant="page"` centered conversation column with the
+  library top bar, a composer context bar (model picker, persona chip,
+  per-conversation Speak toggle) and the tabbed Context panel (Session /
+  Activity / Tools). `desktop.css` scopes tokens and container queries to
+  `.da-desktop-shell`: the Context panel docks only at shell widths
+  ≥1240 px and becomes an overlay sheet with scrim below that (Escape
+  closes it and returns focus to the toggle); the sidebar collapses to a
+  rail via its persisted state and defaults collapsed below 1024 px.
+  `DesktopApp` keeps all session/turn logic in `useChatSession` — never
+  fork it per window. Bounds and maximized state persist in
+  `window-state.json`; chrome state adds additive `desktopSidebarCollapsed`
+  and `inspectorTab` fields next to the existing rail/inspector flags; it
+  hides instead of closing.
+- **Desktop shortcuts** — desktop-only `Ctrl+F` (focus search), `Ctrl+N`
+  (new chat), `Ctrl+B` (toggle sidebar) plus the shared `Ctrl+K` palette
+  and `Ctrl+/` shortcuts sheet; all read from `fixedInWindowShortcuts()`.
+- **Setup guide** — `SetupWizardHost` is mounted in the desktop
+  and settings windows and uses the library `Wizard` (root import; the
+  installed `./wizard` subpath lacks its `.d.ts`). Seven steps: Welcome &
+  language → AI provider (extracted `ProviderSetupFlow`, provider connect
+  persists immediately) → Models & tasks → Voice & speech → Safety,
+  permissions & privacy → Optional integrations → Review & finish. Language,
+  voice, safety/privacy and task changes are staged in
+  `useSetupWizardState` and applied once via the main-validated
+  `setup:complete` IPC, which also stamps
+  `config.onboarding.setupWizard` (`completedAt`/`dismissedAt`/`version`);
+  `setup:dismiss` records dismissal, `setup:open`/`setup:request-open`
+  route tray/launcher/palette entry points to the desktop window (the
+  compact launcher never hosts the wizard), and `SetupWizardHost` auto-opens
+  once on a first desktop launch until completed or dismissed. The
+  Extras/Safety/Voice deep links route through `settings:open`; the
+  provider flow is shared with the standalone Settings → API path.
 
 ### Drag vs resize
 
-- `.chat-drag-root` is the drag region; only real controls opt out
-  (buttons/inputs/textarea/`[data-no-drag]`). Never put `data-no-drag` on
-  a padded container — it kills the grabbable margins.
+- `.chat-drag-root` is wired to `useWindowHeaderDrag` (a JS pointer drag,
+  not CSS `-webkit-app-region`; the two must not be mixed). Only real
+  controls and overlays opt out (buttons/inputs/textarea/labels/ARIA
+  roles for menus, listboxes, dialogs and `[data-no-drag]`). Never put
+  `data-no-drag` on a padded container — it kills the grabbable margins.
+  Pointer-down on the calling window starts a main-side drag session
+  (`window:move-start`/`update`/`end`, fire-and-forget sends); frames send
+  the absolute screen-coordinate delta from the drag origin so the
+  window follows the cursor without client-coordinate feedback or drift.
+  One drag session at a time; pointer cancel/blur/unmount ends it.
 - The launcher has no OS resize grips. Manual resize uses the in-app corner
   handles (`ResizeHandle.tsx`) streaming deltas over
   `window:resize-corner-*`; bounds math is `computeCornerResizeBounds`
@@ -205,6 +246,10 @@ pinned by the flush-on-finish test in `tests/chat-stream-repro.test.tsx`.
 
 ## The look
 
+Desktop shell layout tokens live in `src/renderer/styles/desktop.css`
+(`--da-desktop-sidebar-w`, `--da-desktop-sidebar-rail-w`,
+`--da-desktop-inspector-w`, `--da-desktop-column-max`, `--da-desktop-control`)
+with container queries on `.da-desktop-shell` (`container-name: desktop-shell`).
 Frameless + rounded corners is a hard product trait. Transparency is
 progressive enhancement — never regress rounded corners when touching
 `window.ts`. A CSS `box-shadow` on a full-window root paints into the

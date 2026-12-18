@@ -37,16 +37,16 @@ function baseProps(overrides: Partial<Parameters<typeof Inspector>[0]> = {}) {
 }
 
 describe('Inspector', () => {
-  it('toggles per-conversation speak (plan 24 S5 follow-up)', () => {
-    const onSpeakChange = vi.fn();
-    const { rerender } = render(<Inspector {...baseProps({ speak: undefined, onSpeakChange })} />);
-    fireEvent.click(screen.getByLabelText(TEXT.INSPECTOR_SPEAK));
-    expect(onSpeakChange).toHaveBeenCalledWith(true);
-
-    rerender(<Inspector {...baseProps({ speak: true, onSpeakChange })} />);
-    expect((screen.getByLabelText(TEXT.INSPECTOR_SPEAK) as HTMLInputElement).checked).toBe(true);
-    fireEvent.click(screen.getByLabelText(TEXT.INSPECTOR_SPEAK));
-    expect(onSpeakChange).toHaveBeenLastCalledWith(null);
+  it('shows the read-only model summary and routes Change model to the context bar control', () => {
+    const onFocusModel = vi.fn();
+    render(
+      <Inspector
+        {...baseProps({ activeModel: 'm1', activeModelLabel: 'OpenAI · GPT-4o', onFocusModel })}
+      />
+    );
+    expect(screen.getByText('OpenAI · GPT-4o')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: TEXT.INSPECTOR_CHANGE_MODEL }));
+    expect(onFocusModel).toHaveBeenCalledTimes(1);
   });
 
   it('shows turn meta badges from the persisted trace', () => {
@@ -58,6 +58,7 @@ describe('Inspector', () => {
       meta: { outcome: 'ok', model: 'test-model', durationMs: 2400, steps },
     } as unknown as ChatMessageView;
     render(<Inspector {...baseProps({ lastAssistant })} />);
+    fireEvent.click(screen.getByRole('tab', { name: TEXT.INSPECTOR_TAB_ACTIVITY }));
 
     expect(screen.getByText('ok')).toBeTruthy();
     expect(screen.getByText('test-model')).toBeTruthy();
@@ -77,6 +78,7 @@ describe('Inspector', () => {
     const writeText = vi.fn();
     vi.stubGlobal('navigator', { clipboard: { writeText } });
     render(<Inspector {...baseProps({ lastAssistant })} />);
+    fireEvent.click(screen.getByRole('tab', { name: TEXT.INSPECTOR_TAB_ACTIVITY }));
 
     fireEvent.click(screen.getByRole('button', { name: /Searching the web/ }));
     expect(screen.getByText(/"query": "cats"/)).toBeTruthy();
@@ -107,26 +109,31 @@ describe('Inspector', () => {
         })}
       />
     );
+    fireEvent.click(screen.getByRole('tab', { name: TEXT.INSPECTOR_TAB_ACTIVITY }));
     expect(screen.getByText('Streaming')).toBeTruthy();
   });
 });
 
 describe('Inspector tools catalog', () => {
-  it('discloses a searchable tool catalog on demand', () => {
+  it('renders a searchable tool catalog in the Tools tab', () => {
     const catalog = [
       { name: 'run_shell', description: 'Run a shell command.', scope: 'destructive', example: '/shell ls -la' },
       { name: 'screen_capture', description: 'Capture the screen.', scope: 'read-only', example: '/screenshot' },
     ];
     render(<Inspector {...baseProps({ catalog })} />);
     expect(screen.queryByText('run_shell')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: /tools/i }));
+    fireEvent.click(screen.getByRole('tab', { name: TEXT.INSPECTOR_TAB_TOOLS }));
     expect(screen.getByText('run_shell')).toBeTruthy();
     expect(screen.getByText('screen_capture')).toBeTruthy();
     expect(screen.getByPlaceholderText(/search/i)).toBeTruthy();
   });
 
-  it('hides the tools section entirely without a catalog', () => {
-    render(<Inspector {...baseProps()} />);
-    expect(screen.queryByRole('button', { name: /tools/i })).toBeNull();
+  it('shows the empty tools copy and settings link without a catalog', () => {
+    const onOpenToolsSettings = vi.fn();
+    render(<Inspector {...baseProps({ onOpenToolsSettings })} />);
+    fireEvent.click(screen.getByRole('tab', { name: TEXT.INSPECTOR_TAB_TOOLS }));
+    expect(screen.getByText(TEXT.INSPECTOR_NO_TOOLS)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: TEXT.INSPECTOR_TOOL_PERMISSIONS }));
+    expect(onOpenToolsSettings).toHaveBeenCalledTimes(1);
   });
 });

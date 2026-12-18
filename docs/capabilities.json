@@ -72,11 +72,11 @@
       "category": "automate",
       "status": "shipped",
       "proofs": [
-        "Every tool declares read-only, state-changing or destructive",
+        "Every tool declares read-only, state-changing or destructive; every call is audited locally",
+        "Default Cautious preset: state-changing, network and capture tools ask; Trusted workspace is opt-in",
         "Destructive tools confirm every single time; no setting bypasses it",
         "Unanswered approval requests auto-deny after 60 seconds",
-        "File and shell tools stay inside granted folders; file changes are snapshotted and revertible",
-        "Every tool call is audited locally with outcome, duration and approver"
+        "File tools stay in granted folders; shell cwd-confined, not sandboxed; file changes snapshotted"
       ],
       "metric": {
         "value": "60s",
@@ -327,7 +327,7 @@
     {
       "id": "cloud-calendars",
       "verb": "Ask your assistant about your calendar — and let it book",
-      "summary": "Bind Google or Microsoft 365 with your own desktop OAuth client and control the calendar from chat: what's on Thursday, move my 3pm, add an exam. Writes always ask first.",
+      "summary": "Bind Google or Microsoft 365 with your own desktop OAuth client and control the calendar from chat: what's on Thursday, move my 3pm, add an exam. Writes ask first under the default Cautious preset.",
       "category": "integrate",
       "status": "beta",
       "order": 42,
