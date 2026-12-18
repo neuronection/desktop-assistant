@@ -1,5 +1,7 @@
 ## [Unreleased]
 
+- **Compact launcher model selection:** the compact launcher composer toolbar now has a discreet active-model chip that opens an in-flow scrollable chooser (per provider, with **Use default model** when an override is set), or launches the setup guide when no provider is configured. Chooses per-conversation model overrides through the existing metadata path.
+
 - **Desktop window brand icon:** the desktop window (plus Settings and the result viewer) now passes the approved `assets/icons/icon.png` (verbatim `square-512.png` from the brand kit) to `BrowserWindow`, matching the launcher and pack windows in the taskbar/dock/window switcher.
 
 ### Desktop mode redesign and setup guide (plan 89)

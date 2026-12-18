@@ -67,6 +67,12 @@ In expanded mode the composer footer carries the **model** picker, the
 dictation, live and send, matching the desktop window. The header **View**
 button switches between Compact, Expanded and Desktop.
 
+The compact launcher's composer toolbar also carries a discreet **model
+chip** showing the active chat model. Clicking it opens an in-flow model
+chooser above the composer (per provider, plus **Use default model** when an
+override is set) — no clipping at the compact window size. When no provider
+is configured yet, the chip opens the setup guide at the AI provider step.
+
 Sending a follow-up message from compact mode (a second or later user message
 in the conversation) also expands automatically, so the earlier exchange stays
 visible while the new reply streams; the very first message stays in the
