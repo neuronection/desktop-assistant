@@ -9,7 +9,7 @@ import { ThemeType } from '@shared/constants/themes';
 import { WINDOW_SIZE, getWindowSize } from '@shared/constants/window';
 import { TEXT, interpolate } from '@shared/constants/text';
 import { AiTask, WindowState } from '@shared/types';
-import { initialLauncherState, launcherReducer, shouldExpandForHistory } from './launcherState';
+import { initialLauncherState, launcherReducer, shouldExpandForHistory, shouldExpandOnFollowUp } from './launcherState';
 import { RESPONSE_PANEL_CHROME_PX, compactWindowHeight, desiredResponsePanelHeight } from './launcherLayout';
 import { useLauncherResize } from './useLauncherResize';
 import { scrollTranscriptToResponseStart, type TranscriptResponseTarget } from './transcriptScroll';
@@ -104,6 +104,7 @@ export function ChatApp(_props: ChatAppProps): JSX.Element {
   const launcherUiRef = useRef(launcher.ui);
   launcherUiRef.current = launcher.ui;
   const bootExpandPendingRef = useRef(true);
+  const latestMessagesRef = useRef<Array<{ role?: string }>>([]);
 
   useEffect(() => {
     if (typeof window.electronAPI.getUiState !== 'function') {
@@ -154,6 +155,9 @@ export function ChatApp(_props: ChatAppProps): JSX.Element {
       exitManualResize();
       if (launcherUiRef.current !== 'expanded') {
         dispatch({ type: 'send' });
+        if (shouldExpandOnFollowUp(latestMessagesRef.current)) {
+          dispatch({ type: 'auto_expand' });
+        }
       }
     },
     onMiniAppRequest: (entry, openOptions) => miniApps.enterMiniApp(entry, openOptions),
@@ -248,6 +252,7 @@ export function ChatApp(_props: ChatAppProps): JSX.Element {
     setConversationModel,
     setConversationSpeak,
   } = session;
+  latestMessagesRef.current = messages;
   const [notice, setNotice] = useState<NoticeState | null>(null);
   const [updateVersion, setUpdateVersion] = useState<string | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);

@@ -47,6 +47,10 @@
   now also carries the model picker, persona picker and Speak toggle in the
   composer footer (removed from the header), and the header's ViewSwitcher
   popover is no longer clipped by the scrollable actions strip.
+- **Follow-up sends expand the launcher:** submitting a second or later user
+  message from compact launcher mode auto-expands to the full transcript so
+  earlier exchanges remain visible while the new reply streams; the first
+  message still stays compact.
 
 ### Audit remediation wave 1 — default approvals, BYO calendar truth, shell-confinement honesty, hotkey/launcher fixes
 

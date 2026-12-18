@@ -113,6 +113,9 @@ describe('launcher response height across turns', () => {
 
     const heights = resizeWindow.mock.calls.map((call) => call[1] as number);
     expect(heights.length).toBeGreaterThan(0);
-    expect(Math.max(...heights)).toBeLessThan(500);
+    // The follow-up send auto-expands (tested in launcher-auto-expand) but the
+    // previous 600px reply height must not carry into the new expanded turn.
+    expect(document.querySelector('[data-as="chat-panel-header"]')).toBeTruthy();
+    expect(Math.max(...heights)).toBeLessThan(600);
   });
 });

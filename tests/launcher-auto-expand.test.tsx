@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, afterEach, beforeAll, vi } from 'vitest';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { ChatApp } from '@renderer/chat-react/ChatApp';
 import { AppConfig, DEFAULT_CONFIG } from '@shared/config/AppConfig';
 import { shouldExpandForHistory } from '@renderer/chat-react/launcherState';
@@ -115,5 +115,28 @@ describe('launcher auto-expand for longer conversations', () => {
     summon();
     await new Promise((resolve) => setTimeout(resolve, 10));
     expect(screen.queryByText('Only answer')).toBeNull();
+  });
+});
+
+describe('launcher auto-expand on follow-up send', () => {
+  it('opens expanded mode when a second user message is sent from compact mode', async () => {
+    const conversation = conversationWith([
+      { id: 'u1', role: 'user', content: 'First question' },
+      { id: 'a1', role: 'assistant', content: 'First answer' },
+    ]);
+    const { api } = mockApi(conversation);
+    const { container } = render(<ChatApp onThemeChange={vi.fn()} />);
+    await screen.findByRole('textbox');
+    const sync = window.electronAPI.onSessionSync as unknown as ReturnType<typeof vi.fn>;
+    const syncHandler = sync.mock.calls[0]?.[0] as ((id: string) => void) | undefined;
+    syncHandler?.('conv-1');
+    await waitFor(() => expect(screen.getByText(/2 messages/)).toBeTruthy());
+    expect(container.querySelector('[data-as="chat-panel-header"]')).toBeNull();
+
+    const input = screen.getByRole('textbox');
+    fireEvent.change(input, { target: { value: 'Second question' } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+    await waitFor(() => expect(api.startTurn).toHaveBeenCalled());
+    await waitFor(() => expect(container.querySelector('[data-as="chat-panel-header"]')).toBeTruthy());
   });
 });

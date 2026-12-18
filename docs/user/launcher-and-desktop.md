@@ -67,6 +67,11 @@ In expanded mode the composer footer carries the **model** picker, the
 dictation, live and send, matching the desktop window. The header **View**
 button switches between Compact, Expanded and Desktop.
 
+Sending a follow-up message from compact mode (a second or later user message
+in the conversation) also expands automatically, so the earlier exchange stays
+visible while the new reply streams; the very first message stays in the
+compact bar.
+
 ### Growing and resizing
 
 The window measures its content and grows or shrinks automatically. A

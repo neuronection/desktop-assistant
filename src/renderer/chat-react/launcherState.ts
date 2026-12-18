@@ -101,6 +101,11 @@ export function shouldExpandForHistory(messages: ReadonlyArray<{ role?: string }
   return userCount > 1 || assistantCount > 1;
 }
 
+/** The next send is a follow-up in a conversation that already has a user message. */
+export function shouldExpandOnFollowUp(messages: ReadonlyArray<{ role?: string }>): boolean {
+  return messages.some((message) => message.role === 'user');
+}
+
 export function phaseLabel(phase: TurnPhase | null, steps: TurnTraceStep[]): string {
   const active = [...steps].reverse().find((step) => step.endedAt === undefined);
   if (active?.phase === 'tool_call' || active?.phase === 'tool_result') {
