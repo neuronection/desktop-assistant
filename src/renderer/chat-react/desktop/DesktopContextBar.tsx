@@ -7,6 +7,7 @@ import { TEXT } from '@shared/constants/text';
 export interface DesktopContextBarProps {
   modelProviders: ModelPickerProvider[];
   activeModel: string | null;
+  activeModelLabel?: string | null;
   hasProvider: boolean;
   staleModel: boolean;
   onModelChange: (modelId: string | null) => void;
@@ -19,6 +20,7 @@ export interface DesktopContextBarProps {
 export function DesktopContextBar({
   modelProviders,
   activeModel,
+  activeModelLabel,
   hasProvider,
   staleModel,
   onModelChange,
@@ -35,12 +37,16 @@ export function DesktopContextBar({
       data-no-drag
     >
       {hasProvider ? (
-        <div className="da-context-model" data-context-model>
+        <div
+          className="da-context-model"
+          data-context-model
+          title={activeModelLabel ? `${TEXT.INSPECTOR_MODEL_LABEL}: ${activeModelLabel}` : undefined}
+        >
           <ModelPicker
             providers={modelProviders}
             value={activeModel ?? undefined}
             onChange={(selection: string | null) => onModelChange(selection || null)}
-            clearable={true}
+            clearable={false}
             nullOption={{ label: TEXT.INSPECTOR_CLEAR_MODEL_LABEL }}
             clearLabel={TEXT.INSPECTOR_CLEAR_MODEL_LABEL}
             label={TEXT.INSPECTOR_MODEL_LABEL}

@@ -1102,6 +1102,7 @@ export function ChatApp(_props: ChatAppProps): JSX.Element {
     : null;
   const resolvedModel = config ? resolveTaskModel(config, AiTask.CHAT, selectedModel) : null;
   const activeModel = resolvedModel ? modelSelectionKey(resolvedModel.provider.id, resolvedModel.model.id) : null;
+  const activeModelLabel = resolvedModel ? `${resolvedModel.provider.name} · ${resolvedModel.model.name}` : null;
   const staleModel = Boolean(activeMetadata?.modelId) && activeModel === null;
   const providerNames = useMemo(
     () => providerDisplayNames(config?.providers ?? []),
@@ -1127,6 +1128,7 @@ export function ChatApp(_props: ChatAppProps): JSX.Element {
     <DesktopContextBar
       modelProviders={pickerProviders}
       activeModel={activeModel}
+      activeModelLabel={activeModelLabel}
       hasProvider={hasConfiguredProvider(config?.providers)}
       staleModel={staleModel}
       onModelChange={(modelId) => void setConversationModel(modelId)}

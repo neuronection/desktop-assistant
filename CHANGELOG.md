@@ -51,6 +51,10 @@
   message from compact launcher mode auto-expands to the full transcript so
   earlier exchanges remain visible while the new reply streams; the first
   message still stays compact.
+- **Discreet composer context controls:** the model and persona triggers are
+  borderless until hovered/focused/opened, use a compact 12px height-30px
+  pill, size to their label up to 200px with tooltip, and the redundant clear
+  "×" button is gone ("Use default model" stays in the menu).
 
 ### Audit remediation wave 1 — default approvals, BYO calendar truth, shell-confinement honesty, hotkey/launcher fixes
 

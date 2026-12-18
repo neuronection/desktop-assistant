@@ -712,6 +712,7 @@ export function DesktopApp(): JSX.Element {
                   <DesktopContextBar
                   modelProviders={pickerProviders}
                   activeModel={activeModel}
+                  activeModelLabel={activeModelLabel}
                   hasProvider={hasProvider}
                   staleModel={staleModel}
                   onModelChange={(modelId) => void setConversationModel(modelId)}

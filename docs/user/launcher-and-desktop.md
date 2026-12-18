@@ -160,9 +160,10 @@ full three-zone workspace.
 - **Composer** — the raised input card keeps attachments, screen capture,
   microphone/dictation, live conversation and send on its bottom toolbar;
   the same bottom row now carries the **model** picker (default or
-  per-conversation override, stale-model warning, or **Set up AI** when no
-  provider is configured), the **persona** picker and the per-conversation
-  **Speak replies** toggle. Suggestions, the in-flow command palette (`/` /
+  per-conversation override; borderless until hovered or focused; pick
+  **Use default model** in its menu to clear an override; stale-model
+  warning, or **Set up AI** when no provider is configured), the **persona**
+  picker and the per-conversation **Speak replies** toggle. Suggestions, the in-flow command palette (`/` /
   `Ctrl+K`) and the hint line (`Enter` to send, `Shift+Enter` newline,
   `Ctrl+K` commands) stay with the composer; run confirmation cards (flow,
   approval, download) dock above it.
