@@ -157,17 +157,21 @@ spent waiting for the user.
   Goodbye."): `DESKTOP_ASSISTANT_DISABLE_GPU=1` or
   `./scripts/run-dev.sh --no-gpu` boots with software rendering
   (`app.disableHardwareAcceleration()` in `main.ts`).
-- Drag vs resize: `.chat-drag-root` is the drag region; only real
-  controls (buttons/inputs/textarea, `[data-no-drag]`) opt out; the
-  expanded panel header is an explicit drag handle
-  (`[data-as='chat-panel-header']`, grab cursor — buttons inside stay
-  no-drag). The launcher window is `resizable: false` — no OS resize
-  grips; manual resize happens through the in-app bottom corner handles
-  (`ResizeHandle.tsx` → `window:resize-corner-*`, bounds math in
-  `computeCornerResizeBounds`) which suspend the auto-resize until the
-  next send/dismiss. X11 + `resizable: false`: `setSize` is a no-op
-  (use `setBounds`) and `getMaximumSize()` reports the current size —
-  never clamp resize targets against it. The desktop and settings
+- Drag vs resize: `.chat-drag-root` uses the JS pointer drag
+  (`useWindowHeaderDrag` → `window:move-start`/`update`/`end` sends with
+  absolute screen deltas captured in main), not CSS
+  `-webkit-app-region: drag`; only real controls/overlays
+  (buttons/inputs/textarea, menus, dialogs, `[data-no-drag]`) opt out.
+  The expanded panel header keeps its grab cursor (`[data-as=
+  'chat-panel-header']`) and draggable background. Never force a drag
+  frame through `invoke` or window-relative `clientX`/`clientY` — both
+  reintroduce stutter. The launcher window is `resizable: false` — no
+  OS resize grips; manual resize happens through the in-app bottom
+  corner handles (`ResizeHandle.tsx` → `window:resize-corner-*`, bounds
+  math in `computeCornerResizeBounds`) which suspend the auto-resize
+  until the next send/dismiss. X11 + `resizable: false`: `setSize` is a
+  no-op (use `setBounds`) and `getMaximumSize()` reports the current
+  size — never clamp resize targets against it. The desktop and settings
   windows keep native OS resizing.
 - CSS box-shadows on full-window roots paint into the rounded-corner
   notches of a transparent frameless window (clipped haze) — the window

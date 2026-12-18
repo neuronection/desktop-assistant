@@ -1481,6 +1481,9 @@ export class WindowManager extends EventEmitter {
     });
 
     window.on('closed', () => {
+      if (this.windowMove?.window === window) {
+        this.windowMove = null;
+      }
       if (windowType === 'main') {
         this.debouncedSaveWindowPosition();
         this.mainWindow = null;

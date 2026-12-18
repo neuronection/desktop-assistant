@@ -271,6 +271,7 @@ body {
 }
 
 .da-compact-model-option:hover,
+.da-compact-model-option[data-active],
 .da-compact-model-option[aria-selected='true'] {
   background: var(--as-secondary);
 }

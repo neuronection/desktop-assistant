@@ -127,7 +127,7 @@ describe('compact launcher model selection', () => {
     await screen.findByRole('textbox');
     const chip = await screen.findByTestId('launcher-model-button');
     fireEvent.click(chip);
-    const search = await screen.findByRole('searchbox', { name: TEXT.LAUNCHER_MODEL_SEARCH_LABEL });
+    const search = await screen.findByRole('combobox', { name: TEXT.LAUNCHER_MODEL_SEARCH_LABEL });
     expect(search.getAttribute('placeholder')).toBe(TEXT.LAUNCHER_MODEL_SEARCH_PLACEHOLDER);
 
     fireEvent.change(search, { target: { value: 'mini' } });
@@ -142,7 +142,44 @@ describe('compact launcher model selection', () => {
     expect(screen.getAllByRole('option')).toHaveLength(2);
 
     fireEvent.keyDown(document, { key: 'Escape' });
-    await waitFor(() => expect(screen.queryByRole('searchbox', { name: TEXT.LAUNCHER_MODEL_SEARCH_LABEL })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole('combobox', { name: TEXT.LAUNCHER_MODEL_SEARCH_LABEL })).toBeNull());
+    expect(document.activeElement).toBe(chip);
+  });
+
+  it('supports arrow-key navigation and Enter selection in the compact chooser', async () => {
+    const api = mockApi(configuredConfig());
+    render(<ChatApp onThemeChange={vi.fn()} />);
+    await screen.findByRole('textbox');
+    const sync = window.electronAPI.onSessionSync as unknown as ReturnType<typeof vi.fn>;
+    const syncHandler = sync.mock.calls[0]?.[0] as ((id: string) => void) | undefined;
+    syncHandler?.('conv-1');
+    const chip = await screen.findByTestId('launcher-model-button');
+    fireEvent.click(chip);
+    const search = await screen.findByRole('combobox', { name: TEXT.LAUNCHER_MODEL_SEARCH_LABEL });
+    const listId = search.getAttribute('aria-controls');
+    expect(listId).toBeTruthy();
+    expect(screen.getByRole('listbox', { name: TEXT.LAUNCHER_MODEL_PANEL_LABEL }).id).toBe(listId);
+    const activeId = search.getAttribute('aria-activedescendant');
+    expect(activeId).toBeTruthy();
+    expect(document.getElementById(activeId as string)?.textContent).toContain('GPT-4o');
+    expect(document.getElementById(activeId as string)?.getAttribute('aria-selected')).toBe('true');
+
+    fireEvent.keyDown(search, { key: 'ArrowDown' });
+    const nextId = search.getAttribute('aria-activedescendant');
+    expect(nextId).not.toBe(activeId);
+    expect(document.getElementById(nextId as string)?.textContent).toContain('GPT-4o mini');
+    fireEvent.keyDown(search, { key: 'Home' });
+    expect(search.getAttribute('aria-activedescendant')).toBe(activeId);
+    fireEvent.keyDown(search, { key: 'End' });
+    expect(search.getAttribute('aria-activedescendant')).toBe(nextId);
+    fireEvent.keyDown(search, { key: 'Enter' });
+    await waitFor(() =>
+      expect(api.setConversationMetadata).toHaveBeenCalledWith(
+        'conv-1',
+        expect.objectContaining({ modelId: 'gpt-4o-mini', modelProviderId: provider.id })
+      )
+    );
+    expect(document.activeElement).toBe(chip);
   });
 
   it('picks the first search result on Enter', async () => {
@@ -153,7 +190,7 @@ describe('compact launcher model selection', () => {
     const syncHandler = sync.mock.calls[0]?.[0] as ((id: string) => void) | undefined;
     syncHandler?.('conv-1');
     fireEvent.click(await screen.findByTestId('launcher-model-button'));
-    const search = await screen.findByRole('searchbox', { name: TEXT.LAUNCHER_MODEL_SEARCH_LABEL });
+    const search = await screen.findByRole('combobox', { name: TEXT.LAUNCHER_MODEL_SEARCH_LABEL });
     fireEvent.change(search, { target: { value: 'mini' } });
     fireEvent.keyDown(search, { key: 'Enter' });
     await waitFor(() =>
@@ -170,6 +207,9 @@ describe('compact launcher model selection', () => {
     await screen.findByRole('textbox');
     const chip = await screen.findByTestId('launcher-model-button');
     expect(chip.textContent).toContain(TEXT.SETUP_CARD_TITLE);
+    expect(chip.getAttribute('aria-label')).toBe(TEXT.SETUP_CARD_TITLE);
+    expect(chip.getAttribute('aria-haspopup')).toBeNull();
+    expect(chip.getAttribute('aria-expanded')).toBeNull();
     fireEvent.click(chip);
     await waitFor(() => expect(api.requestSetupWizard).toHaveBeenCalledWith('provider'));
     expect(screen.queryByRole('listbox', { name: TEXT.LAUNCHER_MODEL_PANEL_LABEL })).toBeNull();

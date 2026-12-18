@@ -1,9 +1,9 @@
 import type { JSX, ReactNode } from 'react';
 import { Button } from '@neuronection/assistant-ui/button';
-import { ModelPicker, type ModelPickerProvider } from '@neuronection/assistant-ui/model-picker';
+import type { ModelPickerProvider } from '@neuronection/assistant-ui/model-picker';
 import { Volume2 } from 'lucide-react';
 import { TEXT } from '@shared/constants/text';
-import { modelPickerLabels } from '../modelOptions';
+import { ModelCombobox } from '../ModelCombobox';
 
 export interface DesktopContextBarProps {
   modelProviders: ModelPickerProvider[];
@@ -30,7 +30,6 @@ export function DesktopContextBar({
   speak,
   onSpeakChange,
 }: DesktopContextBarProps): JSX.Element {
-  const pickerLabels = modelPickerLabels();
   return (
     <div
       className="da-desktop-context-bar"
@@ -44,19 +43,10 @@ export function DesktopContextBar({
           data-context-model
           title={activeModelLabel ? `${TEXT.INSPECTOR_MODEL_LABEL}: ${activeModelLabel}` : undefined}
         >
-          <ModelPicker
+          <ModelCombobox
             providers={modelProviders}
-            value={activeModel ?? undefined}
-            onChange={(selection: string | null) => onModelChange(selection || null)}
-            clearable={false}
-            nullOption={{ label: pickerLabels.placeholder }}
-            clearLabel={pickerLabels.clearLabel}
-            label={pickerLabels.label}
-            hideLabel={true}
-            placeholder={pickerLabels.placeholder}
-            searchLabel={pickerLabels.searchLabel}
-            searchPlaceholder={pickerLabels.searchPlaceholder}
-            emptyLabel={pickerLabels.emptyLabel}
+            value={activeModel}
+            onChange={onModelChange}
             className="h-8 w-full text-xs"
           />
         </div>

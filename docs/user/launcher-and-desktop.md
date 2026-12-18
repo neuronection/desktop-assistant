@@ -71,11 +71,14 @@ The compact launcher's composer toolbar also carries a discreet **model
 chip** showing the active chat model. Clicking it opens an in-flow model
 chooser above the composer (per provider, plus **Use default model** when an
 override is set) with fuzzy **model search** — type to filter by model or
-provider name, press `Enter` to pick the first match, or `Escape` to close.
-The chooser uses the same provider projection and search labels as the
-expanded and desktop model pickers, and stays in flow so it never clips at
-the compact window size. When no provider is configured yet, the chip opens
-the setup guide at the AI provider step.
+provider name, use `↑`/`↓` (plus `Home`/`End`) to move through matches,
+`Enter` to pick the highlighted model, or `Escape` to close and return focus
+to the chip. The compact chooser, expanded launcher and desktop model pickers
+all share the same provider projection, fuzzy filter and localized search
+labels, so provider-name search and the no-match state behave identically
+everywhere; the compact chooser stays in flow so it never clips at the
+compact window size. When no provider is configured yet, the chip opens the
+setup guide at the AI provider step.
 
 Sending a follow-up message from compact mode (a second or later user message
 in the conversation) also expands automatically, so the earlier exchange stays

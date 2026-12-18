@@ -40,6 +40,35 @@ it('shows one selected provider and emits the other provider when choosing an id
   expect(onModelChange).toHaveBeenLastCalledWith(null);
 });
 
+it('searches models by provider name in the shared desktop/expanded combobox', () => {
+  const ollama = modelSelectionKey('ollama', 'qwen3:8b');
+  const openjarvis = modelSelectionKey('openjarvis', 'qwen3:8b');
+  render(
+    <DesktopContextBar
+      modelProviders={[
+        { id: 'ollama', name: 'Ollama Local', models: [{ id: ollama, name: 'qwen3:8b' }] },
+        { id: 'openjarvis', name: 'OpenJarvis Local', models: [{ id: openjarvis, name: 'qwen3:8b' }] },
+      ]}
+      activeModel={ollama}
+      hasProvider
+      staleModel={false}
+      onModelChange={vi.fn()}
+      onOpenSetup={vi.fn()}
+      onSpeakChange={vi.fn()}
+    />
+  );
+  fireEvent.click(screen.getByLabelText(TEXT.INSPECTOR_MODEL_LABEL));
+  const search = screen.getByRole('combobox', { name: TEXT.LAUNCHER_MODEL_SEARCH_LABEL });
+  fireEvent.change(search, { target: { value: 'openjarvis' } });
+  const options = screen.getAllByRole('option', { name: 'qwen3:8b' });
+  expect(options).toHaveLength(1);
+  expect(options[0].getAttribute('aria-selected')).toBe('false');
+
+  fireEvent.change(search, { target: { value: 'zzz-no-match' } });
+  expect(screen.getByText(TEXT.LAUNCHER_MODEL_NO_MATCHES)).toBeTruthy();
+  expect(screen.queryByRole('option')).toBeNull();
+});
+
 it('flags a saved model that no longer resolves in the context bar and the Session summary', () => {
   const stale = modelSelectionKey('retired', 'qwen2:7b');
   const props: InspectorProps = {

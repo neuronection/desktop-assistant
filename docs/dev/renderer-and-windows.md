@@ -135,9 +135,16 @@ windows).
 
 ### Drag vs resize
 
-- `.chat-drag-root` is the drag region; only real controls opt out
-  (buttons/inputs/textarea/`[data-no-drag]`). Never put `data-no-drag` on
-  a padded container — it kills the grabbable margins.
+- `.chat-drag-root` is wired to `useWindowHeaderDrag` (a JS pointer drag,
+  not CSS `-webkit-app-region`; the two must not be mixed). Only real
+  controls and overlays opt out (buttons/inputs/textarea/labels/ARIA
+  roles for menus, listboxes, dialogs and `[data-no-drag]`). Never put
+  `data-no-drag` on a padded container — it kills the grabbable margins.
+  Pointer-down on the calling window starts a main-side drag session
+  (`window:move-start`/`update`/`end`, fire-and-forget sends); frames send
+  the absolute screen-coordinate delta from the drag origin so the
+  window follows the cursor without client-coordinate feedback or drift.
+  One drag session at a time; pointer cancel/blur/unmount ends it.
 - The launcher has no OS resize grips. Manual resize uses the in-app corner
   handles (`ResizeHandle.tsx`) streaming deltas over
   `window:resize-corner-*`; bounds math is `computeCornerResizeBounds`

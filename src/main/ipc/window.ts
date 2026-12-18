@@ -40,15 +40,15 @@ export function registerWindowIpc(deps: WindowIpcDeps): void {
     windowManager.endCornerResize();
   });
 
-  register(IPC['window:move-start'], async (event) => {
+  register(IPC['window:move-start'], (event) => {
     windowManager.beginWindowMove(BrowserWindow.fromWebContents(event.sender));
   });
 
-  register(IPC['window:move-update'], async (_event, dx: number, dy: number) => {
+  register(IPC['window:move-update'], (_event, dx: number, dy: number) => {
     windowManager.updateWindowMove(Math.trunc(dx), Math.trunc(dy));
   });
 
-  register(IPC['window:move-end'], async () => {
+  register(IPC['window:move-end'], () => {
     windowManager.endWindowMove();
   });
 

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, type JSX } from 'react';
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useReducer, useRef, useState, type JSX } from 'react';
 import { Button } from '@neuronection/assistant-ui/button';
 import { ConfirmationModal } from '@neuronection/assistant-ui/confirmation-modal';
 import { ChatPanel } from '@neuronection/assistant-ui/chat-panel';
@@ -68,6 +68,7 @@ export function ChatApp(_props: ChatAppProps): JSX.Element {
   const [showSessions, setShowSessions] = useState(false);
   const chromeRef = useRef<HTMLDivElement | null>(null);
   const launcherPersonaButtonRef = useRef<HTMLButtonElement | null>(null);
+  const launcherModelButtonRef = useRef<HTMLButtonElement | null>(null);
   const panelContentRef = useRef<HTMLDivElement | null>(null);
   const panelScrollRef = useRef<HTMLDivElement | null>(null);
   const transcriptRef = useRef<HTMLDivElement | null>(null);
@@ -259,6 +260,8 @@ export function ChatApp(_props: ChatAppProps): JSX.Element {
   const [modeMenuOpen, setModeMenuOpen] = useState(false);
   const [modelMenuOpen, setModelMenuOpen] = useState(false);
   const [modelQuery, setModelQuery] = useState('');
+  const [modelActiveIndex, setModelActiveIndex] = useState(0);
+  const modelListId = useId();
   const [fundOpen, setFundOpen] = useState(false);
   const activeDownload = useMemo(() => findActiveDownload(trace.steps), [trace]);
   const selection = useWindowSelection(true);
@@ -661,6 +664,15 @@ export function ChatApp(_props: ChatAppProps): JSX.Element {
     }
   }, [ready, launcher.ui, messages, miniApps.miniApp, liveActive, sending]);
 
+  const closeModelMenu = useCallback((restoreFocus = false): void => {
+    setModelMenuOpen(false);
+    setModelQuery('');
+    setModelActiveIndex(0);
+    if (restoreFocus) {
+      launcherModelButtonRef.current?.focus();
+    }
+  }, []);
+
   const keyStateRef = useLatestRef({
     launcherUi: launcher.ui,
     openActiveInDesktop,
@@ -676,7 +688,7 @@ export function ChatApp(_props: ChatAppProps): JSX.Element {
     modeMenuOpen,
     modelMenuOpen,
     closeModeMenu: () => setModeMenuOpen(false),
-    closeModelMenu: () => setModelMenuOpen(false),
+    closeModelMenu,
   });
 
   useLayoutEffect(() => {
@@ -715,7 +727,7 @@ export function ChatApp(_props: ChatAppProps): JSX.Element {
       }
       if (e.key === 'Escape' && current.modelMenuOpen) {
         e.preventDefault();
-        current.closeModelMenu();
+        current.closeModelMenu(true);
         return;
       }
       if (e.key === 'Escape' && current.modeMenuOpen) {
@@ -772,24 +784,24 @@ export function ChatApp(_props: ChatAppProps): JSX.Element {
     const onPointerDown = (event: PointerEvent): void => {
       const target = event.target as HTMLElement | null;
       if (!target?.closest('[data-model-menu]')) {
-        setModelMenuOpen(false);
+        closeModelMenu();
       }
     };
     document.addEventListener('pointerdown', onPointerDown, true);
     return () => document.removeEventListener('pointerdown', onPointerDown, true);
-  }, [modelMenuOpen]);
+  }, [modelMenuOpen, closeModelMenu]);
 
   useEffect(() => {
     if (launcher.ui === 'expanded') {
-      setModelMenuOpen(false);
+      closeModelMenu();
     }
-  }, [launcher.ui]);
+  }, [launcher.ui, closeModelMenu]);
 
   useEffect(() => {
-    if (!modelMenuOpen) {
-      setModelQuery('');
+    if (modelMenuOpen && !hasConfiguredProvider(config?.providers)) {
+      closeModelMenu();
     }
-  }, [modelMenuOpen]);
+  }, [modelMenuOpen, config?.providers, closeModelMenu]);
 
   useEffect(() => {
     if (launcher.ui !== 'thinking' && launcher.ui !== 'idle' && launcher.ui !== 'failed') {
@@ -1089,64 +1101,170 @@ export function ChatApp(_props: ChatAppProps): JSX.Element {
     : resolvedModel
       ? resolvedModel.model.name
       : TEXT.LAUNCHER_MODEL_NONE;
+  const compactModelTriggerLabel = hasConfiguredModelProvider
+    ? activeModelLabel
+      ? `${TEXT.LAUNCHER_MODEL_PICKER_ARIA}: ${activeModelLabel}`
+      : TEXT.LAUNCHER_MODEL_PICKER_ARIA
+    : TEXT.SETUP_CARD_TITLE;
+  const compactDefaultOptionVisible = Boolean(activeMetadata?.modelId && !modelQuery.trim());
+  const compactModelChoices = useMemo(() => {
+    const choices: Array<{ key: string; modelId: string | null; label: string }> = [];
+    if (compactDefaultOptionVisible) {
+      choices.push({ key: '__default__', modelId: null, label: TEXT.INSPECTOR_CLEAR_MODEL_LABEL });
+    }
+    for (const provider of filteredModelProviders) {
+      for (const model of provider.models) {
+        choices.push({ key: model.id, modelId: model.id, label: model.name });
+      }
+    }
+    return choices;
+  }, [compactDefaultOptionVisible, filteredModelProviders]);
+  const compactModelOptionIndex = useMemo(
+    () => new Map(compactModelChoices.map((choice, index) => [choice.key, index])),
+    [compactModelChoices]
+  );
+  const activeModelOptionIndex = compactModelChoices.length === 0
+    ? -1
+    : Math.min(Math.max(modelActiveIndex, 0), compactModelChoices.length - 1);
+  const activeModelOptionId = activeModelOptionIndex >= 0
+    ? `${modelListId}-option-${activeModelOptionIndex}`
+    : undefined;
+  const selectCompactModel = (modelId: string | null): void => {
+    void setConversationModel(modelId);
+    closeModelMenu(true);
+  };
+  const selectedCompactModelIndex = (): number => {
+    if (!activeMetadata?.modelId) {
+      let index = 0;
+      for (const provider of pickerProviders) {
+        for (const model of provider.models) {
+          if (model.id === activeModel) {
+            return index;
+          }
+          index += 1;
+        }
+      }
+      return 0;
+    }
+    let index = 1;
+    for (const provider of pickerProviders) {
+      for (const model of provider.models) {
+        if (model.id === activeModel) {
+          return index;
+        }
+        index += 1;
+      }
+    }
+    return 0;
+  };
+
+  useEffect(() => {
+    if (!modelMenuOpen || !activeModelOptionId) {
+      return;
+    }
+    document.getElementById(activeModelOptionId)?.scrollIntoView?.({ block: 'nearest' });
+  }, [modelMenuOpen, activeModelOptionId]);
+
   const compactModelMenu = modelMenuOpen ? (
     <div data-model-menu data-no-drag className="da-rise da-compact-model-menu self-end">
       <div className="da-compact-model-search">
         <Search className="h-3.5 w-3.5 shrink-0 text-[var(--as-muted-fg)]" aria-hidden />
         <input
           autoFocus
-          type="search"
-          role="searchbox"
+          type="text"
+          role="combobox"
+          aria-expanded="true"
+          aria-controls={modelListId}
+          aria-activedescendant={activeModelOptionId}
+          aria-autocomplete="list"
           aria-label={TEXT.LAUNCHER_MODEL_SEARCH_LABEL}
           placeholder={TEXT.LAUNCHER_MODEL_SEARCH_PLACEHOLDER}
           value={modelQuery}
-          onChange={(event) => setModelQuery(event.target.value)}
+          onChange={(event) => {
+            setModelQuery(event.target.value);
+            setModelActiveIndex(0);
+          }}
           onKeyDown={(event) => {
-            if (event.key !== 'Enter') {
+            if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+              event.preventDefault();
+              if (compactModelChoices.length === 0) {
+                return;
+              }
+              setModelActiveIndex((current) => {
+                const from = Math.min(Math.max(current, 0), compactModelChoices.length - 1);
+                return event.key === 'ArrowDown'
+                  ? (from + 1) % compactModelChoices.length
+                  : (from - 1 + compactModelChoices.length) % compactModelChoices.length;
+              });
               return;
             }
-            const first = filteredModelProviders.flatMap((provider) => provider.models)[0];
-            if (first) {
+            if (event.key === 'Home' && compactModelChoices.length > 0) {
               event.preventDefault();
-              void setConversationModel(first.id);
-              setModelMenuOpen(false);
+              setModelActiveIndex(0);
+              return;
+            }
+            if (event.key === 'End' && compactModelChoices.length > 0) {
+              event.preventDefault();
+              setModelActiveIndex(compactModelChoices.length - 1);
+              return;
+            }
+            if (event.key === 'Enter') {
+              const choice = compactModelChoices[activeModelOptionIndex];
+              if (!choice) {
+                return;
+              }
+              event.preventDefault();
+              selectCompactModel(choice.modelId);
+              return;
+            }
+            if (event.key === 'Tab') {
+              closeModelMenu();
             }
           }}
           className="min-w-0 flex-1 bg-transparent text-xs outline-none placeholder:text-[var(--as-muted-fg)]"
         />
       </div>
-      <div role="listbox" aria-label={TEXT.LAUNCHER_MODEL_PANEL_LABEL} className="da-compact-model-list">
-        {activeMetadata?.modelId && !modelQuery.trim() && (
-          <button
-            type="button"
-            role="option"
-            aria-selected={activeModel === null}
-            className="da-compact-model-option"
-            onClick={() => {
-              void setConversationModel(null);
-              setModelMenuOpen(false);
-            }}
-          >
-            <span className="min-w-0 flex-1 truncate">{TEXT.INSPECTOR_CLEAR_MODEL_LABEL}</span>
-            {activeModel === null && <Check className="h-3.5 w-3.5 shrink-0" aria-hidden />}
-          </button>
-        )}
+      <div id={modelListId} role="listbox" aria-label={TEXT.LAUNCHER_MODEL_PANEL_LABEL} className="da-compact-model-list">
+        {compactDefaultOptionVisible && (() => {
+          const index = compactModelOptionIndex.get('__default__') ?? 0;
+          const active = index === activeModelOptionIndex;
+          const selected = activeModel === null;
+          return (
+            <button
+              id={`${modelListId}-option-${index}`}
+              type="button"
+              role="option"
+              tabIndex={-1}
+              aria-selected={selected}
+              data-active={active || undefined}
+              className="da-compact-model-option"
+              onMouseMove={() => setModelActiveIndex(index)}
+              onClick={() => selectCompactModel(null)}
+            >
+              <span className="min-w-0 flex-1 truncate">{TEXT.INSPECTOR_CLEAR_MODEL_LABEL}</span>
+              {selected && <Check className="h-3.5 w-3.5 shrink-0" aria-hidden />}
+            </button>
+          );
+        })()}
         {filteredModelProviders.map((provider) => (
           <div key={provider.id} role="group" aria-label={provider.name} className="pb-1">
             <p className="da-compact-model-provider">{provider.name}</p>
             {provider.models.map((model) => {
+              const index = compactModelOptionIndex.get(model.id) ?? 0;
               const selected = activeModel === model.id;
+              const active = index === activeModelOptionIndex;
               return (
                 <button
                   key={model.id}
+                  id={`${modelListId}-option-${index}`}
                   type="button"
                   role="option"
+                  tabIndex={-1}
                   aria-selected={selected}
+                  data-active={active || undefined}
                   className="da-compact-model-option"
-                  onClick={() => {
-                    void setConversationModel(model.id);
-                    setModelMenuOpen(false);
-                  }}
+                  onMouseMove={() => setModelActiveIndex(index)}
+                  onClick={() => selectCompactModel(model.id)}
                 >
                   <span className="min-w-0 flex-1 truncate">{model.name}</span>
                   {selected && <Check className="h-3.5 w-3.5 shrink-0" aria-hidden />}
@@ -1167,16 +1285,18 @@ export function ChatApp(_props: ChatAppProps): JSX.Element {
   const launcherToolbar = (
     <>
       <Button
+        ref={launcherModelButtonRef}
         type="button"
         variant="ghost"
         size="sm"
         data-model-menu
         data-testid="launcher-model-button"
         className="da-launcher-model-chip h-7 max-w-32 gap-1 px-1.5 text-[11px] font-medium"
-        title={activeModelLabel ? `${TEXT.LAUNCHER_MODEL_PICKER_ARIA}: ${activeModelLabel}` : TEXT.LAUNCHER_MODEL_PICKER_ARIA}
-        aria-label={activeModelLabel ? `${TEXT.LAUNCHER_MODEL_PICKER_ARIA}: ${activeModelLabel}` : TEXT.LAUNCHER_MODEL_PICKER_ARIA}
-        aria-haspopup="listbox"
-        aria-expanded={modelMenuOpen}
+        title={compactModelTriggerLabel}
+        aria-label={compactModelTriggerLabel}
+        aria-haspopup={hasConfiguredModelProvider ? 'listbox' : undefined}
+        aria-expanded={hasConfiguredModelProvider ? modelMenuOpen : undefined}
+        aria-controls={hasConfiguredModelProvider && modelMenuOpen ? modelListId : undefined}
         onClick={() => {
           setMenuOpen(false);
           setModeMenuOpen(false);
@@ -1186,8 +1306,13 @@ export function ChatApp(_props: ChatAppProps): JSX.Element {
             openModelSetup();
             return;
           }
+          if (modelMenuOpen) {
+            closeModelMenu(true);
+            return;
+          }
           setModelQuery('');
-          setModelMenuOpen((open) => !open);
+          setModelActiveIndex(selectedCompactModelIndex());
+          setModelMenuOpen(true);
         }}
       >
         <span className="min-w-0 truncate">{compactModelChipLabel}</span>
@@ -1212,7 +1337,7 @@ export function ChatApp(_props: ChatAppProps): JSX.Element {
           onClick={() => {
             setMenuOpen(false);
             setModeMenuOpen(false);
-            setModelMenuOpen(false);
+            closeModelMenu();
             setShortcutsOpen(false);
             if (personaPickerOpen) {
               closePersonaPicker();
@@ -1252,7 +1377,7 @@ export function ChatApp(_props: ChatAppProps): JSX.Element {
         onClick={() => {
           if (personaPickerOpen) closePersonaPicker();
           setMenuOpen(false);
-          setModelMenuOpen(false);
+          closeModelMenu();
           setShortcutsOpen(false);
           setModeMenuOpen((open) => !open);
         }}
@@ -1268,7 +1393,7 @@ export function ChatApp(_props: ChatAppProps): JSX.Element {
         aria-label={TEXT.LAUNCHER_SUPPORT_TITLE}
         onClick={() => {
           if (personaPickerOpen) closePersonaPicker();
-          setModelMenuOpen(false);
+          closeModelMenu();
           setFundOpen(true);
         }}
       >
@@ -1284,7 +1409,7 @@ export function ChatApp(_props: ChatAppProps): JSX.Element {
         aria-expanded={menuOpen}
         onClick={() => {
           if (personaPickerOpen) closePersonaPicker();
-          setModelMenuOpen(false);
+          closeModelMenu();
           setShortcutsOpen(false);
           setMenuOpen((open) => !open);
         }}

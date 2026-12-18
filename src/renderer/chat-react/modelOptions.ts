@@ -32,6 +32,7 @@ export function modelPickerLabels(): {
   searchLabel: string;
   searchPlaceholder: string;
   emptyLabel: string;
+  emptyListLabel: string;
 } {
   return {
     label: TEXT.INSPECTOR_MODEL_LABEL,
@@ -40,6 +41,7 @@ export function modelPickerLabels(): {
     searchLabel: TEXT.LAUNCHER_MODEL_SEARCH_LABEL,
     searchPlaceholder: TEXT.LAUNCHER_MODEL_SEARCH_PLACEHOLDER,
     emptyLabel: TEXT.LAUNCHER_MODEL_NO_MATCHES,
+    emptyListLabel: TEXT.LAUNCHER_MODEL_EMPTY,
   };
 }
 
