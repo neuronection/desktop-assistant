@@ -823,6 +823,31 @@ describe('embeddings gap-fill (plan 26, bind_embeddings)', () => {
     expect(resolveTaskModel(config, AiTask.EMBED)).toBeNull();
   });
 
+  it('keeps multimodal embeddings models slot-exclusive', async () => {
+    const config = freshConfig();
+    const provider = manualRow({
+      id: 'p1',
+      availableModels: [
+        {
+          id: 'embed-multi',
+          name: 'Embed Multi',
+          providerType: LLMProviderType.OPENAI,
+          providerId: 'p1',
+          caps: ['embeddings', 'text', 'vision'],
+        },
+      ],
+    });
+    config.providers.push(provider);
+    const store = makeStore(config);
+
+    await setDefaultModel(store, 'p1', 'embed-multi', AiTask.EMBED);
+    expect(config.taskAssignments[AiTask.EMBED]).toBe(modelSelectionKey('p1', 'embed-multi'));
+    await expect(setDefaultModel(store, 'p1', 'embed-multi', AiTask.CHAT)).rejects.toThrow(
+      /embeddings models are assigned to embeddings tasks only/,
+    );
+    expect(config.taskAssignments[AiTask.CHAT]).toBeNull();
+  });
+
   it('rejects a non-embeddings model on the embed slot (setDefaultModel)', async () => {
     const config = freshConfig();
     const provider = manualRow({

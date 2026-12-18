@@ -7,6 +7,7 @@ import { AiTask, LLMProviderType } from '@shared/types';
 import { PROVIDER_PRESET_ORDER, PROVIDER_SETUP_PRESETS } from '@shared/ai/providerPresets';
 import { TEXT, interpolate } from '@shared/constants/text';
 import { chooseOption } from './combobox';
+import { NotificationService } from '@renderer/services/NotificationService';
 
 afterEach(cleanup);
 
@@ -591,5 +592,31 @@ describe('ApiTab setup card (plan 21 Stage B)', () => {
       expect(updateProvider).toHaveBeenCalledWith(expect.objectContaining({ id: 'p1', availableModels: [] }))
     );
   });
-});
 
+  it('shows a specific error and leaves models untouched when adding a duplicate model', async () => {
+    mockApi();
+    const onChange = vi.fn();
+    const seen: string[] = [];
+    NotificationService.setHandler((message, type) => seen.push(`${type}:${message}`));
+    try {
+      render(<ApiTab config={config()} onChange={onChange} />);
+      fireEvent.click(screen.getByRole('tab', { name: 'Models' }));
+      const cards = screen.getAllByText('Provider One');
+      fireEvent.click(cards[cards.length - 1]);
+      await waitFor(() => expect(window.electronAPI.fetchAvailableModels).toHaveBeenCalled(), { timeout: 3000 });
+      await screen.findByText('test-model');
+      fireEvent.click(screen.getByText(/Add model/));
+      const kindGroup = await screen.findByLabelText(TEXT.API_MODEL_KIND_STEP);
+      fireEvent.click(within(kindGroup).getByRole('button', { name: 'Text' }));
+      fireEvent.click(await screen.findByText(TEXT.API_MANUAL_ID));
+      const input = await screen.findByLabelText(TEXT.API_SELECT_MODEL);
+      fireEvent.change(input, { target: { value: 'test-model' } });
+      const dialog = await screen.findByRole('dialog');
+      fireEvent.click(within(dialog).getByRole('button', { name: TEXT.API_ADD_MODEL }));
+      expect(onChange).not.toHaveBeenCalled();
+      expect(seen.some((m) => m.includes('already exists') && m.includes('test-model'))).toBe(true);
+    } finally {
+      NotificationService.setHandler(null);
+    }
+  });
+});

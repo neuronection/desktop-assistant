@@ -9,6 +9,50 @@ import { v4 as uuidv4 } from 'uuid';
 import { isDemoLaunch } from '@main/demo';
 import { SecretService, providerSecretKey } from '@main/services/SecretService';
 
+function validateProviders(providers: LLMProvider[]): void {
+  const providerNames = new Map<string, string>();
+  for (const provider of providers) {
+    const name = (provider.name ?? '').trim();
+    if (!name) {
+      throw new Error('Provider name is required.');
+    }
+    const nameKey = name.toLowerCase();
+    if (providerNames.has(nameKey)) {
+      throw new Error(`A provider named "${name}" already exists.`);
+    }
+    providerNames.set(nameKey, provider.id);
+
+    const modelIds = new Set<string>();
+    const modelNames = new Set<string>();
+    const models = [
+      ...(provider.availableModels ?? []),
+      ...(provider.customModels ?? []),
+    ];
+    for (const model of models) {
+      const id = (model.id ?? '').trim();
+      if (id) {
+        const idKey = id.toLowerCase();
+        if (modelIds.has(idKey)) {
+          throw new Error(
+            `A model with id "${id}" already exists on "${name}".`,
+          );
+        }
+        modelIds.add(idKey);
+      }
+      const label = (model.name ?? '').trim();
+      if (label) {
+        const labelKey = label.toLowerCase();
+        if (modelNames.has(labelKey)) {
+          throw new Error(
+            `A model named "${label}" already exists on "${name}".`,
+          );
+        }
+        modelNames.add(labelKey);
+      }
+    }
+  }
+}
+
 export class MainConfigService {
   private static instance: MainConfigService;
   private config: AppConfig;
@@ -178,6 +222,9 @@ export class MainConfigService {
 
 
   async updateConfig(updates: Partial<AppConfig>): Promise<void> {
+    if (updates.providers !== undefined) {
+      validateProviders(updates.providers);
+    }
     this.config = { ...this.config, ...updates };
     await this.saveConfig();
   }
@@ -200,8 +247,10 @@ export class MainConfigService {
   async addLLMProvider(providerData: Omit<LLMProvider, 'id'>): Promise<LLMProvider> {
     const newProvider: LLMProvider = {
       ...providerData,
+      name: (providerData.name ?? '').trim(),
       id: uuidv4(),
     };
+    validateProviders([...this.config.providers, newProvider]);
 
     this.config.providers.push(newProvider);
     
@@ -215,7 +264,14 @@ export class MainConfigService {
   async updateLLMProvider(providerToUpdate: LLMProvider): Promise<void> {
     const index = this.config.providers.findIndex(p => p.id === providerToUpdate.id);
     if (index > -1) {
-      this.config.providers[index] = providerToUpdate;
+      const normalized = {
+        ...providerToUpdate,
+        name: (providerToUpdate.name ?? '').trim(),
+      };
+      const next = [...this.config.providers];
+      next[index] = normalized;
+      validateProviders(next);
+      this.config.providers[index] = normalized;
       await this.saveConfig();
     } else {
       throw new Error(`Provider with ID ${providerToUpdate.id} not found for update.`);

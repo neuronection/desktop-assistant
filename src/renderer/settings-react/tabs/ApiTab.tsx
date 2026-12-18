@@ -927,36 +927,81 @@ export function ApiTab({
           }
           remoteError={remoteState?.error ?? null}
           onRetryRemote={() => expanded && void fetchRemoteModels(expanded)}
-          onAddModel={(pid, draft) =>
+          onAddModel={(pid, draft) => {
+            const provider = providers.find((p) => p.id === pid);
+            if (!provider) return;
+            const existingModels = [
+              ...(provider.availableModels ?? []),
+              ...(provider.customModels ?? []),
+            ];
+            const idKey = draft.externalId.trim().toLowerCase();
+            if (existingModels.some((m) => m.id.trim().toLowerCase() === idKey)) {
+              NotificationService.showError(
+                `A model with id "${draft.externalId.trim()}" already exists on this provider.`,
+              );
+              return;
+            }
+            const label = (draft.label?.trim() || draft.externalId.trim()).toLowerCase();
+            if (
+              existingModels.some(
+                (m) => (m.name ?? '').trim().toLowerCase() === label,
+              )
+            ) {
+              NotificationService.showError(
+                `A model named "${draft.label?.trim() || draft.externalId.trim()}" already exists on this provider.`,
+              );
+              return;
+            }
             updateProviderModels(pid, (models) => [
               ...models,
-              draftToModel(
-                providers.find((p) => p.id === pid)!,
-                draft,
-              ),
-            ])
-          }
-          onAddAll={(pid, drafts) =>
+              draftToModel(provider, draft),
+            ]);
+          }}
+          onAddAll={(pid, drafts) => {
+            const provider = providers.find((p) => p.id === pid);
+            if (!provider) return;
             updateProviderModels(pid, (models) => {
-              const known = new Set(models.map((m) => m.id));
-              return [
-                ...models,
-                ...drafts
-                  .filter((d) => !known.has(d.externalId))
-                  .map((d) =>
-                    draftToModel(
-                      providers.find((p) => p.id === pid)!,
-                      d,
-                    ),
-                  ),
-              ];
-            })
-          }
+              const known = new Set(models.map((m) => m.id.trim().toLowerCase()));
+              const knownNames = new Set(
+                models.map((m) => (m.name ?? '').trim().toLowerCase()),
+              );
+              const added: Model[] = [];
+              for (const draft of drafts) {
+                const idKey = draft.externalId.trim().toLowerCase();
+                if (known.has(idKey)) continue;
+                const model = draftToModel(provider, draft);
+                const nameKey = (model.name ?? '').trim().toLowerCase();
+                if (knownNames.has(nameKey)) continue;
+                known.add(idKey);
+                knownNames.add(nameKey);
+                added.push(model);
+              }
+              return [...models, ...added];
+            });
+          }}
           onUpdateModel={(model, patch: ModelRegistryPatch) => {
             const [providerId, externalId] = [
               model.providerId,
               model.externalId,
             ];
+            if (patch.label !== undefined) {
+              const provider = providers.find((p) => p.id === providerId);
+              const nextLabel = (patch.label || externalId).trim().toLowerCase();
+              const conflict = [
+                ...(provider?.availableModels ?? []),
+                ...(provider?.customModels ?? []),
+              ].find(
+                (m) =>
+                  m.id !== externalId &&
+                  (m.name ?? '').trim().toLowerCase() === nextLabel,
+              );
+              if (conflict) {
+                NotificationService.showError(
+                  `A model named "${patch.label || externalId}" already exists on this provider.`,
+                );
+                return;
+              }
+            }
             updateProviderModels(providerId, (models) =>
               models.map((m) =>
                 m.id === externalId
