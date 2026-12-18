@@ -1,5 +1,7 @@
 ## [Unreleased]
 
+- **Desktop window brand icon:** the desktop window (plus Settings and the result viewer) now passes the approved `assets/icons/icon.png` (verbatim `square-512.png` from the brand kit) to `BrowserWindow`, matching the launcher and pack windows in the taskbar/dock/window switcher.
+
 ### Desktop mode redesign and setup guide (plan 89)
 
 - **Three-zone desktop workspace:** the desktop window now renders a

@@ -67,6 +67,11 @@ const RESULT_WINDOW_SIZE = {
   MIN_HEIGHT: 400,
 };
 
+/** Brand icon used by the launcher and every content window (taskbar/dock/alt-tab). */
+function appWindowIcon(): Electron.NativeImage {
+  return nativeImage.createFromPath(join(getAssetsPath(), 'icons', 'icon.png'));
+}
+
 // Transparency is a progressive enhancement (family window-look contract):
 // Cinnamon/Mint auto-minimizes always-on-top transparent frameless windows
 // (they render as nothing at all), so Linux+Cinnamon defaults to a solid,
@@ -222,8 +227,7 @@ export class WindowManager extends EventEmitter {
       y = clampedRestore.y;
     }
 
-    const iconPath = join(getAssetsPath(), 'icons', 'icon.png');
-    const icon = nativeImage.createFromPath(iconPath);
+    const icon = appWindowIcon();
     const preloadMainPath = join(__dirname, '../preload/preload.generated.js');
 
     this.mainWindow = new BrowserWindow({
@@ -346,6 +350,7 @@ export class WindowManager extends EventEmitter {
       minimizable: true,
       modal: false,
       hasShadow: !settingsLook.transparent,
+      icon: appWindowIcon(),
       webPreferences: getWebPreferences(isDev, preloadSettingsPath),
       title: 'Desktop Assistant Settings',
     });
@@ -1688,6 +1693,7 @@ export class WindowManager extends EventEmitter {
       maximizable: true,
       minimizable: true,
       hasShadow: !look.transparent,
+      icon: appWindowIcon(),
       webPreferences: getWebPreferences(isDev, preloadDesktopPath),
       title: 'Desktop Assistant',
     });
@@ -1839,6 +1845,7 @@ export class WindowManager extends EventEmitter {
       maximizable: true,
       minimizable: true,
       hasShadow: !look.transparent,
+      icon: appWindowIcon(),
       webPreferences: getWebPreferences(isDev, preloadPath),
       title,
     });
