@@ -123,17 +123,21 @@ skipped so that attaching files still works.
 Press `Ctrl+D` in the launcher (or choose **Open desktop mode**) for the
 full three-zone workspace.
 
-- **Sidebar (conversations and navigation)** — brand + **Local** identity
-  pill (local-only, no account), a full-width **New chat** button, one
-  unified **search** field for conversation titles and message content
-  (grouped results, keyboard Up/Down/Enter, `Ctrl+F` focuses it), a compact
-  compact nav row (**Chats** heading + icon actions for **Commands**,
-  **Mini-apps**, **Memory**, **Setup guide**), a date-grouped conversation
-  list (hover to **rename**, **export**, **delete**), and **Duplicate** /
-  **Clear** actions at the foot. Clear still asks for confirmation and acts on the
-  active conversation. The header toggle collapses the sidebar to a 64 px
-  icon rail (`Ctrl+B` shows/hides it) and its close button hides it in
-  place; both states persist in `window-state.json`.
+- **Sidebar (conversations and navigation)** — brand header (state and
+  **Local** identity live in the footer status row, local-only, no
+  account), one unified **search** field for conversation titles and
+  message content (grouped results, keyboard Up/Down/Enter, `Ctrl+F`
+  focuses it) with a compact **New chat** icon button beside it, a compact
+  nav row (**Chats** heading + icon actions for **Commands**, **Mini-apps**,
+  **Memory**, **Setup guide**), and a date-grouped conversation list where
+  each row shows the title with a second-line relative time and a single
+  **⋯** actions menu (**Rename**, **Export**, **Delete**) so the full title
+  area stays usable; **Duplicate** / **Clear** sit at the foot. Clear still
+  asks for confirmation and acts on the active conversation. Slim
+  arrow-less scrollbars use the full sidebar edge without extra padding.
+  The header toggle collapses the sidebar to a 64 px icon rail (`Ctrl+B`
+  shows/hides it) and its close button hides it in place; both states
+  persist in `window-state.json`.
 - **Conversation area** — a centered reading/composition column. The
   integrated top bar carries the sidebar toggle, the conversation title,
   the **Context** panel toggle, Settings, the View switcher, full screen,
@@ -143,15 +147,15 @@ full three-zone workspace.
   setup guide**) action and four capability-backed suggestion cards
   (ask anything, capture & ask, web search, translate — each inserts its
   real slash command into the composer without sending).
-- **Composer and context bar** — directly above the composer a compact
-  bar holds the **model** picker (default or per-conversation override,
-  stale-model warning, or **Set up AI** when no provider is configured),
-  the **persona** picker, and the per-conversation **Speak replies**
-  toggle. The raised composer keeps attachments, screen capture, voice,
-  live mode, suggestions, the in-flow command palette (`/` / `Ctrl+K`) and
-  the hint line (`Enter` to send, `Shift+Enter` newline, `Ctrl+K`
-  commands). Run confirmation cards (flow, approval, download) dock above
-  it.
+- **Composer** — the raised input card keeps attachments, screen capture,
+  microphone/dictation, live conversation and send on its bottom toolbar;
+  the same bottom row now carries the **model** picker (default or
+  per-conversation override, stale-model warning, or **Set up AI** when no
+  provider is configured), the **persona** picker and the per-conversation
+  **Speak replies** toggle. Suggestions, the in-flow command palette (`/` /
+  `Ctrl+K`) and the hint line (`Enter` to send, `Shift+Enter` newline,
+  `Ctrl+K` commands) stay with the composer; run confirmation cards (flow,
+  approval, download) dock above it.
 - **Context panel** — the right-hand panel (header ✕ or the top-bar toggle)
   has three library tabs: **Session** (conversation summary, local
   workspace, branches tree, read-only model/persona summaries with quick

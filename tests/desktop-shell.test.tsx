@@ -236,7 +236,12 @@ describe('desktop shell accessibility and shortcut registry', () => {
   });
 
   it('has axe-clean collapsed rail, context panel tabs, search results and palette states', async () => {
-    mockApi({ getOnboardingStatus: undefined as never });
+    mockApi({
+      getOnboardingStatus: undefined as never,
+      getAllConversations: vi.fn(async () => [
+        { id: 'c1', title: 'Today chat', updatedAt: new Date().toISOString() },
+      ]) as never,
+    });
     const { container } = render(<DesktopApp />);
     await screen.findByRole('textbox');
 

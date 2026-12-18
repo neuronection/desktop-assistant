@@ -647,33 +647,6 @@ export function DesktopApp(): JSX.Element {
                 />
               )}
               {miniApps.surface}
-              <DesktopContextBar
-                modelProviders={pickerProviders}
-                activeModel={activeModel}
-                hasProvider={hasProvider}
-                staleModel={staleModel}
-                onModelChange={(modelId) => void setConversationModel(modelId)}
-                onOpenSetup={openSetup}
-                personaControl={
-                  personaEnabled ? (
-                    <PersonaHeaderIdentity
-                      personas={personaRows}
-                      currentId={personaCurrentId}
-                      pendingId={personaPendingId}
-                      loading={personaLoading}
-                      error={personaError}
-                      onSelect={switchPersona}
-                      onSetDefault={(persona) => void setPersonaDefault(persona)}
-                      onManage={() => openPersonaSettings()}
-                      onRetry={retryPersonas}
-                      size="md"
-                      className="max-w-48"
-                    />
-                  ) : undefined
-                }
-                speak={manager.getActiveConversation()?.metadata?.speakReplies}
-                onSpeakChange={(speak) => void setConversationSpeak(speak)}
-              />
               <Composer
                 value={input}
                 onValueChange={setInput}
@@ -735,6 +708,35 @@ export function DesktopApp(): JSX.Element {
                   ) : undefined
                 }
                 textareaRef={composerRef}
+                toolbarEnd={
+                  <DesktopContextBar
+                  modelProviders={pickerProviders}
+                  activeModel={activeModel}
+                  hasProvider={hasProvider}
+                  staleModel={staleModel}
+                  onModelChange={(modelId) => void setConversationModel(modelId)}
+                  onOpenSetup={openSetup}
+                  personaControl={
+                    personaEnabled ? (
+                      <PersonaHeaderIdentity
+                        personas={personaRows}
+                        currentId={personaCurrentId}
+                        pendingId={personaPendingId}
+                        loading={personaLoading}
+                        error={personaError}
+                        onSelect={switchPersona}
+                        onSetDefault={(persona) => void setPersonaDefault(persona)}
+                        onManage={() => openPersonaSettings()}
+                        onRetry={retryPersonas}
+                        size="md"
+                        className="da-context-persona"
+                      />
+                    ) : undefined
+                  }
+                  speak={manager.getActiveConversation()?.metadata?.speakReplies}
+                  onSpeakChange={(speak) => void setConversationSpeak(speak)}
+                  />
+                }
               />
               {showWelcome && (
                 <>

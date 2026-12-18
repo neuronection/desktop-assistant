@@ -36,6 +36,13 @@
   conversations stay compact. The desktop sidebar's Chats/Commands/
   Mini-apps/Memory/Setup guide navigation moved to a single compact header
   row, freeing the history list.
+- **Desktop composer and history polish:** model and persona pickers (plus the
+  Speak toggle) moved from the row above the composer into the composer's
+  bottom toolbar beside attach, capture, dictation, live and send. History
+  rows were rebuilt with a two-line title/time layout and a single ⋯ actions
+  menu (Rename / Export / Delete) instead of always-rendered inline controls;
+  **New chat** moved next to the search field, footer controls were tightened,
+  and desktop scrollbars are slim and arrow-less with no right-side padding.
 
 ### Audit remediation wave 1 — default approvals, BYO calendar truth, shell-confinement honesty, hotkey/launcher fixes
 

@@ -3150,5 +3150,6 @@
   "INSPECTOR_TOOL_PERMISSIONS": "Άδειες εργαλείων",
   "HOTKEYS_FIXED_DESKTOP_SEARCH": "Εστίαση αναζήτησης (desktop)",
   "HOTKEYS_FIXED_DESKTOP_NEW": "Νέα συνομιλία (desktop)",
-  "HOTKEYS_FIXED_DESKTOP_SIDEBAR": "Εναλλαγή πλευρικής στήλης (desktop)"
+  "HOTKEYS_FIXED_DESKTOP_SIDEBAR": "Εναλλαγή πλευρικής στήλης (desktop)",
+  "DESKTOP_SESSION_ACTIONS": "Ενέργειες συνομιλίας"
 }

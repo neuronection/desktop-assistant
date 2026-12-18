@@ -139,6 +139,7 @@ const TEXT_EN = {
   DESKTOP_SESSION_NO_RESULTS: 'No conversations found.',
   DESKTOP_SESSION_SEARCH: 'Search conversations',
   DESKTOP_SESSION_SEARCH_PLACEHOLDER: 'Search conversations',
+  DESKTOP_SESSION_ACTIONS: 'Conversation actions',
   DESKTOP_WELCOME_TITLE: 'What can I help you with?',
   DESKTOP_WELCOME_NO_MODEL: 'Set up an AI provider to get started',
   DESKTOP_SUGGESTIONS_LABEL: 'Suggestions',

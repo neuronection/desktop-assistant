@@ -1,6 +1,6 @@
 import { memo, useRef, useState, type JSX, type RefObject } from 'react';
 import { Button } from '@neuronection/assistant-ui/button';
-import { ChatSessionList, type ChatSessionView } from '@neuronection/assistant-ui/chat-session-list';
+import type { ChatSessionView } from '@neuronection/assistant-ui/chat-session-list';
 import { DesktopMark } from '@neuronection/assistant-ui/logo';
 import {
   Blocks,
@@ -16,6 +16,7 @@ import {
 import { ConversationRailFooter } from '@renderer/shared/ConversationRailFooter';
 import { TEXT } from '@shared/constants/text';
 import { DesktopSearch } from './DesktopSearch';
+import { DesktopSessionList } from './DesktopSessionList';
 
 export interface DesktopSidebarProps {
   collapsed: boolean;
@@ -38,23 +39,6 @@ export interface DesktopSidebarProps {
   onDuplicate: () => void;
   modelLabel?: string | null;
   searchInputRef: RefObject<HTMLInputElement | null>;
-}
-
-function sessionListLabels(): Record<string, string> {
-  return {
-    search: TEXT.DESKTOP_SESSION_SEARCH,
-    searchPlaceholder: TEXT.DESKTOP_SESSION_SEARCH_PLACEHOLDER,
-    newChat: TEXT.DESKTOP_NEW_CHAT,
-    rename: TEXT.DESKTOP_SESSION_RENAME,
-    renameInput: TEXT.DESKTOP_SESSION_RENAME_INPUT,
-    delete: TEXT.DELETE_BUTTON,
-    export: TEXT.DESKTOP_SESSION_EXPORT,
-    today: TEXT.DESKTOP_SESSION_TODAY,
-    yesterday: TEXT.DESKTOP_SESSION_YESTERDAY,
-    earlier: TEXT.DESKTOP_SESSION_EARLIER,
-    empty: TEXT.DESKTOP_SESSION_EMPTY,
-    noResults: TEXT.DESKTOP_SESSION_NO_RESULTS,
-  };
 }
 
 const NAV_ITEMS = [
@@ -209,23 +193,13 @@ export const DesktopSidebar = memo(function DesktopSidebar({
         </Button>
       </div>
 
-      <Button
-        type="button"
-        variant="outline"
-        size="sm"
-        className="da-sidebar-new-chat justify-start"
-        onClick={onNewConversation}
-      >
-        <SquarePen className="mr-2 h-4 w-4" aria-hidden />
-        {TEXT.DESKTOP_NEW_CHAT}
-      </Button>
-
       <DesktopSearch
         query={query}
         onQueryChange={setQuery}
         conversations={conversations}
         onSelectSession={onSelectSession}
         inputRef={searchInputRef}
+        onNewConversation={onNewConversation}
       />
 
       <div className="da-sidebar-history-header">
@@ -263,19 +237,15 @@ export const DesktopSidebar = memo(function DesktopSidebar({
         </nav>
       </div>
 
-      <div ref={historyRef} tabIndex={-1} className="da-sidebar-history min-h-0 flex-1 overflow-y-auto p-1 outline-none">
+      <div ref={historyRef} tabIndex={-1} className="da-sidebar-history min-h-0 flex-1 overflow-y-auto outline-none">
         {!query.trim() && (
-          <ChatSessionList
+          <DesktopSessionList
             sessions={conversations}
             activeId={activeId}
             onSelect={onSelectSession}
-            onNew={onNewConversation}
             onRenameCommit={onRenameCommit}
             onDelete={onDelete}
             onExport={onExport}
-            searchable={false}
-            groupByDate={true}
-            labels={sessionListLabels()}
           />
         )}
       </div>

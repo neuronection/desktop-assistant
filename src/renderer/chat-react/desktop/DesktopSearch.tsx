@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type JSX, type KeyboardEvent, type RefObject } from 'react';
-import { Search, X } from 'lucide-react';
+import { Search, SquarePen, X } from 'lucide-react';
 import type { ChatSessionView } from '@neuronection/assistant-ui/chat-session-list';
 import { searchScore } from '@neuronection/assistant-ui/fuzzy';
 import type { MessageSearchHit } from '@shared/messageSearch';
@@ -11,6 +11,7 @@ export interface DesktopSearchProps {
   conversations: ChatSessionView[];
   onSelectSession: (id: string) => void;
   inputRef: RefObject<HTMLInputElement | null>;
+  onNewConversation?: () => void;
 }
 
 type ResultItem =
@@ -23,6 +24,7 @@ export function DesktopSearch({
   conversations,
   onSelectSession,
   inputRef,
+  onNewConversation,
 }: DesktopSearchProps): JSX.Element {
   const [messageHits, setMessageHits] = useState<MessageSearchHit[]>([]);
   const [messageSearching, setMessageSearching] = useState(false);
@@ -176,31 +178,44 @@ export function DesktopSearch({
 
   return (
     <div className="da-desktop-search" data-no-drag>
-      <div className="da-desktop-search-field">
-        <Search className="h-3.5 w-3.5 shrink-0 text-[var(--as-muted-fg)]" aria-hidden />
-        <input
-          ref={inputRef}
-          type="search"
-          role="searchbox"
-          aria-label={TEXT.DESKTOP_SEARCH_LABEL}
-          placeholder={TEXT.DESKTOP_SEARCH_PLACEHOLDER}
-          value={query}
-          onChange={(event) => onQueryChange(event.target.value)}
-          onKeyDown={onKeyDown}
-          className="min-w-0 flex-1 bg-transparent text-xs outline-none placeholder:text-[var(--as-muted-fg)]"
-        />
-        {query && (
+      <div className="da-desktop-search-top">
+        <div className="da-desktop-search-field">
+          <Search className="h-3.5 w-3.5 shrink-0 text-[var(--as-muted-fg)]" aria-hidden />
+          <input
+            ref={inputRef}
+            type="search"
+            role="searchbox"
+            aria-label={TEXT.DESKTOP_SEARCH_LABEL}
+            placeholder={TEXT.DESKTOP_SEARCH_PLACEHOLDER}
+            value={query}
+            onChange={(event) => onQueryChange(event.target.value)}
+            onKeyDown={onKeyDown}
+            className="min-w-0 flex-1 bg-transparent text-xs outline-none placeholder:text-[var(--as-muted-fg)]"
+          />
+          {query && (
+            <button
+              type="button"
+              className="da-desktop-icon-button-sm"
+              aria-label={TEXT.DESKTOP_SEARCH_CLEAR}
+              title={TEXT.DESKTOP_SEARCH_CLEAR}
+              onClick={() => {
+                onQueryChange('');
+                inputRef.current?.focus();
+              }}
+            >
+              <X className="h-3.5 w-3.5" aria-hidden />
+            </button>
+          )}
+        </div>
+        {onNewConversation && (
           <button
             type="button"
-            className="da-desktop-icon-button-sm"
-            aria-label={TEXT.DESKTOP_SEARCH_CLEAR}
-            title={TEXT.DESKTOP_SEARCH_CLEAR}
-            onClick={() => {
-              onQueryChange('');
-              inputRef.current?.focus();
-            }}
+            className="da-sidebar-new-chat-icon"
+            title={TEXT.DESKTOP_NEW_CHAT}
+            aria-label={TEXT.DESKTOP_NEW_CHAT}
+            onClick={onNewConversation}
           >
-            <X className="h-3.5 w-3.5" aria-hidden />
+            <SquarePen className="h-4 w-4" aria-hidden />
           </button>
         )}
       </div>

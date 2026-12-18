@@ -3150,5 +3150,6 @@
   "INSPECTOR_TOOL_PERMISSIONS": "Autorisations des outils",
   "HOTKEYS_FIXED_DESKTOP_SEARCH": "Focus recherche (bureau)",
   "HOTKEYS_FIXED_DESKTOP_NEW": "Nouvelle discussion (bureau)",
-  "HOTKEYS_FIXED_DESKTOP_SIDEBAR": "Basculer la barre latérale (bureau)"
+  "HOTKEYS_FIXED_DESKTOP_SIDEBAR": "Basculer la barre latérale (bureau)",
+  "DESKTOP_SESSION_ACTIONS": "Actions de la discussion"
 }

@@ -892,6 +892,7 @@
   "DESKTOP_SEARCH_PLACEHOLDER": "Search chats and messages",
   "DESKTOP_SEARCH_RESULTS": "{count} results",
   "DESKTOP_SEARCH_RETRY": "Retry",
+  "DESKTOP_SESSION_ACTIONS": "Conversation actions",
   "DESKTOP_SESSION_EARLIER": "Earlier",
   "DESKTOP_SESSION_EMPTY": "No conversations yet.",
   "DESKTOP_SESSION_EXPORT": "Export",

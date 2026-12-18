@@ -60,7 +60,7 @@ export function DesktopContextBar({
         </span>
       )}
       {personaControl ? <div data-context-persona>{personaControl}</div> : null}
-      <div className="ml-auto flex items-center gap-1">
+      <div className="flex shrink-0 items-center gap-1">
         <Button
           type="button"
           variant={speak === true ? 'secondary' : 'ghost'}
