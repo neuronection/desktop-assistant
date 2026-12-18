@@ -174,7 +174,17 @@ export class WindowManager extends EventEmitter {
   private saveBoundsDebounce: NodeJS.Timeout | null = null;
   private saveDesktopBoundsDebounce: NodeJS.Timeout | null = null;
   private cornerResize: ({ corner: ResizeCorner } & { x: number; y: number; width: number; height: number }) | null = null;
-  private windowMove: { window: BrowserWindow; x: number; y: number; width: number; height: number; lastX: number; lastY: number } | null = null;
+  private windowMove: {
+    window: BrowserWindow;
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+    lastX: number;
+    lastY: number;
+    startCursor: { x: number; y: number };
+    restore: { grabX: number; grabY: number; width: number; height: number } | null;
+  } | null = null;
 
   constructor() {
     super();
@@ -2152,13 +2162,39 @@ export class WindowManager extends EventEmitter {
     }
     const [x, y] = window.getPosition();
     const [width, height] = window.getSize();
-    this.windowMove = { window, x, y, width, height, lastX: x, lastY: y };
+    const startCursor = screen.getCursorScreenPoint();
+    let restore: { grabX: number; grabY: number; width: number; height: number } | null = null;
+    if (typeof window.isMaximized === 'function' && window.isMaximized()) {
+      const normal = window.getNormalBounds();
+      const horizontal = width > 0 ? Math.min(1, Math.max(0, (startCursor.x - x) / width)) : 0;
+      restore = {
+        grabX: Math.round(horizontal * normal.width),
+        grabY: Math.max(0, startCursor.y - y),
+        width: normal.width,
+        height: normal.height,
+      };
+    }
+    this.windowMove = { window, x, y, width, height, lastX: x, lastY: y, startCursor, restore };
   }
 
   updateWindowMove(dx: number, dy: number): void {
     const move = this.windowMove;
     if (!move || move.window.isDestroyed()) {
       return;
+    }
+    if (move.restore) {
+      const normal = move.restore;
+      const restoredX = Math.round(move.startCursor.x - normal.grabX);
+      const restoredY = Math.round(move.startCursor.y - normal.grabY);
+      move.window.unmaximize();
+      move.window.setBounds({ x: restoredX, y: restoredY, width: normal.width, height: normal.height });
+      move.x = restoredX;
+      move.y = restoredY;
+      move.width = normal.width;
+      move.height = normal.height;
+      move.lastX = restoredX;
+      move.lastY = restoredY;
+      move.restore = null;
     }
     const targetX = move.x + dx;
     const targetY = move.y + dy;
