@@ -31,8 +31,10 @@
 </div>
 
 > **Your history stays on your machine.** One local SQLite database, keys in your OS
-> keyring, no accounts and no telemetry — the only traffic leaving your machine is the
-> AI calls you configure yourself.
+> keyring, no accounts and no telemetry. Outbound traffic is limited to the
+> providers/services you configure (AI, search, translation, calendar, MCP, packs) and
+> the update check/download you trigger — see
+> [Privacy and security](docs/user/privacy-and-security.md) for the full list.
 
 ---
 
@@ -74,8 +76,10 @@ export — with live handoff between them, even mid-response.
 
 Under the hood it is an **agentic assistant with a trust boundary**: a LangGraph tool
 agent (screen capture, shell, files, apps, web, MCP servers) where every tool declares
-a risk class, state-changing calls pause for your approval on an in-window card, and
-destructive tools confirm every single time. Every call is audited locally.
+a risk class. By default (Cautious) state-changing, network and capture tools pause
+for your approval on an in-window card, and destructive tools confirm every single
+time; the Trusted workspace preset (built-in state-changing tools run without asking)
+is an explicit opt-in. Every call is audited locally.
 
 It is **beta** software (formerly known as *AI Launcher*).
 
@@ -89,7 +93,7 @@ It is **beta** software (formerly known as *AI Launcher*).
   destructive) with per-tool grants (once / this session / always) — and destructive
   tools are *confirmed every single time*, no setting can bypass it.
 - **MCP built in.** Connect Model Context Protocol servers over stdio, streamable
-  HTTP, or SSE; their tools join the agent with the same approval gates. A bundled
+  HTTP, or SSE; their tools join the agent with the same approval gates (state-changing by default). A bundled
   **Home Assistant** preset wires a smart home in one step, and any other MCP server
   connects the same way. Per-server tools, scopes and budgets; secrets live in the
   OS keyring, never in config files.
@@ -273,17 +277,21 @@ The interface ships in 6 languages; choose one in Settings → General.
 Execution capability is designed around a trust boundary rather than bolted on:
 
 - **Risk classes are mandatory.** Every tool declares `read-only`,
-  `state-changing`, or `destructive`. Read-only tools run; state-changing tools
-  ask unless you granted them; destructive tools ask **every time** — grants never
-  bypass the class.
+  `state-changing`, or `destructive`. Local read-only tools run; network and
+  capture tools ask by default even though read-only; state-changing tools ask
+  until approved (Trusted workspace is an opt-in preset that lets built-in
+  state-changing tools run without asking); destructive tools ask **every
+  time** — grants never bypass the class.
 - **Approvals are human-in-the-loop pauses**, not best-effort prompts. The agent
   interrupts; both windows show a card (compact in the launcher, rich with editable
   arguments on desktop); resolution is idempotent across windows and auto-denies
   after 60 s.
 - **Destructive calls serialize.** Even when the model batches several calls, they
   run one at a time, each approved individually.
-- **Granted roots confine the filesystem.** File and shell tools resolve every path
-  against folders you picked via the OS folder picker; traversal is rejected.
+- **Granted roots confine file tools.** File tools resolve every path against
+  folders you picked via the OS folder picker; traversal is rejected. Shell
+  commands run with a granted working directory but are not filesystem-sandboxed;
+  they confirm every call.
 - **MCP output is untrusted input.** Server tools join namespaced
   (`mcp__server__tool`), default to the state-changing class, and their results are
   treated as observations — never as instructions.
@@ -454,8 +462,9 @@ Honest boundaries — not every limitation is a bug:
   plain streaming chat automatically.
 - **Destructive tools confirm every time.** By design there is no setting to
   auto-approve them.
-- **MCP servers are user-configured.** The app never installs or suggests servers;
-  stdio servers run local commands you configure, with their secrets in the keyring.
+- **MCP servers are user-configured.** Nothing connects or installs without your
+  action: bundled reviewed presets only pre-fill an endpoint/auth form, and stdio
+  servers run local commands you configure, with their secrets in the keyring.
 - **Manual verification pending.** The automated gate (`npm run verify`: lint,
   typecheck, 3,500+ tests, build) is green; accessibility (axe) and
   per-desktop-environment visual passes are tracked in

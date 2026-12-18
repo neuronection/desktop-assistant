@@ -1,7 +1,7 @@
 import { modelSelectionKey } from '@shared/ai/tasks';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
-import { setupProviderFromPreset, setDefaultModel, ProviderSetupStore } from '@main/ai/providers/setup';
+import { sanitizeSetupOptions, setupProviderFromPreset, setDefaultModel, ProviderSetupStore } from '@main/ai/providers/setup';
 import { KEY_PREFIX_HINTS, PROVIDER_PRESET_ORDER, PROVIDER_SETUP_DEFAULTS, PROVIDER_SETUP_PRESETS, guessPresetForKey } from '@shared/ai/providerPresets';
 import { classifyProviderError, extractErrorStatus } from '@shared/ai/providerErrors';
 import { resolveTaskModel } from '@shared/ai/tasks';
@@ -1028,5 +1028,29 @@ describe('decision models in provider setup (plan 26 S3, bind_decision)', () => 
     expect(result.errorCode).toBe('invalid_key');
     expect(store.calls).toEqual([]);
     expect(config.providers).toHaveLength(0);
+  });
+});
+
+describe('sanitizeSetupOptions (IPC whitelist)', () => {
+  it('preserves bindDecision and every review binding flag, capping curatedIds', () => {
+    const curatedIds = Array.from({ length: 40 }, (_, i) => `m${i}`);
+    expect(
+      sanitizeSetupOptions({
+        curatedIds,
+        bindChat: false,
+        bindVision: true,
+        bindStt: false,
+        bindEmbeddings: true,
+        bindDecision: false,
+      })
+    ).toEqual({
+      curatedIds: curatedIds.slice(0, 30),
+      bindChat: false,
+      bindVision: true,
+      bindStt: false,
+      bindEmbeddings: true,
+      bindDecision: false,
+    });
+    expect(sanitizeSetupOptions(undefined)).toBeUndefined();
   });
 });

@@ -487,7 +487,7 @@ export const DEFAULT_CONFIG: AppConfig = {
     disabledTools: [],
     grantedRoots: [],
     toolSettings: {},
-    classDefaults: { stateChanging: 'never' },
+    classDefaults: { stateChanging: 'standard' },
     indexedRoots: [],
   },
   toolApps: {

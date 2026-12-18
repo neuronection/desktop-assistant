@@ -64,6 +64,8 @@ class FakeBrowserWindow {
     height: 400,
   });
   setPosition = vi.fn();
+  loadURL = vi.fn(async () => undefined);
+  loadFile = vi.fn(async () => undefined);
 }
 
 vi.mock('electron', () => ({
@@ -135,6 +137,17 @@ describe('launcher window minimize law', () => {
     manager.hideMainWindow();
 
     expect(window.calls).toEqual(['hide']);
+  });
+});
+
+describe('launcher recreation loads the page', () => {
+  it('showMainWindow loads the renderer after recreating a destroyed window', async () => {
+    const { manager, window } = await makeManager();
+    window.state.destroyed = true;
+    manager.showMainWindow();
+    await vi.waitFor(() => expect(FakeBrowserWindow.instances).toHaveLength(2));
+    const recreated = FakeBrowserWindow.instances[1];
+    await vi.waitFor(() => expect(recreated.loadURL.mock.calls.length + recreated.loadFile.mock.calls.length).toBeGreaterThan(0));
   });
 });
 

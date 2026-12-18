@@ -10,7 +10,15 @@ const execFileAsync = promisify(execFile);
 const timeoutMs = 15_000;
 
 const schema = z.object({
-  name: z.string().describe('Name of the application to launch, e.g. "firefox" or "Visual Studio Code".'),
+  name: z
+    .string()
+    .min(1)
+    .max(120)
+    .regex(
+      /^[\p{L}\p{N}][\p{L}\p{N} ._+-]*$/u,
+      'Use a plain application name only (letters, numbers, spaces, dot, underscore, plus or hyphen); paths and shell characters are not allowed.'
+    )
+    .describe('Name of the application to launch, e.g. "firefox" or "Visual Studio Code".'),
 });
 
 const XDG_DATA_DIRS = ['/usr/local/share/applications', '/usr/share/applications', '/usr/share/applications/kde', '~/.local/share/applications'];
@@ -34,7 +42,10 @@ async function launch(name: string): Promise<string> {
     return name;
   }
   if (process.platform === 'win32') {
-    await execFileAsync('cmd', ['/c', 'start', '', name], { timeout: timeoutMs, windowsVerbatimArguments: true });
+    await execFileAsync('cmd', ['/c', 'start', '', `"${name}"`], {
+      timeout: timeoutMs,
+      windowsVerbatimArguments: true,
+    });
     return name;
   }
   const entry = await findDesktopEntry(name);

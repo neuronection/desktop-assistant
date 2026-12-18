@@ -1,5 +1,18 @@
 ## [Unreleased]
 
+### Audit remediation wave 1 — default approvals, BYO calendar truth, shell-confinement honesty, hotkey/launcher fixes
+
+- **Default tool verification is now Cautious.** The shipped `tools.classDefaults.stateChanging` default moves from the old Trusted-workspace `never` to `standard`: state-changing, network and capture tools ask until approved, and destructive tools keep every-call confirmation. Config schema v4 flips the old persisted `never` default once; an explicit v4 Trusted-workspace choice is preserved and remains an opt-in preset. Read-only network/capture tools — `web_fetch`, `web_search`, `translate`, `mcp_resource`, `screen_capture`, `recall_screenshot` — plus `clipboard_read` have built-in always-ask defaults unless overridden per tool. Settings copy, six dictionaries, user/dev guides, README and `docs/capabilities.json` now state the Cautious default and the opt-in Trusted-workspace behavior truthfully.
+- **Calendar OAuth is documented as BYO by design.** `.env.example`, `bundledClientIds.ts`/`ProviderCatalog.ts` comments, `docs/user/calendar.md`, `docs/dev/cloud-connectors.md` and `docs/dev/packaging.md` now say this release ships no bundled OAuth client ids: supply `DESKTOP_GOOGLE_CLIENT_ID` / `DESKTOP_GOOGLE_CLIENT_SECRET` / `DESKTOP_MICROSOFT_CLIENT_ID` in the repo-root `.env` (dev) or `<userData>/.env` (packaged), or the real environment.
+- **Shell confinement claims corrected.** Docs now say file tools are confined to granted roots while `run_shell` only confines its working directory — the command runs with OS-user access and confirms every call; `docs/capabilities.json` proof updated.
+- **`Start Voice Recording` hotkey wired again.** It shows the launcher and calls the existing dictation path (`launcher:start-dictation` / HUD when active) instead of sending an unbridged dead event; the unused `hotkey:start-recording` event descriptor was removed and IPC docs/preload regenerated.
+- **Provider setup honors `bindDecision`.** `provider:setup-preset` now forwards `bindDecision` (and the rest of the review options) through the IPC whitelist, so connect-phase setup no longer auto-binds a decision model the reviewer deselected.
+- **Launcher crash/show recovery loads the page.** Recreating the launcher after a renderer crash or destroy (and `showMainWindow`/`toggleMainWindow` after destroy) now awaits `loadApp()` so the window never opens blank.
+- **Windows region capture reads the snipping result.** The production `RegionCapture` now gets the Electron clipboard image reader it needs; shared `clipboardImageReader` adapter documented/tested.
+- **Renderer crash diagnostics reach `logs/main.log`.** `system:renderer-error` and default `windowCrash` logging now write bounded log lines through `logLine` in addition to console.
+- **`open_app` input hardened.** Model-supplied app names are restricted to plain application-name characters (no paths/shell metacharacters) and the Windows `cmd /c start` invocation quotes the validated name.
+- **Docs:** fixed the README "only traffic" claim (full destination list linked), README MCP-preset wording, README shell-confinement wording, and the user-guide index now lists the 7 previously missing guide pages; privacy page lists embeddings/calendar traffic.
+
 ### Fixed
 
 - **AI provider/model conflicts and multimodal embeddings slots.** Duplicate provider names and duplicate model ids/labels now raise specific errors instead of generic failures; embeddings models can carry `text`/`vision` input modalities while remaining slot-exclusive to the embeddings task.

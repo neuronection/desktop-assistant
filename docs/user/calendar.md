@@ -1,16 +1,19 @@
 # Calendar accounts
 
 Connect a Google or Microsoft 365 calendar and the assistant can check
-your schedule in chat and — with your approval for every change — create
-or move events. **Settings → Calendar** lists every provider this build
+your schedule in chat and — with your approval for every change by default
+(under the opt-in **Trusted workspace** preset, state-changing built-in
+tools run without asking) — create or move events. **Settings → Calendar**
+lists every provider this build
 knows; the list comes from the app's bundled provider catalog, so it can
 grow without an app update changing it by hand.
 
 ## Before you connect (one-time setup)
 
-This release is **bring your own registration**: it does not ship a
-provider OAuth client. Register one desktop client with the provider,
-then give the app its public client values through the environment:
+This release is **bring your own registration** (BYO): it ships no
+bundled provider OAuth client. Register one desktop client with the
+provider, then give the app its public client values through the
+environment or a `.env` file:
 
 | Provider | Variables |
 |---|---|
@@ -21,14 +24,23 @@ then give the app its public client values through the environment:
   id and its public client value are both non-confidential for installed
   apps; Google requires the value at the token endpoint even with PKCE.
 - **Microsoft**: register a **Mobile and desktop applications** client
-  with the loopback redirect `http://127.0.0.1/oauth/callback` (the app
-  uses an ephemeral port). No client secret is used.
+  with the loopback redirect `http://127.0.0.1` (the app uses an
+  ephemeral loopback port per RFC 8252). No client secret is used.
 
-Restart the app after setting them. When a value is missing,
-**Settings → Calendar** names the exact variable, offers a copy action
-and links this guide; **Connect** stays disabled with the reason until it
-is set. The values are read from the environment and never written to
-the profile; tokens live only in the OS keyring.
+**Where to put the values.** For a packaged install, create or edit
+`.env` inside the app's data directory (`userData` — the folder that holds
+`config.json` and `conversations.db`; on Linux that is typically
+`~/.config/desktop-assistant/.env`, on macOS
+`~/Library/Application Support/Desktop Assistant/.env`, on Windows
+`%APPDATA%\\Desktop Assistant\\.env`). For a source/dev checkout, the
+repo-root `.env` works too. A real shell environment variable wins over
+the file. Restart the app after setting them.
+
+When a value is missing, **Settings → Calendar** names the exact variable,
+offers a copy action and links this guide; **Connect** stays disabled with
+the reason until it is set. The values are read from the environment/`.env`
+and are never copied into the profile config; tokens live only in the OS
+keyring.
 
 ## Connect an account
 

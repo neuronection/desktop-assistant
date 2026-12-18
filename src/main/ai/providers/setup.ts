@@ -14,6 +14,22 @@ import { classifyProviderError, extractErrorStatus } from '@shared/ai/providerEr
 import { fetchProviderCatalog } from '@main/ai/catalog';
 import { probeDecisionProvider } from '@main/ai/decide/systemone/probe';
 
+/** Normalize the renderer-supplied review options at the IPC boundary; every
+ * feature flag (including `bindDecision`) must survive the whitelist. */
+export function sanitizeSetupOptions(options?: SetupPresetOptions): SetupPresetOptions | undefined {
+  if (!options) {
+    return undefined;
+  }
+  return {
+    ...(options.curatedIds ? { curatedIds: options.curatedIds.slice(0, 30) } : {}),
+    ...(options.bindChat !== undefined ? { bindChat: options.bindChat } : {}),
+    ...(options.bindVision !== undefined ? { bindVision: options.bindVision } : {}),
+    ...(options.bindStt !== undefined ? { bindStt: options.bindStt } : {}),
+    ...(options.bindEmbeddings !== undefined ? { bindEmbeddings: options.bindEmbeddings } : {}),
+    ...(options.bindDecision !== undefined ? { bindDecision: options.bindDecision } : {}),
+  };
+}
+
 export interface ProviderSetupStore {
   getConfig(): AppConfig;
   addLLMProvider(provider: Omit<LLMProvider, 'id'>): Promise<LLMProvider>;

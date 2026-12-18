@@ -30,10 +30,18 @@ function policy(disabledTools: string[] = []): ToolPolicyEngine {
 }
 
 describe('mcp_resource tool (plan 43 S3)', () => {
-  it('is read-only and kill-switchable like every tool', () => {
+  it('is read-only, asks by default as a network tool, and is kill-switchable', () => {
     expect(mcpResourceTool.risk).toBe('read-only');
     expect(mcpResourceTool.category).toBe('integrations');
-    expect(policy().decision(mcpResourceTool.name, mcpResourceTool.risk)).toBe('run');
+    expect(policy().decision(mcpResourceTool.name, mcpResourceTool.risk)).toBe('approve');
+    const allowed = new ToolPolicyEngine(() => ({
+      toolGrants: {},
+      disabledTools: [],
+      grantedRoots: [],
+      toolSettings: { [mcpResourceTool.name]: { mode: 'never' } },
+      classDefaults: {},
+    }));
+    expect(allowed.decision(mcpResourceTool.name, mcpResourceTool.risk)).toBe('run');
     expect(policy([mcpResourceTool.name]).decision(mcpResourceTool.name, mcpResourceTool.risk)).toBe('deny');
   });
 

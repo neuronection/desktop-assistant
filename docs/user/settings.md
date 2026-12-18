@@ -127,9 +127,11 @@ Segmented sections: **Tools**, **Folders**, **Memories**, **Usage**,
 **Web search**, **Translation**, **Decisions**.
 
 - **Tools** — class-level **Default verification** with presets
-  (Cautious, Trusted workspace *(default)*, Fully manual), then the native
+  (Cautious *(default)*, Trusted workspace, Fully manual), then the native
   tool catalog with search, category and risk/status filters, and per-tool
-  details. See [tools and approvals](tools-and-approvals.md).
+  details. By default state-changing, network and capture tools ask before
+  running; Trusted workspace is an explicit opt-in for built-in
+  state-changing tools. See [tools and approvals](tools-and-approvals.md).
 - **Folders** — granted folders, the document index, and the folder
   picker.
 - **Memories** — the memory manager and smart-merge controls. See

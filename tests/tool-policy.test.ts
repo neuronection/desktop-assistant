@@ -38,11 +38,21 @@ function makeEngine(overrides: Partial<ToolPolicySnapshot> = {}, sessionGrant?: 
 }
 
 describe('ToolPolicyEngine decision matrix', () => {
-  it('auto-runs read-only tools', () => {
+  it('auto-runs local read-only tools', () => {
     const engine = makeEngine();
-    expect(engine.decision('screen_capture', 'read-only')).toBe('run');
-    expect(engine.needsApproval('screen_capture', 'read-only')).toBe(false);
-    expect(engine.grantSource('screen_capture', 'read-only')).toBe('auto');
+    expect(engine.decision('read_file', 'read-only')).toBe('run');
+    expect(engine.needsApproval('read_file', 'read-only')).toBe(false);
+    expect(engine.grantSource('read_file', 'read-only')).toBe('auto');
+  });
+
+  it('asks before network and capture tools even though they are read-only, unless overridden', () => {
+    const engine = makeEngine();
+    expect(engine.decision('screen_capture', 'read-only')).toBe('approve');
+    expect(engine.decision('web_fetch', 'read-only')).toBe('approve');
+    expect(engine.decision('web_search', 'read-only')).toBe('approve');
+    expect(engine.decision('translate', 'read-only')).toBe('approve');
+    expect(engine.needsApproval('screen_capture', 'read-only')).toBe(true);
+    expect(engine.grantSource('screen_capture', 'read-only')).toBe('once');
   });
 
   it('asks before clipboard reads even though they are read-only, unless overridden', () => {

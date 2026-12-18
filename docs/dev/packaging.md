@@ -162,4 +162,7 @@ Releases run only in CI; local `npm run dist` is for testing packaging.
   release so signed silent updates remain a config flip. A loopback
   E2E feed is available behind `DESKTOP_UPDATE_E2E=1` +
   `DESKTOP_UPDATE_E2E_URL` and never activates in production builds.
-- The `.env` file is dev/CLI-only; packaged builds never read it.
+- Packaged builds read `<userData>/.env` (dev/source runs read the repo-root
+  `.env`) through `src/main/loadEnv.ts`; a real shell environment variable
+  wins. Use it for BYO calendar OAuth client values (see
+  `docs/user/calendar.md`); values are never logged.

@@ -42,19 +42,22 @@ streaming chat automatically.
 
 - The tool may be **disabled** — check **Settings → Tools → Native tools**
   (kill switch) or the app's per-tool toggle.
-- It may need a **granted folder** — file and shell tools only touch
-  folders you add in **Settings → Tools → Folders**.
+- It may need a **granted folder** — file tools only touch folders you add
+  in **Settings → Tools → Folders** (shell commands need a granted working
+  directory, though the command itself is not sandboxed).
 - It may be waiting for approval and the card **auto-denied after 60
   seconds**. Re-run and answer in time.
 - For MCP/app tools, the server may be unreachable — see below.
 
 ## Approval cards keep appearing
 
-That is the policy working. Read-only tools run silently and built-in
-state-changing tools run under the default **Trusted workspace** preset;
-clipboard reads and destructive tools confirm every call. To ask before
-changes, set **Settings → Tools → Default verification** to **Cautious**
-or **Fully manual**, or grant a tool **Always allow** in its details.
+That is the policy working. Under the default **Cautious** preset local
+read-only tools run silently; state-changing, network and capture tools ask
+until approved; clipboard reads and destructive tools confirm every call.
+**Trusted workspace** is an opt-in preset that lets built-in state-changing
+tools run without asking (network, capture and destructive tools still ask
+unless overridden). Change the preset under **Settings → Tools → Default
+verification**, or grant a tool **Always allow** in its details.
 
 ## Voice input does not work
 

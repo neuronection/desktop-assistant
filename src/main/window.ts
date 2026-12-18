@@ -261,6 +261,7 @@ export class WindowManager extends EventEmitter {
         }
         this.mainWindow = null;
         await this.createMainWindow(false);
+        await this.loadApp();
       },
     });
 
@@ -1580,7 +1581,9 @@ export class WindowManager extends EventEmitter {
 
   public showMainWindow(): void {
     if (!this.mainWindow || this.mainWindow.isDestroyed()) {
-      this.createMainWindow();
+      void this.createMainWindow()
+        .then(() => this.loadApp())
+        .catch((error) => console.error('Failed to recreate the launcher window:', error));
       return;
     }
 
@@ -1896,7 +1899,9 @@ export class WindowManager extends EventEmitter {
         void this.showDesktopWindow();
         return;
       }
-      this.createMainWindow();
+      void this.createMainWindow()
+        .then(() => this.loadApp())
+        .catch((error) => console.error('Failed to recreate the launcher window:', error));
       return;
     }
 

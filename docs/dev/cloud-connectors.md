@@ -132,9 +132,12 @@ against the canonical implementation.
    `DESKTOP_<PROVIDER-ID>_CLIENT_ID`; providers that require a public
    client value at the token endpoint (Google) also read
    `DESKTOP_GOOGLE_CLIENT_SECRET`. These are public values for installed
-   apps, never credentials — and this release ships none, so Settings
-   names the variable, copies it and links the setup guide instead of
-   pretending Connect will work.
+   apps, never credentials — and this release ships none (BYO by design),
+   so the values live in the environment or `.env` (repo root in dev,
+   `<userData>/.env` packaged) and Settings names the variable, copies it
+   and links the setup guide instead of pretending Connect will work.
+   The bundled-id map in `bundledClientIds.ts` stays empty unless an owner
+   registers a family app.
 3. No code, no UI, no copy: the Settings surface, consent screen and
    tools derive everything from the row.
 4. If the protocol is new, add exactly one adapter + fixture rows.
