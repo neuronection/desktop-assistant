@@ -62,6 +62,11 @@ exchange is visible instead of only the latest reply. Conversations with a
 single exchange stay in the compact bar. `Escape` still collapses back to
 compact.
 
+In expanded mode the composer footer carries the **model** picker, the
+**persona** picker and the **Speak replies** toggle next to attach, capture,
+dictation, live and send, matching the desktop window. The header **View**
+button switches between Compact, Expanded and Desktop.
+
 ### Growing and resizing
 
 The window measures its content and grows or shrinks automatically. A

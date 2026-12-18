@@ -39,6 +39,9 @@ import { ResizeHandle } from './ResizeHandle';
 import { beginDialog, endDialog, isDialogOpen } from './dialogGuard';
 import { NOTICE_ACTION_TIMEOUT_MS, NOTICE_EVENT, NOTICE_TIMEOUT_MS, nextNotice, noticeActionFor, notificationNotice, toNoticeEvent, type NoticeAction, type NoticeState } from './notice';
 import { hasConfiguredProvider } from '@shared/ai/providerPresets';
+import { isDecisionModel, modelSelectionKey, resolveTaskModel } from '@shared/ai/tasks';
+import { providerDisplayNames } from '@shared/ai/modelLabel';
+import { DesktopContextBar } from './desktop/DesktopContextBar';
 import { findActiveDownload } from './DownloadCard';
 import { ExpandableTraceMeta } from './TraceTimeline';
 import { NoticeBanner } from './NoticeBanner';
@@ -242,6 +245,8 @@ export function ChatApp(_props: ChatAppProps): JSX.Element {
     openPersonaSettings,
     setPersonaDefault,
     retryPersonas,
+    setConversationModel,
+    setConversationSpeak,
   } = session;
   const [notice, setNotice] = useState<NoticeState | null>(null);
   const [updateVersion, setUpdateVersion] = useState<string | null>(null);
@@ -1084,6 +1089,71 @@ export function ChatApp(_props: ChatAppProps): JSX.Element {
       </div>
     ) : null;
 
+  const activeMetadata = manager.getActiveConversation()?.metadata;
+  const selectedModel = activeMetadata?.modelId
+    ? activeMetadata.modelProviderId
+      ? modelSelectionKey(activeMetadata.modelProviderId, activeMetadata.modelId)
+      : activeMetadata.modelId
+    : null;
+  const resolvedModel = config ? resolveTaskModel(config, AiTask.CHAT, selectedModel) : null;
+  const activeModel = resolvedModel ? modelSelectionKey(resolvedModel.provider.id, resolvedModel.model.id) : null;
+  const staleModel = Boolean(activeMetadata?.modelId) && activeModel === null;
+  const providerNames = useMemo(
+    () => providerDisplayNames(config?.providers ?? []),
+    [config]
+  );
+  const pickerProviders = useMemo(
+    () =>
+      (config?.providers ?? []).map((provider) => ({
+        id: provider.id,
+        name: providerNames.get(provider.id) ?? provider.name,
+        models: [...new Map(
+          [...(provider.customModels ?? []), ...(provider.availableModels ?? [])]
+            .filter((model) => !isDecisionModel(provider, model))
+            .map((model) => [model.id, model])
+        ).values()].map((model) => ({
+          id: modelSelectionKey(provider.id, model.id),
+          name: model.name,
+        })),
+      })),
+    [config, providerNames]
+  );
+  const expandedContextBar = (
+    <DesktopContextBar
+      modelProviders={pickerProviders}
+      activeModel={activeModel}
+      hasProvider={hasConfiguredProvider(config?.providers)}
+      staleModel={staleModel}
+      onModelChange={(modelId) => void setConversationModel(modelId)}
+      onOpenSetup={() => {
+        if (typeof window.electronAPI.requestSetupWizard === 'function') {
+          void window.electronAPI.requestSetupWizard('provider');
+        } else {
+          void window.electronAPI.onSettingsOpen({ tab: 'api' });
+        }
+      }}
+      personaControl={
+        personaEnabled ? (
+          <PersonaHeaderIdentity
+            personas={personaRows}
+            currentId={personaCurrentId}
+            pendingId={personaPendingId}
+            loading={personaLoading}
+            error={personaError}
+            onSelect={switchPersona}
+            onSetDefault={(persona) => void setPersonaDefault(persona)}
+            onManage={() => openPersonaSettingsFromLauncher()}
+            onRetry={retryPersonas}
+            size="sm"
+            className="da-context-persona"
+          />
+        ) : undefined
+      }
+      speak={manager.getActiveConversation()?.metadata?.speakReplies}
+      onSpeakChange={(speak) => void setConversationSpeak(speak)}
+    />
+  );
+
   const composer = (
     <Composer
       value={input}
@@ -1145,7 +1215,7 @@ export function ChatApp(_props: ChatAppProps): JSX.Element {
       }
       textareaRef={composerRef}
       placeholder={miniApps.miniApp?.placeholder}
-      toolbarEnd={launcher.ui === 'expanded' ? undefined : launcherToolbar}
+      toolbarEnd={launcher.ui === 'expanded' ? expandedContextBar : launcherToolbar}
     />
   );
 
@@ -1287,23 +1357,7 @@ export function ChatApp(_props: ChatAppProps): JSX.Element {
             <ChatPanel
               variant="bubble"
               title={
-                <div className="flex min-w-0 items-center gap-2">
-                  <span className="truncate text-sm font-semibold opacity-80">{TEXT.LAUNCHER_CONVERSATION_TITLE}</span>
-                  {personaEnabled && (
-                    <PersonaHeaderIdentity
-                      personas={personaRows}
-                      currentId={personaCurrentId}
-                      pendingId={personaPendingId}
-                      loading={personaLoading}
-                      error={personaError}
-                      onSelect={switchPersona}
-                      onSetDefault={(persona) => void setPersonaDefault(persona)}
-                      onManage={() => openPersonaSettingsFromLauncher()}
-                      onRetry={retryPersonas}
-                      size="sm"
-                    />
-                  )}
-                </div>
+                <span className="truncate text-sm font-semibold opacity-80">{TEXT.LAUNCHER_CONVERSATION_TITLE}</span>
               }
               actions={
                 <div className="flex items-center gap-1">

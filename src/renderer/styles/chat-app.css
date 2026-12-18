@@ -78,6 +78,15 @@ body {
   cursor: pointer;
 }
 
+/* ChatPanel's actions wrapper scrolls horizontally for narrow headers; the
+   expanded launcher's ViewSwitcher popover lives inside it and must not be
+   clipped to the header strip. */
+.chat-drag-root [data-as='chat-panel-header'] > div:not(:first-child) {
+  position: relative;
+  z-index: 20;
+  overflow: visible;
+}
+
 /* Composer layout (permanent): the input row is always two-line — the
    textarea takes the full top row and the toolbars sit in a footer (left
    cluster stays left, ⋯/✕/send right) tucked tight under the input

@@ -43,6 +43,10 @@
   menu (Rename / Export / Delete) instead of always-rendered inline controls;
   **New chat** moved next to the search field, footer controls were tightened,
   and desktop scrollbars are slim and arrow-less with no right-side padding.
+- **Expanded launcher parity and view switcher fix:** expanded launcher mode
+  now also carries the model picker, persona picker and Speak toggle in the
+  composer footer (removed from the header), and the header's ViewSwitcher
+  popover is no longer clipped by the scrollable actions strip.
 
 ### Audit remediation wave 1 — default approvals, BYO calendar truth, shell-confinement honesty, hotkey/launcher fixes
 
