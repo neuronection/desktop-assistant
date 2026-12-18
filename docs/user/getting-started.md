@@ -13,7 +13,12 @@ Download the installer for your platform from the
 | macOS (Intel) | `Desktop-Assistant-macos.dmg` |
 | macOS (Apple Silicon) | `Desktop-Assistant-macos-arm64.dmg` |
 
-Verify downloads against the `SHA256SUMS.txt` published with each release.
+Verify downloads against the `SHA256SUMS.txt` published with each release. Run Linux commands from the download directory. If you have a versioned file, substitute its actual name.
+
+- **Windows** — Run the setup file and follow the installer.
+- **Linux AppImage** — Run `chmod +x Desktop-Assistant-linux.AppImage`, then `./Desktop-Assistant-linux.AppImage`.
+- **Debian or Ubuntu** — Run `sudo apt install ./Desktop-Assistant-linux.deb`, then open Desktop Assistant from the application menu.
+- **macOS** — Choose the disk image for your processor, open it and drag Desktop Assistant into Applications.
 
 Desktop Assistant is beta software. Expect rough edges, and keep an eye on
 [STATUS.md](../STATUS.md) for what is verified and what is not.
