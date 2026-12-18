@@ -136,7 +136,7 @@ export function ShortcutsSheet({ onClose }: ShortcutsSheetProps): JSX.Element {
         </button>
       </header>
       <p className="px-1 pb-1 pt-0.5 text-[11px] opacity-60">{TEXT.SHORTCUTS_SUBTITLE}</p>
-      <div data-testid="shortcuts-scroll" className="max-h-[22rem] overflow-y-auto">
+      <div data-testid="shortcuts-scroll" className="max-h-[26rem] overflow-y-auto">
         <div data-testid="shortcuts-grid" className="grid grid-cols-2 items-start gap-x-3 gap-y-1">
           {groups.map((group, index) => {
             const spansRow = groups.length % 2 === 1 && index === groups.length - 1;
