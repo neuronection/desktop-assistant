@@ -1,4 +1,4 @@
-import { app, BrowserWindow, shell} from 'electron';
+import { app, BrowserWindow } from 'electron';
 import { loadEnvFile } from '@main/loadEnv';
 import { DesktopAssistant } from '@main/DesktopAssistant';
 import { verifyRendererBridge, verifyRendererFiles, verifyRendererPages, verifyProviderCatalog, reportSmoke } from '@main/smoke';
@@ -8,8 +8,35 @@ import { applyDemoDataDir, isDemoLaunch } from '@main/demo';
 import { installCrashHandlers } from '@main/crash';
 import { initLogger, logLine } from '@main/log';
 import { resolvePermissionRequest } from '@main/security/permissions';
+import { openExternalSafely } from '@main/security/openExternal';
+import { isAllowedWindowNavigation, roleForWebContents } from '@main/security/windowRoles';
+import { getAppDataPath } from '@main/utils/config';
 
-initLogger();
+// CI packaged-bundle smoke mode: boot, prove readiness, exit 0.
+const SMOKE = process.argv.includes('--smoke');
+// Demo mode (family identity-auth §13, Class L content-only): must run
+// before any service or logger resolves paths, so the whole workspace
+// (config, database, secrets, logs, tool results) lands in the isolated demo
+// data dir — even when DESKTOP_ASSISTANT_DATA_DIR is set.
+const DEMO = isDemoLaunch(process.argv);
+if (DEMO) {
+  applyDemoDataDir(process.argv);
+}
+// The packaged smoke may run on a maintainer's own machine. Isolate the whole
+// workspace, not just `getAppDataPath()`, so logs, the speech cache, tool
+// results, snapshots and pack work dirs never touch the real profile.
+if (SMOKE) {
+  const smokeDir = process.env.DESKTOP_ASSISTANT_DATA_DIR;
+  if (smokeDir) {
+    app.setPath('userData', smokeDir);
+  }
+}
+
+initLogger(getAppDataPath());
+logLine(
+  'info',
+  `startup v${app.getVersion()} packaged=${app.isPackaged} platform=${process.platform}-${process.arch} dataDir=${getAppDataPath()}`
+);
 installCrashHandlers({
   error: (...args: unknown[]) => {
     console.error(...args);
@@ -28,25 +55,6 @@ loadEnvFile();
 // handlers themselves are bound during initialization.
 registerSpeechCacheScheme();
 registerPersonaMediaScheme();
-
-// CI packaged-bundle smoke mode: boot, prove readiness, exit 0.
-const SMOKE = process.argv.includes('--smoke');
-// Demo mode (family identity-auth §13, Class L content-only): must run
-// before any service resolves paths, so the whole workspace (config,
-// database, secrets, tool results) lands in the isolated demo data dir.
-const DEMO = isDemoLaunch(process.argv);
-if (DEMO) {
-  applyDemoDataDir(process.argv);
-}
-// The packaged smoke may run on a maintainer's own machine. Isolate the whole
-// workspace, not just `getAppDataPath()`, so logs, the speech cache, tool
-// results, snapshots and pack work dirs never touch the real profile.
-if (SMOKE) {
-  const smokeDir = process.env.DESKTOP_ASSISTANT_DATA_DIR;
-  if (smokeDir) {
-    app.setPath('userData', smokeDir);
-  }
-}
 
 if (process.env.DESKTOP_ASSISTANT_DISABLE_GPU === '1') {
   app.disableHardwareAcceleration();
@@ -133,42 +141,23 @@ if (!gotTheLock) {
 app.on('web-contents-created', (_, contents) => {
   // Modern way to handle window opening (replaces the older 'new-window' event)
   contents.setWindowOpenHandler(({ url }) => {
-    console.log(`Window open requested: ${url}`);
-    
-    // Allow opening external URLs in default browser
-    if (url.startsWith('https://') || url.startsWith('http://')) {
-      shell.openExternal(url).catch(err => {
-        console.error('Failed to open external URL:', err);
-      });
-    }
-    
-    // Always deny creating new electron windows
+    void openExternalSafely(url);
     return { action: 'deny' };
   });
 
-  // Prevent navigation away from our app
-  contents.on('will-navigate', (event, navigationUrl) => {
-    try {
-      const parsedUrl = new URL(navigationUrl);
-      
-      // Allow navigation patterns based on environment
-      const allowedPatterns = process.env.NODE_ENV === 'development' 
-        ? ['localhost', '127.0.0.1', 'file:']
-        : ['file:'];
-      
-      const isAllowed = allowedPatterns.some(pattern => 
-        navigationUrl.includes(pattern) || parsedUrl.protocol === 'file:'
-      );
-      
-      if (!isAllowed) {
-        console.log(`Blocked navigation to: ${navigationUrl}`);
-        event.preventDefault();
-      }
-    } catch (error) {
-      console.error('Error parsing navigation URL:', error);
+  // Exact-entry navigation guard keyed by the role registered at window creation.
+  const guardNavigation = (event: { preventDefault(): void }, navigationUrl: string | undefined): void => {
+    const role = roleForWebContents((contents as unknown as { id?: number }).id);
+    if (!role || !navigationUrl || !isAllowedWindowNavigation(navigationUrl, role, process.env.NODE_ENV === 'development')) {
       event.preventDefault();
+      console.warn(`Blocked navigation to: ${navigationUrl ?? '(unknown)'}`);
     }
-  });
+  };
+  contents.on('will-navigate', (event, navigationUrl) => guardNavigation(event, navigationUrl));
+  contents.on('will-redirect', (event, navigationUrl) => guardNavigation(event, navigationUrl));
+  contents.on('will-frame-navigate', ((event: { preventDefault(): void; url?: string }, navigationUrl?: string) => {
+    guardNavigation(event, navigationUrl ?? event.url);
+  }) as never);
 
   // Permission matrix (plan 46 S1): microphone only, on the app origin —
   // camera-carrying media requests and every other permission are denied.

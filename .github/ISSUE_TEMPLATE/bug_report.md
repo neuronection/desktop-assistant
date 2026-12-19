@@ -24,7 +24,7 @@ What you expected instead.
 
 - Version / commit:
 - OS:
-- Install method (installer, Docker, source):
+- Install method (official installer, AppImage/deb, source build):
 
 ## Logs / screenshots
 

@@ -13,6 +13,9 @@ describe('AboutTab', () => {
     expect(screen.getAllByText('0.7.0').length).toBeGreaterThan(0);
     expect(screen.getByText(/Apache License 2\.0/i)).toBeTruthy();
     expect(screen.getByRole('link', { name: /buy me a coffee/i })).toBeTruthy();
+    expect(screen.getByRole('link', { name: /privacy & security/i }).getAttribute('href')).toContain('privacy-and-security.md');
+    expect(screen.getByRole('link', { name: /uninstall & data/i }).getAttribute('href')).toContain('#uninstalling-and-cleaning-up');
+    expect(screen.getByRole('link', { name: /accessibility/i }).getAttribute('href')).toContain('#accessibility');
   });
 
   it('presents desktop assistant as part of the neuronection family', () => {

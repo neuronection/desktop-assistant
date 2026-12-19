@@ -1,5 +1,7 @@
 # Security & Gotchas
 
+> **Shipped status: blocked on every platform.** The containment grade is `none` on Linux, macOS and Windows, so code-pack (T2) import and enabling are refused in this build. The material below documents the seam/contract and its tests — it is not a runnable path in this release.
+
 The pack trust model in one page: the three tiers, what each tier can
 never do and where that is enforced, the sandbox watchdogs and quotas with
 their defaults, and the residuals the model does NOT cover. The user-side
@@ -13,7 +15,7 @@ disclosures quoted there are charter data rendered verbatim.
 |---|---|---|---|---|---|
 | T0 | declarative JSON only | validated data — nothing executes | no (nothing to run) | no — `net` is the exfiltration-class rejection | file import or sources pipeline |
 | T1 | app code in `src/packs/<id>/` | reviewed like app code, ships in the binary | yes, in-process | only via host-owned engine transport | bundled (`ensureBundled`) |
-| T2 | code, imported | **sandboxed, not reviewed** — containment, not trust | yes, in its own sandboxed `utilityProcess` | no — `cap.net.fetch` answers typed `net-denied` | sources pipeline only, consent + content-digest pinned |
+| T2 | code, imported | **planned — blocked on every platform (grade `none`), not reviewed** | no in this build (seam target: own `utilityProcess`) | no — `cap.net.fetch` answers typed `net-denied` when the seam is enabled | sources pipeline only, consent + content-digest pinned; refused while grade is `none` |
 
 Tier is provenance at install time (bundled ⇒ T1, sources import carrying
 `code` ⇒ T2, everything else ⇒ T0), never manifest data — a pack cannot

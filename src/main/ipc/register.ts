@@ -1,6 +1,7 @@
 import { ipcMain, type IpcMainInvokeEvent } from 'electron';
 import type { IpcDescriptor, IpcWindowScope } from '@shared/ipc/registry';
 import { formatIpcError, type IpcErrorCode } from '@shared/ipc/errors';
+import { roleForWebContents } from '@main/security/windowRoles';
 
 export class IpcCallError extends Error {
   readonly code: IpcErrorCode;
@@ -26,7 +27,7 @@ export interface IpcRegistrar {
 
 export interface IpcRegistrarOptions {
   ipc?: IpcRegistrarIpc;
-  scopeOf?: (event: unknown) => IpcWindowScope;
+  scopeOf?: (event: unknown) => IpcWindowScope | null;
 }
 
 /**
@@ -61,17 +62,25 @@ export function scopeFromUrl(url: string): IpcWindowScope {
   return 'launcher';
 }
 
-export function scopeFromEvent(event: unknown): IpcWindowScope {
-  const sender = (event as { sender?: { getURL?: () => string } })?.sender;
-  return scopeFromUrl(sender?.getURL?.() ?? '');
+/** Production scope derives from the window role registered at creation, never from a URL. */
+export function scopeFromEvent(event: unknown): IpcWindowScope | null {
+  const sender = (event as { sender?: { id?: number } })?.sender;
+  return roleForWebContents(sender?.id);
 }
 
-function assertScope(entry: IpcDescriptor, event: unknown, scopeOf: (event: unknown) => IpcWindowScope): void {
-  if (entry.scope.includes('all')) {
-    return;
-  }
+function assertScope(
+  entry: IpcDescriptor,
+  event: unknown,
+  scopeOf: (event: unknown) => IpcWindowScope | null
+): void {
   const scope = scopeOf(event);
-  if (entry.scope.includes(scope)) {
+  if (scope === null) {
+    throw new IpcCallError(
+      'scope_denied',
+      `'${entry.channel}' is not available — sender is not a registered app window`
+    );
+  }
+  if (entry.scope.includes('all') || entry.scope.includes(scope)) {
     return;
   }
   throw new IpcCallError(

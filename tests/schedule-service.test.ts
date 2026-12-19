@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { ScheduleService, type ScheduleStore } from '@main/services/ScheduleService';
+import { MAX_SCHEDULE_TIMER_MS, ScheduleService, type ScheduleStore } from '@main/services/ScheduleService';
 import { NATIVE_TOOL_CATALOG } from '@main/ai/tools/native';
 import type { Schedule } from '@prisma/client';
 
@@ -75,7 +75,11 @@ interface Harness {
 
 function harness(
   initial: Row[],
-  options: { isBusy?: () => boolean; runMiniApp?: (schedule: { id: string; name: string; packId: string; rootPath: string }, conversationId: string | null) => Promise<string | null> } = {}
+  options: {
+    isBusy?: () => boolean;
+    conversationExists?: (id: string) => Promise<boolean>;
+    runMiniApp?: (schedule: { id: string; name: string; packId: string; rootPath: string }, conversationId: string | null) => Promise<string | null>;
+  } = {}
 ): Harness {
   const { store, rows } = fakeStore(initial);
   const fired: Harness['fired'] = [];
@@ -105,6 +109,7 @@ function harness(
     },
     delay: async () => undefined,
     isBusy: options.isBusy,
+    conversationExists: options.conversationExists,
   });
   return {
     service,
@@ -167,6 +172,30 @@ describe('ScheduleService wheel', () => {
   it('creates the dedicated conversation once and reuses it', async () => {
     const h = harness([row({ conversationId: null })]);
     h.setClock(Date.UTC(2026, 5, 16, 13, 1)); // just past due
+    await h.service.tick();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(h.fired[0].conversationId).toBe('conv_Schedule — Briefing');
+  });
+
+  it('chunks long waits instead of arming an overflowing timeout', async () => {
+    const { service, timer } = harness([
+      row({
+        spec: { kind: 'daily', time: '09:00' },
+        createdAt: new Date(Date.UTC(2026, 5, 15, 12, 0)),
+        lastRunAt: new Date(Date.UTC(2026, 5, 15, 13, 0)),
+      }),
+    ]);
+    await service.tick();
+    expect(timer.ms).not.toBeNull();
+    expect(timer.ms!).toBeLessThanOrEqual(MAX_SCHEDULE_TIMER_MS);
+    expect(timer.ms!).toBeLessThanOrEqual(2_147_483_647);
+  });
+
+  it('recreates a schedule conversation that was deleted instead of keeping an orphan ref', async () => {
+    const h = harness([row({ conversationId: 'deleted-conv' })], {
+      conversationExists: async (id) => id === 'deleted-conv' ? false : true,
+    });
+    h.setClock(Date.UTC(2026, 5, 16, 13, 1));
     await h.service.tick();
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(h.fired[0].conversationId).toBe('conv_Schedule — Briefing');

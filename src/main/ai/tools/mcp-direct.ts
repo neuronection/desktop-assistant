@@ -118,7 +118,7 @@ export function mcpEntityGuard(tool: McpDirectTool, args: Record<string, unknown
     return null;
   }
   if (!entityAllowedByScope(entityId, tool.scopeRules)) {
-    return `'${entityId}' is outside the '${tool.appName}' entity scope configured in Settings → Apps.`;
+    return `'${entityId}' is outside the '${tool.appName}' entity scope configured in Settings → Integrations → MCP apps.`;
   }
   return null;
 }

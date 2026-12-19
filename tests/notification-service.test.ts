@@ -123,6 +123,17 @@ describe('NotificationService (plan 42 S1)', () => {
     expect(h.showToast).toHaveBeenCalledTimes(1);
   });
 
+  it('serializes concurrent notifies with the same dedupe key into one row', async () => {
+    const h = makeService();
+    const results = await Promise.all(
+      Array.from({ length: 4 }, () => h.service.notify({ kind: 'system', severity: 'info', title: 'A', body: 'B', dedupeKey: 'same' }))
+    );
+    expect(h.db.rows.size).toBe(1);
+    expect([...h.db.rows.values()][0].payload.count).toBe(4);
+    expect(results.filter((result) => result.deduped)).toHaveLength(3);
+    expect(h.showToast).toHaveBeenCalledTimes(1);
+  });
+
   it('starts a new row after the dedupe window and resets count', async () => {
     const h = makeService();
     await h.service.notify({ kind: 'system', severity: 'info', title: 'A', body: 'B', dedupeKey: 'k' });

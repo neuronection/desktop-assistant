@@ -17,7 +17,7 @@ npm run verify
 |---|---|
 | Privileged logic (fs, DB, OS) | `src/main/services/` |
 | Model I/O | `src/main/ai/` (gateway + factory only) |
-| New renderer↔main operation | `ipc-handlers.ts` + `preload.ts` + `src/shared/types.ts` |
+| New renderer↔main operation | `src/shared/ipc/registry.ts` descriptor + handler registrar + `npm run generate-ipc` |
 | Settings UI | `src/renderer/settings-react/` |
 | Chat overlay UI | `src/renderer/chat-react/` |
 | Turns / streaming | `src/main/turns/` (TurnManager) |
@@ -27,12 +27,15 @@ npm run verify
 
 ## Recipe: a new IPC operation
 
-1. Add the handler in `src/main/ipc-handlers.ts` (keep domain grouping).
-   Validate argument shapes.
-2. Expose a typed method in `src/preload/preload.ts`.
-3. Extend `ElectronAPI` in `src/shared/types.ts`.
-4. Add the row to [ipc.md](ipc.md).
-5. Test the handler (mocked Electron) and, if it drives UI, the
+1. Add a descriptor to `src/shared/ipc/registry.ts` (channel, direction,
+   role scope, zod request schema, bridge method, summary) and, when it drives
+   a new typed API shape, extend `ElectronAPI` in `src/shared/types.ts`.
+2. Register the handler in the matching `src/main/ipc/<domain>.ts` module (or
+   `ipc-handlers.ts`; keep domain grouping); the validating wrapper enforces
+   the descriptor schema and window role.
+3. Run `node scripts/generate-ipc.mjs` to regenerate
+   `src/preload/preload.generated.ts` and the row in [ipc.md](ipc.md).
+4. Test the handler (mocked Electron) and, if it drives UI, the
    event-driven renderer path (see [testing.md](testing.md)).
 
 For main → renderer pushes, register the listener method in preload
@@ -134,11 +137,12 @@ Two shapes, by domain — pick by where the value lives, not by taste:
 ## Before committing
 
 ```bash
-npm run verify   # prisma generate + lint + typecheck + vitest + build
+npm run verify   # prisma generate + lint + typecheck + contract gates + coverage + vitest + conformance + build + workflow/notices/preload checks
 ```
 
 Then:
 
+- Run `npm run i18n` and `npm run check:zh-hans` when `TEXT`/dictionaries change.
 - Update the matching docs page(s) here and `docs/user/` if user-visible.
 - Add a `CHANGELOG.md` entry under `## [Unreleased]`.
 - Update `docs/STATUS.md` if the change moves a tracked area.

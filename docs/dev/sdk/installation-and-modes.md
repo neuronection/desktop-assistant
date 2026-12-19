@@ -1,5 +1,7 @@
 # Install lifecycle internals
 
+> **Shipped status: blocked on every platform.** The containment grade is `none` on Linux, macOS and Windows, so code-pack (T2) import and enabling are refused in this build. The material below documents the seam/contract and its tests — it is not a runnable path in this release.
+
 How packs get onto a machine and stay honest once there: bundled
 installation, file import, the sources pipeline, the family-envelope mapping
 seam, and exactly where each artifact lives on disk. The using seat —
@@ -12,7 +14,7 @@ page is the operator/developer view under it.
 | Mode | How it arrives | Tier | Origin class | Default state |
 |---|---|---|---|---|
 | Bundled | ships with the app under `src/packs/<id>/`; the registry's `ensureBundled` validates and installs/updates at boot | T1 (code packs) / T0 (data packs) | `bundled` | enabled; user removal is sticky (`removedBundled` tombstones), bundled upgrades never clobber a user import or restore over a tombstone without `miniapps:restore-bundled` |
-| Imported (file) | Settings → Apps → Mini-apps → **Import pack…** — the renderer reads the file content via the standard open dialog; the channel validates → digests → installs with origin | T0 | `imported` | enabled (historical behavior) |
+| Imported (file) | Settings → Integrations → Packs → **Import pack…** — the renderer reads the file content via the standard open dialog; the channel validates → digests → installs with origin | T0 | `imported` | enabled (historical behavior) |
 | Imported (source) | the sources pipeline below — consent-gated, digest-pinned | T0 or T2 | `imported` (with pin + provenance) | **disabled** (the charter's desktop default-off host policy) |
 | Listed | discovered by a configured source during sync, compatible, not installed | — | `listed` | not installed; shown only while the source is configured |
 

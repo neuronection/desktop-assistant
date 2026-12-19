@@ -59,12 +59,12 @@ readable).
 | Channel | Direction | Scope | Request | Response | Bridge | Summary |
 |---|---|---|---|---|---|---|
 | `ai:audio-cancel` | invoke | all | `[string]` | `unknown` | cancelAudioOp (invoke) | aborts an in-flight audio op (`ai:tts-synthesize` / `stt:transcribe`) by the `requestId` the caller passed — the abort reaches the provider fetch (audioOps seam, the `tools:cancel-download` shape); true when a live op was cancelled |
-| `ai:fetch-models` | invoke | all | `[unknown]` | `unknown` | fetchAvailableModels (invoke) | ai IPC channel. |
-| `ai:test-provider` | invoke | all | `[unknown]` | `unknown` | testProvider (invoke) | ai IPC channel. |
+| `ai:fetch-models` | invoke | settings, desktop | `[unknown]` | `unknown` | fetchAvailableModels (invoke) | ai IPC channel. |
+| `ai:test-provider` | invoke | settings, desktop | `[unknown]` | `unknown` | testProvider (invoke) | ai IPC channel. |
 | `ai:tts-synthesize` | invoke | all | `[string, boolean?, string?]` | `unknown` | synthesizeTts (invoke) | synthesizes speech for a finished reply via the `tts` task assignment (OpenAI-compatible `/audio/speech` — WAV —, native Gemini `generateContent` for GOOGLE providers — sanctioned `src/main/ai/tts.ts`, audited); an optional `requestId` names the op on the audioOps seam so `ai:audio-cancel` can abort it (cancelled → `null`, silent); returns `{ audioBase64, mime }`, `null` when the toggle is off / no model is assigned / cancelled, or rejects with a compact error (status-mapped, `compactTtsError`) that the renderer shows as a notice |
-| `ai:turn-cancel` | invoke | all | `[]` | `unknown` | cancelTurn (invoke) | cancel the in-flight turn (partial text is kept; during an approval the pending calls are denied) |
-| `ai:turn-resume` | invoke | all | `[unknown]` | `unknown` | resumeTurn (invoke) | resolve the pending tool approval (`decisions` aligned with the interrupt batch + optional grant scope); false when nothing is pending (second responder = no-op) |
-| `ai:turn-start` | invoke | all | `[unknown]` | `unknown` | startTurn (invoke) | start a main-owned chat turn (persists the user message, streams through the gateway); optional `flow: 'research'` routes the turn through the research flow graph instead of the standard chat/agent path; `branch` carries an edit/regenerate anchor whose user row was already persisted by `messages:edit`/`messages:regenerate`. Returns `{ tempMessageId, queued }` — a same-conversation send behind an active turn waits instead of streaming concurrently |
+| `ai:turn-cancel` | invoke | launcher, desktop, overlay, live-host | `[]` | `unknown` | cancelTurn (invoke) | cancel the in-flight turn (partial text is kept; during an approval the pending calls are denied) |
+| `ai:turn-resume` | invoke | launcher, desktop, overlay | `[object]` | `unknown` | resumeTurn (invoke) | resolve the pending tool approval (`decisions` aligned with the interrupt batch + optional grant scope); false when nothing is pending (second responder = no-op) |
+| `ai:turn-start` | invoke | launcher, desktop, overlay, live-host | `[object]` | `unknown` | startTurn (invoke) | start a main-owned chat turn (persists the user message, streams through the gateway); optional `flow: 'research'` routes the turn through the research flow graph instead of the standard chat/agent path; `branch` carries an edit/regenerate anchor whose user row was already persisted by `messages:edit`/`messages:regenerate`. Returns `{ tempMessageId, queued }` — a same-conversation send behind an active turn waits instead of streaming concurrently |
 | `stt:transcribe` | invoke | all | `[custom, string?]` | `unknown` | sttTranscribe (invoke) | speech-to-text (the assigned `stt` task model; honors `voice.language`); an optional `requestId` names the op on the audioOps seam so `ai:audio-cancel` can abort it (cancelled → `null`, silent) |
 | `voice:evaluate-utterance` | invoke | all | `[string, string?]` | `unknown` | evaluateUtterance (invoke) | voice-endpoint verdict `{ complete }` for a dictated phrase (fails closed on unassigned model, `voice.autoSend` off, errors, or timeout); the auto-send judge is selectable (`voice.autoSendEngine` — the assigned boolean-gate decision model, or this assigned `voiceEndpoint` model in `task` mode) |
 
@@ -124,27 +124,27 @@ readable).
 
 | Channel | Direction | Scope | Request | Response | Bridge | Summary |
 |---|---|---|---|---|---|---|
-| `commands:clear-history` | invoke | all | `[]` | `unknown` | clearCommandHistory (invoke) | wipe the `CommandInvocation` table (Settings → Commands history card) |
-| `commands:delete-custom` | invoke | all | `[string]` | `unknown` | deleteCustomCommand (invoke) | remove a custom command by id |
-| `commands:execute` | invoke | all | `[string, string[], literal | literal | undefined]` | `unknown` | executeCommand (invoke) | user-initiated execution of builtin/web/app commands in main (`{ status: 'done' / 'turn' / 'error' }`); tool-backed entries return `turn` — they ride `ai:turn-start` with `directTool.commandId` so the policy path is unchanged; builtins may return `turn` with a `prompt` and a named `flow` (`'research'`) to start a flow turn; records `CommandInvocation` (args stored for read-only builtins only); the four `system:*` verbs are accepted only from the launcher/desktop surface (`/` or `index.html`) |
+| `commands:clear-history` | invoke | settings | `[]` | `unknown` | clearCommandHistory (invoke) | wipe the `CommandInvocation` table (Settings → Integrations → Commands history card) |
+| `commands:delete-custom` | invoke | settings | `[string]` | `unknown` | deleteCustomCommand (invoke) | remove a custom command by id |
+| `commands:execute` | invoke | launcher, desktop, settings | `[string, string[], literal | literal | undefined]` | `unknown` | executeCommand (invoke) | user-initiated execution of builtin/web/app commands in main (`{ status: 'done' / 'turn' / 'error' }`); tool-backed entries return `turn` — they ride `ai:turn-start` with `directTool.commandId` so the policy path is unchanged; builtins may return `turn` with a `prompt` and a named `flow` (`'research'`) to start a flow turn; records `CommandInvocation` (args stored for read-only builtins only); the four `system:*` verbs are accepted only from the launcher/desktop surface (`/` or `index.html`) |
 | `commands:get-app-icon` | invoke | all | `[string]` | `unknown` | getAppIcon (invoke) | lazily resolve an app's icon to a raster-only data-URL (PNG/JPEG/WebP — SVG/XPM rejected at this seam); `null` → renderer monogram tile |
 | `commands:get-catalog` | invoke | all | `[]` | `unknown` | getCommandCatalog (invoke) | assembled catalog snapshot (`CommandCatalogSnapshot`): entries from native tools (destructive/kill-switched excluded) + builtins (nav set, calculator, file search), recent ids from `CommandInvocation`, pins from `commands.pins`; `commands.hidden` and the `commands.enabled` kill switch applied |
-| `commands:import-integration` | invoke | all | `[string, Record<string, string>]` | `unknown` | importIntegration (invoke) | validate a declarative `integration.json` manifest (version 1, zod) and install it; `${secret:name}` header refs are stored to the keyring at import and only the refs persist in config — values never round-trip |
-| `commands:refresh-apps` | invoke | all | `[]` | `unknown` | refreshApps (invoke) | force an app-discovery rescan; returns `{ count }` — otherwise the scan is cached and refreshed by directory mtimes |
-| `commands:remove-integration` | invoke | all | `[string]` | `unknown` | removeIntegration (invoke) | remove an installed pack and delete its keyring secrets |
-| `commands:save-custom` | invoke | all | `[object]` | `unknown` | saveCustomCommand (invoke) | create/update a user-defined command (tool wrapper or prompt) — main validates tool binding, template arity and reserved aliases before writing `commands.custom` |
+| `commands:import-integration` | invoke | settings | `[string, Record<string, string>]` | `unknown` | importIntegration (invoke) | validate a declarative `integration.json` manifest (version 1, zod) and install it; `${secret:name}` header refs are stored to the keyring at import and only the refs persist in config — values never round-trip |
+| `commands:refresh-apps` | invoke | settings | `[]` | `unknown` | refreshApps (invoke) | force an app-discovery rescan; returns `{ count }` — otherwise the scan is cached and refreshed by directory mtimes |
+| `commands:remove-integration` | invoke | settings | `[string]` | `unknown` | removeIntegration (invoke) | remove an installed pack and delete its keyring secrets |
+| `commands:save-custom` | invoke | settings | `[object]` | `unknown` | saveCustomCommand (invoke) | create/update a user-defined command (tool wrapper or prompt) — main validates tool binding, template arity and reserved aliases before writing `commands.custom` |
 
 ### config
 
 | Channel | Direction | Scope | Request | Response | Bridge | Summary |
 |---|---|---|---|---|---|---|
-| `config:export` | invoke | all | `[]` | `unknown` | exportConfig (invoke) | config IPC channel. |
-| `config:import` | invoke | all | `[string]` | `unknown` | importConfig (invoke) | config IPC channel. |
+| `config:export` | invoke | settings | `[]` | `unknown` | exportConfig (invoke) | config IPC channel. |
+| `config:import` | invoke | settings | `[string]` | `unknown` | importConfig (invoke) | config IPC channel. |
 | `config:load` | invoke | all | `[]` | `unknown` | loadConfig (invoke) | config IPC channel. |
-| `config:reset` | invoke | all | `[]` | `unknown` | resetConfig (invoke) | config IPC channel. |
-| `config:save` | invoke | all | `[object]` | `unknown` | saveConfig (invoke) | config IPC channel. |
+| `config:reset` | invoke | settings | `[]` | `unknown` | resetConfig (invoke) | config IPC channel. |
+| `config:save` | invoke | launcher, desktop, settings | `[object]` | `unknown` | saveConfig (invoke) | config IPC channel. |
 | `settings:open` | invoke | all | `[object?]` | `unknown` | onSettingsOpen (invoke) | open/focus the settings window; accepts a `{ tab, section, commandId, miniAppsReportPackId, miniAppsReportRunId, personaId, personaNew }` deep-link (`section` selects an API sub-tab: providers/models/tasks — used by the actionable "no model" banner and first-run entries; the mini-app fields route to the pack's runs page and pre-open that run's report — used by the launcher's live card and its run-finished banner; `personaId`/`personaNew` open the persona page editor or create route under Settings → Personas) |
-| `settings:save` | invoke | all | `[object]` | `unknown` | saveSettings (invoke) | persist settings |
+| `settings:save` | invoke | settings | `[object]` | `unknown` | saveSettings (invoke) | persist settings |
 | `settings:take-pending-nav` | invoke | settings | `[]` | `unknown` | takePendingSettingsNav (invoke) | one-shot pull for the deep link that opened this settings window (`{ tab, section, … }` or `null`): the `settings:navigate` push is delivered on `ready-to-show`, which can precede the renderer's subscription on a cold open — the settings app pulls the pending target on mount so a cold deep link can never land on the default tab |
 
 ### conversations
@@ -296,11 +296,11 @@ readable).
 
 | Channel | Direction | Scope | Request | Response | Bridge | Summary |
 |---|---|---|---|---|---|---|
-| `memory:consolidate` | invoke | all | `[]` | `unknown` | consolidateMemories (invoke) | on-demand smart-merge pass over gray-zone near-duplicates; `plumbing`-task arbitration, ≤ 20 pairs per run with a 60 s cooldown; merges record provenance so manager undo restores both sides; returns `{ checked, merged, kept, skipped }` |
-| `memory:delete` | invoke | all | `[string]` | `unknown` | deleteMemory (invoke) | forget by id; returns whether a row was removed |
-| `memory:list` | invoke | all | `[number?, number?]` | `unknown` | listMemories (invoke) | stored memories (`MemoryView[]`), most recent first, capped |
-| `memory:restore` | invoke | all | `[object]` | `unknown` | restoreMemory (invoke) | re-create a deleted memory (undo path) through the normal save/dedupe rules |
-| `memory:search` | invoke | all | `[string, number?]` | `unknown` | searchMemories (invoke) | full-text search over memory contents (FTS5, bm25-ranked with exact-match boost; LIKE fallback) |
+| `memory:consolidate` | invoke | settings | `[]` | `unknown` | consolidateMemories (invoke) | on-demand smart-merge pass over gray-zone near-duplicates; `plumbing`-task arbitration, ≤ 20 pairs per run with a 60 s cooldown; merges record provenance so manager undo restores both sides; returns `{ checked, merged, kept, skipped }` |
+| `memory:delete` | invoke | settings | `[string]` | `unknown` | deleteMemory (invoke) | forget by id; returns whether a row was removed |
+| `memory:list` | invoke | settings | `[number?, number?]` | `unknown` | listMemories (invoke) | stored memories (`MemoryView[]`), most recent first, capped |
+| `memory:restore` | invoke | settings | `[object]` | `unknown` | restoreMemory (invoke) | re-create a deleted memory (undo path) through the normal save/dedupe rules |
+| `memory:search` | invoke | settings | `[string, number?]` | `unknown` | searchMemories (invoke) | full-text search over memory contents (FTS5, bm25-ranked with exact-match boost; LIKE fallback) |
 
 ### messages
 
@@ -326,27 +326,27 @@ readable).
 | `miniapps:docs-page` | invoke | all | `[string, string]` | `unknown` | getMiniAppDocPage (invoke) | miniapps IPC channel. |
 | `miniapps:docs-tree` | invoke | all | `[string]` | `unknown` | getMiniAppDocs (invoke) | miniapps IPC channel. |
 | `miniapps:draft-rules` | invoke | all | `[string, string]` | `unknown` | draftMiniAppRules (invoke) | natural-language rule drafting: `(packId, intent ≤ 500 chars)` → candidate globs from one plumbing-task model call — toggle-gated by the pack's `ruleDrafting` config, zod-validated, PROPOSALS ONLY: the renderer verifies them through the simulator/impact preview and nothing persists until the user accepts through the normal save path |
-| `miniapps:empty-quarantine` | invoke | all | `[string]` | `unknown` | emptyMiniAppQuarantine (invoke) | the user-armed purge — the ONLY permanent deletion the app offers (retention prunes stale quarantine copies on boot, 30 days) |
+| `miniapps:empty-quarantine` | invoke | settings | `[string]` | `unknown` | emptyMiniAppQuarantine (invoke) | the user-armed purge — the ONLY permanent deletion the app offers (retention prunes stale quarantine copies on boot, 30 days) |
 | `miniapps:exclude-item` | invoke | all | `[string, string]` | `unknown` | excludeMiniAppItem (invoke) | mark an item excluded (feedback `keep`/`exclude`) — same persistence semantics |
 | `miniapps:feedback-clear` | invoke | all | `[string, string?]` | `unknown` | clearMiniAppFeedback (invoke) | miniapps IPC channel. |
 | `miniapps:feedback-list` | invoke | all | `[string]` | `unknown` | listMiniAppFeedback (invoke) | miniapps IPC channel. |
 | `miniapps:get-state` | invoke | all | `[]` | `unknown` | getMiniApps (invoke) | mini-app pack list: `MiniAppsState` — per-pack view (id/version/kind, i18n-resolved title, capabilities, enabled, self-disable reason, origin, flattened config fields + stored values) + the master switch; validation is the ONE shared validator (`src/shared/app-pack/`), never re-implemented in main |
 | `miniapps:host-profile` | invoke | all | `[]` | `unknown` | getMiniAppHostProfile (invoke) | the author-visible host profile (charter-derived kinds/tiers/honors/surfaces, entry extensions, T2 isolation grade) |
-| `miniapps:import` | invoke | all | `[string, string?]` | `unknown` | importMiniApp (invoke) | import a pack manifest from its file **content** (renderer reads it via `fs:open-file`); validates → digest → install with origin; rejects invalid content (path-precise issues) and re-imports that don't raise the version |
+| `miniapps:import` | invoke | settings | `[string, string?]` | `unknown` | importMiniApp (invoke) | import a pack manifest from its file **content** (renderer reads it via `fs:open-file`); validates → digest → install with origin; rejects invalid content (path-precise issues) and re-imports that don't raise the version |
 | `miniapps:learn-rules` | invoke | all | `[string]` | `unknown` | learnMiniAppRules (invoke) | rule learning from stored overrides: deterministic pattern inference first (common name suffixes / shared directory prefixes among the user's keep overrides); one plumbing-task model call only when that pass is ambiguous — toggle-gated by `learnRules`, user-initiated from the overrides manager, never automatic |
 | `miniapps:live-card` | invoke | all | `[string]` | `unknown` | getMiniAppLiveCard (invoke) | the host-resolved live-card spec for a pack: `liveCard` manifest nodes or the SDK `DEFAULT_LIVE_CARD`, plus `live.<id>` i18n labels — the transcript's `MiniAppRunCard` renders from this (cached per pack) + the `miniapps:run-event` overlay; null for unknown/non-assessment packs |
 | `miniapps:open-item` | invoke | all | `[string, string]` | `unknown` | openMiniAppItem (invoke) | miniapps IPC channel. |
 | `miniapps:override-item` | invoke | all | `[string, string, literal | literal | literal]` | `unknown` | overrideMiniAppItem (invoke) | review-queue verdict override `(runId, relPath, keep/ask/candidate)` — persists a `MiniAppFeedback` row AND rewrites the run item; later runs of the same pack+root apply it over rules and the model |
 | `miniapps:override-items` | invoke | all | `[string, string[], literal | literal | literal, literal | literal?]` | `unknown` | overrideMiniAppItems (invoke) | batch verdict override: `(runId, relPaths ≤ 500, keep/ask/candidate, source?)` — main loops the single-item logic (feedback row + item rewrite + tree delta) fail-soft per item and returns the per-item status; source defaults to `override` (`exclude` pins the established keep/exclude semantics) |
 | `miniapps:override-prefix` | invoke | all | `[string, string, literal | literal | literal, literal | literal, number]` | `unknown` | overrideMiniAppPrefix (invoke) | directory-scoped decisions: `(runId, prefix, verdict, source, maxItems ≤ 2000)` — main-side bounded loop applying the single-item override logic to every item under the prefix; returns `{ applied, remaining }` so large subtrees continue honestly; null for an unknown run |
-| `miniapps:pick-root` | invoke | all | `[]` | `unknown` | pickMiniAppRoot (invoke) | OS folder picker for a run root (directories only) — the raw pick; `run-start` re-validates against the root rules |
+| `miniapps:pick-root` | invoke | launcher, desktop, settings, pack | `[]` | `unknown` | pickMiniAppRoot (invoke) | OS folder picker for a run root (directories only) — the raw pick; `run-start` re-validates against the root rules |
 | `miniapps:proposal-event` | event | all | `[]` | `unknown` | onMiniAppProposalEvent (on) | miniapps IPC channel. |
 | `miniapps:quarantine-list` | invoke | all | `[string]` | `unknown` | listMiniAppQuarantine (invoke) | miniapps IPC channel. |
 | `miniapps:quarantine-status` | invoke | all | `[string?]` | `unknown` | miniAppQuarantineStatus (invoke) | miniapps IPC channel. |
-| `miniapps:remove` | invoke | all | `[string]` | `unknown` | removeMiniApp (invoke) | remove an installed pack by id (runs/reports — once they exist — stay in history) |
+| `miniapps:remove` | invoke | settings | `[string]` | `unknown` | removeMiniApp (invoke) | remove an installed pack by id (runs/reports — once they exist — stay in history) |
 | `miniapps:resolve-proposal` | invoke | all | `[string, boolean]` | `unknown` | resolveMiniAppProposal (invoke) | user resolution of the pending proposal (approve/reject); IDEMPOTENT (second responder = no-op). Approval executes revalidate-and-move: each item's fingerprint is re-computed from the live file in the same main-side operation that moves it — changed items drop back to `ask`; the batch is sequential + fail-soft (an io failure stops it, earlier moves stay restorable, the rest skip to `ask`); a batch manifest lands beside the quarantined files |
 | `miniapps:restore-batch` | invoke | all | `[string]` | `unknown` | restoreMiniAppBatch (invoke) | miniapps IPC channel. |
-| `miniapps:restore-bundled` | invoke | all | `[]` | `unknown` | restoreBundledMiniApps (invoke) | restores removed bundled packs (clears the `removedBundled` tombstones and reinstalls) — removal of a pre-installed pack is sticky across boots by design |
+| `miniapps:restore-bundled` | invoke | settings | `[]` | `unknown` | restoreBundledMiniApps (invoke) | restores removed bundled packs (clears the `removedBundled` tombstones and reinstalls) — removal of a pre-installed pack is sticky across boots by design |
 | `miniapps:restore-item` | invoke | all | `[string, string]` | `unknown` | restoreMiniAppItem (invoke) | miniapps IPC channel. |
 | `miniapps:restore-quarantine-record` | invoke | all | `[string]` | `unknown` | restoreMiniAppQuarantineRecord (invoke) | restore one quarantined item by record id (works even after its run row was retention-pruned) |
 | `miniapps:reveal-item` | invoke | all | `[string, string]` | `unknown` | revealMiniAppItem (invoke) | miniapps IPC channel. |
@@ -359,20 +359,20 @@ readable).
 | `miniapps:run-export` | invoke | all | `[string, string]` | `unknown` | exportMiniAppRun (invoke) | export a run as markdown/JSON/CSV (text + suggested filename; the renderer saves via the standard save dialog) |
 | `miniapps:run-report` | invoke | all | `[string]` | `unknown` | miniAppRunReport (invoke) | the full report view (run row + per-item verdicts with evidence) by run id |
 | `miniapps:run-resume` | invoke | all | `[string]` | `unknown` | resumeMiniAppRun (invoke) | miniapps IPC channel. |
-| `miniapps:run-start` | invoke | all | `[string, string, object?]` | `unknown` | startMiniAppRun (invoke) | start a main-owned assessment run `(packId, rootPath, { maxModelCalls? })`: creates a dedicated conversation (schedules precedent), validates the root + engine, returns `{ runId }` or a typed error string; progress streams over `miniapps:run-event` |
+| `miniapps:run-start` | invoke | launcher, desktop, settings, pack | `[string, string, object?]` | `unknown` | startMiniAppRun (invoke) | start a main-owned assessment run `(packId, rootPath, { maxModelCalls? })`: creates a dedicated conversation (schedules precedent), validates the root + engine, returns `{ runId }` or a typed error string; progress streams over `miniapps:run-event` |
 | `miniapps:run-stats` | invoke | all | `[number | null]` | `unknown` | getMiniAppRunStats (invoke) | per-pack run aggregates for the Usage dashboard: runs, items scanned, model calls, token sums, cache-hit ratio, paused/canceled/failed counts, last run — windowed 7/30/all (same convention as the tool stats); read-only over retained run rows, reduced main-side |
 | `miniapps:run-tree` | invoke | all | `[string]` | `unknown` | getMiniAppRunTree (invoke) | the run's directory index: one main-side reduce over the FULL item set (not the capped report view), cached per run and delta-adjusted on overrides — per directory, direct + total file counts by verdict and size sums aggregated bottom-up; size buckets are null where any contributing item predates stored metadata (honest '—' rather than a wrong number); null for an unknown run |
 | `miniapps:runs-list` | invoke | all | `[string?]` | `unknown` | listMiniAppRuns (invoke) | recent runs (per pack or all, newest first, capped): status, totals, estimate/actual calls, token usage, conversation link |
-| `miniapps:save-config` | invoke | all | `[string, Record<string, unknown>]` | `unknown` | saveMiniAppConfig (invoke) | persist per-pack config values, validated against the pack's declared config schema subset (defaults fill unset fields) |
-| `miniapps:set-enabled` | invoke | all | `[string | null, boolean]` | `unknown` | setMiniAppEnabled (invoke) | master switch (`id: null`) or per-pack enable; re-enabling a validation-disabled pack is rejected with the surfaced reason |
-| `miniapps:source-add` | invoke | all | `[string | object, Record<string, string>?]` | `unknown` | addMiniAppSource (invoke) | validate a source descriptor against the VENDORED `extension-sources.schema.json` (https-only root, or the structurally distinct local variant: absolute path, no `..` segments) and persist it — no fetch happens here (a failed fetch is a status, never a failed add); optional slot→value map lands in the keyring (`ext-source:<slot>`), slot REFERENCES ride the descriptor, never values (D22) |
-| `miniapps:source-apply-update` | invoke | all | `[string, string, unknown]` | `unknown` | applyMiniAppExtensionUpdate (invoke) | the ONLY apply path (D22): `(sourceId, extensionId, consent: ConsentEcho \/ null)` — null is refused whenever the canonical manifest differs (version, i18n labels, report/liveCard nodes, data, provenance, capabilities, configSchema) or the tier is T2; a re-consent echo is verified against the re-derived content exactly like an install; a byte-identical-manifest content change (the ONLY auto-apply window; desktop imports only T0 data packs — there is NO code auto-apply path at all) applies with null and no dialog; every consented apply appends a `reconsent` consent record |
-| `miniapps:source-install` | invoke | all | `[string, string, unknown]` | `unknown` | installMiniAppExtension (invoke) | consent-verified install `(sourceId, extensionId, consent: ConsentEcho)` — the echo restates the digest + capabilities the consent surface DISPLAYED; main re-derives both from the refetched content at land time and refuses on mismatch (a renderer-asserted boolean is not consent, D7/H4), re-fetches and refuses when the content no longer matches the digest the consent was shown for, projects the family envelope onto the pack manifest (unhonored capability/kind ⇒ typed rejection, never half-install), lands content-addressed under `<userData>/mini-apps/<id>/<digest>/` and installs DISABLED (the desktop default-off host policy); local file-path sources are gated off in packaged (production) boots AND confined to allowlisted roots (`DA_EXTENSION_LOCAL_SOURCE_ROOTS`, resolved paths — symlinks and traversal cannot escape), both fail-closed at add/sync/install/apply (the vendored sources schema's MUST clause) |
-| `miniapps:source-remove` | invoke | all | `[string]` | `unknown` | removeMiniAppSource (invoke) | remove a source: its installs PARK (disabled + flagged, data + consent records intact, tombstone-able) — nothing is deleted; removal of bundled-pack tombstones is untouched |
-| `miniapps:source-restore` | invoke | all | `[string]` | `unknown` | restoreMiniAppExtension (invoke) | unpark an imported extension (source-removal parking) — stays disabled; enabling is the user's next explicit act |
-| `miniapps:source-sync` | invoke | all | `[string]` | `unknown` | syncMiniAppSource (invoke) | resolve → shallow fetch → manifest discovery (root + one level) → envelope schema validation (vendored `extension-manifest.schema.json` through the draft-2020-12 interpreter) → host-profile mapping/compat → per-candidate digest; a failed fetch marks the source `failing` and leaves every pin untouched (D22); runs the update check for its installs (ref move + digest change + manifest diff) |
-| `miniapps:sources-list` | invoke | all | `[]` | `unknown` | getMiniAppSources (invoke) | the extension-sources state: sources with their validated candidates (each carrying the consent payload — capabilities, tier, provenance verbatim, digest, the charter T0 disclosure verbatim) and the imported-install sidecars (pin, consent history, park state, update state) |
-| `miniapps:window-open` | invoke | all | `[string, string]` | `unknown` | openMiniAppWindow (invoke) | `ui:window` host surface: open the constrained host-owned BrowserWindow rendering the run report for `(packId, runId)`; user-initiated by default (no `ui:window` requirement — viewing stored run data is host behavior) while pack-initiated opens keep the capability gate; validated main-side (master switch + unknown pack/run + run⇔pack match), per-pack cap 1 — a second open RE-TARGETS the live window to the requested run (audit row swapped with `retarget`), every open/close audited as a `MiniAppWindow` row; closed automatically on pack disable, removal, kill switch and app shutdown |
+| `miniapps:save-config` | invoke | settings | `[string, Record<string, unknown>]` | `unknown` | saveMiniAppConfig (invoke) | persist per-pack config values, validated against the pack's declared config schema subset (defaults fill unset fields) |
+| `miniapps:set-enabled` | invoke | settings | `[string | null, boolean]` | `unknown` | setMiniAppEnabled (invoke) | master switch (`id: null`) or per-pack enable; re-enabling a validation-disabled pack is rejected with the surfaced reason |
+| `miniapps:source-add` | invoke | settings | `[string | object, Record<string, string>?]` | `unknown` | addMiniAppSource (invoke) | validate a source descriptor against the VENDORED `extension-sources.schema.json` (https-only root, or the structurally distinct local variant: absolute path, no `..` segments) and persist it — no fetch happens here (a failed fetch is a status, never a failed add); optional slot→value map lands in the keyring (`ext-source:<slot>`), slot REFERENCES ride the descriptor, never values (D22) |
+| `miniapps:source-apply-update` | invoke | settings | `[string, string, nullable]` | `unknown` | applyMiniAppExtensionUpdate (invoke) | the ONLY apply path (D22): `(sourceId, extensionId, consent: ConsentEcho \/ null)` — null is refused whenever the canonical manifest differs (version, i18n labels, report/liveCard nodes, data, provenance, capabilities, configSchema) or the tier is T2; a re-consent echo is verified against the re-derived content exactly like an install; a byte-identical-manifest content change (the ONLY auto-apply window; desktop imports only T0 data packs — there is NO code auto-apply path at all) applies with null and no dialog; every consented apply appends a `reconsent` consent record |
+| `miniapps:source-install` | invoke | settings | `[string, string, object]` | `unknown` | installMiniAppExtension (invoke) | consent-verified install `(sourceId, extensionId, consent: ConsentEcho)` — the echo restates the digest + capabilities the consent surface DISPLAYED; main re-derives both from the refetched content at land time and refuses on mismatch (a renderer-asserted boolean is not consent, D7/H4), re-fetches and refuses when the content no longer matches the digest the consent was shown for, projects the family envelope onto the pack manifest (unhonored capability/kind ⇒ typed rejection, never half-install), lands content-addressed under `<userData>/mini-apps/<id>/<digest>/` and installs DISABLED (the desktop default-off host policy); local file-path sources are gated off in packaged (production) boots AND confined to allowlisted roots (`DA_EXTENSION_LOCAL_SOURCE_ROOTS`, resolved paths — symlinks and traversal cannot escape), both fail-closed at add/sync/install/apply (the vendored sources schema's MUST clause) |
+| `miniapps:source-remove` | invoke | settings | `[string]` | `unknown` | removeMiniAppSource (invoke) | remove a source: its installs PARK (disabled + flagged, data + consent records intact, tombstone-able) — nothing is deleted; removal of bundled-pack tombstones is untouched |
+| `miniapps:source-restore` | invoke | settings | `[string]` | `unknown` | restoreMiniAppExtension (invoke) | unpark an imported extension (source-removal parking) — stays disabled; enabling is the user's next explicit act |
+| `miniapps:source-sync` | invoke | settings | `[string]` | `unknown` | syncMiniAppSource (invoke) | resolve → shallow fetch → manifest discovery (root + one level) → envelope schema validation (vendored `extension-manifest.schema.json` through the draft-2020-12 interpreter) → host-profile mapping/compat → per-candidate digest; a failed fetch marks the source `failing` and leaves every pin untouched (D22); runs the update check for its installs (ref move + digest change + manifest diff) |
+| `miniapps:sources-list` | invoke | settings, launcher, desktop | `[]` | `unknown` | getMiniAppSources (invoke) | the extension-sources state: sources with their validated candidates (each carrying the consent payload — capabilities, tier, provenance verbatim, digest, the charter T0 disclosure verbatim) and the imported-install sidecars (pin, consent history, park state, update state) |
+| `miniapps:window-open` | invoke | settings, launcher, desktop | `[string, string]` | `unknown` | openMiniAppWindow (invoke) | `ui:window` host surface: open the constrained host-owned BrowserWindow rendering the run report for `(packId, runId)`; user-initiated by default (no `ui:window` requirement — viewing stored run data is host behavior) while pack-initiated opens keep the capability gate; validated main-side (master switch + unknown pack/run + run⇔pack match), per-pack cap 1 — a second open RE-TARGETS the live window to the requested run (audit row swapped with `retarget`), every open/close audited as a `MiniAppWindow` row; closed automatically on pack disable, removal, kill switch and app shutdown |
 
 ### notifications
 
@@ -389,7 +389,7 @@ readable).
 
 | Channel | Direction | Scope | Request | Response | Bridge | Summary |
 |---|---|---|---|---|---|---|
-| `onboarding:complete` | invoke | all | `[]` | `unknown` | completeOnboarding (invoke) | mark the first-run card done (persisted in config.onboarding) |
+| `onboarding:complete` | invoke | launcher, desktop, settings | `[]` | `unknown` | completeOnboarding (invoke) | mark the first-run card done (persisted in config.onboarding) |
 | `onboarding:open-settings` | invoke | settings | `[enum]` | `unknown` | openOnboardingPermissionSettings (invoke) | open the OS privacy pane for a permission (macOS/Windows; false on Linux) |
 | `onboarding:request` | invoke | settings | `[enum]` | `unknown` | requestOnboardingPermission (invoke) | ask the OS for a permission (microphone via askForMediaAccess, accessibility prompt, screen capture prompt) and return the refreshed status |
 | `onboarding:reset` | invoke | settings | `[]` | `unknown` | resetOnboarding (invoke) | show the first-run card again |
@@ -433,29 +433,29 @@ readable).
 
 | Channel | Direction | Scope | Request | Response | Bridge | Summary |
 |---|---|---|---|---|---|---|
-| `schedules:create` | invoke | all | `[object]` | `unknown` | createSchedule (invoke) | schedules IPC channel. |
-| `schedules:delete` | invoke | all | `[string]` | `unknown` | deleteSchedule (invoke) | schedules IPC channel. |
-| `schedules:list` | invoke | all | `[]` | `unknown` | listSchedules (invoke) | schedules IPC channel. |
-| `schedules:run-now` | invoke | all | `[string]` | `unknown` | runScheduleNow (invoke) | schedules IPC channel. |
-| `schedules:update` | invoke | all | `[string, object]` | `unknown` | updateSchedule (invoke) | schedules IPC channel. |
+| `schedules:create` | invoke | settings | `[object]` | `unknown` | createSchedule (invoke) | schedules IPC channel. |
+| `schedules:delete` | invoke | settings | `[string]` | `unknown` | deleteSchedule (invoke) | schedules IPC channel. |
+| `schedules:list` | invoke | settings | `[]` | `unknown` | listSchedules (invoke) | schedules IPC channel. |
+| `schedules:run-now` | invoke | settings | `[string]` | `unknown` | runScheduleNow (invoke) | schedules IPC channel. |
+| `schedules:update` | invoke | settings | `[string, object]` | `unknown` | updateSchedule (invoke) | schedules IPC channel. |
 
 ### search
 
 | Channel | Direction | Scope | Request | Response | Bridge | Summary |
 |---|---|---|---|---|---|---|
-| `search:delete-provider` | invoke | all | `[string]` | `unknown` | deleteSearchProvider (invoke) | remove an instance and its stored key |
-| `search:get-providers` | invoke | all | `[]` | `unknown` | getSearchProviders (invoke) | ordered web-search provider instances (masked: `hasKey` + `keyHint` only, never key material) |
-| `search:move-provider` | invoke | all | `[string, literal | literal]` | `unknown` | moveSearchProvider (invoke) | reorder instances (`up`/`down`); array order is failover priority |
-| `search:save-provider` | invoke | all | `[object]` | `unknown` | saveSearchProvider (invoke) | create/update an instance; `key` is stripped into the keyring on receipt (`''` clears it) |
-| `search:set-provider-enabled` | invoke | all | `[string, boolean]` | `unknown` | setSearchProviderEnabled (invoke) | enable/disable an instance without deleting it |
-| `search:test-provider` | invoke | all | `[string]` | `unknown` | testSearchProvider (invoke) | run a 1-result query through the instance; returns latency + result count or error |
+| `search:delete-provider` | invoke | settings | `[string]` | `unknown` | deleteSearchProvider (invoke) | remove an instance and its stored key |
+| `search:get-providers` | invoke | settings | `[]` | `unknown` | getSearchProviders (invoke) | ordered web-search provider instances (masked: `hasKey` + `keyHint` only, never key material) |
+| `search:move-provider` | invoke | settings | `[string, literal | literal]` | `unknown` | moveSearchProvider (invoke) | reorder instances (`up`/`down`); array order is failover priority |
+| `search:save-provider` | invoke | settings | `[object]` | `unknown` | saveSearchProvider (invoke) | create/update an instance; `key` is stripped into the keyring on receipt (`''` clears it) |
+| `search:set-provider-enabled` | invoke | settings | `[string, boolean]` | `unknown` | setSearchProviderEnabled (invoke) | enable/disable an instance without deleting it |
+| `search:test-provider` | invoke | settings | `[string]` | `unknown` | testSearchProvider (invoke) | run a 1-result query through the instance; returns latency + result count or error |
 
 ### setup
 
 | Channel | Direction | Scope | Request | Response | Bridge | Summary |
 |---|---|---|---|---|---|---|
-| `setup:complete` | invoke | all | `[object?]` | `unknown` | completeSetupWizard (invoke) | apply the staged setup patch once through main-validated config save and mark `config.onboarding.setupWizard.completedAt` (versioned); main preserves unrelated onboarding state and broadcasts config |
-| `setup:dismiss` | invoke | all | `[]` | `unknown` | dismissSetupWizard (invoke) | record `setupWizard.dismissedAt` for the current wizard version so first-run auto-open does not nag while CTAs stay visible |
+| `setup:complete` | invoke | desktop, settings | `[object?]` | `unknown` | completeSetupWizard (invoke) | apply the staged setup patch once through main-validated config save and mark `config.onboarding.setupWizard.completedAt` (versioned); main preserves unrelated onboarding state and broadcasts config |
+| `setup:dismiss` | invoke | desktop, settings | `[]` | `unknown` | dismissSetupWizard (invoke) | record `setupWizard.dismissedAt` for the current wizard version so first-run auto-open does not nag while CTAs stay visible |
 | `setup:request-open` | invoke | all | `[enum?]` | `unknown` | requestSetupWizard (invoke) | open the desktop window and launch the setup guide at an optional step (`welcome | provider | models | voice | safety | extras | review`); used by launcher CTAs and tray |
 
 ### speech
@@ -499,11 +499,12 @@ readable).
 | `system:autostart-status` | invoke | all | `[]` | `unknown` | autostartStatus (invoke) | real per-OS login-item state — `{ supported, enabled }`; `supported` is false in dev builds (the settings toggle disables itself), `enabled` reads the OS truth (XDG file on Linux, login item on Windows/macOS) |
 | `system:get-app-version` | invoke | all | `[]` | `unknown` | getAppVersion (invoke) | the running app version (`app.getVersion()`), shown in Settings → About |
 | `system:get-platform` | invoke | all | `[]` | `unknown` | getPlatform (invoke) | the OS platform string (`process.platform`), used by Settings to label per-platform paths |
-| `system:open-external` | invoke | all | `[string]` | `unknown` | openExternal (invoke) | system IPC channel. |
-| `system:open-path` | invoke | all | `[string]` | `unknown` | openPath (invoke) | opens a file-artifact with its default application on explicit user click; main-side re-validates (exists, non-executable, files confined to granted roots — same rails as the `open_path` tool); returns an error string or `null` |
+| `system:open-external` | invoke | launcher, desktop, settings | `[string]` | `unknown` | openExternal (invoke) | system IPC channel. |
+| `system:open-logs` | invoke | settings | `[]` | `unknown` | openLogsFolder (invoke) | opens the main-process log folder (`<dataDir>/logs`) in the OS file manager; returns an error string or `null` |
+| `system:open-path` | invoke | launcher, desktop, settings, result | `[string]` | `unknown` | openPath (invoke) | opens a file-artifact with its default application on explicit user click; main-side re-validates (exists, non-executable, files confined to granted roots — same rails as the `open_path` tool); returns an error string or `null` |
 | `system:renderer-error` | invoke | all | `[object]` | `unknown` | reportRendererError (invoke) | renderer crash report: `window.onerror`/`unhandledrejection` and the per-window `ErrorBoundary` forward `{ message, stack?, source }` here; main logs through its logger (never silent), no user-facing prompt |
 | `system:show-context-menu` | invoke | all | `[]` | `unknown` | showContextMenu (invoke) | native context menu (renderer-driven template) |
-| `system:show-item-in-folder` | invoke | all | `[string]` | `unknown` | showItemInFolder (invoke) | system IPC channel. |
+| `system:show-item-in-folder` | invoke | launcher, desktop, settings, result | `[string]` | `unknown` | showItemInFolder (invoke) | system IPC channel. |
 
 ### tools
 
@@ -513,26 +514,26 @@ readable).
 | `tools:get-catalog` | invoke | all | `[]` | `unknown` | getToolCatalog (invoke) | native tool catalog rows: name, description, risk, `category` (files/system/desktop/network/power), editableArgs, enabled, granted, source, `parameters` (flattened from the zod schema: type/required/description/enum/default) and the effective `verification` settings (`verificationCustom` = per-tool override decides). The catalog also carries enabled app tools (source `mcp`, `appName` set, `enabled` reflects connection state) — the Tools tab keeps native rows; the inspector groups by `appName` |
 | `tools:get-result` | invoke | all | `[string]` | `unknown` | getToolResult (invoke) | on-demand fetch of a stored tool result (`ToolResultView / null`) by trace-step id — full text + data-URL images; backed by the durable `ToolResult` table + image files (`ToolResultService`), so results survive restarts until age-pruned |
 | `tools:open-result-viewer` | invoke | all | `[string]` | `unknown` | openToolResultViewer (invoke) | opens (or reloads) the frameless result-viewer window for a stored call id; `false` when the result is unknown or pruned |
-| `tools:pick-root` | invoke | all | `[]` | `unknown` | pickGrantedRoot (invoke) | OS folder picker; grants a filesystem root for file tools (persisted in `config.tools.grantedRoots`) |
-| `tools:remove-root` | invoke | all | `[string]` | `unknown` | removeGrantedRoot (invoke) | revoke a granted root |
-| `tools:revoke-tool-grant` | invoke | all | `[string]` | `unknown` | revokeToolGrant (invoke) | revoke a persistent "always allow" grant |
-| `tools:set-class-defaults` | invoke | all | `[unknown]` | `unknown` | setToolClassDefaults (invoke) | class-level default verification (`readOnly`: `run`/`always_ask`, `stateChanging`: `standard`/`never`/`always_ask`) persisted in `config.tools.classDefaults`; built-in tools only — MCP tools are never affected |
-| `tools:set-tool-enabled` | invoke | all | `[string, boolean]` | `unknown` | setToolEnabled (invoke) | per-tool kill switch (persisted in `config.tools.disabledTools`) |
-| `tools:set-tool-grant` | invoke | all | `[string, boolean]` | `unknown` | setToolGrant (invoke) | set/clear the persistent "always allow" grant (Tools tab detail modal) |
-| `tools:set-verification` | invoke | all | `[string, unknown]` | `unknown` | setToolVerification (invoke) | per-tool verification override (`standard`/`always_ask`/`conditions`/`never` + rules; `null` or `standard` clears) persisted in `config.tools.toolSettings` |
+| `tools:pick-root` | invoke | settings, desktop | `[]` | `unknown` | pickGrantedRoot (invoke) | OS folder picker; grants a filesystem root for file tools (persisted in `config.tools.grantedRoots`) |
+| `tools:remove-root` | invoke | settings, desktop | `[string]` | `unknown` | removeGrantedRoot (invoke) | revoke a granted root |
+| `tools:revoke-tool-grant` | invoke | settings, desktop | `[string]` | `unknown` | revokeToolGrant (invoke) | revoke a persistent "always allow" grant |
+| `tools:set-class-defaults` | invoke | settings, desktop | `[unknown]` | `unknown` | setToolClassDefaults (invoke) | class-level default verification (`readOnly`: `run`/`always_ask`, `stateChanging`: `standard`/`never`/`always_ask`) persisted in `config.tools.classDefaults`; built-in tools only — MCP tools are never affected |
+| `tools:set-tool-enabled` | invoke | settings, desktop | `[string, boolean]` | `unknown` | setToolEnabled (invoke) | per-tool kill switch (persisted in `config.tools.disabledTools`) |
+| `tools:set-tool-grant` | invoke | settings, desktop | `[string, boolean]` | `unknown` | setToolGrant (invoke) | set/clear the persistent "always allow" grant (Tools tab detail modal) |
+| `tools:set-verification` | invoke | settings, desktop | `[string, unknown]` | `unknown` | setToolVerification (invoke) | per-tool verification override (`standard`/`always_ask`/`conditions`/`never` + rules; `null` or `standard` clears) persisted in `config.tools.toolSettings` |
 | `tools:usage-stats` | invoke | all | `[unknown]` | `unknown` | getToolUsageStats (invoke) | read-only aggregation of the `tool_calls` audit over a 7/30-day or all-time window: per-tool counts, outcomes, approval-source ratios, average durations, recent failures |
 
 ### translation
 
 | Channel | Direction | Scope | Request | Response | Bridge | Summary |
 |---|---|---|---|---|---|---|
-| `translation:add-custom-language` | invoke | all | `[string]` | `unknown` | addTranslationCustomLanguage (invoke) | append a typed language code to `translation.customLanguages` (the translate pad's custom-code path); main owns the read-modify-write and broadcasts the fresh config |
-| `translation:delete-provider` | invoke | all | `[string]` | `unknown` | deleteTranslationProvider (invoke) | remove an instance and its stored key |
-| `translation:get-providers` | invoke | all | `[]` | `unknown` | getTranslationProviders (invoke) | ordered translation service instances (masked: `hasKey` + `keyHint` only, never key material) |
-| `translation:move-provider` | invoke | all | `[string, literal | literal]` | `unknown` | moveTranslationProvider (invoke) | reorder instances (`up`/`down`); array order is failover priority |
-| `translation:save-provider` | invoke | all | `[object]` | `unknown` | saveTranslationProvider (invoke) | create/update an instance; `key` is stripped into the keyring on receipt (`''` clears it); LibreTranslate requires a server URL, DeepL a key |
-| `translation:set-provider-enabled` | invoke | all | `[string, boolean]` | `unknown` | setTranslationProviderEnabled (invoke) | enable/disable an instance without deleting it |
-| `translation:test-provider` | invoke | all | `[string]` | `unknown` | testTranslationProvider (invoke) | translate a tiny "hello" probe through the instance (target = `translation.defaultTarget` or `en`); returns latency + translation or error |
+| `translation:add-custom-language` | invoke | launcher, desktop, settings | `[string]` | `unknown` | addTranslationCustomLanguage (invoke) | append a typed language code to `translation.customLanguages` (the translate pad's custom-code path); main owns the read-modify-write and broadcasts the fresh config |
+| `translation:delete-provider` | invoke | settings | `[string]` | `unknown` | deleteTranslationProvider (invoke) | remove an instance and its stored key |
+| `translation:get-providers` | invoke | settings | `[]` | `unknown` | getTranslationProviders (invoke) | ordered translation service instances (masked: `hasKey` + `keyHint` only, never key material) |
+| `translation:move-provider` | invoke | settings | `[string, literal | literal]` | `unknown` | moveTranslationProvider (invoke) | reorder instances (`up`/`down`); array order is failover priority |
+| `translation:save-provider` | invoke | settings | `[object]` | `unknown` | saveTranslationProvider (invoke) | create/update an instance; `key` is stripped into the keyring on receipt (`''` clears it); LibreTranslate requires a server URL, DeepL a key |
+| `translation:set-provider-enabled` | invoke | settings | `[string, boolean]` | `unknown` | setTranslationProviderEnabled (invoke) | enable/disable an instance without deleting it |
+| `translation:test-provider` | invoke | settings | `[string]` | `unknown` | testTranslationProvider (invoke) | translate a tiny "hello" probe through the instance (target = `translation.defaultTarget` or `en`); returns latency + translation or error |
 | `translation:translate` | invoke | all | `[object]` | `unknown` | translateText (invoke) | direct one-shot translation for the launcher translate pad — no turn, no persistence; `mode` overrides `translation.mode` for this call only; same `TranslateService` funnel (engines, failover, `AiCall` audit, typed errors) |
 
 ### updates
@@ -588,4 +589,4 @@ readable).
 | `window:ui-state` | invoke | all | `[]` | `unknown` | getUiState (invoke) | chrome visibility persisted in the window-state file (history rail, inspector) — state, not a settings knob |
 | `window:ui-state-save` | invoke | all | `[object]` | `unknown` | saveUiState (invoke) | persist the desktop/launcher chrome patch (history rail, collapsed sidebar, inspector visibility and tab) |
 
-**Channels:** 359 (289 invoke, 29 send, 41 event).
+**Channels:** 360 (290 invoke, 29 send, 41 event).

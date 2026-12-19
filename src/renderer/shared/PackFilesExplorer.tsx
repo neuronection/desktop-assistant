@@ -3,7 +3,7 @@ import type { ReactElement } from 'react';
 import { Badge } from '@neuronection/assistant-ui/badge';
 import { Button } from '@neuronection/assistant-ui/button';
 import { interpolate, TEXT } from '@shared/constants/text';
-import type { MiniAppRunTreeDirectoryView, MiniAppRunTreeView, PackOverrideAction, PackVerdict } from '@shared/app-pack';
+import type { MiniAppRunTreeDirectoryView, MiniAppRunTreeView, PackOverrideAction } from '@shared/app-pack';
 import { humanBytes } from './PackItemDrawer';
 
 export function directoryBadges(dir: MiniAppRunTreeDirectoryView, verdictFilter: string, labels: Record<string, string>): ReactElement {

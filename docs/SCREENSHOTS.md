@@ -264,9 +264,9 @@ _2 frames in order._
 
 ### settings-integrations
 
-_Integrations — the Apps tab catalogs tool apps, MCP servers and mini-app packs._
+_Integrations — the Integrations tab catalogs tool apps, MCP servers and mini-app packs._
 
-![settings-integrations — Integrations — the Apps tab catalogs tool apps, MCP servers and mini-app packs.](images/settings-integrations-settings--apps.png)
+![settings-integrations — Integrations — the Integrations tab catalogs tool apps, MCP servers and mini-app packs.](images/settings-integrations-settings--apps.png)
 
 #### Storyboard
 

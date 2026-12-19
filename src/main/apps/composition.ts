@@ -1,15 +1,13 @@
 import { app, BrowserWindow } from 'electron';
+import { getAppDataPath } from '@main/utils/config';
 import { randomUUID, createHash } from 'crypto';
 import { mkdir, rename, copyFile, rm } from 'fs/promises';
-import type { AppConfig } from '@shared/config/AppConfig';
 import { parseMiniAppRunExecution } from '@shared/schema/miniAppRunExecution';
-import type { LLMProvider } from '@shared/types';
 import { providerSecretKey } from '@main/services/SecretService';
 import {
   DEFAULT_LIVE_CARD,
   resolveSandboxLimits,
   validatePackConfig,
-  type ImportMiniAppResult,
   type MiniAppLiveCardView,
   type MiniAppRunDiffView,
   type MiniAppRunExecutionView,
@@ -17,9 +15,6 @@ import {
   type MiniAppRunReportView,
   type MiniAppRunStats,
   type MiniAppRunView,
-  type MiniAppSaveConfigResult,
-  type MiniAppSetEnabledResult,
-  type MiniAppsState,
   type PackError,
 } from '@shared/app-pack';
 import { mkdirSync } from 'node:fs';
@@ -35,7 +30,7 @@ import { PackFs, validateRunRoot } from './capabilities/fs';
 import { PackRunBridge } from './capabilities/run';
 import type { DecisionEngineDeps } from '@main/ai/decide';
 import { resolveDecision } from '@main/ai/decide';
-import { diffRuns, exportRunReport } from './run/export';
+import { diffRuns } from './run/export';
 import { MiniAppRunService } from './run/RunService';
 import { digestEnabled, summarizeRunDigest, draftRulesFromIntent, learnRulesFromOverrides, ruleDraftingEnabled, ruleLearningEnabled, type PackLlmModel } from './run/llm';
 import { resolveInternalModel } from '@shared/ai/tasks';
@@ -170,7 +165,7 @@ export function createMiniAppStack(deps: MiniAppStackDeps): MiniAppStack {
       },
     },
     transport: new ChildGitTransport(),
-    contentRoot: () => join(app.getPath('userData'), 'mini-apps'),
+    contentRoot: () => join(getAppDataPath(), 'mini-apps'),
     localSourcesAllowed: () => !app.isPackaged,
     localSourceRoots: () =>
       (process.env.DA_EXTENSION_LOCAL_SOURCE_ROOTS ?? '')
@@ -191,7 +186,7 @@ export function createMiniAppStack(deps: MiniAppStackDeps): MiniAppStack {
   const runBridge = new PackRunBridge({ newId: () => randomUUID(), now: () => Date.now() });
   const fsEnv: PackFsEnv = {
     home: app.getPath('home'),
-    userData: app.getPath('userData'),
+    userData: getAppDataPath(),
     platform: process.platform === 'win32' ? 'win32' : process.platform === 'darwin' ? 'darwin' : 'linux',
     ...(process.env.SYSTEMROOT ? { systemRoot: process.env.SYSTEMROOT } : {}),
     ...(process.env.PROGRAMFILES ? { programFiles: process.env.PROGRAMFILES } : {}),
@@ -513,7 +508,7 @@ export function createMiniAppStack(deps: MiniAppStackDeps): MiniAppStack {
     },
   };
 
-  const quarantineService = new QuarantineService(quarantineFs, quarantineStore, async () => app.getPath('userData'));
+  const quarantineService = new QuarantineService(quarantineFs, quarantineStore, async () => getAppDataPath());
 
   const proposalStore: ProposalStore = {
     create: async (row) => {
@@ -644,7 +639,7 @@ export function createMiniAppStack(deps: MiniAppStackDeps): MiniAppStack {
         ? join(process.resourcesPath, 'resources', 'sandbox-child.cjs')
         : join(app.getAppPath(), 'src', 'main', 'resources', 'sandbox-child.cjs'),
     workdir: (packId) => {
-      const dir = join(app.getPath('userData'), 'mini-apps', 'work', packId);
+      const dir = join(getAppDataPath(), 'mini-apps', 'work', packId);
       mkdirSync(dir, { recursive: true });
       return dir;
     },
@@ -852,7 +847,7 @@ export function createMiniAppStack(deps: MiniAppStackDeps): MiniAppStack {
     packTitle,
     now: () => Date.now(),
     newId: () => randomUUID(),
-    digest: async ({ runId: digestRunId, packId: digestPackId, totals, samples }) => {
+    digest: async ({ packId: digestPackId, totals, samples }) => {
       const view = registry.getState().packs.find((candidate) => candidate.id === digestPackId);
       if (!digestEnabled(view?.configValues)) {
         return null;

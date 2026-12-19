@@ -1,7 +1,7 @@
 import { z } from 'zod';
-import { stat } from 'fs/promises';
+import { lstat } from 'fs/promises';
 import type { NativeToolDefinition, ToolExecContext } from '../types';
-import { describeRootBreach, resolveWithinGrantedRoots } from '../policy';
+import { describeRootBreach, resolveConfinedWithinGrantedRoots } from '../policy';
 
 export const EXECUTABLE_EXTENSIONS = new Set([
   '.sh',
@@ -37,20 +37,26 @@ export const openPathTool: NativeToolDefinition<{ path: string }> = {
   summarize: (args) => `Open ${args.path}`,
   async exec(args, ctx: ToolExecContext) {
     const { shell } = await import('electron');
-    const info = await stat(args.path).catch(() => null);
+    const info = await lstat(args.path).catch(() => null);
     if (!info) {
       return `Error: '${args.path}' does not exist.`;
     }
+    if (info.isSymbolicLink()) {
+      return 'Error: symbolic links cannot be opened.';
+    }
+    let target = args.path;
     if (!info.isDirectory()) {
       const lower = args.path.toLowerCase();
       if ([...EXECUTABLE_EXTENSIONS].some((ext) => lower.endsWith(ext))) {
         return 'Error: executable files cannot be opened. Ask the user to run it themselves.';
       }
-      if (resolveWithinGrantedRoots(ctx.grantedRoots ?? [], args.path) === null) {
+      const confined = await resolveConfinedWithinGrantedRoots(ctx.grantedRoots ?? [], args.path);
+      if (confined === null) {
         return `Error: ${describeRootBreach(args.path)}`;
       }
+      target = confined;
     }
-    const error = await shell.openPath(args.path);
+    const error = await shell.openPath(target);
     if (error) {
       return `Error: ${error}`;
     }

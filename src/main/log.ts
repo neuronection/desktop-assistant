@@ -1,6 +1,6 @@
-import { app } from 'electron';
-import { appendFileSync, existsSync, mkdirSync, renameSync, statSync } from 'fs';
+import { appendFileSync, chmodSync, existsSync, mkdirSync, renameSync, statSync } from 'fs';
 import { join } from 'path';
+import { getAppDataPath } from '@main/utils/config';
 
 const MAX_BYTES = 1_000_000;
 const KEEP = 3;
@@ -14,9 +14,14 @@ let logPath: string | null = null;
  * behind to diagnose.
  */
 export function initLogger(directory?: string): string {
-  const base = directory ?? app.getPath('userData');
+  const base = directory ?? getAppDataPath();
   const dir = join(base, 'logs');
-  mkdirSync(dir, { recursive: true });
+  mkdirSync(dir, { recursive: true, mode: 0o700 });
+  try {
+    chmodSync(dir, 0o700);
+  } catch {
+    // Logging never breaks the app.
+  }
   logPath = join(dir, 'main.log');
   return logPath;
 }
@@ -49,7 +54,12 @@ export function logLine(level: 'info' | 'warn' | 'error', message: string): void
   try {
     const path = logPath ?? initLogger();
     rotate(path);
-    appendFileSync(path, `${new Date().toISOString()} ${level.toUpperCase()} ${message}\n`);
+    appendFileSync(path, `${new Date().toISOString()} ${level.toUpperCase()} ${message}\n`, { mode: 0o600 });
+    try {
+      chmodSync(path, 0o600);
+    } catch {
+      // Logging never breaks the app.
+    }
   } catch {
     // Logging never breaks the app.
   }

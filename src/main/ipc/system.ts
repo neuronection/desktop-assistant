@@ -1,6 +1,6 @@
 import { BrowserWindow, Menu, clipboard, dialog, shell, app } from 'electron';
-import { writeFile, readFile, stat } from 'fs/promises';
-import { resolveWithinGrantedRoots } from '@main/ai/tools/policy';
+import { writeFile, readFile, lstat } from 'fs/promises';
+import { resolveConfinedWithinGrantedRoots } from '@main/ai/tools/policy';
 import { EXECUTABLE_EXTENSIONS } from '@main/ai/tools/native/open-path';
 import type { AutostartStatus } from '@shared/types';
 import { ResidencyService } from '@main/services/ResidencyService';
@@ -9,7 +9,11 @@ import type { ToolPolicyEngine } from '@main/ai/tools/policy';
 import { register } from './register';
 import { IPC } from '@shared/ipc/registry';
 import { TEXT } from '@shared/constants/text';
-import { logLine } from '@main/log';
+import { currentLogPath, logLine } from '@main/log';
+import { getAppDataPath } from '@main/utils/config';
+import { mkdir } from 'fs/promises';
+import { dirname, join } from 'path';
+import { openExternalSafely } from '@main/security/openExternal';
 
 /** Every channel this module registers (the teardown list consumes this). */
 
@@ -31,20 +35,26 @@ export interface SystemIpcDeps {
  * exists, non-executable, confined to a granted root; then `shell.openPath`.
  */
 export async function openValidatedPath(path: string, toolPolicy: ToolPolicyEngine): Promise<string | null> {
-  const info = await stat(path).catch(() => null);
+  const info = await lstat(path).catch(() => null);
   if (!info) {
     return `'${path}' does not exist.`;
   }
+  if (info.isSymbolicLink()) {
+    return 'Symbolic links cannot be opened.';
+  }
+  let target = path;
   if (!info.isDirectory()) {
     const lower = path.toLowerCase();
     if ([...EXECUTABLE_EXTENSIONS].some((ext) => lower.endsWith(ext))) {
       return 'Executable files cannot be opened.';
     }
-    if (resolveWithinGrantedRoots(toolPolicy.grantedRoots() ?? [], path) === null) {
+    const confined = await resolveConfinedWithinGrantedRoots(toolPolicy.grantedRoots() ?? [], path);
+    if (confined === null) {
       return `'${path}' is outside the folders the user approved. Grant that folder in Settings → Tools to open files from it.`;
     }
+    target = confined;
   }
-  const error = await shell.openPath(path);
+  const error = await shell.openPath(target);
   return error || null;
 }
 
@@ -157,14 +167,8 @@ export function registerSystemIpc(deps: SystemIpcDeps): void {
     return ResidencyService.getInstance().getStatus();
   });
 
-  register(IPC['system:open-external'], async (event, url: string) => {
-    try {
-      await shell.openExternal(url);
-      return true;
-    } catch (error) {
-      console.error('Failed to open external URL:', error);
-      return false;
-    }
+  register(IPC['system:open-external'], async (_event, url: string) => {
+    return openExternalSafely(url);
   });
 
   register(IPC['system:show-item-in-folder'], (event, path: string) => {
@@ -179,6 +183,14 @@ export function registerSystemIpc(deps: SystemIpcDeps): void {
     const line = `[renderer-error:${payload.source}] ${payload.message}${payload.stack ? ` ${payload.stack}` : ''}`;
     console.error(line);
     logLine('error', line.slice(0, 8000));
+  });
+
+  register(IPC['system:open-logs'], async (): Promise<string | null> => {
+    const logPath = currentLogPath();
+    const dir = logPath ? dirname(logPath) : join(getAppDataPath(), 'logs');
+    await mkdir(dir, { recursive: true }).catch(() => undefined);
+    const error = await shell.openPath(dir);
+    return error || null;
   });
 
   register(IPC['clipboard:write-text'], async (_event, text: string) => {

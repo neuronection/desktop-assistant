@@ -20,6 +20,9 @@ export function AboutTab({ version }: { version: string }): JSX.Element {
         links={[
           { group: 'Project', href: 'https://neuronection.com', label: 'Website', subtitle: 'neuronection.com' },
           { group: 'Project', href: 'https://github.com/neuronection/desktop-assistant', label: 'GitHub', subtitle: 'neuronection/desktop-assistant' },
+          { group: 'Project', href: 'https://github.com/neuronection/desktop-assistant/blob/main/docs/user/privacy-and-security.md', label: TEXT.ABOUT_LINK_PRIVACY, subtitle: 'Privacy & security' },
+          { group: 'Project', href: 'https://github.com/neuronection/desktop-assistant/blob/main/docs/user/privacy-and-security.md#uninstalling-and-cleaning-up', label: TEXT.ABOUT_LINK_UNINSTALL, subtitle: 'Uninstall & data' },
+          { group: 'Project', href: 'https://github.com/neuronection/desktop-assistant/blob/main/README.md#accessibility', label: TEXT.ABOUT_LINK_ACCESSIBILITY, subtitle: 'Accessibility' },
           { group: 'Creator', href: 'https://github.com/constLiakos', label: 'GitHub', subtitle: 'Ilias Chatzopoulos' },
           { group: 'Creator', copyValue: 'constliakos@gmail.com', label: 'constliakos@gmail.com', subtitle: 'Click to copy' },
         ]}

@@ -21,7 +21,7 @@ Run just the tests with `npm run test` (or `npx vitest run`).
 
 ### Suite sizing under load
 
-The suite runs 449 files, including expensive axe scans and multi-await
+The suite runs the full `tests/` tree (counts drift; the latest `docs/STATUS.md` records them), including expensive axe scans and multi-await
 jsdom flows. Vitest's 5s default timeout is sized for a quiet single-file
 run; under full-suite worker contention the heaviest classes (three axe
 scans in one test, or a dynamic `ChatApp` import plus chained `findBy`
@@ -74,6 +74,10 @@ the launcher-to-persistence spine is pinned by the fourth.
 The hermetic layers above never call a real provider. Before a release,
 run the rows below against real accounts; record the date, the model and
 the result in the release note. An unrun row is a known gap, never a pass.
+`scripts/release-notes.mjs` appends a generated **Verification status**
+section to every release body naming the automated gate and these known
+unverified paths; update `docs/STATUS.md` and the release notes when a row is
+executed.
 
 | Path | What it proves | Owner |
 |---|---|---|

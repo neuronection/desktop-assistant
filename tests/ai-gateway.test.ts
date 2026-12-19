@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { AiGateway } from '@main/ai/gateway';
 import { AiCallRecord } from '@main/ai/audit';
 import { LLMProvider, LLMProviderType } from '@shared/types';
@@ -211,6 +211,22 @@ describe('AiGateway', () => {
     expect(tokens).toEqual(['He', 'y']);
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({ outcome: 'ok' });
+  });
+
+  it('forwards the abort signal to the provider stream', async () => {
+    const rows: AiCallRecord[] = [];
+    const controller = new AbortController();
+    const stream = vi.fn(async function* () {
+      yield { content: 'ok' };
+    });
+    const gateway = new AiGateway(
+      () => ({ invoke: null as never, stream }),
+      async (r) => { rows.push(r); }
+    );
+    for await (const _token of gateway.chatStream({ ...baseRequest, signal: controller.signal })) {
+      // consume
+    }
+    expect(stream).toHaveBeenCalledWith(expect.any(Array), { signal: controller.signal });
   });
 
   it('chatStream audits Promise-returning .stream failures too', async () => {

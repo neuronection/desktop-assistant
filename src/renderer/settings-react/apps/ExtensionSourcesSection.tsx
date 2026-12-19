@@ -135,6 +135,7 @@ export function ExtensionSourcesSection(): ReactElement {
   }, []);
 
   const sources = useMemo(() => state?.sources ?? [], [state]);
+  const t2Blocked = t2Isolation === 'none';
   const rows = useMemo(() => (state ? sourceRows(state) : []), [state]);
   const orphans = useMemo(() => (state ? orphanGroups(state) : []), [state]);
 
@@ -204,6 +205,10 @@ export function ExtensionSourcesSection(): ReactElement {
     (target: ConsentTarget) =>
       void run(async () => {
         const displayed = target.update ? (target.candidate?.consent ?? null) : target.payload;
+        if (displayed?.tier === 'T2' && t2Blocked) {
+          setNotice(interpolate(TEXT.MINIAPPS_T2_BLOCKED, { grade: t2Isolation ?? 'none' }));
+          return;
+        }
         const echo: ConsentEcho = { digest: displayed?.digest ?? '', capabilities: displayed?.capabilities ?? [], version: displayed?.version ?? '' };
         const result: InstallExtensionResult = target.update
           ? await window.electronAPI.applyMiniAppExtensionUpdate(target.sourceId, target.install?.extensionId ?? '', echo)
@@ -214,7 +219,7 @@ export function ExtensionSourcesSection(): ReactElement {
         }
         setConsent(null);
       }),
-    [run]
+    [run, t2Blocked, t2Isolation]
   );
 
   const restore = useCallback(
@@ -242,23 +247,32 @@ export function ExtensionSourcesSection(): ReactElement {
       if (!update) {
         return;
       }
+      const candidate = rawCandidate(install.sourceId, install.extensionId) ?? null;
+      if (candidate?.consent.tier === 'T2' && t2Blocked) {
+        setNotice(interpolate(TEXT.MINIAPPS_T2_BLOCKED, { grade: t2Isolation ?? 'none' }));
+        return;
+      }
       setConsent({
         sourceId: install.sourceId,
         origin: originOf(install.sourceId),
         payload: null,
         install,
-        candidate: rawCandidate(install.sourceId, install.extensionId) ?? null,
+        candidate,
         update: true,
         requiresReconsent: update.requiresReconsent,
       });
     },
-    [originOf, rawCandidate]
+    [originOf, rawCandidate, t2Blocked, t2Isolation]
   );
 
   const installCandidate = useCallback(
     (sourceId: string, candidate: { extensionId: string }) => {
       const raw = rawCandidate(sourceId, candidate.extensionId);
       if (!raw) {
+        return;
+      }
+      if (raw.consent.tier === 'T2' && t2Blocked) {
+        setNotice(interpolate(TEXT.MINIAPPS_T2_BLOCKED, { grade: t2Isolation ?? 'none' }));
         return;
       }
       setConsent({
@@ -271,7 +285,7 @@ export function ExtensionSourcesSection(): ReactElement {
         requiresReconsent: false,
       });
     },
-    [originOf, rawCandidate]
+    [originOf, rawCandidate, t2Blocked, t2Isolation]
   );
 
   const findInstall = useCallback(

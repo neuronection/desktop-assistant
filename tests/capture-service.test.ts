@@ -152,13 +152,34 @@ describe('CaptureService', () => {
     expect(await service.captureNamedWindow('Nothing Here')).toMatchObject({ ok: false, reason: 'unavailable' });
   });
 
-  it('shares one running session instead of running twice', async () => {
+  it('shares one running session for the same request instead of running twice', async () => {
+    const { service, regionCapture } = harness();
+    const [a, b] = await Promise.all([
+      service.begin({ intent: 'region' }),
+      service.begin({ intent: 'region' }),
+    ]);
+    expect(a).toBe(b);
+    expect(regionCapture).toHaveBeenCalledTimes(1);
+  });
+
+  it('rejects a differing concurrent capture request', async () => {
     const { service, regionCapture } = harness();
     const [a, b] = await Promise.all([
       service.begin({ intent: 'region' }),
       service.begin({ intent: 'display' }),
     ]);
-    expect(a).toBe(b);
+    expect(a).not.toBe(b);
+    expect(b).toMatchObject({ ok: false, reason: 'failed' });
     expect(regionCapture).toHaveBeenCalledTimes(1);
+  });
+
+  it('runs a named-window capture through the single-flight lifecycle', async () => {
+    const { service } = harness();
+    const [a, b] = await Promise.all([
+      service.begin({ intent: 'region' }),
+      service.captureNamedWindow('GitHub — Firefox'),
+    ]);
+    expect(b).toMatchObject({ ok: false, reason: 'failed' });
+    expect(a).toMatchObject({ ok: true });
   });
 });

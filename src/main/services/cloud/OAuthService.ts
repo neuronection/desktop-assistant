@@ -61,7 +61,7 @@ export interface OAuthServiceDeps {
   bindTimeoutMs?: number;
   /** Refresh attempt budget for transient failures (bounded, never infinite). */
   refreshAttempts?: number;
-  notify?: (accountId: string, condition: 'needs-auth' | 'needs-secret' | 'failing') => void;
+  notify?: (accountId: string, condition: 'needs-auth' | 'needs-secret') => void;
 }
 
 const REFRESH_SKEW_MS = 2 * 60 * 1000;
@@ -448,7 +448,6 @@ export class OAuthService {
     });
     this.notified.delete(`${accountId}:needs-auth`);
     this.notified.delete(`${accountId}:needs-secret`);
-    this.notified.delete(`${accountId}:failing`);
   }
 
   private async deleteSecretSlots(accountId: string): Promise<void> {
@@ -585,14 +584,14 @@ export class OAuthService {
 
   private async markCondition(
     accountId: string,
-    condition: 'needs-auth' | 'needs-secret' | 'needs-config' | 'failing' | 'degraded',
+    condition: 'needs-auth' | 'needs-secret' | 'needs-config' | 'degraded',
     logMessage: string
   ): Promise<void> {
     await this.deps.accounts.update(accountId, { status: condition });
     const key = `${accountId}:${condition}`;
     if (!this.notified.has(key)) {
       this.notified.add(key);
-      if (condition === 'needs-auth' || condition === 'needs-secret' || condition === 'failing') {
+      if (condition === 'needs-auth' || condition === 'needs-secret') {
         this.deps.notify!(accountId, condition);
       }
     }

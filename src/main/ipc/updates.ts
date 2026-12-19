@@ -1,7 +1,7 @@
-import { shell } from 'electron';
 import { IPC } from '@shared/ipc/registry';
 import type { UpdateService } from '@main/services/updates';
 import { register } from './register';
+import { openExternalSafely, isTrustedReleaseUrl } from '@main/security/openExternal';
 
 export interface UpdatesIpcDeps {
   updateService: UpdateService;
@@ -18,8 +18,8 @@ export function registerUpdatesIpc(deps: UpdatesIpcDeps): void {
   });
   register(IPC['updates:open-release'], async () => {
     const release = updateService.getState().release;
-    if (!release) return { success: false };
-    await shell.openExternal(release.url);
-    return { success: true };
+    if (!release || !isTrustedReleaseUrl(release.url)) return { success: false };
+    const opened = await openExternalSafely(release.url);
+    return { success: opened };
   });
 }

@@ -34,8 +34,30 @@ describe('the release body is the changelog section', () => {
     expect(code).toBe(0);
     expect(stdout).toContain('### Upgrade');
     expect(stdout).toContain('- head 7');
+    expect(stdout).toContain('## Verification status');
+    expect(stdout).toContain('Known unverified paths');
     expect(stdout).not.toContain('0.11.0');
     expect(stdout).not.toContain('### Old');
+  });
+
+  it('accepts the v-prefixed heading style tag-release accepts', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'release-notes-'));
+    const file = join(dir, 'CHANGELOG.md');
+    changelog(file, ['## [v0.9.0] - 2026-09-24', '', '- v style notes', ''].join('\n'));
+    const { code, stdout } = run(['0.9.0', '--file', file]);
+    expect(code).toBe(0);
+    expect(stdout).toContain('- v style notes');
+    expect(stdout).toContain('## Verification status');
+    const prefixed = run(['v0.9.0', '--file', file]);
+    expect(prefixed.code).toBe(0);
+    expect(prefixed.stdout).toContain('- v style notes');
+  });
+
+  it('does not match a longer version sharing a prefix', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'release-notes-'));
+    const file = join(dir, 'CHANGELOG.md');
+    changelog(file, ['## [0.12.0-rc.1] - 2026-11-15', '', '- rc notes', ''].join('\n'));
+    expect(run(['0.12.0', '--file', file]).code).toBe(1);
   });
 
   it('lets an rc reuse the upcoming release notes', () => {

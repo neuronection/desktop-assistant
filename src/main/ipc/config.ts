@@ -1,5 +1,6 @@
 import { BrowserWindow } from 'electron';
 import type { AppConfig } from '@shared/config/AppConfig';
+import { parseImportedConfigJson, sanitizeConfigPatch } from '@main/security/configPatch';
 import type { Settings, SettingsOpenTarget } from '@shared/types';
 import { ResidencyService } from '@main/services/ResidencyService';
 import type { MainConfigService } from '@main/services/ConfigService';
@@ -50,13 +51,15 @@ async function applyLanguageChange(deps: ConfigIpcDeps, previous: string): Promi
 export async function applyConfigPatch(
   deps: ConfigIpcDeps,
   incoming: Partial<AppConfig>,
-  options: { preserveOnboarding?: boolean } = {}
+  options: { preserveOnboarding?: boolean; allowSetupTools?: boolean } = {}
 ): Promise<void> {
   const { configService, windowManager, hotkeyService } = deps;
   const preserveOnboarding = options.preserveOnboarding !== false;
+  const current = configService.getConfig();
+  const sanitized = sanitizeConfigPatch(incoming, current, { allowSetupTools: options.allowSetupTools });
   const config: Partial<AppConfig> = preserveOnboarding
-    ? { ...incoming, onboarding: configService.getConfig().onboarding }
-    : incoming;
+    ? { ...sanitized, onboarding: current.onboarding }
+    : sanitized;
   const previousTransparent = configService.getConfig().window?.transparent;
   const previousAutostart = configService.getConfig().preferences?.autostart ?? false;
   const previousVoice = configService.getConfig().voice;
@@ -114,7 +117,7 @@ export async function applyConfigPatch(
 }
 
 export function registerConfigIpc(deps: ConfigIpcDeps): void {
-  const { configService, windowManager, hotkeyService, trayManager } = deps;
+  const { configService, windowManager } = deps;
 
   register(IPC['config:load'], async () => {
     try {
@@ -156,14 +159,14 @@ export function registerConfigIpc(deps: ConfigIpcDeps): void {
     }
   });
 
-  register(IPC['config:import'], async (event, configJson: string) => {
+  register(IPC['config:import'], async (_event, configJson: string) => {
     try {
-      const previousLanguage = configService.getConfig().language;
-      const imported = await configService.importConfig(configJson);
-      if (imported) {
-        await applyLanguageChange(deps, previousLanguage);
+      const parsed = parseImportedConfigJson(configJson);
+      if (!parsed) {
+        return false;
       }
-      return imported;
+      await applyConfigPatch(deps, parsed, { preserveOnboarding: false });
+      return true;
     } catch (error) {
       console.error('Failed to import config:', error);
       return false;
@@ -174,9 +177,10 @@ export function registerConfigIpc(deps: ConfigIpcDeps): void {
     windowManager.showSettingsWindow(target);
   });
 
-  register(IPC['settings:save'], async (event, settings: Settings) => {
+  register(IPC['settings:save'], async (_event, settings: Settings) => {
     try {
-      await configService.saveSettings(settings);
+      const current = configService.getConfig();
+      await configService.saveSettings(sanitizeConfigPatch(settings, current));
       return { success: true };
     } catch (error) {
       console.error('Failed to save settings via IPC:', error);

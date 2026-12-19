@@ -6,20 +6,25 @@ same commit as any behavior change (see `AGENTS.md`).
 **Current phase: 0.14.0 release candidate.** Latest release: **v0.14.0-rc.1
 (2026-12-14)**, published on GitHub as a prerelease with 21 assets (both mac
 arches, stable aliases, `SHA256SUMS.txt`). The previous public stable release
-was **v0.12.0**; the public upgrade path is **v0.9.0 → v0.11.0 → 0.12.0 →
-0.14.0**. Plans 26–86 and 89 landed (47 W1+ gated on D-39; 48 is
+was **v0.12.0** (v0.13.0 followed; see the checked upgrade path below).
+Plans 26–86 and 89 landed (47 W1+ gated on D-39; 48 is
 design-gated; 64 is proposed/gated; 87/88 continue in their own waves —
-88 W1/W5 closed). The automated gate is green with **4,362 tests** across 449
-files (`npm run verify`: prisma generate, lint, typecheck, contract gates incl.
+88 W1–W5 closed, W6 open). The automated gate is green with **4,433 tests** across
+458 files (`npm run verify`: prisma generate, lint, typecheck, contract gates incl.
 `verify:capabilities`, `verify:schema`, **per-directory + per-file coverage
-floors**, vitest, `verify:extension-conformance`, build, preload sandbox) plus
-the strict AI-alignment gate. The 0.14 cycle added the desktop redesign
+floors**, vitest, `verify:extension-conformance`, build, workflow pinning,
+notices/license/SBOM packaging checks, preload sandbox) plus the strict
+AI-alignment gate, `npm run i18n` and the zh-Hans gate. The 0.14 cycle added the desktop redesign
 (three-zone workspace, compact history/sidebar, composer context controls,
 re-runnable seven-step setup guide, compact launcher model chooser), the
 persona data/media/localization stack, the capture stack and the one dictation
-session. The version-API feed is live (`latestStable 0.11.0`, verified
-2026-11-15); the per-OS update-wizard smoke and the real-provider/calendar
-manual matrix are still owed.
+session. The version-API feed is live (`latestStable 0.13.0` and prerelease
+`0.14.0-rc.1`, verified 2026-12-14); the per-OS update-wizard smoke and the
+real-provider/calendar manual matrix are still owed (release notes carry a
+generated **Verification status / known unverified paths** section). The
+public upgrade path is **v0.9.0 → v0.11.0 → v0.12.0 → v0.13.0 → 0.14.0-rc.1**;
+builds are currently unsigned/notarization-absent and the README carries
+unsigned-install guidance.
 
 ## Plan status (26–89)
 
@@ -31,7 +36,7 @@ manual matrix are still owed.
 | 29 | Run-stats dashboard | done |
 | 30 | Manifest JSON Schema export + import pre-check | done |
 | 31 | Renderer hygiene + report pagination | done |
-| 32 | Tier-2 code packs + extension contract/sources pipeline | done |
+| 32 | Tier-2 code packs + extension contract/sources pipeline | done (declarative T0 + seam built; T2 code packs blocked on every platform while grade is `none`) |
 | 33 | Scheduled recurring assessments (report-only) | done |
 | 34 | Pack i18n negotiation / chaptered doc sets | parked on app i18n adoption (docs sets + contract gates landed) |
 | 35 | Visual tour storyboard | done |
@@ -82,7 +87,7 @@ manual matrix are still owed.
 | 85 | Speech audio integrity, transport and family convergence | in progress (cache integrity/modes closed; remaining T-items tracked) |
 | 86 | Release readiness 0.14.0 closure | done (v0.14.0-rc.1 published; W5 test/release gates closed) |
 | 87 | Desktop context operations and integrations | in progress (tracked in its plan) |
-| 88 | Audit remediation | W1 + W5 closed; W2–W4/W6 open |
+| 88 | Audit remediation | W1–W5 closed (W2 security chain, W3 data safety, W4 claims/operability truth); W6 open |
 | 89 | Desktop mode redesign + re-runnable setup wizard | done (merged #92; visual tour recaptured) |
 
 ### Known i18n gaps
@@ -91,7 +96,7 @@ manual matrix are still owed.
   English: it is model-facing time arithmetic, not UI chrome. Memory tool
   outputs now use `TEXT`/`pluralize`.
 - The former funding-card, Commands-tab source-badge and built-in hotkey
-  label gaps are closed (all route through `TEXT`; 3,176 keys in six
+  label gaps are closed (all route through `TEXT`; 3,184 keys in six
   dictionaries).
 
 ## What exists
@@ -125,7 +130,7 @@ manual matrix are still owed.
 | Decision models: capability slots resolved through one registry (TypeSafe System One or assigned chat model), decision points, custom rules | done |
 | Translation (`/tr`, translate pad, service + LLM engines, custom languages) | done |
 | Calendar accounts: bring-your-own public OAuth client, bind/reconnect/revoke, list/search/create/move with approval, audit rows, degraded refresh with backoff | code complete — real-provider smoke owed |
-| Update checks + installer: stable/beta channel, version API, checksum-verified wizard, AppImage in-place, explicit restart | code complete — live feed verified 2026-11-15; per-OS wizard smoke owed |
+| Update checks + installer: stable/beta channel, version API, checksum-verified wizard, AppImage in-place, explicit restart | code complete — live feed verified 2026-12-14; per-OS wizard smoke owed |
 | Live conversation mode (full-duplex with visible downgrade, barge-in, interrupt hotkey) | code complete — manual smoke owed |
 | BYOK setup wizard (provider presets, curated models, task gap-fill, review) | done |
 | Mini-app packs: SDK/validator, registry, runner/run cache, reports, proposals/quarantine, windows, docs | done |
@@ -133,7 +138,7 @@ manual matrix are still owed.
 | Schema foundation: `src/main/db/` boot, `schema.sql`, user_version head, forward-only lift ladder (v0.9/v1 → head 8), drift wall, retention pass, envelope registry, config versioning | done |
 | Conversation branching: edit/regenerate/select intents, per-branch threads, single-flight queue, variant switcher/inline editor/tree rail, full-tree export | done |
 | IPC schema registry: one descriptor per channel, validating wrapper with window scope, generated preload/teardown/docs, one pattern | done |
-| Packaging + tag-driven release workflow (AppImage/deb, NSIS, DMG, checksums) | done — v0.11.0 latest |
+| Packaging + tag-driven release workflow (AppImage/deb, NSIS, DMG, checksums, notices/SBOM) | done — v0.14.0-rc.1 latest |
 | Settings UI on `@neuronection/assistant-ui` (one tab system, axe scans exclusion-free) | done |
 
 ## Superseded

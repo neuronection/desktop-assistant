@@ -2,7 +2,7 @@ import { mkdir, rename, stat } from 'fs/promises';
 import { dirname } from 'path';
 import { z } from 'zod';
 import type { NativeToolDefinition, ToolExecContext } from '../types';
-import { describeRootBreach, resolveWithinGrantedRoots } from '../policy';
+import { describeRootBreach, resolveConfinedWithinGrantedRoots } from '../policy';
 
 const schema = z.object({
   from: z.string().describe('Source file or folder path (inside a granted folder).'),
@@ -22,8 +22,8 @@ export const fileMoveTool: NativeToolDefinition<{ from: string; to: string }> = 
   summarize: (args) => `Move ${args.from} → ${args.to}`,
   async exec(args, ctx: ToolExecContext) {
     const roots = ctx.grantedRoots ?? [];
-    const from = resolveWithinGrantedRoots(roots, args.from);
-    const to = resolveWithinGrantedRoots(roots, args.to);
+    const from = await resolveConfinedWithinGrantedRoots(roots, args.from, { allowMissing: true });
+    const to = await resolveConfinedWithinGrantedRoots(roots, args.to, { allowMissing: true });
     if (from === null) {
       return `Error: ${describeRootBreach(args.from)}`;
     }

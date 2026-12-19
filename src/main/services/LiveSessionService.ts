@@ -58,6 +58,7 @@ export class LiveSessionService {
     if (isLiveActive(this.snapshot.state)) {
       return this.snapshot;
     }
+    this.echoStreak = 0;
     this.apply({ type: 'start' });
     return this.snapshot;
   }
@@ -67,6 +68,7 @@ export class LiveSessionService {
       return this.snapshot;
     }
     const { turns } = this.snapshot;
+    this.echoStreak = 0;
     this.clearIdle();
     this.host.broadcast({ type: 'stop' });
     this.host.broadcast({ type: 'duck', on: false });

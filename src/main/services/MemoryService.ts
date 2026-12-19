@@ -384,32 +384,57 @@ export class MemoryService {
     return this.db.memory.count();
   }
 
-  /** Deletes by id. No wildcards; returns true when a row was removed. */
-  async forgetById(id: string): Promise<boolean> {
-    const removed = await this.db.memory.deleteMany({ where: { id } });
-    return removed.count > 0;
+  private async scrubProvenance(
+    matches: (entry: MemoryMergedFrom) => boolean
+  ): Promise<number> {
+    const rows = await this.db.memory.findMany({ take: DEDUPE_SCAN, orderBy: { updatedAt: 'desc' } });
+    let changed = 0;
+    for (const row of rows) {
+      const entries = readMergedFrom(row);
+      if (entries.length === 0) {
+        continue;
+      }
+      const remaining = entries.filter((entry) => !matches(entry));
+      if (remaining.length === entries.length) {
+        continue;
+      }
+      await this.db.memory.update({
+        where: { id: row.id },
+        data: { mergedFrom: remaining as unknown as Prisma.InputJsonValue },
+      });
+      changed += 1;
+    }
+    return changed;
   }
 
-  /** Deletes by exact content match only — never a pattern/wildcard. */
+  /** Deletes by id and scrubs it from any merged provenance. No wildcards. */
+  async forgetById(id: string): Promise<boolean> {
+    const removed = await this.db.memory.deleteMany({ where: { id } });
+    const scrubbed = await this.scrubProvenance((entry) => entry.id === id);
+    return removed.count > 0 || scrubbed > 0;
+  }
+
+  /** Deletes by exact content match only — never a pattern/wildcard; also scrubs provenance. */
   async forgetByContent(content: string): Promise<boolean> {
     const trimmed = content.trim();
     if (!trimmed) {
       return false;
     }
-    const removed = await this.db.memory.deleteMany({ where: { content: trimmed } });
-    if (removed.count > 0) {
-      return true;
-    }
     const normalized = normalizeMemoryContent(trimmed);
+    const removed = await this.db.memory.deleteMany({ where: { content: trimmed } });
     const candidates = await this.db.memory.findMany({ take: DEDUPE_SCAN, orderBy: { updatedAt: 'desc' } });
     const matches = candidates
       .filter((row) => normalizeMemoryContent(row.content) === normalized)
       .map((row) => row.id);
-    if (matches.length === 0) {
-      return false;
+    let deleted = removed.count;
+    if (matches.length > 0) {
+      const result = await this.db.memory.deleteMany({ where: { id: { in: matches } } });
+      deleted += result.count;
     }
-    const result = await this.db.memory.deleteMany({ where: { id: { in: matches } } });
-    return result.count > 0;
+    const scrubbed = await this.scrubProvenance(
+      (entry) => entry.content.trim() === trimmed || normalizeMemoryContent(entry.content) === normalized
+    );
+    return deleted > 0 || scrubbed > 0;
   }
 
   /**

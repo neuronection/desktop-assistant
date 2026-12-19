@@ -3,7 +3,7 @@ import { PACK_LIMITS, type MiniAppRunExecutionView, type PackError, type PackVer
 import type { FsResult, PackFs } from '../capabilities/fs';
 import type { PackAskResult } from '../capabilities/decide';
 import type { PackRunBridge } from '../capabilities/run';
-import { runAssessment, type RunnerEvent } from '../runner/runner';
+import { runAssessment } from '../runner/runner';
 import { adjustTreeForVerdict, reduceRunTree, type RunTreeView } from './tree';
 import type { MiniAppRunItemRow, MiniAppRunPatch, MiniAppRunRow, MiniAppRunStore, MiniAppRunTotals } from './store';
 
@@ -599,6 +599,11 @@ export class MiniAppRunService {
 
   recentRuns(packId?: string, limit?: number): Promise<MiniAppRunRow[]> {
     return this.deps.store.recentRuns(packId, limit);
+  }
+
+  async allRunRoots(): Promise<string[]> {
+    const rows = await this.deps.store.allRuns().catch(() => []);
+    return [...new Set(rows.map((row) => row.rootPath).filter((root): root is string => typeof root === 'string' && root.length > 0))];
   }
 }
 

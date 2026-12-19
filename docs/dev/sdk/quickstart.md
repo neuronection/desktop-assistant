@@ -1,5 +1,7 @@
 # Quickstart
 
+> **Shipped status: blocked on every platform.** The containment grade is `none` on Linux, macOS and Windows, so code-pack (T2) import and enabling are refused in this build. The material below documents the seam/contract and its tests — it is not a runnable path in this release.
+
 Scaffold a mini-app pack, validate it with the same CLI the runtime uses,
 and import it into Desktop Assistant — about ten minutes, no model or
 provider needed to install. Every command and transcript below was run
@@ -119,7 +121,7 @@ INVALID — 1 issue(s):
 
 ## 4. Import it into the app
 
-Open **Settings → Apps → Mini-apps → Import pack…** and pick the
+Open **Settings → Integrations → Packs → Import pack…** and pick the
 `manifest.json` file. The import validates with the same options, then
 installs: the pack appears on its own card with its capabilities and origin
 (*imported*), enabled. Open the card's **Runs** page and press **Run…**,

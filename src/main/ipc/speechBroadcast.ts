@@ -1,11 +1,12 @@
 import type { SpeechSnapshot } from '@shared/speech';
-import { scopeFromUrl } from '@main/ipc/register';
+import { roleForWebContents } from '@main/security/windowRoles';
 
 export interface SpeechWindowLike {
   isDestroyed(): boolean;
   webContents: {
+    id?: number;
     send(channel: string, payload?: unknown): void;
-    getURL(): string;
+    getURL?(): string;
   };
 }
 
@@ -24,20 +25,18 @@ export function broadcastSpeechState(targets: readonly SpeechWindowLike[], snaps
 
 export function speechOverlays(
   targets: readonly SpeechWindowLike[],
-  scopeOf: (url: string) => string = scopeFromUrl
+  isOverlay: (webContentsId: number | undefined) => boolean = (id) => roleForWebContents(id) === 'overlay'
 ): SpeechWindowLike[] {
-  return targets.filter(
-    (target) => !target.isDestroyed() && scopeOf(target.webContents.getURL()) === 'overlay'
-  );
+  return targets.filter((target) => !target.isDestroyed() && isOverlay(target.webContents.id));
 }
 
 export function sendToSpeechOverlays(
   targets: readonly SpeechWindowLike[],
   channel: 'speech:play' | 'speech:stop',
   payload?: unknown,
-  scopeOf: (url: string) => string = scopeFromUrl
+  isOverlay: (webContentsId: number | undefined) => boolean = (id) => roleForWebContents(id) === 'overlay'
 ): void {
-  for (const target of speechOverlays(targets, scopeOf)) {
+  for (const target of speechOverlays(targets, isOverlay)) {
     target.webContents.send(channel, payload);
   }
 }

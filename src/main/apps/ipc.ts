@@ -2,8 +2,9 @@ import { BrowserWindow, app } from 'electron';
 import { register } from '@main/ipc/register';
 import { IPC } from '@shared/ipc/registry';
 import { join } from 'node:path';
-import { PACK_LIMITS, isConsentEcho, type ImportMiniAppResult, type AddSourceResult, type ApplyUpdateResult, type InstallExtensionResult, type MiniAppSaveConfigResult, type MiniAppSetEnabledResult, type MiniAppSourcesState, type MiniAppsState, type MiniAppRunView, type MiniAppRunReportView, type MiniAppRunDiffView, type MiniAppExportFormat, type MiniAppLiveCardView, type MiniAppRunStats, type RestoreExtensionResult, type SourceSyncResult } from '@shared/app-pack';
-import { joinWithinRoot, validateRunRoot, type PackFsEnv } from './capabilities/fs';
+import { isConsentEcho, type ImportMiniAppResult, type AddSourceResult, type ApplyUpdateResult, type InstallExtensionResult, type MiniAppSaveConfigResult, type MiniAppSetEnabledResult, type MiniAppSourcesState, type MiniAppsState, type MiniAppRunView, type MiniAppRunReportView, type MiniAppRunDiffView, type MiniAppExportFormat, type MiniAppLiveCardView, type MiniAppRunStats, type RestoreExtensionResult, type SourceSyncResult } from '@shared/app-pack';
+import { joinWithinRoot, validateRunRoot } from './capabilities/fs';
+import { createRunRootGate } from './runRootGate';
 import { nodePackFsDeps } from './capabilities/node-fs';
 import { packDocPage, packDocs } from './docs';
 import type { PackDocPageResult, PackDocsResult } from '@shared/app-pack';
@@ -20,8 +21,42 @@ import type { MiniAppStack } from './composition';
  * bodies validate argument shapes main-side (the renderer is untrusted)
  * and never re-implement domain logic.
  */
-export function registerMiniAppIpc(stack: MiniAppStack, fsEnv: Parameters<typeof validateRunRoot>[1]): void {
+export interface MiniAppIpcOptions {
+  grantedRoots?: () => string[];
+  knownRunRoots?: () => Promise<string[]>;
+}
+
+async function confirmNativeConsent(
+  event: { sender: unknown },
+  actionLabel: 'Install' | 'Apply update',
+  title: string,
+  detail: string
+): Promise<boolean> {
+  const { dialog } = await import('electron');
+  const window = BrowserWindow.fromWebContents(event.sender as never);
+  const options = {
+    type: 'question' as const,
+    buttons: ['Cancel', actionLabel],
+    defaultId: 0,
+    cancelId: 0,
+    title,
+    message: title,
+    detail,
+  };
+  const result = window ? await dialog.showMessageBox(window, options) : await dialog.showMessageBox(options);
+  return result.response === 1;
+}
+
+export function registerMiniAppIpc(
+  stack: MiniAppStack,
+  fsEnv: Parameters<typeof validateRunRoot>[1],
+  options: MiniAppIpcOptions = {}
+): void {
   const { registry, runService, proposalService } = stack;
+  const runRootGate = createRunRootGate({
+    grantedRoots: () => options.grantedRoots?.() ?? [],
+    knownRunRoots: () => options.knownRunRoots?.() ?? Promise.resolve([]),
+  });
 
   /** Bundled packs' on-disk root — the in-repo `src/packs` (dev) or the
    * packaged `resources/packs` copy (the sandbox-child dual resolution). */
@@ -65,10 +100,8 @@ export function registerMiniAppIpc(stack: MiniAppStack, fsEnv: Parameters<typeof
     return packDocPage(installed, file, bundledPacksBase());
   });
 
-  register(IPC['miniapps:import'], async (_event, json: any, path: any): Promise<ImportMiniAppResult> => {
-    
-    const originPath = typeof path === 'string' && path.length > 0 && path.length <= 1024 ? path : undefined;
-    return registry.importManifest(json, { kind: 'imported', ...(originPath ? { path: originPath } : {}) });
+  register(IPC['miniapps:import'], async (_event, json: any, _path: any): Promise<ImportMiniAppResult> => {
+    return registry.importManifest(json, { kind: 'imported' });
   });
 
   register(IPC['miniapps:remove'], async (_event, id: any): Promise<boolean> => {
@@ -114,17 +147,32 @@ export function registerMiniAppIpc(stack: MiniAppStack, fsEnv: Parameters<typeof
     if (picked.canceled || picked.filePaths.length === 0) {
       return { ok: false, error: 'cancelled' };
     }
-    return { ok: true, root: picked.filePaths[0] };
+    const validated = await validateRunRoot(picked.filePaths[0], fsEnv, nodePackFsDeps);
+    if (!validated.ok) {
+      return { ok: false, error: stack.formatError(validated.error) };
+    }
+    await runRootGate.grantPicked(validated.value.root);
+    return { ok: true, root: validated.value.root };
   });
 
-  register(IPC['miniapps:run-start'], async (_event, packId: any, rootPath: any, options: any): Promise<{ ok: true; runId: string } | { ok: false; error: string }> => {
-    
-    
-    const maxModelCalls =
-      typeof options === 'object' && options !== null && typeof (options as { maxModelCalls?: any }).maxModelCalls === 'number'
-        ? (options as { maxModelCalls: number }).maxModelCalls
+  register(IPC['miniapps:run-start'], async (_event, packId: any, rootPath: any, rawOptions: any): Promise<{ ok: true; runId: string } | { ok: false; error: string }> => {
+    const validated = await validateRunRoot(rootPath, fsEnv, nodePackFsDeps);
+    if (!validated.ok) {
+      return { ok: false, error: stack.formatError(validated.error) };
+    }
+    if (!(await runRootGate.isAllowed(validated.value.root))) {
+      return {
+        ok: false,
+        error: 'Run root was not chosen through the folder picker or granted in Settings → Tools.',
+      };
+    }
+    const rawMax =
+      typeof rawOptions === 'object' && rawOptions !== null && typeof (rawOptions as { maxModelCalls?: unknown }).maxModelCalls === 'number'
+        ? (rawOptions as { maxModelCalls: number }).maxModelCalls
         : undefined;
-    const started = await runService.start(packId, rootPath, maxModelCalls !== undefined ? { maxModelCalls } : {});
+    const maxModelCalls =
+      rawMax !== undefined && Number.isFinite(rawMax) ? Math.max(0, Math.min(10_000, Math.round(rawMax))) : undefined;
+    const started = await runService.start(packId, validated.value.root, maxModelCalls !== undefined ? { maxModelCalls } : {});
     if (!started.ok) {
       return { ok: false, error: stack.formatError(started.error) };
     }
@@ -492,20 +540,36 @@ export function registerMiniAppIpc(stack: MiniAppStack, fsEnv: Parameters<typeof
     return stack.sources.syncSource(sourceId);
   });
 
-  register(IPC['miniapps:source-install'], async (_event, sourceId: any, extensionId: any, consent: any): Promise<InstallExtensionResult> => {
-    
-    
+  register(IPC['miniapps:source-install'], async (event, sourceId: any, extensionId: any, consent: any): Promise<InstallExtensionResult> => {
     if (!isConsentEcho(consent)) {
       return { ok: false, error: 'Consent must echo the displayed digest and capabilities — a renderer-asserted boolean is not consent (D7).' };
+    }
+    const approved = await confirmNativeConsent(
+      event,
+      'Install',
+      `Install extension "${String(extensionId)}" ${consent.version}?`,
+      `Digest: ${consent.digest}\nCapabilities: ${consent.capabilities.join(', ') || 'none'}\nSource: ${String(sourceId)}`
+    );
+    if (!approved) {
+      return { ok: false, error: 'Consent was cancelled.' };
     }
     return stack.sources.installExtension(sourceId, extensionId, consent);
   });
 
-  register(IPC['miniapps:source-apply-update'], async (_event, sourceId: any, extensionId: any, consent: any): Promise<ApplyUpdateResult> => {
-    
-    
+  register(IPC['miniapps:source-apply-update'], async (event, sourceId: any, extensionId: any, consent: any): Promise<ApplyUpdateResult> => {
     if (consent !== null && !isConsentEcho(consent)) {
       return { ok: false, error: 'Consent must be null (the auto-apply window) or echo the displayed digest and capabilities (D7/D22).' };
+    }
+    if (consent !== null) {
+      const approved = await confirmNativeConsent(
+        event,
+        'Apply update',
+        `Update extension "${String(extensionId)}" to ${consent.version}?`,
+        `Digest: ${consent.digest}\nCapabilities: ${consent.capabilities.join(', ') || 'none'}\nSource: ${String(sourceId)}`
+      );
+      if (!approved) {
+        return { ok: false, error: 'Consent was cancelled.' };
+      }
     }
     return stack.sources.applyUpdate(sourceId, extensionId, consent);
   });

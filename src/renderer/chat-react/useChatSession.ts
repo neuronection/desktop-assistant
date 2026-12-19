@@ -14,7 +14,7 @@ import {
 import type { CaptureOutcome } from '@shared/capture';
 import type { CaptureTextState } from './CaptureTextPanel';
 import { replaceEditedAttachment } from '@shared/viewer';
-import type { ApprovalResolution, TurnStartRequest } from '@shared/turns';
+import { TURN_RENDERER_TIMEOUT_MS, type ApprovalResolution, type TurnStartRequest } from '@shared/turns';
 import type { TurnMetadata } from '@shared/schema/turnMetadata';
 import { type LiveNoticeCode, type LiveSnapshot } from '@shared/live';
 import type { CommandEntry } from '@shared/commands';
@@ -669,6 +669,19 @@ export function useChatSession(options: UseChatSessionOptions = {}) {
 
   const pendingDirectRef = useRef<TurnStartRequest['directTool'] | null>(null);
   const pendingFlowRef = useRef<TurnStartRequest['flow'] | null>(null);
+  const queuedTurnsRef = useRef<
+    Array<{
+      text: string;
+      localId: string;
+      attachments: Attachment[];
+      direct?: TurnStartRequest['directTool'];
+      flow?: TurnStartRequest['flow'];
+    }>
+  >([]);
+  const adoptLocalIdRef = useRef<string | null>(null);
+  const queuedAttachmentsRef = useRef<Attachment[] | null>(null);
+  const turnFinishingRef = useRef(false);
+  const [queuedRevision, setQueuedRevision] = useState(0);
 
   const buildTurnRequest = useCallback((text: string): TurnStartRequest | null => {
     const active = manager.getActiveConversation();
@@ -679,11 +692,13 @@ export function useChatSession(options: UseChatSessionOptions = {}) {
     pendingDirectRef.current = null;
     const flow = pendingFlowRef.current ?? undefined;
     pendingFlowRef.current = null;
+    const turnAttachments = queuedAttachmentsRef.current ?? attachments;
+    queuedAttachmentsRef.current = null;
 
     return {
       conversationId: active.id,
       content: text,
-      attachments,
+      attachments: turnAttachments,
       modelId: active.metadata?.modelId ?? '',
       ...(active.metadata?.modelProviderId ? { providerId: active.metadata.modelProviderId } : {}),
       ...(direct ? { directTool: direct } : {}),
@@ -723,6 +738,8 @@ export function useChatSession(options: UseChatSessionOptions = {}) {
 
   const handleTurnFinished = useCallback(
     async (conversationId: string, speakMode?: 'on' | 'off') => {
+      turnFinishingRef.current = true;
+      try {
       if (turnSourceIdRef.current === null || manager.getActiveConversation()?.id === turnSourceIdRef.current) {
         // Carry metadata set while temp across the reload.
         const carried = manager.getActiveConversation()?.metadata;
@@ -732,6 +749,10 @@ export function useChatSession(options: UseChatSessionOptions = {}) {
           if (loaded) {
             loaded.metadata = { ...carried, ...loaded.metadata };
           }
+        }
+        for (const queued of queuedTurnsRef.current) {
+          const local = manager.appendLocalMessage(queued.text, MessageRole.USER, queued.attachments);
+          queued.localId = local.id;
         }
         await Promise.all([refreshMessages(), refreshBranchTree()]);
       }
@@ -748,6 +769,10 @@ export function useChatSession(options: UseChatSessionOptions = {}) {
       // a queued send may have changed the pin.
       await refreshPersonas(conversationId);
       turnSourceIdRef.current = null;
+      } finally {
+        turnFinishingRef.current = false;
+        setQueuedRevision((value) => value + 1);
+      }
     },
     [manager, refreshConversations, refreshMessages, refreshBranchTree, applyConversationMetadata, refreshPersonas]
   );
@@ -835,12 +860,25 @@ export function useChatSession(options: UseChatSessionOptions = {}) {
         return null;
       }
       turnSourceIdRef.current = request.conversationId;
-      pendingLocalIdRef.current = manager.appendLocalMessage(text, MessageRole.USER, attachments).id;
+      if (adoptLocalIdRef.current) {
+        pendingLocalIdRef.current = adoptLocalIdRef.current;
+        adoptLocalIdRef.current = null;
+      } else {
+        pendingLocalIdRef.current = manager.appendLocalMessage(text, MessageRole.USER, request.attachments).id;
+      }
       setAttachments([]);
       void refreshMessages();
       return request;
     },
     onFinishTurn: async (outcome) => {
+      const activeConversationId = manager.getActiveConversation()?.id ?? turnSourceIdRef.current;
+      if (
+        activeConversationId &&
+        !activeConversationId.startsWith('temp-') &&
+        outcome.conversationId !== activeConversationId
+      ) {
+        return;
+      }
       if (outcome.phase === 'failed') {
         NotificationService.showError(interpolate(TEXT.SESSION_TURN_ERROR, { error: outcome.error }));
       }
@@ -869,6 +907,7 @@ export function useChatSession(options: UseChatSessionOptions = {}) {
       turnSourceIdRef.current = null;
       void refreshMessages();
       void refreshPersonas();
+      setQueuedRevision((value) => value + 1);
     },
     onTurnQueued: () => NotificationService.showInfo(TEXT.TURN_QUEUED),
     onLimitNotice: (kind) => {
@@ -880,7 +919,17 @@ export function useChatSession(options: UseChatSessionOptions = {}) {
             : TEXT.NOTICE_TURN_LIMIT_TIME;
       NotificationService.showInfo(message);
     },
-    onTurnEvent: (event) => traceStoreRef.current.handleEvent(event),
+    onTurnEvent: (event) => {
+      const activeConversationId = manager.getActiveConversation()?.id ?? turnSourceIdRef.current;
+      if (
+        activeConversationId &&
+        !activeConversationId.startsWith('temp-') &&
+        event.conversationId !== activeConversationId
+      ) {
+        return;
+      }
+      traceStoreRef.current.handleEvent(event);
+    },
   });
 
   // The transport is a STABLE singleton: its hooks read the latest ref, so
@@ -902,8 +951,37 @@ export function useChatSession(options: UseChatSessionOptions = {}) {
   const live = useChatStream({
     transport,
     flushMs: 33,
-    timeoutMs: 120000,
+    timeoutMs: TURN_RENDERER_TIMEOUT_MS,
   });
+
+  useEffect(() => {
+    if (turnFinishingRef.current) {
+      return;
+    }
+    const status = live.live?.status;
+    if (status === 'pending' || status === 'streaming' || status === 'interrupted') {
+      return;
+    }
+    const next = queuedTurnsRef.current.shift();
+    if (!next) {
+      return;
+    }
+    adoptLocalIdRef.current = next.localId;
+    queuedAttachmentsRef.current = next.attachments;
+    if (next.direct) {
+      pendingDirectRef.current = next.direct;
+    }
+    if (next.flow) {
+      pendingFlowRef.current = next.flow;
+    }
+    beginTurn();
+    void live
+      .send(next.text)
+      .catch((error) => {
+        NotificationService.showError(interpolate(TEXT.SESSION_TURN_ERROR, { error: (error as Error).message }));
+      })
+      .finally(() => setQueuedRevision((value) => value + 1));
+  }, [queuedRevision, live]);
 
   /** Turn-start funnel: clears the trace snapshot BEFORE the launcher flips
    * to thinking — the store only reseeds when main broadcasts `queued`, and
@@ -1021,20 +1099,27 @@ export function useChatSession(options: UseChatSessionOptions = {}) {
             return;
           }
         }
-        const queuedRequest = buildTurnRequest(text);
-        if (!queuedRequest) {
+        if (!manager.getActiveConversation()) {
           NotificationService.showError(TEXT.COMMAND_TURN_IN_PROGRESS);
           return;
         }
-        try {
-          const started = await window.electronAPI.startTurn(queuedRequest);
-          if (started?.queued) {
-            NotificationService.showInfo(TEXT.TURN_QUEUED);
-          }
-          setInput('');
-        } catch (error) {
-          NotificationService.showError(interpolate(TEXT.SESSION_TURN_ERROR, { error: (error as Error).message }));
-        }
+        const local = manager.appendLocalMessage(text, MessageRole.USER, attachments);
+        const direct = pendingDirectRef.current ?? undefined;
+        pendingDirectRef.current = null;
+        const flow = pendingFlowRef.current ?? undefined;
+        pendingFlowRef.current = null;
+        queuedTurnsRef.current.push({
+          text,
+          localId: local.id,
+          attachments: [...attachments],
+          ...(direct ? { direct } : {}),
+          ...(flow ? { flow } : {}),
+        });
+        setAttachments([]);
+        void refreshMessages();
+        setInput('');
+        NotificationService.showInfo(TEXT.TURN_QUEUED);
+        setQueuedRevision((value) => value + 1);
         return;
       }
       if (text.trimStart().startsWith('/')) {

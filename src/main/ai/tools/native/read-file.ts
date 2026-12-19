@@ -1,7 +1,7 @@
 import { readFile, stat } from 'fs/promises';
 import { z } from 'zod';
 import type { NativeToolDefinition, ToolExecContext } from '../types';
-import { describeRootBreach, resolveWithinGrantedRoots } from '../policy';
+import { describeRootBreach, resolveConfinedWithinGrantedRoots } from '../policy';
 
 const MAX_BYTES = 512 * 1024;
 
@@ -20,7 +20,7 @@ export const readFileTool: NativeToolDefinition<{ path: string }> = {
   summarize: (args) => `Read ${args.path}`,
   async exec(args, ctx: ToolExecContext) {
     const roots = ctx.grantedRoots ?? [];
-    const resolved = resolveWithinGrantedRoots(roots, args.path);
+    const resolved = await resolveConfinedWithinGrantedRoots(roots, args.path, { allowMissing: true });
     if (resolved === null) {
       return `Error: ${describeRootBreach(args.path)}`;
     }

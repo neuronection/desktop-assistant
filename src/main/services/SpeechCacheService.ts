@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
+import { getAppDataPath } from '@main/utils/config';
 import { mkdir, readdir, readFile, rename, rm, stat, utimes, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { app } from 'electron';
 import { LLMProviderType } from '@shared/types';
 import { speechCacheUrl, type SpeechCacheStats } from '@shared/speech';
 import { MainConfigService } from '@main/services/ConfigService';
@@ -163,7 +163,7 @@ export class SpeechCacheService {
   static createDefault(): SpeechCacheService {
     const configService = MainConfigService.getInstance();
     return new SpeechCacheService({
-      dir: join(app.getPath('userData'), 'speech-cache'),
+      dir: join(getAppDataPath(), 'speech-cache'),
       maxUtterances: () => configService.getConfig().voice?.speechCacheMaxUtterances ?? DEFAULT_MAX_UTTERANCES,
       maxBytes: () => configService.getConfig().voice?.speechCacheMaxBytes ?? DEFAULT_MAX_BYTES,
       enabled: () => configService.getConfig().voice?.speechCache !== false,

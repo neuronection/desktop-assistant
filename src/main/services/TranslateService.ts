@@ -206,6 +206,15 @@ export class TranslateService {
     } else if (config.apiBase?.trim()) {
       assertHttpUrl(config.apiBase.trim(), 'API base URL');
     }
+    const existing = this.providers().find((provider) => provider.id === config.id);
+    const endpointChanged = Boolean(
+      existing &&
+        (existing.type !== config.type || (existing.apiBase ?? '') !== (config.apiBase ?? ''))
+    );
+    if (key === undefined && endpointChanged) {
+      await SecretService.getInstance().deleteSecret(translationProviderSecretKey(config.id));
+      config.keyHint = undefined;
+    }
     if (key !== undefined) {
       const secretService = SecretService.getInstance();
       if (key.trim() === '') {

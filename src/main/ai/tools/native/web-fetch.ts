@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import type { NativeToolDefinition } from '../types';
-import { assertFetchableUrl, followPublicRedirects, isBlockedByRobots } from '../net-guard';
+import { assertPublicResolvedUrl, followPublicRedirects, isBlockedByRobots } from '../net-guard';
 
 const MAX_BYTES = 2_000_000;
 
@@ -55,8 +55,12 @@ export const webFetchTool: NativeToolDefinition<FetchArgs> = {
   summarize: (args) => `Fetched ${args.url}`,
   resultCharCap: 8_000,
   async exec(args, ctx) {
-    assertFetchableUrl(args.url);
-    const url = new URL(args.url);
+    let url: URL;
+    try {
+      url = await assertPublicResolvedUrl(args.url);
+    } catch (error) {
+      return `Error: ${(error as Error).message}`;
+    }
     if (await isBlockedByRobots(url)) {
       return `Blocked by robots.txt: ${url.origin}/robots.txt disallows this path.`;
     }
@@ -65,9 +69,9 @@ export const webFetchTool: NativeToolDefinition<FetchArgs> = {
     ctx.signal?.addEventListener('abort', onAbort, { once: true });
     const timer = setTimeout(() => controller.abort(), 15_000);
     try {
-      const { response, url: finalUrl } = await followPublicRedirects(args.url, (target, init) =>
-        fetch(target, { ...init, signal: controller.signal })
-      );
+      const { response, url: finalUrl } = await followPublicRedirects(args.url, undefined, {
+        signal: controller.signal,
+      });
       if (!response.ok) {
         return `The page responded with HTTP ${response.status} ${response.statusText}.`;
       }

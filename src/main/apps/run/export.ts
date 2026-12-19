@@ -3,7 +3,6 @@ import type {
   MiniAppRunDiffEntry,
   MiniAppRunItemView,
   MiniAppRunReportView,
-  MiniAppRunView,
 } from '@shared/app-pack';
 
 /** Run exports (plan 26 S4): markdown / JSON / CSV over the report view. */

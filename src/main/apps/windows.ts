@@ -7,6 +7,7 @@ import { getWebPreferences } from "@shared/constants/index";
 import { resolveTransparent } from "@main/window";
 import { attachRenderCrashRecovery } from "@main/windowCrash";
 import { MainConfigService } from "@main/services/ConfigService";
+import { bindWindowRole } from "@main/security/windowRoles";
 
 /** Charter degrade rules (ADR-0040 clause 16): window → page → panel; desktop honors window hosting. */
 export const MINIAPP_WINDOW_DEGRADE_RULES: Record<string, string[]> = {
@@ -329,17 +330,10 @@ export function createElectronPackWindow(options: {
     webPreferences: getWebPreferences(isDev, preloadPath),
     title: options.title,
   });
+  bindWindowRole(window, 'pack');
   window.setMenuBarVisibility(false);
   window.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
   attachRenderCrashRecovery(window, { role: "pack" });
-  window.webContents.on("will-navigate", (event, url) => {
-    const allowed = isDev
-      ? url.startsWith(`http://localhost:${port}`)
-      : url.startsWith("file://");
-    if (!allowed) {
-      event.preventDefault();
-    }
-  });
   window.once("ready-to-show", () => {
     window.show();
     window.focus();

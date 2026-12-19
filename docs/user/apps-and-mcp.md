@@ -311,7 +311,7 @@ tools — never shell commands." Capped and fenced.
 With **Settings → General → Let apps provide live context** on, enabled
 apps publish a compact cached digest (for example, your Home Assistant
 device list) that is injected into prompts so commands skip discovery and
-memory lookups. The Apps tab shows entity counts and digest age. The
+memory lookups. Settings → Integrations → MCP apps shows entity counts and digest age. The
 digest is also used to ground the decision engine's entity arguments (see
 [decisions](decisions.md)).
 

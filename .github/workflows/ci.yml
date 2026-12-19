@@ -18,16 +18,17 @@ permissions:
 jobs:
   verify:
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     env:
       ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
     steps:
-      - uses: actions/checkout@v7.0.1
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 26
           cache: npm
       - name: Pin npm 11 — the committed lockfile is written by npm 11
-        run: npm install -g npm@11
+        run: npm install -g npm@11.20.0
       - name: Install dependencies
         run: npm ci
       - name: i18n gate (en source + six shipped dictionaries + zh-Hans)
@@ -37,14 +38,15 @@ jobs:
 
   e2e-smoke:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v7.0.1
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 26
           cache: npm
       - name: Pin npm 11 — the committed lockfile is written by npm 11
-        run: npm install -g npm@11
+        run: npm install -g npm@11.20.0
       - name: Install dependencies
         run: npm ci
       - name: Generate the Prisma client (build:main-dev compiles against it)
@@ -54,6 +56,22 @@ jobs:
       - name: Playwright E2E smoke over the demo harness
         run: xvfb-run -a npm run smoke:e2e
 
+  dependencies:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 26
+          cache: npm
+      - name: Pin npm — matches packageManager
+        run: npm install -g npm@11.20.0
+      - name: Install dependencies
+        run: npm ci
+      - name: Production dependency audit
+        run: npm run verify:deps
+
   # Ecosystem README sync drift is checked locally, not in CI: the canonical
   # content lives in the private org `.github` repo, which a workflow cannot
   # fetch anonymously. Run `python3 scripts/sync_ecosystem.py` before release
@@ -62,7 +80,7 @@ jobs:
   ci-required:
     name: CI Gate
     if: always()
-    needs: [verify, e2e-smoke]
+    needs: [verify, e2e-smoke, dependencies]
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:

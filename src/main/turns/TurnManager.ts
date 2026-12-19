@@ -63,7 +63,7 @@ import { runSpeakIntentPoint } from '@main/ai/decide/points/speak-intent';
 import { SPEAK_OVERRIDE_BLOCK } from '@shared/ai/speak-intent';
 import { TEXT, interpolate } from '@shared/constants/text';
 import { runWithTurnContext } from '@main/ai/turn-context';
-import { APPROVAL_TIMEOUT_MS, ApprovalGate, auditDenied } from './approvalGate';
+import { APPROVAL_TIMEOUT_MS, ApprovalGate, auditDenied, type ApprovalWaitOutcome } from './approvalGate';
 import { generateTitleIfNeeded } from './titles';
 import {
   buildMemoryContextBlock,
@@ -78,6 +78,7 @@ import { applyDecisionRule as applyTurnDecisionRule, notifyTurn } from './notify
 import { branchThreadKey, regenerateThreadKey } from './branchThreads';
 
 const DIRECT_RESULT_PERSIST_CAP = 4_000;
+const PERSIST_FAILED_ERROR = 'The assistant response could not be saved to local history.';
 /** Grace window for the one wall-clock salvage attempt (plan 17 D3). */
 const SALVAGE_GRACE_MS = 15_000;
 
@@ -215,6 +216,8 @@ export interface TurnManagerDeps {
   historyTokenBudget?: number;
   /** Fresh turns supersede an abandoned pause on the same branch thread. */
   checkpointer?: { deleteThread(threadId: string): Promise<void> };
+  /** Called whenever a pending approval settles (user, timeout or cancel). */
+  onApprovalSettled?: () => void;
 }
 
 interface ActiveTurn {
@@ -333,14 +336,20 @@ export class TurnManager {
    * is pending (second responder after cross-window resolution = no-op).
    */
   resolveApproval(resolution: ApprovalResolution): boolean {
-    return this.approval.resolve(resolution);
+    const resolved = this.approval.resolve(resolution);
+    if (resolved) {
+      this.deps.onApprovalSettled?.();
+    }
+    return resolved;
   }
 
-  private waitForApproval(
+  private async waitForApproval(
     requests: TurnInterruptPayload['requests'],
     cancelledPromise: Promise<void>
-  ): Promise<ApprovalResolution | null> {
-    return this.approval.wait(requests, cancelledPromise);
+  ): Promise<ApprovalWaitOutcome> {
+    const outcome = await this.approval.wait(requests, cancelledPromise);
+    this.deps.onApprovalSettled?.();
+    return outcome;
   }
 
   async start(request: TurnStartRequest): Promise<TurnStartResult> {
@@ -356,7 +365,7 @@ export class TurnManager {
     return result as TurnStartResult;
   }
 
-  private async startNow(request: TurnStartRequest, fromQueue = false): Promise<TurnStartResult> {
+  private async startNow(request: TurnStartRequest, fromQueue = false, queuedId?: string): Promise<TurnStartResult> {
     if (this.deps.budgetCheck) {
       const budget = await this.deps.budgetCheck();
       if (!budget.ok) {
@@ -382,7 +391,7 @@ export class TurnManager {
       });
       return { tempMessageId, queued: true };
     }
-    const tempMessageId = `turn_${randomUUID()}`;
+    const tempMessageId = queuedId ?? `turn_${randomUUID()}`;
     const turnContext = { conversationId: request.conversationId, messageId: tempMessageId };
     let fastDispatch: TurnDecisionDispatch | TurnDecisionFallThrough | TurnDecisionRoute | null =
       await runWithTurnContext(turnContext, async () =>
@@ -471,7 +480,7 @@ export class TurnManager {
               : interpolate(TEXT.TURN_MODEL_UNAVAILABLE_PROVIDER, { model: overrideModelId })
           );
         }
-        throw new Error('No model is assigned to the chat task. Pick one in Settings → Models.');
+        throw new Error('No model is assigned to the chat task. Pick one in Settings → API Settings → Task Assignments.');
       }
       provider = resolution.provider;
       model = resolution.model;
@@ -638,7 +647,7 @@ export class TurnManager {
     }
     this.locked = true;
     this.active = { tempMessageId: next.tempMessageId, conversationId: next.conversationId, cancel: () => {} };
-    void this.startNow(next.request, true)
+    void this.startNow(next.request, true, next.tempMessageId)
       .then((result) => {
         if (result.queued) {
           this.locked = false;
@@ -649,9 +658,22 @@ export class TurnManager {
       .catch((error) => {
         const message = (error as Error).message;
         if (/budget/i.test(message)) {
-          this.deps.notifyBudget?.(TEXT.BUDGET_BLOCKED_TITLE, message);
+          if (this.deps.notifyBudget) {
+            this.deps.notifyBudget(TEXT.BUDGET_BLOCKED_TITLE, message);
+          } else {
+            this.deps.notify?.(TEXT.BUDGET_BLOCKED_TITLE, message);
+          }
+        } else {
+          this.deps.notify?.('Turn failed', message);
         }
         console.error('Queued turn failed before starting:', error);
+        this.deps.broadcast({
+          tempMessageId: next.tempMessageId,
+          conversationId: next.conversationId,
+          seq: 1,
+          phase: 'failed',
+          error: message,
+        });
         this.locked = false;
         this.active = null;
         this.drain();
@@ -1245,7 +1267,10 @@ export class TurnManager {
             'Approval needed',
             `The assistant wants to run '${event.requests[0]?.toolName ?? 'a tool'}'.`
           );
-          const resolution = await this.waitForApproval(event.requests, cancelledPromise);
+          const { resolution, timedOut: approvalTimedOut } = await this.waitForApproval(
+            event.requests,
+            cancelledPromise
+          );
           if (resolution === null) {
             auditDecisionDenials(
               event.requests,
@@ -1254,8 +1279,7 @@ export class TurnManager {
             );
             break;
           }
-          const timedOutDenial = resolution.decisions.every((decision) => decision.type === 'reject');
-          auditDecisionDenials(event.requests, resolution.decisions, timedOutDenial ? 'timeout' : 'denied');
+          auditDecisionDenials(event.requests, resolution.decisions, approvalTimedOut ? 'timeout' : 'denied');
           iterator = agent
             .run({ ...agentInput, resume: resolution.decisions })
             [Symbol.asyncIterator]();
@@ -1311,7 +1335,7 @@ export class TurnManager {
           kind,
           timedOut
         );
-        await this.persist(ctx, {
+        const saved = await this.persist(ctx, {
           content: finalText,
           metadata: {
             outcome: 'ok',
@@ -1323,6 +1347,11 @@ export class TurnManager {
             limitNotice: kind,
           },
         });
+        if (!saved) {
+          log.phase('failed', { error: PERSIST_FAILED_ERROR });
+          this.notify('Turn failed', PERSIST_FAILED_ERROR);
+          return;
+        }
         log.phase('finished', {
           steps,
           model: ctx.modelId,
@@ -1333,7 +1362,7 @@ export class TurnManager {
         void this.generateTitleIfNeeded(ctx, finalText);
         return;
       }
-      await this.persist(ctx, {
+      const saved = await this.persist(ctx, {
         content: fullContent || 'An error occurred.',
         error: failure.message,
         metadata: {
@@ -1345,13 +1374,14 @@ export class TurnManager {
           ...(nodeTimeline.length > 0 ? { nodeTimeline } : {}),
         },
       });
-      log.phase('failed', { error: failure.message });
-      this.notify('Turn failed', failure.message);
+      const failureText = saved ? failure.message : `${failure.message} (${PERSIST_FAILED_ERROR})`;
+      log.phase('failed', { error: failureText });
+      this.notify('Turn failed', failureText);
       return;
     }
 
     if (cancelled) {
-      await this.persist(ctx, {
+      const saved = await this.persist(ctx, {
         content: fullContent,
         metadata: {
           outcome: 'cancelled',
@@ -1362,11 +1392,15 @@ export class TurnManager {
           ...(nodeTimeline.length > 0 ? { nodeTimeline } : {}),
         },
       });
+      if (!saved) {
+        log.phase('failed', { error: PERSIST_FAILED_ERROR });
+        return;
+      }
       log.phase('cancelled', { steps, durationMs });
       return;
     }
 
-    await this.persist(ctx, {
+    const saved = await this.persist(ctx, {
       content: fullContent,
       metadata: {
         outcome: 'ok',
@@ -1379,6 +1413,11 @@ export class TurnManager {
         ...(turnLimitNotice ? { limitNotice: turnLimitNotice } : {}),
       },
     });
+    if (!saved) {
+      log.phase('failed', { error: PERSIST_FAILED_ERROR });
+      this.notify('Turn failed', PERSIST_FAILED_ERROR);
+      return;
+    }
     log.phase('finished', {
       steps,
       model: ctx.modelId,
@@ -1585,7 +1624,7 @@ export class TurnManager {
         const payload: TurnInterruptPayload = { requests, deadline: Date.now() + APPROVAL_TIMEOUT_MS };
         log.phase('interrupt', { interrupt: payload });
         this.notify('Approval needed', `Approval needed to run '${requested.name}'.`);
-        const resolution = await this.waitForApproval(requests, cancelledPromise);
+        const { resolution, timedOut: approvalTimedOut } = await this.waitForApproval(requests, cancelledPromise);
         if (resolution === null) {
           await this.auditDenied(requests, requested.args, 'denied', ctx);
           this.active = null;
@@ -1596,7 +1635,7 @@ export class TurnManager {
           (decision): decision is Extract<ApprovalDecision, { type: 'reject' }> => decision.type === 'reject'
         );
         denied = rejects.length > 0;
-        denialSource = rejects.some((reject) => reject.message?.includes('timed out')) ? 'timeout' : 'denied';
+        denialSource = approvalTimedOut || rejects.some((reject) => reject.message?.includes('timed out')) ? 'timeout' : 'denied';
         if (!denied) {
           for (const decision of resolution.decisions) {
             if (decision.type === 'edit') {
@@ -1671,10 +1710,14 @@ export class TurnManager {
       const durationMs = Date.now() - startedAt;
       const steps = capTraceSteps(log.allSteps());
       if (denied) {
-        await this.persist(ctx, {
+        const saved = await this.persist(ctx, {
           content: 'The request was denied.',
           metadata: { outcome: 'ok', durationMs, steps, toolCount: 1 },
         });
+        if (!saved) {
+          log.phase('failed', { error: PERSIST_FAILED_ERROR });
+          return;
+        }
         log.phase('finished', { steps, durationMs });
         return;
       }
@@ -1683,18 +1726,19 @@ export class TurnManager {
           repairWithAgent = true;
           repairFailureText = String(outcome.text);
         } else {
-          await this.persist(ctx, {
+          const saved = await this.persist(ctx, {
             content: 'An error occurred.',
             error: outcome.text,
             metadata: { outcome: 'failed', model: traceModel, durationMs, steps, toolCount: 1 },
           });
-          log.phase('failed', { error: outcome.text, model: traceModel });
-          this.notify('Turn failed', truncateText(outcome.text, 120));
+          const failureText = saved ? outcome.text : `${outcome.text} (${PERSIST_FAILED_ERROR})`;
+          log.phase('failed', { error: failureText, model: traceModel });
+          this.notify('Turn failed', truncateText(failureText, 120));
         }
       } else {
         const artifact = extractArtifactMarker(outcome.text);
         const artifacts = artifact ? [artifact] : [];
-        await this.persist(ctx, {
+        const saved = await this.persist(ctx, {
           content: truncateText(outcome.text, DIRECT_RESULT_PERSIST_CAP),
           metadata: {
             outcome: 'ok',
@@ -1705,6 +1749,11 @@ export class TurnManager {
             ...(artifacts.length > 0 ? { artifacts } : {}),
           },
         });
+        if (!saved) {
+          log.phase('failed', { error: PERSIST_FAILED_ERROR, model: traceModel });
+          this.notify('Turn failed', PERSIST_FAILED_ERROR);
+          return;
+        }
         log.phase('finished', {
           steps,
           durationMs,
@@ -1745,20 +1794,31 @@ export class TurnManager {
   private async runStreamTurn(ctx: TurnContext, seedSteps: TurnTraceStep[] = []): Promise<void> {
     const log = new TurnEventLog(ctx.tempMessageId, ctx.conversationId, (event) => this.deps.broadcast(event), seedSteps);
     let cancelled = false;
+    let timedOut = false;
     let releaseCancel: () => void = () => {};
     const cancelledPromise = new Promise<void>((resolve) => {
       releaseCancel = resolve;
     });
+    const controller = new AbortController();
     this.active = {
       tempMessageId: ctx.tempMessageId,
       conversationId: ctx.conversationId,
       cancel: () => {
         cancelled = true;
         releaseCancel();
+        controller.abort();
+        downloads.cancelAll();
       },
     };
 
     const startedAt = Date.now();
+    const wallClockMs = this.deps.wallClockMs ?? AGENT_LIMITS.wallClockMs;
+    const wallClock = setTimeout(() => {
+      timedOut = true;
+      releaseCancel();
+      controller.abort();
+      downloads.cancelAll();
+    }, wallClockMs);
     log.phase('queued', seedSteps.length ? { steps: seedSteps.map((step) => ({ ...step })) } : {});
     this.logDecisionFallThrough(log, ctx);
     this.logDecisionRoute(log, ctx);
@@ -1805,6 +1865,7 @@ export class TurnManager {
       messages,
       task: 'chat',
       overrides: ctx.model ? modelTuning(ctx.provider, ctx.model) : undefined,
+      signal: controller.signal,
       ...(ctx.persona ? { persona: ctx.persona.attribution } : {}),
     })[Symbol.asyncIterator]();
 
@@ -1826,8 +1887,9 @@ export class TurnManager {
     } catch (error) {
       failed = error as Error;
     } finally {
+      clearTimeout(wallClock);
       this.active = null;
-      if (cancelled) {
+      if (cancelled || timedOut) {
         void stream.return?.(undefined);
       } else {
         await stream.return?.(undefined);
@@ -1836,31 +1898,44 @@ export class TurnManager {
 
     const durationMs = Date.now() - startedAt;
     const steps = log.allSteps();
+    if (timedOut && !cancelled) {
+      failed = new Error(`Turn exceeded the ${Math.round(wallClockMs / 1000)}s time budget.`);
+    }
 
     if (failed) {
-      await this.persist(ctx, {
+      const saved = await this.persist(ctx, {
         content: fullContent || 'An error occurred.',
         error: failed.message,
         metadata: { outcome: 'failed', model: ctx.modelId, durationMs, steps },
       });
-      log.phase('failed', { error: failed.message });
-      this.notify('Turn failed', failed.message);
+      const failureText = saved ? failed.message : `${failed.message} (${PERSIST_FAILED_ERROR})`;
+      log.phase('failed', { error: failureText });
+      this.notify('Turn failed', failureText);
       return;
     }
 
     if (cancelled) {
-      await this.persist(ctx, {
+      const saved = await this.persist(ctx, {
         content: fullContent,
         metadata: { outcome: 'cancelled', model: ctx.modelId, durationMs, steps },
       });
+      if (!saved) {
+        log.phase('failed', { error: PERSIST_FAILED_ERROR });
+        return;
+      }
       log.phase('cancelled', { steps, durationMs });
       return;
     }
 
-    await this.persist(ctx, {
+    const saved = await this.persist(ctx, {
       content: fullContent,
       metadata: { outcome: 'ok', model: ctx.modelId, durationMs, steps },
     });
+    if (!saved) {
+      log.phase('failed', { error: PERSIST_FAILED_ERROR });
+      this.notify('Turn failed', PERSIST_FAILED_ERROR);
+      return;
+    }
     log.phase('finished', { steps, model: ctx.modelId, durationMs });
     this.notify('Turn complete', fullContent.slice(0, 120) || 'Your response is ready.');
     void this.generateTitleIfNeeded(ctx, fullContent);
@@ -1880,7 +1955,16 @@ export class TurnManager {
   }
 
   private notify(title: string, body: string): void {
-    notifyTurn(this.deps, title, body);
+    const preview = this.deps.getConfig().behavior?.notifyPreview === true;
+    let nextBody = body;
+    if (!preview) {
+      if (title === 'Turn complete' || title === 'Done') {
+        nextBody = TEXT.NOTIFY_TURN_COMPLETE_BODY;
+      } else if (title === 'Turn failed') {
+        nextBody = TEXT.NOTIFY_TURN_FAILED_BODY;
+      }
+    }
+    notifyTurn(this.deps, title, nextBody);
   }
 
   private async persist(
@@ -1897,13 +1981,14 @@ export class TurnManager {
       | 'persona'
     >,
     data: { content: string; error?: string; metadata: TurnMetadata }
-  ): Promise<void> {
+  ): Promise<boolean> {
     const { metadata } = data;
-    await persistTurn(this.deps, ctx, {
+    const result = await persistTurn(this.deps, ctx, {
       ...data,
       metadata: metadata.model && metadata.model === ctx.modelId && ctx.provider
         ? { ...metadata, modelProviderId: ctx.provider.id }
         : metadata,
     });
+    return result.ok;
   }
 }

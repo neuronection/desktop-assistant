@@ -45,7 +45,7 @@ Key chat-react modules:
 | `ChatApp.tsx` | Launcher; Escape ladder, `Ctrl+E`/`Ctrl+D`/`Ctrl+K`, window resize budget |
 | `DesktopApp.tsx` | Desktop window composition root (`?mode=desktop` branch in `main.tsx`) |
 | `desktop/*` | Desktop shell (`DesktopShell`, `DesktopTopbar`, `DesktopSidebar`, `DesktopSearch`, `DesktopWelcome`, `DesktopContextBar`, `useDesktopShellState`) — layout state + unified search; turn/session logic stays in `useChatSession` |
-| `shared/setup/*` | Shared setup guide: `SetupWizardHost` + `useSetupWizardState` + `steps/*`; `providerSetup/*` is the single extracted provider setup flow reused by the guide and Settings → API (`SetupWizard.tsx` is a thin Modal wrapper) |
+| `shared/setup/*` | Shared setup guide: `SetupWizardHost` + `useSetupWizardState` + `steps/*`; `providerSetup/*` is the single extracted provider setup flow reused by the guide and Settings → API Settings (`SetupWizard.tsx` is a thin Modal wrapper) |
 | `styles/desktop.css` | Desktop-only tokens/layout under `.da-desktop-shell` (container queries; launcher CSS untouched) |
 | `useChatSession.ts` | Shared session/turn wiring — never fork turn logic per window |
 | `ipcTransport.ts` + chat-core `useChatStream` | Turn stream over the preload bridge |
@@ -131,7 +131,7 @@ windows).
   compact launcher never hosts the wizard), and `SetupWizardHost` auto-opens
   once on a first desktop launch until completed or dismissed. The
   Extras/Safety/Voice deep links route through `settings:open`; the
-  provider flow is shared with the standalone Settings → API path.
+  provider flow is shared with the standalone Settings → API Settings path.
 
 ### Drag vs resize
 
@@ -201,11 +201,11 @@ hide-on-blur closes the window mid-dialog.
   `role="tablist"`.
 - Panels are app-owned `role="tabpanel"` with `aria-label`; a panel
   holding a single section renders **flat** (no border box).
-- Tabs: General, API Settings (providers/models/tasks), Voice, Hub, Tools
-  (tools/folders/file changes/clipboard/memories/usage/search/translation/decisions),
-  Data & Cost (Overview + budgets / Prices / Recent calls / Network), Apps (integrations,
-  mini-apps, commands), Notifications,
-  Calendar, Automation, Hotkeys, About.
+- Tabs: General, API Settings (Providers/Models/Task Assignments), Voice,
+  Hub, Tools (Tools/Folders/File changes/Clipboard/Memories/Usage/Web
+  search/Translation/Decisions), Personas, Data & Cost (Overview + budgets /
+  Prices / Recent calls / Network), Integrations (MCP apps/Packs/Commands),
+  Notifications, Calendar, Automation, Hotkeys, About.
 - Dropdowns are the library `Combobox`, never a native `<select>`: native
   popups are OS-drawn and ignore the app theme. Use the shared
   `SelectField` (`settings-react/tabs/fields.tsx`) — label + combobox +

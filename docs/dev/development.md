@@ -37,7 +37,11 @@ generate step.
 | `npm run test` | Vitest (`tests/`, no real Electron/keyring/network) |
 | `npm run coverage` | Vitest with v8 coverage + per-directory thresholds (see [testing.md](testing.md)) |
 | `npm run smoke:e2e` | Playwright smoke over the demo harness — real app, mocked providers (see [testing.md](testing.md)) |
-| `npm run verify` | Prisma generate + lint + typecheck + test + build — **the commit gate** (fresh-clone safe: it regenerates `src/generated/` itself) |
+| `npm run verify` | Prisma generate + lint + typecheck + named contract gates + coverage + Vitest + conformance + build + workflow/notices/preload checks — **the commit gate** (fresh-clone safe: it regenerates `src/generated/` itself) |
+| `npm run verify:deps` | Production dependency audit (`npm audit --omit=dev --audit-level=high`), also a CI job |
+| `npm run verify:workflows` | Workflow action pinning, job timeouts and the vendored assistant-ui drift script hash |
+| `npm run verify:notices` | `THIRD-PARTY-NOTICES.md` freshness, LICENSE/packaging and release-asset checks |
+| `npm run i18n` / `npm run check:zh-hans` | Translation completeness and the zh-Hans register gate (run when `TEXT` changes) |
 | `npm run build` | Prisma generate + main/preload + renderer production builds |
 | `npm run dist` | `build` + electron-builder packages (see [packaging.md](packaging.md)) |
 | `npm run debug:main` | Electron with `--inspect=5858` for main-process debugging |
@@ -75,16 +79,19 @@ regression there fails the gate instead of surfacing as a model that
 
 ## Data locations (runtime)
 
-Everything lives under Electron's `userData` directory — Linux:
-`~/.config/<app-name>/`:
+Everything lives under Electron's `userData` directory — Linux
+`~/.config/desktop-assistant/`, macOS `~/Library/Application Support/Desktop Assistant/`,
+Windows `%APPDATA%\Desktop Assistant\`:
 
-- `conversations.db` — SQLite (Prisma) conversations + messages
-- `config.json` — app + provider configuration
-- `window-state.json` — overlay window geometry
+- `conversations.db` (+ `-wal`/`-shm`, optional pre-lift `*.bak`) — SQLite via Prisma
+- `config.json` — app + provider configuration (owner-only `0600`)
+- `window-state.json` — overlay/desktop geometry
+- `secrets.json` — encrypted keyring blobs and calendar OAuth tokens (only with an OS keyring)
+- `logs/`, `tool-results/`, `file-snapshots/`, `mini-apps/`, `speech-cache/`, `persona-media/`, `capture-tmp/` — see [privacy and security](../user/privacy-and-security.md#where-your-data-lives)
 
-Deleting the directory resets the app to first-run state. The directory
-name follows the app identity (changed during the family adoption — old
-development data from the previous identity is not picked up).
+Deleting the directory resets the app to first-run state; the autostart entry
+lives outside it (turn off the autostart setting first). The directory name
+follows the app identity.
 
 ## Reading traces: the `resumed` flag (checkpoint jumps)
 
@@ -128,8 +135,9 @@ spent waiting for the user.
   behavior (Escape ladder, Ctrl+E/Ctrl+D, Enter/Shift+Enter) is
   regression-tested in the same files.
 - Renderer talks to main **only** through the preload bridge
-  (`src/preload/preload.ts`); adding an operation means touching
-  `ipc-handlers.ts` + `preload.ts` + `src/shared/types.ts` together
+  (`src/preload/preload.generated.ts`, emitted from
+  `src/shared/ipc/registry.ts` by `scripts/generate-ipc.mjs`); adding an
+  operation means a registry descriptor + handler + regenerated IPC docs
   (rules and registry: [ipc.md](ipc.md)).
 - Main process owns all privileged work (fs, DB, AI, OS integration);
   renderer is untrusted and stays DOM-only.

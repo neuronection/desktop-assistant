@@ -1,10 +1,13 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
-const { getConfig, getSecret, transcribeAudioMock } = vi.hoisted(() => ({
+const { getConfig, getSecret, transcribeAudioMock, recordAiCallMock } = vi.hoisted(() => ({
   getConfig: vi.fn(),
   getSecret: vi.fn(),
   transcribeAudioMock: vi.fn(),
+  recordAiCallMock: vi.fn(async () => undefined),
 }));
+
+vi.mock('@main/ai/audit', () => ({ recordAiCall: recordAiCallMock }));
 
 vi.mock('@main/services/ConfigService', () => ({
   MainConfigService: { getInstance: () => ({ getConfig }) },
@@ -47,6 +50,7 @@ describe('SttService task-assignment resolution', () => {
   beforeEach(() => {
     transcribeAudioMock.mockReset();
     getSecret.mockReset();
+    recordAiCallMock.mockReset();
   });
 
   it('resolves the assigned model and its provider credentials', async () => {
@@ -65,6 +69,9 @@ describe('SttService task-assignment resolution', () => {
       timeout: 120000,
     });
     expect(result).toBe('hello world');
+    expect(recordAiCallMock).toHaveBeenCalledWith(
+      expect.objectContaining({ task: 'stt', providerId: 'p1', model: 'whisper-1', outcome: 'ok' })
+    );
   });
 
   it('falls back to the config provider key, then the local-server placeholder', async () => {
@@ -128,6 +135,9 @@ describe('SttService task-assignment resolution', () => {
     getSecret.mockResolvedValue('sk-secret-1234');
     transcribeAudioMock.mockRejectedValue(Object.assign(new Error('The operation was aborted.'), { name: 'AbortError' }));
     await expect(new SttService().transcribe(Buffer.from('wav'), 'stt-test-req-1')).resolves.toBeNull();
+    expect(recordAiCallMock).toHaveBeenLastCalledWith(
+      expect.objectContaining({ task: 'stt', outcome: 'error', error: 'cancelled' })
+    );
   });
 
   it('honors the provider timeout budget', async () => {

@@ -46,7 +46,7 @@ export function registerSetupIpc(deps: SetupIpcDeps): void {
       },
     };
     try {
-      await applyConfigPatch(deps, { ...incoming, onboarding }, { preserveOnboarding: false });
+      await applyConfigPatch(deps, { ...incoming, onboarding }, { preserveOnboarding: false, allowSetupTools: true });
       return true;
     } catch (error) {
       console.error('Failed to complete setup wizard:', error);

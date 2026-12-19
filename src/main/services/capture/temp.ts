@@ -40,7 +40,18 @@ export async function sweepCaptureTemp(
   for (const entry of entries) {
     const path = join(directory, entry);
     try {
-      const info = await fs.stat(path);
+      const info = await fs.lstat(path);
+      if (info.isDirectory()) {
+        if (!entry.startsWith('stt-')) {
+          continue;
+        }
+        if (maxAgeMs > 0 && now - info.mtimeMs < maxAgeMs) {
+          continue;
+        }
+        await fs.rm(path, { recursive: true, force: true });
+        removed += 1;
+        continue;
+      }
       if (!info.isFile()) {
         continue;
       }

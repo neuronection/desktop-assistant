@@ -49,8 +49,9 @@ then jump into the page you need.
    the matching page here and `CHANGELOG.md` under `## [Unreleased]` in the
    same commit.
 3. **Renderer talks to main only through the preload bridge** — enumerate
-   the channel in `ipc-handlers.ts` and `preload.ts`, type it in
-   `src/shared/types.ts`, update `ipc.md`.
+   the descriptor in `src/shared/ipc/registry.ts`, register its handler, and
+   run `node scripts/generate-ipc.mjs` to regenerate the preload, typed
+   projection and `ipc.md`.
 4. **Model I/O goes through `src/main/ai/`** — `chat-models.ts` is the only
    file that may import `@langchain/openai`; the gateway is the only
    invocation path. Enforced by `scripts/check-ai-alignment.sh`.

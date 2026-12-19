@@ -2,7 +2,7 @@ import { mkdir, stat, writeFile } from 'fs/promises';
 import { dirname } from 'path';
 import { z } from 'zod';
 import type { NativeToolDefinition, ToolExecContext } from '../types';
-import { describeRootBreach, resolveWithinGrantedRoots } from '../policy';
+import { describeRootBreach, resolveConfinedWithinGrantedRoots } from '../policy';
 
 const schema = z.object({
   path: z.string().describe('New file path. Must be inside a folder the user granted.'),
@@ -22,7 +22,7 @@ export const fileCreateTool: NativeToolDefinition<{ path: string; content: strin
   summarize: (args) => `Create ${args.path}`,
   async exec(args, ctx: ToolExecContext) {
     const roots = ctx.grantedRoots ?? [];
-    const resolved = resolveWithinGrantedRoots(roots, args.path);
+    const resolved = await resolveConfinedWithinGrantedRoots(roots, args.path, { allowMissing: true });
     if (resolved === null) {
       return `Error: ${describeRootBreach(args.path)}`;
     }

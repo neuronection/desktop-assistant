@@ -378,8 +378,8 @@ export const scenes = [
   {
     name: "settings-integrations",
     group: "Settings",
-    caption: "Integrations — the Apps tab catalogs tool apps, MCP servers and mini-app packs.",
-    narration: "Connect what you already use. The Apps tab holds tool apps and MCP servers, with a reviewed preset catalog, and the mini-app packs live beside them.",
+    caption: "Integrations — the Integrations tab catalogs tool apps, MCP servers and mini-app packs.",
+    narration: "Connect what you already use. The Integrations tab holds tool apps and MCP servers, with a reviewed preset catalog, and the mini-app packs live beside them.",
     path: "/settings.html",
     viewports: ["settings"],
     waitForSelector: "#settings-root",

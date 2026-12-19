@@ -273,8 +273,6 @@ function OverviewTab({ report, nodes, tree }: { report: MiniAppRunReportView; no
   );
 }
 
-const REVIEW_QUEUE_PAGE_SIZE = 200;
-
 function ReviewTab({ runId, onOverride }: { runId: string; onOverride: (relPath: string, action: PackOverrideAction) => Promise<void> }): ReactElement | null {
   const [items, setItems] = useState<MiniAppRunItemView[] | null>(null);
   const [page, setPage] = useState(1);
@@ -610,7 +608,6 @@ export function PackReportRenderer({
 
   const runId = report.run.id;
   const packId = report.run.packId;
-  const totals = report.run.totals;
 
   const nodes = useMemo(
     () =>

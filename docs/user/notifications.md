@@ -58,5 +58,9 @@ window. Nothing is ever approved from a notification.
 ## Privacy
 
 Notification content stays in the local database, pruned on the normal
-retention schedule (default 30 days). It is never sent to a model or a
-server. See [Privacy and security](privacy-and-security.md).
+retention schedule (default 30 days). Background completion notifications
+show a generic body by default; enable **Include reply preview in background
+notifications** in Settings → General to include the reply preview in the OS
+notification and local inbox. OS previews can appear on lock screens and
+shared displays. Nothing is ever sent to a model or server. See
+[Privacy and security](privacy-and-security.md).

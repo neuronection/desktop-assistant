@@ -25,7 +25,7 @@ vocabulary `ipc:<code>: message` (`invalid_args`, `scope_denied`,
 `unknown_channel`, `handler_error`).
 
 Registrars under `src/main/ipc/` and `src/main/apps/ipc.ts` contain no
-`ipcMain` calls and no hand-rolled argument validation. `preload.ts` and
+`ipcMain` calls and no hand-rolled argument validation. `src/preload/preload.generated.ts` and
 `docs/dev/ipc.md` are projections of the registry; regenerate the docs
 with:
 

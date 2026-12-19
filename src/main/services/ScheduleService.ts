@@ -62,6 +62,8 @@ export interface ScheduleServiceDeps {
   delay?(ms: number): Promise<void>;
   /** True while the main TurnManager is mid-turn (schedules wait their turn). */
   isBusy?(): boolean;
+  /** Conversation existence check (cleared refs are recreated, never orphaned). */
+  conversationExists?(id: string): Promise<boolean>;
   /** Surfaces a blocked scheduled run (budget) instead of only recording the failure. */
   notify?(title: string, body: string): void;
   notifyBudget?(title: string, body: string): void;
@@ -69,6 +71,8 @@ export interface ScheduleServiceDeps {
 
 const BUSY_RETRY_MS = 2_000;
 const BUSY_RETRY_CAP = 150;
+/** Node clamps longer timeouts to 1ms; chunk long sleeps and re-evaluate due work. */
+export const MAX_SCHEDULE_TIMER_MS = Math.min(2_147_483_647, 6 * 60 * 60 * 1000);
 
 /**
  * Main-process scheduler (plan 12 §4): CRUD over the `Schedule` table
@@ -79,6 +83,10 @@ const BUSY_RETRY_CAP = 150;
 export class ScheduleService {
   private timer: unknown = null;
   private running = false;
+  private armGeneration = 0;
+  private stopped = false;
+  private chainTail: Promise<void> = Promise.resolve();
+  private readonly firing = new Set<string>();
   private readonly now: () => number;
   private readonly setTimer: (callback: () => void, ms: number) => unknown;
   private readonly clearTimer: (timer: unknown) => void;
@@ -152,15 +160,22 @@ export class ScheduleService {
     if (!row) {
       throw new Error(`Schedule '${id}' does not exist.`);
     }
+    if (this.firing.has(id)) {
+      return false;
+    }
+    this.firing.add(id);
     void this.fire(row, { recordRun: false });
     return true;
   }
 
   start(): void {
+    this.stopped = false;
     this.scheduleNext();
   }
 
   stop(): void {
+    this.stopped = true;
+    this.armGeneration += 1;
     if (this.timer !== null) {
       this.clearTimer(this.timer);
       this.timer = null;
@@ -199,8 +214,9 @@ export class ScheduleService {
         const spec = row.spec as unknown as ScheduleSpec;
         const anchor = row.lastRunAt?.getTime() ?? row.createdAt.getTime();
         const due = computeNextRun(spec, row.timezone, anchor);
-        if (due !== null && due <= nowMs) {
+        if (due !== null && due <= nowMs && !this.firing.has(row.id)) {
           await this.deps.store.update(row.id, { lastRunAt: new Date(nowMs), lastOutcome: 'queued' });
+          this.firing.add(row.id);
           void this.fire({ ...row, lastRunAt: new Date(nowMs) }, { recordRun: true });
         }
       }
@@ -211,13 +227,23 @@ export class ScheduleService {
   }
 
   private scheduleNext(): void {
-    this.stop();
-    void this.arm();
+    if (this.stopped) {
+      return;
+    }
+    if (this.timer !== null) {
+      this.clearTimer(this.timer);
+      this.timer = null;
+    }
+    const generation = ++this.armGeneration;
+    void this.arm(generation);
   }
 
-  private async arm(): Promise<void> {
+  private async arm(generation: number): Promise<void> {
     try {
       const rows = await this.deps.store.findMany();
+      if (generation !== this.armGeneration || this.stopped) {
+        return;
+      }
       const nowMs = this.now();
       let nearest = Number.POSITIVE_INFINITY;
       for (const row of rows) {
@@ -234,7 +260,14 @@ export class ScheduleService {
         }
       }
       if (nearest !== Number.POSITIVE_INFINITY) {
-        this.timer = this.setTimer(() => void this.tick(), Math.max(0, nearest - nowMs));
+        const delay = Math.min(Math.max(0, nearest - nowMs), MAX_SCHEDULE_TIMER_MS);
+        this.timer = this.setTimer(() => {
+          if (generation !== this.armGeneration || this.stopped) {
+            return;
+          }
+          this.timer = null;
+          void this.tick();
+        }, delay);
       }
     } catch (error) {
       console.error('Schedule wheel failed to arm:', error);
@@ -242,6 +275,18 @@ export class ScheduleService {
   }
 
   private async fire(row: Schedule, options: { recordRun: boolean }): Promise<void> {
+    const run = this.chainTail.then(
+      () => this.executeFire(row, options),
+      () => this.executeFire(row, options)
+    );
+    this.chainTail = run.then(
+      () => undefined,
+      () => undefined
+    );
+    await run;
+  }
+
+  private async executeFire(row: Schedule, options: { recordRun: boolean }): Promise<void> {
     try {
       const kind: ScheduleKind = (row.kind as ScheduleKind) ?? 'prompt';
       if (kind === 'mini-app' && row.packId && row.rootPath) {
@@ -260,12 +305,21 @@ export class ScheduleService {
         return;
       }
       let conversationId = row.conversationId;
+      if (conversationId && this.deps.conversationExists) {
+        const exists = await this.deps.conversationExists(conversationId).catch(() => false);
+        if (!exists) {
+          conversationId = null;
+        }
+      }
       if (!conversationId) {
         conversationId = (await this.deps.createConversation(`Schedule — ${row.name}`)).id;
         await this.deps.store.update(row.id, { conversationId });
       }
       await this.waitForIdle();
-      await this.deps.runTurn(row.prompt, conversationId, row.id);
+      const usedConversationId = await this.deps.runTurn(row.prompt, conversationId, row.id);
+      if (usedConversationId && usedConversationId !== conversationId) {
+        await this.deps.store.update(row.id, { conversationId: usedConversationId });
+      }
       await this.deps.store.update(row.id, { lastOutcome: 'ok' });
     } catch (error) {
       const message = (error as Error).message;
@@ -275,6 +329,7 @@ export class ScheduleService {
       console.error(`Scheduled run for '${row.name}' failed:`, error);
       await this.deps.store.update(row.id, { lastOutcome: `failed: ${message}`.slice(0, 200) }).catch(() => undefined);
     } finally {
+      this.firing.delete(row.id);
       if (options.recordRun) {
         this.scheduleNext();
       }

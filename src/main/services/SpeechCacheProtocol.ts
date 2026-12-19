@@ -10,7 +10,6 @@ export interface SpeechCacheProtocolTarget {
 export const SPEECH_CACHE_PRIVILEGES = {
   standard: true,
   secure: true,
-  supportFetchAPI: true,
   stream: true,
 } as const;
 

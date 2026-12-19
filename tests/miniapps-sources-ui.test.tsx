@@ -137,7 +137,7 @@ describe('ExtensionSourcesSection (plan 32 Phase 8, kit surfaces — plan 33 Pha
     );
   });
 
-  it('renders the platform containment grade verbatim in the T2 consent and the Apps-tab disclosure (plan 47 S1)', async () => {
+  it('blocks T2 install consent with the containment grade while it is none, and discloses it in the Apps tab (plan 47 S1)', async () => {
     const t2Source: MiniAppSourceView = {
       ...source,
       candidates: [
@@ -158,9 +158,16 @@ describe('ExtensionSourcesSection (plan 32 Phase 8, kit surfaces — plan 33 Pha
     expect(disclosure.textContent).toContain(`“${T2_GRADE}”`);
     fireEvent.click(screen.getByRole('button', { name: TEXT.MINIAPPS_SOURCES }));
     fireEvent.click(await screen.findByRole('button', { name: 'Install…' }));
-    const dialog = await screen.findByRole('dialog');
-    expect(dialog.textContent).toContain(`“${T2_GRADE}”`);
-    expect(dialog.textContent).toContain(EXTENSION_CHARTER.consent.t2SandboxDisclosure);
+    if (T2_GRADE === 'none') {
+      const alert = await screen.findByRole('alert');
+      expect(alert.textContent).toContain(TEXT.MINIAPPS_T2_BLOCKED.replace('{grade}', T2_GRADE));
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(window.electronAPI.installMiniAppExtension).not.toHaveBeenCalled();
+    } else {
+      const dialog = await screen.findByRole('dialog');
+      expect(dialog.textContent).toContain(`“${T2_GRADE}”`);
+      expect(dialog.textContent).toContain(EXTENSION_CHARTER.consent.t2SandboxDisclosure);
+    }
   });
 
   it('shows pin + update state and routes re-consent updates through the kit consent dialog', async () => {

@@ -326,7 +326,7 @@ export type HudMode = 'speech' | 'live';
  */
 export function resolveHudMode(
   live: LiveSnapshot | null | undefined,
-  speech: SpeechSnapshot | null | undefined
+  _speech: SpeechSnapshot | null | undefined
 ): HudMode {
   if (!live) {
     return 'speech';

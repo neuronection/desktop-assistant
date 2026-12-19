@@ -108,10 +108,9 @@ dismissal.
 The **⋯** button opens the launcher menu:
 
 - **New conversation**
-- **Expand** (`Ctrl+E`)
-- **Open desktop mode** (`Ctrl+D`)
 - **History** — recent conversations, with a count; pick one to reopen
-  it expanded or in the desktop window
+  it expanded or in the desktop window (the desktop sidebar adds full-text
+  conversation search)
 - **Recent speech** — this session's spoken utterances with one-click
   replay
 - **Settings**
@@ -121,8 +120,8 @@ The **⋯** button opens the launcher menu:
   shortcut
 - **Hide to tray** — hides the window; it keeps running in the tray
   (the global hotkey brings it back)
-- **About**
-- **Support this project**
+- **About** (a **Support this project** entry lives in About)
+- An **Update available** tile is shown when an update is offered.
 
 ### The Escape ladder
 

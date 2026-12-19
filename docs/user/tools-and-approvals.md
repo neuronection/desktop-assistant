@@ -29,7 +29,7 @@ them.
 
 ## The native tool catalog
 
-**Settings → Tools → Native tools** lists every built-in tool with its
+**Settings → Tools** lists every built-in tool with its
 description, parameters, risk class, and verification settings. Tools are
 grouped by category: **Files**, **System**, **Desktop**, **Network**,
 **Power**, **Integrations**, **Memory**.
@@ -161,7 +161,7 @@ server), or disable the tool entirely.
 **Settings → Tools → Usage** renders the local tool audit: a 7/30/all
 window, per-tool call counts, approval ratios, average durations, and
 recent failures. Arguments are hashed, never stored. A per-app usage card
-lives in the Apps tab.
+lives in Settings → Integrations → MCP apps.
 
 ## Memories manager
 

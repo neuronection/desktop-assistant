@@ -25,8 +25,11 @@ export const openUrlTool: NativeToolDefinition<{ url: string }> = {
     if (!ALLOWED_PROTOCOLS.has(parsed.protocol)) {
       return `Error: protocol '${parsed.protocol}' is not allowed (use http, https, or mailto).`;
     }
-    const { shell } = await import('electron');
-    await shell.openExternal(parsed.toString());
+    const { openExternalSafely } = await import('@main/security/openExternal');
+    const opened = await openExternalSafely(parsed.toString());
+    if (!opened) {
+      return `Error: '${args.url}' is not allowed.`;
+    }
     return `Opened ${parsed.toString()} in the default browser.`;
   },
 };

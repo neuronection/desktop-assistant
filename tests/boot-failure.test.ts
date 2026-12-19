@@ -48,6 +48,19 @@ describe('a failed boot reaches the user', () => {
     expect(log).toContain('initialize failed: DB_SCHEMA_TOO_NEW: version 9');
   });
 
+  it('still shows the error dialog when the log directory cannot be created', () => {
+    const blocker = join(directory, 'not-a-dir');
+    require('fs').writeFileSync(blocker, 'x');
+    reportBootFailure(new Error('boot boom'), {
+      isDev: false,
+      isSmoke: false,
+      dataDirectory: blocker,
+    });
+    expect(showErrorBox).toHaveBeenCalledTimes(1);
+    expect((showErrorBox.mock.calls[0] as [string, string])[1]).toContain('boot boom');
+    expect(exit).toHaveBeenCalledWith(1);
+  });
+
   it('stays out of the way in dev and in the packaged smoke', () => {
     reportBootFailure(new Error('boom'), { isDev: true, isSmoke: false, dataDirectory: directory });
     reportBootFailure(new Error('boom'), { isDev: false, isSmoke: true, dataDirectory: directory });

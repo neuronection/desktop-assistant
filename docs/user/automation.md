@@ -68,7 +68,7 @@ Bind a custom command to a spare global key combination in
 - Each command hotkey gets its own dedicated conversation, created on
   first run and reused.
 
-Create the commands themselves in **Settings → Commands → My commands**
+Create the commands themselves in **Settings → Integrations → Commands → My commands**
 (see [commands](commands.md#custom-commands)).
 
 ## Notifications

@@ -68,8 +68,8 @@ export class ToolResultService {
     if (this.baseDir) {
       return this.baseDir;
     }
-    const { app } = await import('electron');
-    return join(app.getPath('userData'), 'tool-results');
+    const { getAppDataPath } = await import('@main/utils/config');
+    return join(getAppDataPath(), 'tool-results');
   }
 
   private client(): PrismaClient | null {

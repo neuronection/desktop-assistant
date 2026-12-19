@@ -1,4 +1,4 @@
-import { app, BrowserWindow, Menu, screen, shell, nativeImage } from 'electron';
+import { app, BrowserWindow, Menu, screen, nativeImage } from 'electron';
 import { join } from 'path';
 import { EventEmitter } from 'events';
 import {
@@ -7,8 +7,8 @@ import {
   validateDimensions,
   computeCornerResizeBounds,
   computeMovedPosition,
-  computeSpeechHudBounds,
   computeSpeechHudBoundsForStyle,
+  chooseSpeechHudDisplay,
   decideSpeechHudVisibility,
   speechHudTransparentFor,
   dragHudBounds,
@@ -21,7 +21,6 @@ import {
   buildLiveHostWindowOptions,
   buildHubPopoverWindowOptions,
   buildTransportPopoverWindowOptions,
-  computeTransportPopoverBounds,
   HUB_POPOVER_SIZE,
   getCenterPosition,
   getWebPreferences,
@@ -31,6 +30,7 @@ import { getAssetsPath, isDev } from '@main/utils/config';
 import { MainConfigService } from '@main/services/ConfigService';
 import { TIMING } from '@shared/constants/timing.js';
 import { WindowState, type ResizeCorner, type SettingsOpenTarget } from '@shared/types';
+import { bindWindowRole, roleForWebContents } from '@main/security/windowRoles';
 import { SPEECH_INITIAL, type SpeechSnapshot } from '@shared/speech';
 import { LIVE_INITIAL, LIVE_SPOKEN_MAX_CHARS, type LiveSnapshot } from '@shared/live';
 import {
@@ -262,6 +262,8 @@ export class WindowManager extends EventEmitter {
       hasShadow: false,
     });
 
+    bindWindowRole(this.mainWindow, 'launcher');
+
     // Set window properties
     this.mainWindow.setMenuBarVisibility(false);
     this.mainWindow.setAutoHideMenuBar(true);
@@ -366,6 +368,7 @@ export class WindowManager extends EventEmitter {
       title: 'Desktop Assistant Settings',
     });
 
+    bindWindowRole(this.settingsWindow, 'settings');
     this.settingsWindow.setMenuBarVisibility(false);
 
     this.settingsWindow.once('ready-to-show', () => {
@@ -537,13 +540,17 @@ export class WindowManager extends EventEmitter {
     }
   }
 
-  private positionSpeechOverlay(window: BrowserWindow): void {
-    const bounds = window.getBounds();
-    const display =
-      bounds.width > 0 && bounds.height > 0
-        ? screen.getDisplayMatching(bounds)
+  private speechHudDisplay(window?: BrowserWindow | null): Electron.Display {
+    const savedId = this.configService.getConfig().voice?.speechHudDisplayId ?? null;
+    const fallback =
+      window && !window.isDestroyed() && window.isVisible()
+        ? screen.getDisplayMatching(window.getBounds())
         : screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
-    this.applySpeechHudBounds(window, this.speechHudBounds(display.workArea));
+    return chooseSpeechHudDisplay(savedId, screen.getAllDisplays(), fallback);
+  }
+
+  private positionSpeechOverlay(window: BrowserWindow): void {
+    this.applySpeechHudBounds(window, this.speechHudBounds(this.speechHudDisplay(window).workArea));
   }
 
   /**
@@ -618,7 +625,7 @@ export class WindowManager extends EventEmitter {
     if (!this.speechOverlay || this.speechOverlay.isDestroyed()) {
       return;
     }
-    const display = screen.getDisplayMatching(this.speechOverlay.getBounds());
+    const display = this.speechHudDisplay(this.speechOverlay);
     const bounds = this.speechHudBounds(display.workArea);
     const current = this.speechOverlay.getBounds();
     if (current.width === bounds.width && current.height === bounds.height) {
@@ -669,7 +676,7 @@ export class WindowManager extends EventEmitter {
 
   private sendEdgePreview(side: SpeechHudEdgeSide | null): void {
     BrowserWindow.getAllWindows().forEach((window) => {
-      if (!window.isDestroyed() && window.webContents.getURL().includes('speech-overlay.html')) {
+      if (!window.isDestroyed() && roleForWebContents(window.webContents.id) === 'overlay') {
         window.webContents.send('hud:edge-preview', { side });
       }
     });
@@ -840,7 +847,7 @@ export class WindowManager extends EventEmitter {
         dock: this.speechHudDock(),
       })
     );
-    void this.persistSpeechHudPlacement(placement).finally(() => {
+    void this.persistSpeechHudPlacement({ ...placement, displayId: display.id }).finally(() => {
       this.sendEdgePreview(side);
       this.refreshSpeechHud();
     });
@@ -863,6 +870,7 @@ export class WindowManager extends EventEmitter {
     corner?: string;
     edge?: { side: SpeechHudEdgeSide; ratio: number };
     dot?: { xRatio: number; yRatio: number };
+    displayId?: number;
   }): Promise<void> {
     const current = this.configService.getConfig();
     const voice = { ...current.voice };
@@ -877,6 +885,9 @@ export class WindowManager extends EventEmitter {
       voice.speechHudDotXRatio = placement.dot.xRatio;
       voice.speechHudDotYRatio = placement.dot.yRatio;
     }
+    if (typeof placement.displayId === 'number') {
+      voice.speechHudDisplayId = placement.displayId;
+    }
     try {
       await this.configService.updateConfig({ ...current, voice });
       for (const window of BrowserWindow.getAllWindows()) {
@@ -888,6 +899,7 @@ export class WindowManager extends EventEmitter {
               speechHudEdgeRatio: voice.speechHudEdgeRatio,
               speechHudDotXRatio: voice.speechHudDotXRatio,
               speechHudDotYRatio: voice.speechHudDotYRatio,
+              speechHudDisplayId: voice.speechHudDisplayId,
             },
           });
         }
@@ -1034,18 +1046,13 @@ export class WindowManager extends EventEmitter {
         dock: this.speechHudDock(),
       })
     );
+    bindWindowRole(window, 'overlay');
     window.setAlwaysOnTop(true, SPEECH_OVERLAY_ALWAYS_ON_TOP_LEVEL);
     window.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
     if (this.configService.getConfig().voice?.hudContentProtection === true) {
       window.setContentProtection(true);
     }
     window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
-    window.webContents.on('will-navigate', (event, url) => {
-      const allowed = isDev ? url.startsWith(DEV_SERVER_URL) : url.startsWith('file://');
-      if (!allowed) {
-        event.preventDefault();
-      }
-    });
     attachRenderCrashRecovery(window, {
       role: 'overlay',
       recreate: () => {
@@ -1104,18 +1111,13 @@ export class WindowManager extends EventEmitter {
     const window = new BrowserWindow(
       buildTransportPopoverWindowOptions({ isDev, preloadPath })
     );
+    bindWindowRole(window, 'transport');
     window.setAlwaysOnTop(true, SPEECH_OVERLAY_ALWAYS_ON_TOP_LEVEL);
     window.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
     if (this.configService.getConfig().voice?.hudContentProtection === true) {
       window.setContentProtection(true);
     }
     window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
-    window.webContents.on('will-navigate', (event, url) => {
-      const allowed = isDev ? url.startsWith(DEV_SERVER_URL) : url.startsWith('file://');
-      if (!allowed) {
-        event.preventDefault();
-      }
-    });
     window.on('closed', () => {
       if (this.transportPopover === window) {
         this.transportPopover = null;
@@ -1163,17 +1165,12 @@ export class WindowManager extends EventEmitter {
     const preloadPath = join(__dirname, '../preload/preload.generated.js');
     const window = new BrowserWindow(buildHubPopoverWindowOptions({ isDev, preloadPath }));
     this.hubPopover = window;
+    bindWindowRole(window, 'hub');
     window.setAlwaysOnTop(true, SPEECH_OVERLAY_ALWAYS_ON_TOP_LEVEL);
     if (this.configService.getConfig().voice?.hudContentProtection === true) {
       window.setContentProtection(true);
     }
     window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
-    window.webContents.on('will-navigate', (event, url) => {
-      const allowed = isDev ? url.startsWith(DEV_SERVER_URL) : url.startsWith('file://');
-      if (!allowed) {
-        event.preventDefault();
-      }
-    });
     window.on('closed', () => {
       if (this.hubPopover === window) {
         this.hubPopover = null;
@@ -1360,14 +1357,9 @@ export class WindowManager extends EventEmitter {
     // Assign before loading: the host's `live-host:ready` can arrive while
     // `loadURL` is still pending, and the ready flush needs the reference.
     this.liveHost = window;
+    bindWindowRole(window, 'live-host');
     window.webContents.setBackgroundThrottling(false);
     window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
-    window.webContents.on('will-navigate', (event, url) => {
-      const allowed = isDev ? url.startsWith(DEV_SERVER_URL) : url.startsWith('file://');
-      if (!allowed) {
-        event.preventDefault();
-      }
-    });
     window.webContents.on('render-process-gone', () => {
       if (this.isAppQuitting) {
         return;
@@ -1480,15 +1472,6 @@ export class WindowManager extends EventEmitter {
     if (!window) return;
 
     window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
-    window.webContents.on('will-navigate', (event, url) => {
-      const allowed = isDev
-        ? url.startsWith(DEV_SERVER_URL)
-        : url.startsWith('file://');
-      if (!allowed) {
-        event.preventDefault();
-        console.warn(`Blocked navigation to ${url}`);
-      }
-    });
 
     window.on('closed', () => {
       if (this.windowMove?.window === window) {
@@ -1502,7 +1485,6 @@ export class WindowManager extends EventEmitter {
         this.desktopWindow = null;
       } else if (windowType === 'result') {
         this.resultWindow = null;
-      } else {
       }
     });
 
@@ -1529,7 +1511,6 @@ export class WindowManager extends EventEmitter {
         if (!this.isAppQuitting) {
           event.preventDefault();
           this.hideMainWindow();
-        } else {
         }
       });
 
@@ -1565,20 +1546,6 @@ export class WindowManager extends EventEmitter {
       });
     }
 
-    window.webContents.setWindowOpenHandler(({ url }) => {
-      shell.openExternal(url);
-      return { action: 'deny' };
-    });
-
-    window.webContents.on('will-navigate', (event, url) => {
-      const allowedHosts = [`localhost:${DEV_SERVER_PORT}`];
-      const parsedUrl = new URL(url);
-      if (!isDev || (parsedUrl.protocol !== 'http:' && parsedUrl.protocol !== 'file:')) {
-         if (!allowedHosts.includes(parsedUrl.host) && parsedUrl.protocol !== 'file:') {
-                  event.preventDefault();
-         }
-      }
-    });
   }
 
   /**
@@ -1711,6 +1678,7 @@ export class WindowManager extends EventEmitter {
       webPreferences: getWebPreferences(isDev, preloadDesktopPath),
       title: 'Desktop Assistant',
     });
+    bindWindowRole(this.desktopWindow, 'desktop');
 
     this.desktopWindow.setMenuBarVisibility(false);
 
@@ -1863,6 +1831,7 @@ export class WindowManager extends EventEmitter {
       webPreferences: getWebPreferences(isDev, preloadPath),
       title,
     });
+    bindWindowRole(this.resultWindow, 'result');
 
     this.resultWindow.setMenuBarVisibility(false);
     this.bindWindowEvents(this.resultWindow, 'result');
@@ -2247,12 +2216,8 @@ export class WindowManager extends EventEmitter {
     return this.settingsWindow;
   }
 
-  private isQuitting(): boolean {
-    return (global as any).isQuitting === true;
-  }
-
   public setQuitting(quitting: boolean): void {
-    (global as any).isQuitting = quitting;
+    this.isAppQuitting = quitting;
     console.log(`Application quitting state set to: ${quitting}`);
   }
 

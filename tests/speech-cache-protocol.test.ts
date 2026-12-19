@@ -40,9 +40,9 @@ describe('speech-cache scheme registration (plan 58 §4.3)', () => {
     expect(SPEECH_CACHE_PRIVILEGES).toMatchObject({
       standard: true,
       secure: true,
-      supportFetchAPI: true,
       stream: true,
     });
+    expect(SPEECH_CACHE_PRIVILEGES).not.toHaveProperty('supportFetchAPI');
   });
 
   it('binds the handler to the scheme', () => {

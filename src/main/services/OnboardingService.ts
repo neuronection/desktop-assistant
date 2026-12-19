@@ -1,7 +1,8 @@
-import { desktopCapturer, shell, systemPreferences } from 'electron';
+import { desktopCapturer, systemPreferences } from 'electron';
 import type { AppConfig } from '@shared/config/AppConfig';
 import { DEFAULT_SETUP_WIZARD_STATE, type OnboardingPermission, type OnboardingPermissionKind, type OnboardingStatus } from '@shared/onboarding';
 import { hasConfiguredProvider } from '@shared/ai/providerPresets';
+import { openSystemSettingsUrl } from '@main/security/openExternal';
 
 interface PreferencesLike {
   getMediaAccessStatus(type: 'microphone' | 'screen' | 'camera'): string;
@@ -114,7 +115,11 @@ export class OnboardingService {
     if (!url) {
       return false;
     }
-    await (this.deps.openExternal ?? ((target) => shell.openExternal(target)))(url);
+    if (this.deps.openExternal) {
+      await this.deps.openExternal(url);
+    } else {
+      await openSystemSettingsUrl(url);
+    }
     return true;
   }
 

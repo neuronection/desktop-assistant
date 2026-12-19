@@ -75,7 +75,7 @@ filter over the native registry; `ToolPolicyEngine` remains authoritative for
 the kill switch, grants, risk and approvals. The frozen bound set is re-checked
 at `ToolRegistry.buildTools`, `executeDirect` and the runner `toolFilter`.
 MCP/command tools are not persona-selectable in v1: they stay governed by
-the Apps tab and the existing command/app-layer policy. A persona never
+Settings → Integrations → MCP apps and the existing command/app-layer policy. A persona never
 narrows or widens them — the persona matrix only covers native chat tools, and
 the always-on set is empty in v1 (Q2). This is a deliberate, recorded desktop
 cut (D4), not a silent hole: the resolver intersects only native candidates and

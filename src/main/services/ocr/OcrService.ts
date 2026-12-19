@@ -15,7 +15,6 @@ import {
   normaliseOcrText,
   tesseractLanguage,
   type OcrCapabilityReport,
-  type OcrEngine,
   type OcrOutcome,
 } from '@shared/ai/ocr';
 import type { AiGateway } from '@main/ai/gateway';

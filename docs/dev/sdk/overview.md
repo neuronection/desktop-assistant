@@ -1,5 +1,7 @@
 # Pack SDK overview
 
+> **Shipped status: blocked on every platform.** The containment grade is `none` on Linux, macOS and Windows, so code-pack (T2) import and enabling are refused in this build. The material below documents the seam/contract and its tests — it is not a runnable path in this release.
+
 Mini-app packs are **focused task apps Desktop Assistant installs, configures,
 runs and renders** — a folder-assessment workflow ("review this directory for
 files I could delete"), a launcher surface (the calculator, the translate

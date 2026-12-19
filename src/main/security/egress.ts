@@ -60,8 +60,8 @@ export function createGuardedFetch(original: typeof fetch, getMode: () => Egress
 
     record(first, initialMethod);
     const callerManual = init?.redirect === 'manual';
-    let response = await original(input, mode === 'off' || callerManual ? init : { ...init, redirect: 'manual' });
-    if (mode === 'off' || callerManual) {
+    let response = await original(input, callerManual ? init : { ...init, redirect: 'manual' });
+    if (callerManual) {
       return response;
     }
 
@@ -88,9 +88,10 @@ export function createGuardedFetch(original: typeof fetch, getMode: () => Egress
         throw new EgressBlockedError(next.hostname, mode);
       }
       record(next.toString(), method);
+      const sameOrigin = next.origin === new URL(currentUrl).origin;
       response = await original(next.toString(), {
         method,
-        headers: init?.headers,
+        headers: sameOrigin ? init?.headers : stripAuthHeaders(init?.headers),
         ...(body !== undefined ? { body } : {}),
         redirect: 'manual',
         ...(init?.signal ? { signal: init.signal } : {}),
@@ -99,6 +100,29 @@ export function createGuardedFetch(original: typeof fetch, getMode: () => Egress
     }
     return response;
   }) as typeof fetch;
+}
+
+
+function stripAuthHeaders(headers: HeadersInit | undefined): HeadersInit | undefined {
+  if (!headers) {
+    return headers;
+  }
+  const blocked = new Set(['authorization', 'cookie', 'proxy-authorization', 'x-api-key']);
+  if (typeof Headers !== 'undefined' && headers instanceof Headers) {
+    const next = new Headers();
+    headers.forEach((value, key) => {
+      if (!blocked.has(key.toLowerCase())) {
+        next.append(key, value);
+      }
+    });
+    return next;
+  }
+  if (Array.isArray(headers)) {
+    return headers.filter(([key]) => !blocked.has(String(key).toLowerCase()));
+  }
+  return Object.fromEntries(
+    Object.entries(headers).filter(([key]) => !blocked.has(key.toLowerCase()))
+  );
 }
 
 export function installEgressGuard(getMode: () => EgressMode): void {

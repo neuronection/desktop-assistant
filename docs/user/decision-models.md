@@ -8,7 +8,7 @@ one shot.
 
 A decision model is an **ordinary provider model**. The provider (API key
 + base URL) and the model row are configured like any other — in
-**Settings → API** — and the assignments live in the **Decision** default row and the
+**Settings → API Settings** — and the assignments live in the **Decision** default row and the
 **Decision kinds** group of the task list. Today one transport ships, the TypeSafe **System
 One** protocol, served by different providers:
 
@@ -19,7 +19,7 @@ One** protocol, served by different providers:
 | **Custom** | Any System One-compatible endpoint | A `decision`-type provider row with your base URL |
 
 Decisions are **off until a decision model is assigned** — assign one in
-**Settings → API → Tasks** (the setup wizard fills the slots for presets
+**Settings → API Settings → Task Assignments** (the setup wizard fills the slots for presets
 that carry decision models).
 
 ## Why typed questions make it safe
@@ -111,7 +111,7 @@ Decision models decide *what* to do; they never get to skip the rules.
 | Your own deployment | A custom `decision`-type provider row |
 | No decisions at all | Leave the slots unassigned |
 
-Assign providers, models and slots in **Settings → API**; configure
+Assign providers, models and slots in **Settings → API Settings**; configure
 thresholds, scope, routing and rules in **Settings → Tools → Decisions**,
 and try inputs with **Try a command** — it shows what the model would pick
 without executing anything. Full details: [decisions](decisions.md).

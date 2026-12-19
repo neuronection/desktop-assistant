@@ -139,7 +139,7 @@ export class AiGateway {
   }
 
   async *chatStream(request: ChatRequest): AsyncGenerator<string> {
-    const { provider, modelId, apiKey, messages, task, overrides, persona } = request;
+    const { provider, modelId, apiKey, messages, task, overrides, signal, persona } = request;
     const startedAt = Date.now();
     let usage = null as Awaited<ReturnType<typeof extractUsage>>;
     let completed = false;
@@ -150,7 +150,8 @@ export class AiGateway {
       // .stream(); older/other clients return the generator directly —
       // await tolerates both.
       const streamStrategy = provider.type === LLMProviderType.ANTHROPIC ? 'max' : 'sum';
-      for await (const chunk of await model.stream(toLcMessages(messages))) {
+      const providerStream = await model.stream(toLcMessages(messages), signal ? { signal } : undefined);
+      for await (const chunk of providerStream) {
         usage = mergeUsage(usage, extractUsage(chunk), streamStrategy);
         const token = contentToString(chunk.content);
         if (token) {

@@ -1,18 +1,25 @@
 import { isIP } from 'net';
 import { lookup } from 'dns/promises';
 import type { LookupAddress } from 'dns';
+import { Agent } from 'undici';
 
 const ROBOTS_TIMEOUT_MS = 2_500;
 export const MAX_REDIRECT_HOPS = 5;
 
 const BLOCKED_HOSTNAMES = new Set(['localhost', 'metadata.google.internal']);
 
-function isPrivateIpv4(a: number, b: number): boolean {
+function isPrivateIpv4(a: number, b: number, c = 0): boolean {
   if (a === 127 || a === 10 || a === 0) return true;
   if (a === 172 && b >= 16 && b <= 31) return true;
   if (a === 192 && b === 168) return true;
   if (a === 169 && b === 254) return true;
   if (a === 100 && b >= 64 && b <= 127) return true;
+  if (a === 192 && b === 0 && (c === 0 || c === 2)) return true;
+  if (a === 192 && b === 88 && c === 99) return true;
+  if (a === 198 && (b === 18 || b === 19)) return true;
+  if (a === 198 && b === 51 && c === 100) return true;
+  if (a === 203 && b === 0 && c === 113) return true;
+  if (a >= 224) return true;
   return false;
 }
 
@@ -23,6 +30,8 @@ function isPrivateIpv6(bytes: Uint8Array): boolean {
   if (bytes[0] === 0xfe && (bytes[1] & 0xc0) === 0x80) return true;
   if ((bytes[0] & 0xfe) === 0xfc) return true;
   if (bytes[0] === 0x20 && bytes[1] === 0x02) return true;
+  if (bytes[0] === 0xff) return true;
+  if (bytes[0] === 0x20 && bytes[1] === 0x01 && bytes[2] === 0x0d && bytes[3] === 0xb8) return true;
   return false;
 }
 
@@ -83,7 +92,7 @@ export function isPrivateHost(hostname: string): boolean {
   }
   const ipv4 = host.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
   if (ipv4) {
-    return isPrivateIpv4(Number(ipv4[1]), Number(ipv4[2]));
+    return isPrivateIpv4(Number(ipv4[1]), Number(ipv4[2]), Number(ipv4[3]));
   }
   const v6 = ipv6ToBytes(host);
   if (v6) {
@@ -111,17 +120,22 @@ export function assertFetchableUrl(raw: string): URL {
   return url;
 }
 
+export interface ResolvedPublicUrl {
+  url: URL;
+  addresses: LookupAddress[];
+}
+
 /**
- * SSRF pre-request rule: resolves every DNS address for the hostname and
- * refuses when any of them is private/loopback/link-local. DNS rebinding
- * between check and connect is out of scope for v1 (single resolver call
- * immediately before the request).
+ * SSRF pre-request rule: resolves every DNS address for the hostname,
+ * refuses when any is private/special, and returns the validated public
+ * addresses so the request can pin its connection to one of them.
  */
-export async function assertPublicResolvedUrl(raw: string): Promise<URL> {
+export async function resolvePublicUrl(raw: string): Promise<ResolvedPublicUrl> {
   const url = assertFetchableUrl(raw);
   const host = url.hostname.replace(/^\[|\]$/g, '');
   if (isIP(host) !== 0) {
-    return url;
+    const family = isIP(host) === 4 ? 4 : 6;
+    return { url, addresses: [{ address: host, family }] };
   }
   let addresses: LookupAddress[];
   try {
@@ -134,8 +148,8 @@ export async function assertPublicResolvedUrl(raw: string): Promise<URL> {
   }
   for (const address of addresses) {
     if (address.family === 4) {
-      const [a, b] = address.address.split('.').map(Number);
-      if (isPrivateIpv4(a, b)) {
+      const [a, b, c] = address.address.split('.').map(Number);
+      if (isPrivateIpv4(a, b, c)) {
         throw new Error('Refusing to fetch private/local network addresses.');
       }
     } else {
@@ -145,7 +159,33 @@ export async function assertPublicResolvedUrl(raw: string): Promise<URL> {
       }
     }
   }
-  return url;
+  return { url, addresses };
+}
+
+export async function assertPublicResolvedUrl(raw: string): Promise<URL> {
+  return (await resolvePublicUrl(raw)).url;
+}
+
+function choosePinnedAddress(addresses: LookupAddress[]): LookupAddress {
+  return addresses.find((address) => address.family === 4) ?? addresses[0];
+}
+
+function pinnedDispatcher(address: LookupAddress): Agent {
+  return new Agent({
+    connect: {
+      lookup: ((
+        _hostname: string,
+        options: { all?: boolean } | undefined,
+        callback: (...args: unknown[]) => void
+      ) => {
+        if (options?.all) {
+          callback(null, [{ address: address.address, family: address.family }]);
+        } else {
+          callback(null, address.address, address.family);
+        }
+      }) as never,
+    },
+  });
 }
 
 /** Resolves one redirect hop; returns null when the response is final. */
@@ -162,19 +202,45 @@ export function redirectTarget(response: Response, previous: URL): URL | null {
 
 export async function followPublicRedirects(
   rawUrl: string,
-  fetchImpl: typeof fetch = fetch
+  fetchImpl?: typeof fetch,
+  options: { signal?: AbortSignal } = {}
 ): Promise<{ response: Response; url: URL }> {
-  let current = await assertPublicResolvedUrl(rawUrl);
+  const usePinnedFetch = fetchImpl === undefined || fetchImpl === globalThis.fetch;
+  const impl = fetchImpl ?? fetch;
+  let current = await resolvePublicUrl(rawUrl);
   for (let hop = 0; hop <= MAX_REDIRECT_HOPS; hop += 1) {
-    const response = await fetchImpl(current, { redirect: 'manual' });
-    const next = redirectTarget(response, current);
-    if (!next) {
-      return { response, url: current };
+    const controller = new AbortController();
+    const onAbort = (): void => controller.abort();
+    options.signal?.addEventListener('abort', onAbort, { once: true });
+    if (options.signal?.aborted) {
+      controller.abort();
     }
+    const agent = usePinnedFetch ? pinnedDispatcher(choosePinnedAddress(current.addresses)) : null;
+    let response: Response;
+    try {
+      response = await impl(current.url, {
+        redirect: 'manual',
+        signal: controller.signal,
+        ...(agent ? { dispatcher: agent } : {}),
+      } as RequestInit);
+    } catch (error) {
+      await agent?.destroy().catch(() => undefined);
+      options.signal?.removeEventListener('abort', onAbort);
+      throw error;
+    }
+    options.signal?.removeEventListener('abort', onAbort);
+    if (agent) {
+      void agent.close().catch(() => undefined);
+    }
+    const next = redirectTarget(response, current.url);
+    if (!next) {
+      return { response, url: current.url };
+    }
+    await response.body?.cancel().catch(() => undefined);
     if (hop === MAX_REDIRECT_HOPS) {
       throw new Error(`Too many redirects (more than ${MAX_REDIRECT_HOPS}).`);
     }
-    current = await assertPublicResolvedUrl(next.toString());
+    current = await resolvePublicUrl(next.toString());
   }
   throw new Error(`Too many redirects (more than ${MAX_REDIRECT_HOPS}).`);
 }
@@ -206,9 +272,14 @@ export async function isBlockedByRobots(url: URL): Promise<boolean> {
     robotsUrl.pathname = '/robots.txt';
     robotsUrl.search = '';
     robotsUrl.hash = '';
-    const response = await fetch(robotsUrl, { signal: controller.signal });
+    const { response } = await followPublicRedirects(
+      robotsUrl.toString(),
+      undefined,
+      { signal: controller.signal }
+    );
     clearTimeout(timer);
     if (!response.ok) {
+      await response.body?.cancel().catch(() => undefined);
       return false;
     }
     return parseRobotsForStar(await response.text(), url.pathname);

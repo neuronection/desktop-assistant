@@ -49,6 +49,8 @@ Use the folder containing your download. If the filename includes a version, use
 
 </details>
 
+Release builds are currently **unsigned**: Windows SmartScreen and macOS Gatekeeper will warn, and macOS builds are not notarized yet. Only download from the releases page and verify `SHA256SUMS.txt`; each release also attaches `LICENSE`, `THIRD-PARTY-NOTICES.md` and `sbom.cdx.json`. On macOS you may need to allow the app in **System Settings → Privacy & Security** after the first launch attempt.
+
 1. Verify the download against `SHA256SUMS.txt` on the release page, then [install the app](docs/user/getting-started.md#1-install).
 2. Launch the app. Look in the system tray or macOS menu bar, then press **Control+Space** to summon it.
 3. Try a slash command, or open **Settings → API Settings → Set up AI** to [connect a model](docs/user/getting-started.md) for chat.
@@ -85,11 +87,18 @@ The default **Cautious** preset asks before tools make changes, access the netwo
 | --- | --- |
 | `Control+Space` | Show or hide the launcher |
 | `Ctrl+K` | Open the command palette |
+| `Ctrl+/` | Open the shortcuts sheet (every configured accelerator) |
 | `Ctrl+E` | Expand or collapse the transcript |
 | `Ctrl+D` | Continue in desktop mode |
+| `Ctrl+F` | Search conversations (desktop window) |
+| `Ctrl+N` | New conversation (desktop window) |
+| `Ctrl+B` | Toggle the sidebar (desktop window) |
 | `Escape` | Collapse the answer or return to the tray |
+| `Ctrl/Cmd+Alt+Space` | Start a live conversation (default, editable) |
+| `Ctrl/Cmd+Shift+Space` | Stop speaking / interrupt live mode (default, editable) |
+| `Ctrl/Cmd+Shift+S` | Speak the selected text (default, editable) |
 
-[Customize hotkeys](docs/user/settings.md#hotkeys) · [Command shortcuts](docs/user/automation.md#command-hotkeys)
+[Customize hotkeys](docs/user/settings.md#hotkeys) · [Command shortcuts](docs/user/automation.md#command-hotkeys). Other global actions (Start Voice Recording, screen/region capture, Pause Speaking, Expand, Open Desktop, command palette) can be bound in **Settings → Hotkeys**; **Start Voice Recording** has no default binding.
 
 ## Supported providers
 
@@ -134,7 +143,15 @@ English · Ελληνικά · español · Deutsch · français · 简体中文
 
 ## Privacy & data
 
-History is stored locally in SQLite. Provider keys use the operating system keyring. Configured services and manual update checks can contact external servers. A model request can include attachments, screenshots and tool results. Check [privacy settings](docs/user/privacy-and-security.md) before sharing sensitive material.
+History is stored locally in SQLite under the OS user-data directory (Linux `~/.config/desktop-assistant/`, macOS `~/Library/Application Support/Desktop Assistant/`, Windows `%APPDATA%\Desktop Assistant\`). Provider keys and calendar OAuth tokens use the operating system keyring. Configured services can contact external servers, as can the background update check, periodic calendar token refresh for connected accounts, MCP cache/health refreshes for enabled HTTP servers and scheduled turns you created; in-place AppImage updates use the fixed project release feed. There is no telemetry. A model request can include attachments, screenshots and tool results. Check [privacy and security](docs/user/privacy-and-security.md) before sharing sensitive material.
+
+## Accessibility
+
+Desktop Assistant targets the family accessibility bar: keyboard-operable dialogs, menus, approval cards and settings (with `Escape` ladders and focus return), visible focus rings, semantic labels and live regions, reduced-motion support, and automated axe scans across the main surfaces that stay violation- and exclusion-free in CI. A manual keyboard/screen-reader and OS-scaling pass is tracked in [docs/STATUS.md](docs/STATUS.md#pending-on-target-verification). Report accessibility issues through GitHub Issues with the hardware/OS and step details.
+
+## Uninstall and data cleanup
+
+Deleting the OS user-data directory resets the app to first-run state. Turn off **Launch Desktop Assistant on system startup** (General) or remove its login/autostart entry, remove any calendar OAuth grant in the provider's own settings if connected, and uninstall the application through your OS. Full inventory, retention and cleanup details are in [Privacy and security](docs/user/privacy-and-security.md#uninstalling-and-cleaning-up).
 
 <!-- NEURONECTION:SECURITY:START -->
 ## Security

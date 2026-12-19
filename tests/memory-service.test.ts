@@ -165,6 +165,30 @@ describe('MemoryService', () => {
     expect(await service.count()).toBe(0);
   });
 
+  it('forgetting a merged memory scrubs it from the winner mergedFrom provenance', async () => {
+    const { service, client } = await makeService();
+    const first = await service.save({ content: 'Deploy user is admin', source: 'user' });
+    await service.mergeInto(first.memory.id, 'Deploy user is admin or root', {
+      id: 'absorbed-1',
+      content: 'Deploy root can rotate keys',
+      source: 'assistant',
+    });
+    const winnerBefore = await client.memory.findUniqueOrThrow({ where: { id: first.memory.id } });
+    expect((winnerBefore.mergedFrom as unknown as unknown[]).length).toBe(1);
+    expect(await service.forgetById('absorbed-1')).toBe(true);
+    const winnerAfter = await client.memory.findUniqueOrThrow({ where: { id: first.memory.id } });
+    expect(winnerAfter.mergedFrom).toEqual([]);
+
+    await service.mergeInto(first.memory.id, 'Deploy user is admin or root v2', {
+      id: 'absorbed-2',
+      content: 'Sensitive canary fact',
+      source: 'user',
+    });
+    expect(await service.forgetByContent('Sensitive canary fact')).toBe(true);
+    const winnerFinal = await client.memory.findUniqueOrThrow({ where: { id: first.memory.id } });
+    expect(winnerFinal.mergedFrom).toEqual([]);
+  });
+
   it('recall returns at most limit memories within the char cap', async () => {
     const { service } = await makeService();
     for (let i = 0; i < 6; i += 1) {

@@ -83,6 +83,13 @@ describe('SearchService CRUD', () => {
     expect(persisted.find((provider) => provider.id === 'b1')?.keyHint).toBeUndefined();
   });
 
+  it('clears the stored key when the endpoint changes without a replacement key', async () => {
+    await freshService().saveProvider({ ...brave, baseUrl: 'https://new-search.example' });
+    expect(deleteSecret).toHaveBeenCalledWith(searchProviderSecretKey('b1'));
+    const persisted = updateConfig.mock.calls[0][0].search.providers as SearchProviderConfig[];
+    expect(persisted.find((provider) => provider.id === 'b1')?.keyHint).toBeUndefined();
+  });
+
   it('rejects a searxng instance without a base URL', async () => {
     const svc = freshService();
     await expect(svc.saveProvider({ id: 's2', name: 'x', type: 'searxng', enabled: true })).rejects.toThrow(/base URL/i);

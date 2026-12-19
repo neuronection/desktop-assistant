@@ -2,6 +2,7 @@ import { randomUUID } from 'crypto';
 import { clipboard as electronClipboard, safeStorage } from 'electron';
 import type { PrismaClient } from 'generated/prisma/client';
 import type { ClipboardEntryView, ClipboardSettings, ClipboardStatus } from '@shared/clipboard';
+import { isSecureStorageAvailable } from '@main/security/storageBackend';
 
 const MAX_TEXT_BYTES = 100 * 1024;
 const POLL_MS = 750;
@@ -64,7 +65,7 @@ export class ClipboardService {
   private storage(): SecretStorage {
     return (
       this.deps.storage ?? {
-        isEncryptionAvailable: () => safeStorage.isEncryptionAvailable(),
+        isEncryptionAvailable: () => isSecureStorageAvailable(),
         encryptString: (value) => safeStorage.encryptString(value),
         decryptString: (value) => safeStorage.decryptString(value),
       }

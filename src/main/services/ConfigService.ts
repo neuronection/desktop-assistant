@@ -1,6 +1,4 @@
-import { readFile, writeFile, mkdir } from 'fs/promises';
-import { existsSync } from 'fs';
-import { join, dirname } from 'path';
+import { join } from 'path';
 import { getAppDataPath } from '@main/utils/config';
 import { AppConfig, DEFAULT_CONFIG, mergeWithDefaults, sanitizeConfigForSave } from '@shared/config/AppConfig';
 import { localizeHotkeys } from '@shared/shortcuts';
@@ -9,6 +7,8 @@ import { LLMProvider, Settings, UiState, WindowStateData } from '@shared/types';
 import { v4 as uuidv4 } from 'uuid';
 import { isDemoLaunch } from '@main/demo';
 import { SecretService, providerSecretKey } from '@main/services/SecretService';
+import { readJsonFile, writeJsonAtomic } from '@main/utils/jsonStore';
+import { logLine } from '@main/log';
 
 function validateProviders(providers: LLMProvider[]): void {
   const providerNames = new Map<string, string>();
@@ -65,6 +65,7 @@ export class MainConfigService {
    * mutation, consumed by the decision resolver's per-revision cache.
    */
   private revision = 0;
+  private loadWarning: string | null = null;
 
 
   private constructor() {
@@ -85,32 +86,46 @@ export class MainConfigService {
     }
     return MainConfigService.instance;
   }
+  private recordLoadWarning(message: string): void {
+    this.loadWarning = this.loadWarning ? `${this.loadWarning}; ${message}` : message;
+    console.error(message);
+    logLine('error', message);
+  }
+
+  getLoadWarning(): string | null {
+    return this.loadWarning;
+  }
+
   async loadWindowState(): Promise<void> {
-    try {
-      if (existsSync(this.windowStatePath)) {
-        const stateData = await readFile(this.windowStatePath, 'utf-8');
-        const savedState = JSON.parse(stateData);
-        this.windowState = {
-          ...this.windowState,
-          ...savedState
-        };
-      } else {
-        console.log('No window state file found, using defaults');
-        await this.saveWindowState();
-      }
-      } catch (error) {
-        console.error('Failed to load window state:', error);
-        this.windowState = { position: null, rememberedBounds: null, desktopBounds: null, desktopMaximized: false };
-      }
+    const reset = { position: null, rememberedBounds: null, desktopBounds: null, desktopMaximized: false };
+    const result = await readJsonFile<Record<string, unknown>>(this.windowStatePath, {
+      quarantine: true,
+      isValid: (value) => Boolean(value) && typeof value === 'object' && !Array.isArray(value),
+    });
+    if (result.status === 'ok') {
+      this.windowState = {
+        ...this.windowState,
+        ...result.value,
+      };
+      return;
+    }
+    if (result.status === 'missing') {
+      console.log('No window state file found, using defaults');
+      await this.saveWindowState();
+      return;
+    }
+    this.windowState = reset;
+    this.recordLoadWarning(
+      result.status === 'corrupt'
+        ? `Window state was corrupt and reset (backup: ${result.backupPath ?? 'unavailable'}): ${result.error}`
+        : `Window state could not be read and was reset: ${result.error}`
+    );
+    await this.saveWindowState();
   }
 
   async saveWindowState(): Promise<void> {
     try {
-      const stateDir = dirname(this.windowStatePath);
-      if (!existsSync(stateDir)) {
-        await mkdir(stateDir, { recursive: true });
-      }
-      await writeFile(this.windowStatePath, JSON.stringify(this.windowState, null, 2));
+      await writeJsonAtomic(this.windowStatePath, this.windowState, { mode: 0o600 });
     } catch (error) {
       console.error('Failed to save window state:', error);
     }
@@ -123,10 +138,12 @@ export class MainConfigService {
     await this.loadWindowState();
 
     try {
-      if (existsSync(this.configPath)) {
-        const configData = await readFile(this.configPath, 'utf-8');
-        const savedConfig = JSON.parse(configData);
-        this.config = mergeWithDefaults(upgradeConfig(savedConfig) as Partial<AppConfig>);
+      const result = await readJsonFile<Record<string, unknown>>(this.configPath, {
+        quarantine: true,
+        isValid: (value) => Boolean(value) && typeof value === 'object' && !Array.isArray(value),
+      });
+      if (result.status === 'ok') {
+        this.config = mergeWithDefaults(upgradeConfig(result.value) as Partial<AppConfig>);
         // Demo workspaces keep the documented fake local credential in
         // their isolated config (demo.ts: "not a secret") — scrubbing it
         // into the keyring would break demo turns on keyring-less hosts.
@@ -138,9 +155,17 @@ export class MainConfigService {
         }
         await this.saveConfig();
         console.log('Config loaded and merged successfully');
-      } else {
+      } else if (result.status === 'missing') {
         console.log('No config file found, using defaults');
         this.config = { ...DEFAULT_CONFIG };
+        await this.saveConfig();
+      } else {
+        this.config = { ...DEFAULT_CONFIG };
+        this.recordLoadWarning(
+          result.status === 'corrupt'
+            ? `Configuration was corrupt and reset to defaults (backup: ${result.backupPath ?? 'unavailable'}): ${result.error}`
+            : `Configuration could not be read and was reset to defaults: ${result.error}`
+        );
         await this.saveConfig();
       }
     } catch (error) {
@@ -154,12 +179,7 @@ export class MainConfigService {
         await SecretService.getInstance().scrubConfig(this.config);
       }
       this.config = sanitizeConfigForSave(this.config);
-      const configDir = dirname(this.configPath);
-      if (!existsSync(configDir)) {
-        await mkdir(configDir, { recursive: true });
-      }
-
-      await writeFile(this.configPath, JSON.stringify(this.config, null, 2));
+      await writeJsonAtomic(this.configPath, this.config, { mode: 0o600 });
       this.revision += 1;
     } catch (error) {
       console.error('Failed to save config:', error);
@@ -230,6 +250,17 @@ export class MainConfigService {
   async updateConfig(updates: Partial<AppConfig>): Promise<void> {
     if (updates.providers !== undefined) {
       validateProviders(updates.providers);
+      for (const provider of updates.providers) {
+        const existing = this.config.providers.find((candidate) => candidate.id === provider.id);
+        if (
+          existing &&
+          !provider.apiKey &&
+          (existing.type !== provider.type || (existing.apiBase ?? '') !== (provider.apiBase ?? ''))
+        ) {
+          await SecretService.getInstance().deleteSecret(providerSecretKey(provider.id));
+          provider.apiKeyHint = undefined;
+        }
+      }
     }
     this.config = { ...this.config, ...updates };
     await this.saveConfig();
@@ -274,6 +305,13 @@ export class MainConfigService {
         ...providerToUpdate,
         name: (providerToUpdate.name ?? '').trim(),
       };
+      const existing = this.config.providers[index];
+      const endpointChanged =
+        existing.type !== normalized.type || (existing.apiBase ?? '') !== (normalized.apiBase ?? '');
+      if (endpointChanged && !normalized.apiKey) {
+        await SecretService.getInstance().deleteSecret(providerSecretKey(normalized.id));
+        normalized.apiKeyHint = undefined;
+      }
       const next = [...this.config.providers];
       next[index] = normalized;
       validateProviders(next);
@@ -354,7 +392,7 @@ export class MainConfigService {
 
   resetToDefaults(): void {
     this.config = { ...DEFAULT_CONFIG };
-    this.saveConfig();
+    void this.saveConfig().catch(() => undefined);
   }
 
   exportConfig(): string {

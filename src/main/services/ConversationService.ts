@@ -1,4 +1,8 @@
 import { DatabaseService } from '@main/services/DatabaseService';
+import { rm } from 'node:fs/promises';
+import { basename, join } from 'node:path';
+import { getAppDataPath } from '@main/utils/config';
+import { parseImagePathList } from '@shared/schema/imagePathList';
 import { PrismaClient, Prisma } from 'generated/prisma/client';
 import { Conversation, Message, stringToMessageRole } from '@shared/database-types'
 import type { ConversationMetadata } from '@shared/types';
@@ -53,19 +57,23 @@ export class ConversationService {
   async getAllConversations(): Promise<Conversation[]> {
     try {
       const conversations = await this.db.conversation.findMany({
-        include: {
-          messages: {
-            orderBy: {
-              createdAt: 'asc'
-            }
-          }
+        select: {
+          id: true,
+          title: true,
+          createdAt: true,
+          updatedAt: true,
+          isArchived: true,
+          metadata: true,
+          activeRootId: true,
+          personaId: true,
+          personaLocale: true,
         },
         orderBy: {
           updatedAt: 'desc'
         }
       });
 
-      return conversations.map((conv): Conversation => this.mapConversation(conv as PrismaConversationWithMessages));
+      return conversations.map((conv): Conversation => this.mapConversationSummary(conv));
     } catch (error) {
       console.error('Failed to get all conversations:', error);
       throw new Error(`Failed to get conversations: ${error}`);
@@ -177,15 +185,54 @@ export class ConversationService {
     }
   }
 
+  private async toolResultImages(where: Prisma.ToolResultWhereInput): Promise<string[]> {
+    const rows = await this.db.toolResult.findMany({ where, select: { imagePaths: true } });
+    return rows.flatMap((row) => parseImagePathList(row.imagePaths));
+  }
+
+  private async removeToolResultImages(names: string[]): Promise<void> {
+    if (names.length === 0) {
+      return;
+    }
+    const dir = join(getAppDataPath(), 'tool-results');
+    for (const name of new Set(names)) {
+      const safe = basename(name);
+      if (!safe || safe !== name) {
+        continue;
+      }
+      await rm(join(dir, safe), { force: true }).catch(() => undefined);
+    }
+  }
+
   /**
-   * Delete conversation
+   * Delete conversation and cascade every owner-bound artifact: tool results
+   * (+ image files), checkpoints, graph telemetry, schedule/memory refs and
+   * audit conversation pointers (rows stay, refs are nulled).
    */
   async deleteConversation(id: string): Promise<void> {
     try {
-      await this.db.conversation.delete({
-        where: { id }
+      const threadWhere = { OR: [{ threadId: id }, { threadId: { startsWith: `${id}:` } }] };
+      const messages = await this.db.message.findMany({ where: { conversationId: id }, select: { id: true } });
+      const messageIds = messages.map((message) => message.id);
+      const toolWhere: Prisma.ToolResultWhereInput = messageIds.length > 0
+        ? { OR: [{ conversationId: id }, { messageId: { in: messageIds } }] }
+        : { conversationId: id };
+      const images = await this.toolResultImages(toolWhere);
+      await this.db.$transaction(async (tx) => {
+        await tx.toolResult.deleteMany({ where: toolWhere });
+        await tx.checkpointWrite.deleteMany({ where: threadWhere });
+        await tx.checkpoint.deleteMany({ where: threadWhere });
+        await tx.graphNodeRun.deleteMany({ where: threadWhere });
+        await tx.schedule.updateMany({ where: { conversationId: id }, data: { conversationId: null } });
+        await tx.memory.updateMany({ where: { conversationId: id }, data: { conversationId: null } });
+        await tx.aiCall.updateMany({ where: { conversationId: id }, data: { conversationId: null } });
+        await tx.toolCall.updateMany({
+          where: { OR: [{ conversationId: id }, ...(messageIds.length > 0 ? [{ messageId: { in: messageIds } }] : [])] },
+          data: { conversationId: null, messageId: null },
+        });
+        await tx.conversation.delete({ where: { id } });
       });
-
+      await this.removeToolResultImages(images);
     } catch (error) {
       console.error('Failed to delete conversation:', error);
       throw new Error(`Failed to delete conversation: ${error}`);
@@ -194,12 +241,25 @@ export class ConversationService {
 
 
   /**
-   * Clear all conversations
+   * Clear all conversations and every owner-bound artifact (tool results and
+   * images, checkpoints, graph telemetry, schedule/memory refs, audit refs).
    */
   async clearAllConversations(): Promise<void> {
     try {
-      await this.db.message.deleteMany();
-      const result = await this.db.conversation.deleteMany();
+      const images = await this.toolResultImages({});
+      await this.db.$transaction(async (tx) => {
+        await tx.toolResult.deleteMany();
+        await tx.checkpointWrite.deleteMany();
+        await tx.checkpoint.deleteMany();
+        await tx.graphNodeRun.deleteMany();
+        await tx.message.deleteMany();
+        await tx.conversation.deleteMany();
+        await tx.schedule.updateMany({ data: { conversationId: null } });
+        await tx.memory.updateMany({ data: { conversationId: null } });
+        await tx.aiCall.updateMany({ data: { conversationId: null } });
+        await tx.toolCall.updateMany({ data: { conversationId: null, messageId: null } });
+      });
+      await this.removeToolResultImages(images);
     } catch (error) {
       console.error('Failed to clear all conversations:', error);
       throw new Error(`Failed to clear conversations: ${error}`);
@@ -526,6 +586,30 @@ export class ConversationService {
       }
     });
     return this.mapConversation(conversation as PrismaConversationWithMessages);
+  }
+
+  private mapConversationSummary(dbConversation: {
+    id: string;
+    title: string;
+    createdAt: Date;
+    updatedAt: Date;
+    isArchived: boolean;
+    metadata: unknown;
+    activeRootId: string | null;
+    personaId: string | null;
+    personaLocale: string | null;
+  }): Conversation {
+    return {
+      id: dbConversation.id,
+      title: dbConversation.title,
+      createdAt: dbConversation.createdAt,
+      updatedAt: dbConversation.updatedAt,
+      isArchived: dbConversation.isArchived,
+      metadata: parseConversationMetadata(dbConversation.metadata),
+      personaId: dbConversation.personaId ?? null,
+      personaLocale: dbConversation.personaLocale ?? null,
+      messages: [],
+    };
   }
 
   private mapConversation(dbConversation: PrismaConversationWithMessages): Conversation {

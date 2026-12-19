@@ -31,7 +31,7 @@ composer, or press `Ctrl+K` / `Cmd+K`.
 
 ### Snippets
 
-**Settings → Commands → Snippets** stores literal text expanders. Each has a
+**Settings → Integrations → Commands → Snippets** stores literal text expanders. Each has a
 keyword, an optional title and a body; typing the keyword in the palette (or
 `/keyword`) inserts the body into the composer instead of starting a turn.
 Placeholders: `{date}` (local date), `{clipboard}` (current clipboard text) and
@@ -57,7 +57,7 @@ Free-text commands take the **whole rest of the line** as their argument
 optional settings are passed as **inline flags** — `/web my query
 --maxResults 5`, `/remember my fact --tags work,life` — or left to the
 command's default (the help pane shows it and links "Set defaults…" to
-Settings → Commands). Unknown flags and invalid values stay part of the text,
+Settings → Integrations → Commands). Unknown flags and invalid values stay part of the text,
 so a query may safely contain dashes. Commands with an optional *path*
 argument keep both forms (`/find *.md ~/docs` and `/find *.md --root ~/docs`).
 
@@ -137,7 +137,7 @@ launcher/desktop without a model turn and are never proposed by the model
 
 ## Custom commands
 
-**Settings → Commands → My commands** lets you add two kinds:
+**Settings → Integrations → Commands → My commands** lets you add two kinds:
 
 - **Tool command** — wraps a native tool with argument templates. Use
   `{{1}}`, `{{2}}` … for palette arguments.
@@ -152,7 +152,7 @@ bound copies of a command with their own arguments and alias.
 
 ## Integration packs
 
-**Settings → Commands → Integrations** imports a declarative
+**Settings → Integrations → Commands → Integrations** imports a declarative
 `integration.json` manifest. Packs can define HTTP, tool or prompt
 commands, with `${secret:name}` header references whose values are stored
 in the OS keyring (only the reference is kept in config). A pack that no
@@ -160,7 +160,7 @@ longer validates at boot self-disables with an error.
 
 ## Applications
 
-**Settings → Commands → Applications** controls app discovery and
+**Settings → Integrations → Commands → Applications** controls app discovery and
 launching:
 
 - **Allow app launching** — master switch for app entries (palette and
@@ -173,7 +173,7 @@ launching:
 
 ## Command history
 
-**Settings → Commands → History**:
+**Settings → Integrations → Commands → History**:
 
 - **Remember command usage** — enables the `CommandInvocation` log.
 - **Keep history for N days** — retention.

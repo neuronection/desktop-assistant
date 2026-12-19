@@ -1,5 +1,5 @@
 import type { FileSnapshotService } from '@main/services/FileSnapshotService';
-import { resolveWithinGrantedRoots } from '@main/ai/tools/policy';
+import { resolveConfinedWithinGrantedRoots } from '@main/ai/tools/policy';
 import { register } from './register';
 import { IPC } from '@shared/ipc/registry';
 
@@ -13,14 +13,19 @@ export function registerFilesIpc(deps: FilesIpcDeps): void {
 
   register(IPC['files:snapshots:list'], async () => {
     const roots = grantedRoots();
-    return (await fileSnapshots.list()).map((row) => ({
-      ...row,
-      allowed: resolveWithinGrantedRoots(roots, row.path) !== null,
-    }));
+    return Promise.all(
+      (await fileSnapshots.list()).map(async (row) => ({
+        ...row,
+        allowed: (await resolveConfinedWithinGrantedRoots(roots, row.path, { allowMissing: true })) !== null,
+      }))
+    );
   });
 
   register(IPC['files:snapshots:revert'], async (_event, id: string) => {
     const roots = grantedRoots();
-    return fileSnapshots.revert(id, (path) => resolveWithinGrantedRoots(roots, path) !== null);
+    return fileSnapshots.revert(
+      id,
+      async (path) => (await resolveConfinedWithinGrantedRoots(roots, path, { allowMissing: true })) !== null
+    );
   });
 }

@@ -137,6 +137,8 @@ export interface TurnTraceStep {
   endedAt?: number;
   summary?: string;
   detail?: unknown;
+  /** Stable hash of the tool arguments (persisted/broadcast traces never carry raw args). */
+  argsHash?: string;
   /** Tool execution outcome (tool_result steps). */
   status?: 'ok' | 'error';
   /** Full, untruncated tool response text (tool_result steps). */
@@ -226,6 +228,9 @@ export interface TurnStartRequest {
   /** Edit/regenerate intents pre-create the anchor; a plain send creates its own user row. */
   branch?: TurnBranchRequest;
 }
+
+/** Renderer watchdog: above the main agent wall clock + approval waits + salvage grace. */
+export const TURN_RENDERER_TIMEOUT_MS = 420_000;
 
 export interface TurnStartResult {
   tempMessageId: string;

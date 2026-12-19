@@ -1,5 +1,7 @@
 # Versioning & Migration
 
+> **Shipped status: blocked on every platform.** The containment grade is `none` on Linux, macOS and Windows, so code-pack (T2) import and enabling are refused in this build. The material below documents the seam/contract and its tests — it is not a runnable path in this release.
+
 How the pack contract versions, what may never happen to a vocabulary,
 and what concretely becomes of an installed pack when versions move.
 

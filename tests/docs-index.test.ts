@@ -150,6 +150,19 @@ describe('DocsIndexService (real SQLite FTS5)', () => {
     expect(await service.search('Alpha')).toHaveLength(0);
   });
 
+  it('filters search hits to currently allowed roots', async () => {
+    const { service, root } = await makeService();
+    const other = await mkdtemp(join(dataDir, 'root-allowed-'));
+    await writeFile(join(root, 'a.md'), 'canary in revoked root');
+    await writeFile(join(other, 'b.md'), 'canary in allowed root');
+    await service.indexRoot(root);
+    await service.indexRoot(other);
+    const revokedOnly = await service.search('canary', 6, [other]);
+    expect(revokedOnly.length).toBeGreaterThan(0);
+    expect(revokedOnly.every((hit) => hit.root === other)).toBe(true);
+    expect(await service.search('canary', 6, [])).toEqual([]);
+  });
+
   it('returns no hits for syntax-only or empty queries', async () => {
     const { service, root } = await makeService();
     await writeFile(join(root, 'a.md'), 'Neutral body.');

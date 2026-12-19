@@ -3,6 +3,7 @@ import {
   SPEECH_HUD_SIZE,
   SPEECH_OVERLAY_ALWAYS_ON_TOP_LEVEL,
   buildSpeechOverlayWindowOptions,
+  chooseSpeechHudDisplay,
   computeDotHudBounds,
   computeEdgeHudBounds,
   computeSpeechHudBounds,
@@ -491,5 +492,21 @@ describe('HUD drag + drop (plan 58 addendum)', () => {
     });
     expect(dot.dot?.xRatio).toBeCloseTo(0.25, 2);
     expect(dot.dot?.yRatio).toBeCloseTo(0.25, 2);
+  });
+});
+
+describe('speech HUD display persistence (DA-039)', () => {
+  const displays = [
+    { id: 1, workArea: { x: 0, y: 0, width: 1920, height: 1080 } },
+    { id: 2, workArea: { x: 1920, y: 0, width: 1280, height: 720 } },
+  ];
+
+  it('restores the saved display when it still exists', () => {
+    expect(chooseSpeechHudDisplay(2, displays, displays[0])).toBe(displays[1]);
+  });
+
+  it('falls back to the primary display when the saved display is gone', () => {
+    expect(chooseSpeechHudDisplay(99, displays, displays[0])).toBe(displays[0]);
+    expect(chooseSpeechHudDisplay(null, displays, displays[0])).toBe(displays[0]);
   });
 });

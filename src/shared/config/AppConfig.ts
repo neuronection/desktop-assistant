@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { AiTask, ConversationSettings, BehaviorSettings, HotkeyAction, HotkeySettings, LLMProvider, LLMProviderType, ModelCapability, Preferences, UpdateSettings, VoiceSettings, WindowSettings, TaskAssignmentMap, TaskFallbackMap } from '../types';
+import { AiTask, ConversationSettings, BehaviorSettings, HotkeyAction, HotkeySettings, LLMProvider, LLMProviderType, Preferences, UpdateSettings, VoiceSettings, WindowSettings, TaskAssignmentMap, TaskFallbackMap } from '../types';
 import { defaultHotkeyLabel, localizeHotkeys } from '../shortcuts';
 import { CONFIG_SCHEMA_VERSION, stripUnknownKeys } from './configVersion';
 import type { UsageSettings } from '@shared/usage';
@@ -56,7 +56,6 @@ import { normalizeCustomLanguageCode, resolveLanguage } from '../languages';
 import { DEFAULT_LOCALE, isShippedLocale, normalizeLocale, type ShippedLocale } from '../i18n';
 import type { CustomLanguageEntry } from '../languages';
 import { ThemeType } from '@shared/constants/themes';
-import { TEXT } from '@shared/constants/text';
 import { v4 as uuidv4 } from 'uuid';
 
 // =============================================================================
@@ -298,6 +297,7 @@ const SPEECH_VOICE_DEFAULTS = {
   speechHudEdgeRatio: 0.5,
   speechHudDotXRatio: 1,
   speechHudDotYRatio: 1,
+  speechHudDisplayId: null as number | null,
   hudContentProtection: false,
   hubDockText: 'latest' as const,
   hubDockWidth: 'auto' as const,
@@ -387,6 +387,7 @@ export const DEFAULT_CONFIG: AppConfig = {
       defaultMode: 'launcher',
       autoScroll: false,
       notifyOnComplete: true,
+      notifyPreview: false,
       hideOnBlur: false,
       traceDetails: false,
       memoryContext: true,
@@ -851,6 +852,7 @@ const speechSettingsSchema = z.object({
   speechHudEdgeRatio: boundedRatio(SPEECH_VOICE_DEFAULTS.speechHudEdgeRatio),
   speechHudDotXRatio: boundedRatio(SPEECH_VOICE_DEFAULTS.speechHudDotXRatio),
   speechHudDotYRatio: boundedRatio(SPEECH_VOICE_DEFAULTS.speechHudDotYRatio),
+  speechHudDisplayId: z.number().int().nullable().catch(SPEECH_VOICE_DEFAULTS.speechHudDisplayId),
   hudContentProtection: z.boolean().catch(SPEECH_VOICE_DEFAULTS.hudContentProtection),
   hubDockText: z.enum(['off', 'latest']).catch(SPEECH_VOICE_DEFAULTS.hubDockText),
   hubDockWidth: z

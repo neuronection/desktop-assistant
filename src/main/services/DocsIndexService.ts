@@ -31,6 +31,11 @@ export interface IndexSummary {
 
 let clientProvider: (() => PrismaClient) | null = null;
 let shared: DocsIndexService | null = null;
+let allowedRootsProvider: (() => string[]) | null = null;
+
+export function setDocsAllowedRootsProvider(provider: (() => string[]) | null): void {
+  allowedRootsProvider = provider;
+}
 
 export function setDocsIndexClientProvider(provider: (() => PrismaClient) | null): void {
   clientProvider = provider;
@@ -177,11 +182,32 @@ export class DocsIndexService {
     return summary;
   }
 
-  async search(query: string, limit = SEARCH_RESULT_CAP): Promise<DocsSearchHit[]> {
+  async search(query: string, limit = SEARCH_RESULT_CAP, allowedRoots?: string[]): Promise<DocsSearchHit[]> {
     await this.setup();
     const match = buildFtsQuery(query);
     if (!match) {
       return [];
+    }
+    const roots = allowedRoots ?? allowedRootsProvider?.();
+    if (roots !== undefined) {
+      if (roots.length === 0) {
+        return [];
+      }
+      const placeholders = roots.map(() => '?').join(', ');
+      const rows = (await this.client().$queryRawUnsafe<Array<{ path: string; root: string; chunkIndex: number; excerpt: string; rank: number }>>(
+        `SELECT "DocChunk".path AS path, "DocChunk".root AS root, "DocChunk".chunkIndex AS chunkIndex,
+                snippet("DocChunk_fts", 0, '', '…', '…', ${SNIPPET_CHARS}) AS excerpt,
+                bm25("DocChunk_fts") AS rank
+           FROM "DocChunk_fts"
+           JOIN "DocChunk" ON "DocChunk".rowid = "DocChunk_fts".rowid
+          WHERE "DocChunk_fts" MATCH ? AND "DocChunk".root IN (${placeholders})
+          ORDER BY rank
+          LIMIT ?`,
+        match,
+        ...roots,
+        limit
+      )) as Array<{ path: string; root: string; chunkIndex: number; excerpt: string; rank: number }>;
+      return rows.map((row) => ({ path: row.path, root: row.root, chunkIndex: row.chunkIndex, excerpt: row.excerpt }));
     }
     const rows = (await this.client().$queryRawUnsafe<Array<{ path: string; root: string; chunkIndex: number; excerpt: string; rank: number }>>(
       `SELECT "DocChunk".path AS path, "DocChunk".root AS root, "DocChunk".chunkIndex AS chunkIndex,

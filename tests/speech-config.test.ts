@@ -28,6 +28,7 @@ describe('speech voice config (plan 58 D5/D12)', () => {
       speechHudEdgeRatio: 0.5,
       speechHudDotXRatio: 1,
       speechHudDotYRatio: 1,
+      speechHudDisplayId: null,
       hudContentProtection: false,
       hubDockText: 'latest',
       hubDockWidth: 'auto',
@@ -122,6 +123,9 @@ describe('speech voice config (plan 58 D5/D12)', () => {
     expect(merged({ speechHudEdgeRatio: 4 }).voice.speechHudEdgeRatio).toBe(1);
     expect(merged({ speechHudDotXRatio: Number.NaN }).voice.speechHudDotXRatio).toBe(1);
     expect(merged({ speechHudDotYRatio: 0.1234 }).voice.speechHudDotYRatio).toBe(0.123);
+    expect(merged({ speechHudDisplayId: 42 }).voice.speechHudDisplayId).toBe(42);
+    expect(merged({ speechHudDisplayId: 1.5 as never }).voice.speechHudDisplayId).toBeNull();
+    expect(merged({ speechHudDisplayId: 'x' as never }).voice.speechHudDisplayId).toBeNull();
     expect(merged({ speechHudStyle: 'dot' }).voice.speechHudStyle).toBe('dot');
     expect(merged({ speechHudStyle: 'mini' as never }).voice.speechHudStyle).toBe('dot');
   });
@@ -167,6 +171,7 @@ describe('speech voice config (plan 58 D5/D12)', () => {
       speechHudEdgeRatio: 0.5,
       speechHudDotXRatio: 1,
       speechHudDotYRatio: 1,
+      speechHudDisplayId: null,
       hudContentProtection: false,
       hubDockText: 'latest',
       hubDockWidth: 'auto',
