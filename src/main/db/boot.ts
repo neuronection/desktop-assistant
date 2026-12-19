@@ -1,5 +1,5 @@
 import type { PrismaClient } from 'generated/prisma/client';
-import { copyFileSync, existsSync } from 'fs';
+import { chmodSync, copyFileSync, existsSync } from 'fs';
 import { TEXT, interpolate } from '@shared/constants/text';
 import { MIGRATIONS, SCHEMA_VERSION } from './migrations';
 import { splitStatements } from './sql';
@@ -44,6 +44,11 @@ async function backupBeforeLift(
   }
   await prisma.$queryRawUnsafe('PRAGMA wal_checkpoint(TRUNCATE);');
   copyFileSync(databasePath, target);
+  try {
+    chmodSync(target, 0o600);
+  } catch {
+    // Best-effort: the backup still exists even on filesystems without modes.
+  }
   console.log(`Database backup written before lift: ${target}`);
 }
 

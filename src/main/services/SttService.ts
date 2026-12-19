@@ -7,6 +7,7 @@ import { resolveTaskModel } from '@shared/ai/tasks';
 import { isKeylessProvider } from '@shared/ai/local';
 import { AiTask } from '@shared/types';
 import { sanitizeTranscript, transcribeAudio } from '@main/ai/stt';
+import { recordAiCall } from '@main/ai/audit';
 
 export class SttService {
   private configService: MainConfigService;
@@ -42,6 +43,19 @@ export class SttService {
     }
 
     const signal = beginAudioOp(requestId);
+    const startedAt = Date.now();
+    const audit = (outcome: 'ok' | 'error', error?: string): void => {
+      void Promise.resolve(
+        recordAiCall({
+          task: AiTask.STT,
+          providerId: resolution.providerId,
+          model: resolution.modelId,
+          durationMs: Date.now() - startedAt,
+          outcome,
+          ...(error ? { error: error.slice(0, 300) } : {}),
+        })
+      ).catch(() => undefined);
+    };
     try {
       const raw = await transcribeAudio({
         apiKey: apiKey || 'local-server',
@@ -52,13 +66,17 @@ export class SttService {
         signal,
         timeout: typeof resolution.provider.timeout === 'number' ? resolution.provider.timeout : undefined,
       });
+      audit('ok');
       return sanitizeTranscript(raw);
     } catch (error) {
       if (isAbortError(error)) {
+        audit('error', 'cancelled');
         return null;
       }
+      const message = (error as Error).message;
+      audit('error', message);
       console.error('Error calling STT API:', error);
-      throw new Error(`STT request failed: ${(error as Error).message}`);
+      throw new Error(`STT request failed: ${message}`);
     } finally {
       endAudioOp(requestId);
     }

@@ -480,7 +480,7 @@ export class TurnManager {
               : interpolate(TEXT.TURN_MODEL_UNAVAILABLE_PROVIDER, { model: overrideModelId })
           );
         }
-        throw new Error('No model is assigned to the chat task. Pick one in Settings → Models.');
+        throw new Error('No model is assigned to the chat task. Pick one in Settings → API Settings → Task Assignments.');
       }
       provider = resolution.provider;
       model = resolution.model;

@@ -1,5 +1,7 @@
 # Developer diagnostics
 
+> **Shipped status: blocked on every platform.** The containment grade is `none` on Linux, macOS and Windows, so code-pack (T2) import and enabling are refused in this build. The material below documents the seam/contract and its tests — it is not a runnable path in this release.
+
 Testing and debugging packs: the author-time loop, the validator corpus
 pattern, stubbed and full-stack runs, where the truth lives on disk, and
 the failure table. The user-side symptom walkthrough is
@@ -28,12 +30,13 @@ every failure mode the repo's own suites test has a row here or there.
    directory is unregistered.
 7. **Sandboxed packs**: the reference fixture
    (`tests/fixtures/sandbox/reference-pack/`) installs through the REAL
-   pipeline in `tests/app-pack-sandbox*.test.ts` — copy it, then keep your
-   variant in a fixture dir with its own suite.
+   pipeline in `tests/app-pack-sandbox*.test.ts`; it stays test-only while the
+   containment grade is `none` — keep authoring declarative T0 packs until a
+   sandbox backend ships, and keep any test variant in a fixture dir.
 
 ## Debugging
 
-- **Self-disable reasons**: Settings → Apps → Mini-apps shows the
+- **Self-disable reasons**: Settings → Integrations → Packs shows the
   path-precise validation error on the pack card. `MiniAppView.error` is
   the wire field.
 - **Run state**: the Runs page (status, estimate/actual calls, tokens,

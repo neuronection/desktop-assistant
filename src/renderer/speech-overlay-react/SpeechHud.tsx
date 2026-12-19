@@ -651,7 +651,6 @@ export function SpeechHudDot({
   dictationPhase,
   direction = 'end',
   micLevel,
-  onDictate,
   onSendDictation,
   onStopDictation,
   onContinueDictation,
@@ -1174,7 +1173,6 @@ export function SpeechHud(props: SpeechHudProps): React.ReactElement {
   const flash = useHudFlash(props.snapshot.lastError, props.snapshot.utteranceId);
   const size = props.size ?? HUD_SIZE_TOKENS.comfort;
   const box = speechHudBox(style, side, props.dock);
-  const draftCount = props.draftCount ?? 0;
   const stage = (hud: React.ReactElement): React.ReactElement => (
     <div
       className="hud-stage"

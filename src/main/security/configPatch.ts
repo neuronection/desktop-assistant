@@ -49,6 +49,12 @@ export function sanitizeConfigPatch(
       (next as Record<string, unknown>)[key] = incoming[key];
     }
   }
+  if (next.voice && typeof next.voice === 'object') {
+    next.voice = {
+      ...(next.voice as AppConfig['voice']),
+      speechHudDisplayId: current.voice.speechHudDisplayId ?? null,
+    };
+  }
   if (Array.isArray(incoming.providers)) {
     next.providers = current.providers.map((existing) => {
       const incomingProvider = incoming.providers?.find((candidate) => candidate.id === existing.id);

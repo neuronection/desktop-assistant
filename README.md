@@ -110,14 +110,11 @@ It is **beta** software (formerly known as *AI Launcher*).
   search, read, assess, synthesize — narrated live as node steps in both windows
   and ending in a cited report. Web reads inside it follow the same approval gates.
 
-  > Screenshot placeholder (flow UI): an on-target capture of the FlowCard with
-  > live research node steps is still owed — this placeholder marks the spot
-  > rather than faking one.
 
 - **Decisions, not just chat.** An optional decision layer runs *before* the chat
   model: short commands dispatch straight to tools, and the same layer powers voice
   auto-send, prompt-armed auto-speak, custom rules, and live-conversation
-  interruption. Assign a decision model in Settings → API → Tasks — see
+  interruption. Assign a decision model in Settings → API Settings → Task Assignments — see
   [Decisions](#decisions).
 
 ## Decisions
@@ -171,7 +168,7 @@ Deep dive: [Decisions](docs/user/decisions.md) and the
 - **Real-time streaming** — token-level rendering with markdown, code highlighting,
   math (KaTeX) and diagrams.
 - **Voice input** — dictate through the speech-to-text model you assign in
-  Settings → API → Tasks.
+  Settings → API Settings → Task Assignments.
 - **Spoken replies** — optional text-to-speech through any OpenAI-compatible
   `/audio/speech` endpoint, with a stop control and per-reply "speak" buttons.
 - **Always-available HUD (the hub)** — an edge knob (or now-playing card or
@@ -250,8 +247,7 @@ Deep dive: [Decisions](docs/user/decisions.md) and the
 
 - **Keys in the OS keyring** — provider, STT and MCP secrets never touch
   `config.json`, the database, or logs; masked everywhere in the UI.
-- **Local-only history** — SQLite in your user-data directory; delete it and the
-  app is gone.
+- **Local-only history** — SQLite in your user-data directory; see [Uninstall and data cleanup](#uninstall-and-data-cleanup).
 - **Default-deny approvals** — unanswered approval requests auto-deny after 60 s;
   cancelling during an approval counts as a denial; everything is audited.
 - **Hardened renderer** — context isolation, sandboxed production renderer, strict
@@ -313,8 +309,14 @@ latest build:
 | macOS (Intel) | `Desktop-Assistant-macos.dmg` | [download](https://github.com/neuronection/desktop-assistant/releases/latest/download/Desktop-Assistant-macos.dmg) |
 | macOS (Apple Silicon) | `Desktop-Assistant-macos-arm64.dmg` | [download](https://github.com/neuronection/desktop-assistant/releases/latest/download/Desktop-Assistant-macos-arm64.dmg) |
 
-Verify downloads against the `SHA256SUMS.txt` published with each release.
-All installers and older versions: [Releases](https://github.com/neuronection/desktop-assistant/releases/latest).
+Verify downloads against the `SHA256SUMS.txt` published with each release
+(each release also attaches `LICENSE`, `THIRD-PARTY-NOTICES.md` and
+`sbom.cdx.json`). Builds are currently **unsigned**: Windows SmartScreen and
+macOS Gatekeeper will warn, and macOS builds are not notarized yet. Only
+download from the releases page and check the checksum; on macOS you may need
+to allow the app in **System Settings → Privacy & Security** after the first
+launch attempt. All installers and older versions:
+[Releases](https://github.com/neuronection/desktop-assistant/releases/latest).
 
 ### Run from source (developers)
 
@@ -340,7 +342,7 @@ Prebuilt binaries are published on the releases page with each tagged release.
 
 ### Connect an AI provider
 
-First run shows a **Set up AI** card in Settings → API (also reachable from the
+First run shows a **Set up AI** card in Settings → API Settings (also reachable from the
 chat empty state and the tray menu). Pick a provider card — OpenAI, Google
 Gemini, OpenRouter, Anthropic, Groq, Mistral, DeepSeek, or local Ollama
 (detected automatically when running) — paste your API key (it goes into your
@@ -397,10 +399,22 @@ engine; secrets resolve in main at call time and never cross back. Deep dive:
 | **Ctrl+E** | Expand/collapse the full transcript (launcher) |
 | **Ctrl+D** | Open desktop mode (launcher) |
 | **Ctrl+K** | Open the command palette |
+| **Ctrl+/** | Open the shortcuts sheet (every configured accelerator) |
 | **Ctrl+,** | Open settings (default global hotkey) |
+| **Ctrl+F** | Search conversations (desktop window) |
+| **Ctrl+N** | New conversation (desktop window) |
+| **Ctrl+B** | Toggle the sidebar (desktop window) |
 | **Enter** | Send message |
 | **Shift+Enter** | New line |
 | **Hold Control** | Push-to-talk while the launcher is focused (voice enabled) |
+| **Ctrl/Cmd+Alt+Space** | Start a live conversation (default, editable) |
+| **Ctrl/Cmd+Shift+Space** | Stop speaking / interrupt live mode (default, editable) |
+| **Ctrl/Cmd+Shift+S** | Speak the selected text (default, editable) |
+
+Other global actions (Start Voice Recording, screen/region capture, Pause
+Speaking, Expand, Open Desktop, command palette) can be bound in
+**Settings → Hotkeys**; the **Start Voice Recording** hotkey has no default
+binding. The shortcuts sheet (`Ctrl+/`) lists every configured chord.
 
 ## Supported providers
 
@@ -415,8 +429,10 @@ engine; secrets resolve in main at call time and never cross back. Deep dive:
 | DeepSeek | `https://api.deepseek.com/v1` | [Docs](https://api-docs.deepseek.com) |
 | Ollama (local) | `http://localhost:11434/v1` | [Docs](https://github.com/ollama/ollama#quickstart) |
 
-The TypeSafe decision-model preset rides the OpenRouter card. Any other
-OpenAI-compatible endpoint works — add it with its base URL and key in settings.
+A decision-model card (TypeSafe System One via OpenRouter or a compatible
+endpoint) is also offered in setup; the OpenRouter provider card carries the
+preset decision models. Any other OpenAI-compatible endpoint works — add it
+with its base URL and key in settings.
 
 For the optional decision layer, see [Decisions](#decisions): assign a decision model
 per capability slot (a purpose-built decision transport or an ordinary chat model).
@@ -429,6 +445,8 @@ Full documentation index: [docs/README.md](docs/README.md).
 
 - [User guide](docs/user/README.md) — install, the launcher and desktop windows,
   voice, tools and approvals, memory, decisions, automation, settings, privacy.
+- [Privacy and security](docs/user/privacy-and-security.md) — data locations,
+  uninstall/cleanup, secrets, trust boundary and outbound destinations.
 
 **For developers**
 
@@ -470,7 +488,7 @@ Honest boundaries — not every limitation is a bug:
   action: bundled reviewed presets only pre-fill an endpoint/auth form, and stdio
   servers run local commands you configure, with their secrets in the keyring.
 - **Manual verification pending.** The automated gate (`npm run verify`: lint,
-  typecheck, 3,500+ tests, build) is green; accessibility (axe) and
+  typecheck, the full Vitest suite, build) is green; accessibility (axe) and
   per-desktop-environment visual passes are tracked in
   [docs/STATUS.md](docs/STATUS.md).
 
@@ -485,6 +503,8 @@ user guides under `docs/user/`, architecture and engineering guides under
 
 Questions: [Discord](https://discord.com/invite/SZCXNTwv) ·
 Bugs & feature requests: [Issues](https://github.com/neuronection/desktop-assistant/issues) ·
+Privacy policy: [Privacy and security](docs/user/privacy-and-security.md) ·
+Accessibility: [Accessibility](#accessibility) ·
 Support development: [Buy Me a Coffee](https://buymeacoffee.com/neuronection)
 
 ## Contributing
@@ -501,10 +521,35 @@ CHANGELOG entry (see `AGENTS.md` for the workflow). See
 [CONTRIBUTING.md](CONTRIBUTING.md) for the ground rules and
 [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) for community expectations.
 
+## Accessibility
+
+Desktop Assistant targets the family accessibility bar: keyboard-operable
+dialogs, menus, approval cards and settings (with `Escape` ladders and focus
+return), visible focus rings, semantic labels and live regions, reduced-motion
+respect for HUD/stream animations, and automated axe scans across the main
+surfaces that stay violation- and exclusion-free in CI. A manual
+keyboard/screen-reader and OS-scaling pass is tracked in
+[docs/STATUS.md](docs/STATUS.md#pending-on-target-verification). Report
+accessibility issues through GitHub Issues with the hardware/OS and step
+details.
+
+## Uninstall and data cleanup
+
+Your data lives in the OS `userData` directory — Linux
+`~/.config/desktop-assistant/`, macOS `~/Library/Application Support/Desktop Assistant/`,
+Windows `%APPDATA%\Desktop Assistant\`. Deleting that directory resets the
+app to first-run state. Turn off **Launch Desktop Assistant on system startup**
+(General) or remove its login/autostart entry, remove any calendar OAuth grant
+in the provider's own settings if connected, and uninstall the application
+through your OS. Full inventory, retention and cleanup details are in
+[Privacy and security](docs/user/privacy-and-security.md#uninstalling-and-cleaning-up).
+
 ## Security
 
 Found a vulnerability? Do not open a public issue — see
-[SECURITY.md](SECURITY.md) for the private disclosure process.
+[SECURITY.md](SECURITY.md) for the private disclosure process. Release builds
+are currently unsigned; see [Install from the latest release](#install-from-the-latest-release)
+and [Build outputs and releases](SECURITY.md#build-outputs-and-releases).
 
 <!-- NEURONECTION:ECOSYSTEM:START -->
 ---

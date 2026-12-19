@@ -10,7 +10,9 @@ on:
     branches: [main]
     paths:
       - 'src/main/**'
-      - 'src/shared/ai/**'
+      - 'src/shared/**'
+      - 'package.json'
+      - 'package-lock.json'
       - 'contracts/**'
       - 'scripts/check-ai-alignment.sh'
       - 'scripts/check-byok-contract.sh'
@@ -18,7 +20,9 @@ on:
   pull_request:
     paths:
       - 'src/main/**'
-      - 'src/shared/ai/**'
+      - 'src/shared/**'
+      - 'package.json'
+      - 'package-lock.json'
       - 'contracts/**'
       - 'scripts/check-ai-alignment.sh'
       - 'scripts/check-byok-contract.sh'
@@ -28,10 +32,11 @@ on:
 jobs:
   align:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Run AI alignment gate
         run: bash scripts/check-ai-alignment.sh --self --mode strict
       - name: Run BYOK contract gate

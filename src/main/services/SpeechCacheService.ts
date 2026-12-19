@@ -2,7 +2,6 @@ import { createHash } from 'node:crypto';
 import { getAppDataPath } from '@main/utils/config';
 import { mkdir, readdir, readFile, rename, rm, stat, utimes, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { app } from 'electron';
 import { LLMProviderType } from '@shared/types';
 import { speechCacheUrl, type SpeechCacheStats } from '@shared/speech';
 import { MainConfigService } from '@main/services/ConfigService';

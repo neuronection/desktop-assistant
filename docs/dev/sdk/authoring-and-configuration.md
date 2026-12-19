@@ -1,5 +1,7 @@
 # Authoring & Configuration
 
+> **Shipped status: blocked on every platform.** The containment grade is `none` on Linux, macOS and Windows, so code-pack (T2) import and enabling are refused in this build. The material below documents the seam/contract and its tests — it is not a runnable path in this release.
+
 The manifest reference: every field a pack can declare, what the host does
 with it, and the rules the validator enforces. The normative source is
 [`contracts/mini-app-packs.json`](https://github.com/neuronection/desktop-assistant/blob/main/contracts/mini-app-packs.json);
@@ -356,7 +358,7 @@ Closed component vocabulary; the host renders everything:
 Every non-`actions` node needs an i18n `report.<id>` key. With `ui:window`
 declared, the report modal gains an **Open in window** button and the same
 renderer hosts it in a constrained app window (one per pack — see
-[Security & Gotchas](security-and-gotchas.md#uiwindow-the-host-owned-window)).
+[Security & Gotchas](security-and-gotchas.md#uiwindow--the-host-owned-window)).
 
 ## Live card schema
 

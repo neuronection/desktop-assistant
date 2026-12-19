@@ -2,15 +2,12 @@ import { app, BrowserWindow } from 'electron';
 import { getAppDataPath } from '@main/utils/config';
 import { randomUUID, createHash } from 'crypto';
 import { mkdir, rename, copyFile, rm } from 'fs/promises';
-import type { AppConfig } from '@shared/config/AppConfig';
 import { parseMiniAppRunExecution } from '@shared/schema/miniAppRunExecution';
-import type { LLMProvider } from '@shared/types';
 import { providerSecretKey } from '@main/services/SecretService';
 import {
   DEFAULT_LIVE_CARD,
   resolveSandboxLimits,
   validatePackConfig,
-  type ImportMiniAppResult,
   type MiniAppLiveCardView,
   type MiniAppRunDiffView,
   type MiniAppRunExecutionView,
@@ -18,9 +15,6 @@ import {
   type MiniAppRunReportView,
   type MiniAppRunStats,
   type MiniAppRunView,
-  type MiniAppSaveConfigResult,
-  type MiniAppSetEnabledResult,
-  type MiniAppsState,
   type PackError,
 } from '@shared/app-pack';
 import { mkdirSync } from 'node:fs';
@@ -36,7 +30,7 @@ import { PackFs, validateRunRoot } from './capabilities/fs';
 import { PackRunBridge } from './capabilities/run';
 import type { DecisionEngineDeps } from '@main/ai/decide';
 import { resolveDecision } from '@main/ai/decide';
-import { diffRuns, exportRunReport } from './run/export';
+import { diffRuns } from './run/export';
 import { MiniAppRunService } from './run/RunService';
 import { digestEnabled, summarizeRunDigest, draftRulesFromIntent, learnRulesFromOverrides, ruleDraftingEnabled, ruleLearningEnabled, type PackLlmModel } from './run/llm';
 import { resolveInternalModel } from '@shared/ai/tasks';
@@ -853,7 +847,7 @@ export function createMiniAppStack(deps: MiniAppStackDeps): MiniAppStack {
     packTitle,
     now: () => Date.now(),
     newId: () => randomUUID(),
-    digest: async ({ runId: digestRunId, packId: digestPackId, totals, samples }) => {
+    digest: async ({ packId: digestPackId, totals, samples }) => {
       const view = registry.getState().packs.find((candidate) => candidate.id === digestPackId);
       if (!digestEnabled(view?.configValues)) {
         return null;

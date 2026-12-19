@@ -7,7 +7,7 @@ import { setMemoryClientProvider } from '@main/services/MemoryService';
 import { setDocsIndexClientProvider } from '@main/services/DocsIndexService';
 import { setToolResultClientProvider } from '@main/services/ToolResultService';
 import { PersonaService } from '@main/services/PersonaService';
-import { existsSync, mkdirSync } from 'fs';
+import { chmodSync, existsSync, mkdirSync } from 'fs';
 import * as path from 'path';
 import { promises as fs } from 'fs';
 
@@ -63,9 +63,10 @@ export class DatabaseService {
   private async ensureDatabaseDirectory(): Promise<void> {
     const dbDir = getAppDataPath();
     if (!existsSync(dbDir)) {
-      mkdirSync(dbDir, { recursive: true });
+      mkdirSync(dbDir, { recursive: true, mode: 0o700 });
       console.log(`Created database directory: ${dbDir}`);
     }
+    chmodSync(dbDir, 0o700);
   }
 
   getClient(): PrismaClient {

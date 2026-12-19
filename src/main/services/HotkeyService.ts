@@ -3,7 +3,6 @@
 import { globalShortcut } from 'electron';
 import { HotkeyAction, type HotkeyConfig, type HotkeyRegistrationStatus, type HotkeySettings } from '@shared/types';
 import { defaultHotkeyLabel, localizeHotkeys, type ShortcutsView } from '@shared/shortcuts';
-import { TEXT } from '@shared/constants/text';
 import { MainConfigService } from '@main/services/ConfigService';
 import { WindowManager } from '@main/window';
 

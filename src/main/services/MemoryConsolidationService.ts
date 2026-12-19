@@ -54,10 +54,6 @@ export interface AiGatewayLite {
   }): Promise<string>;
 }
 
-function isSmartMergeEnabled(configService: MainConfigService): boolean {
-  return configService.getConfig().memory?.smartMerge === true;
-}
-
 function extractJsonBlock(text: string): unknown {
   const start = text.indexOf('{');
   const end = text.lastIndexOf('}');

@@ -22,6 +22,7 @@ working without the media bundle.
 | **Open on summon** | Launcher window | Which window the global summon hotkey opens (Launcher or Desktop) |
 | **Auto-expand the launcher when a response overflows** | On | Grows the launcher past compact when the answer is long |
 | **Notify when a turn finishes in the background** | On | Notification when a background turn completes |
+| **Include reply preview in background notifications** | Off | Put the reply preview (instead of a generic body) into the OS notification and local inbox |
 | **Hide the launcher when it loses focus** | Off | Hides on blur; skips native file dialogs so attaching still works |
 | **Transparent window (glass corners)** | On | Applies immediately. On Cinnamon/Mint a transparent always-on-top window may fail to render |
 | **Show turn trace details** | Off | Detailed step timelines with tool calls under replies (all windows) |
@@ -29,7 +30,7 @@ working without the media bundle.
 | **Let the assistant use memory** | On | Recall memories at turn start and allow saving new ones |
 | **Let apps provide live context** | On | Inject a cached digest of enabled apps and authored skills into prompts |
 | **Offer clipboard on summon** | Off | Offer a chip if the clipboard changed; nothing is read unless you click |
-| **Show "insert selection" button** | Off | Adds an "insert my selection" button (X11 Linux only) |
+| **Show "insert selection" button** | Off | Adds an "insert my selection" button (Linux X11 or Wayland with wl-clipboard) |
 
 The **Setup guide** card above the theme controls shows when the guided
 setup was last completed (or that it has not been completed yet) and has a
@@ -39,7 +40,7 @@ nothing.
 
 ## API Settings
 
-Three sub-tabs: **Providers**, **Models**, **Tasks**.
+Three sub-tabs: **Providers**, **Models**, **Task Assignments**.
 
 ### Providers
 
@@ -69,10 +70,12 @@ Choose which model serves each AI task:
 |---|---|
 | **Text** | Text chats in both windows |
 | **Vision** | Turns carrying images or screenshots (falls back to text) |
+| **OCR / text from a capture** | Vision model that reads text out of a screenshot (falls back to Vision, then Text) |
 | **Conversation titles** | Auto-titling after the first exchange |
 | **Transcription** | Dictation; voice input is off until assigned |
 | **Voice post-processing** | One call per phrase: completeness + cleanup; powers auto-send |
 | **Speech** | Reading finished replies aloud |
+| **Embeddings** | Semantic ranking when the tool budget overflows; unassigned keeps lexical order |
 | **Internal plumbing** | Cheap helper for internal calls; falls back to chat |
 | **Translation (LLM engine)** | The LLM translation engine; never falls back to chat |
 | **Persona localization (AI drafts)** | Drafts localized persona metadata; never falls back to chat and also needs `personas.localizeEnabled` (off by default) |
@@ -129,8 +132,8 @@ quick actions, hide and keep-on-screen.
 
 ## Tools
 
-Segmented sections: **Tools**, **Folders**, **Memories**, **Usage**,
-**Web search**, **Translation**, **Decisions**.
+Segmented sections: **Tools**, **Folders**, **File changes**, **Clipboard**,
+**Memories**, **Usage**, **Web search**, **Translation**, **Decisions**.
 
 - **Tools** — class-level **Default verification** with presets
   (Cautious *(default)*, Trusted workspace, Fully manual), then the native
@@ -140,6 +143,10 @@ Segmented sections: **Tools**, **Folders**, **Memories**, **Usage**,
   state-changing tools. See [tools and approvals](tools-and-approvals.md).
 - **Folders** — granted folders, the document index, and the folder
   picker.
+- **File changes** — local pre-write snapshots with revert (7 days / 200 MB).
+  See [tools and approvals](tools-and-approvals.md#undo-file-changes).
+- **Clipboard** — opt-in encrypted clipboard history, search, pins,
+  retention, pause and clear. See [clipboard](clipboard.md).
 - **Memories** — the memory manager and smart-merge controls. See
   [memory](memory.md).
 - **Usage** — the tool audit dashboard.
@@ -167,7 +174,7 @@ default**; `personas.enabled: false` in `config.json` under your data directory
 (see [privacy and security](privacy-and-security.md) for the path) is the
 rollback kill-switch. Setting it to false reverts to the pre-persona prompt
 path, and pinning a persona is unavailable; there is no in-app switch yet.
-Settings → Personas (in the tools group) holds your personal rows plus the
+Settings → Personas holds your personal rows plus the
 read-only **Built-in** rows; there is no tenant or admin surface and no
 per-persona model. A conversation that still carries pre-persona custom
 instructions keeps using them as before; any existing **Custom (imported)**
@@ -302,13 +309,31 @@ See [tool apps and MCP](apps-and-mcp.md) and [commands](commands.md).
 - **Command hotkeys** — bind custom commands. See
   [automation](automation.md#command-hotkeys).
 
+A small **Open logs folder** button in General opens the local `logs/` directory for troubleshooting.
+
+## Notifications
+
+The local notifications inbox: outcome records with **All** / **Unread**
+filters, mark read / mark all read, clear-with-confirm, click routing and the
+tray unread badge. Notification bodies show a generic preview by default;
+**Include reply preview in background notifications** is opt-in. See
+[notifications](notifications.md).
+
+## Calendar
+
+Connected Google and Microsoft 365 calendar accounts: BYO OAuth client
+values, **Connect** / reconnect / disconnect (revoke, deleting token slots),
+account status (`needs-auth` / `degraded` / ok) and the calendar task scope.
+See [calendar](calendar.md).
+
 ## Automation
 
-Scheduled prompts. See [automation](automation.md).
+Scheduled prompts and scheduled mini-app runs. See [automation](automation.md).
 
 ## About
 
-Version, creator, and project links.
+Version, creator, project links, updates (stable/beta channel, manual
+**Check for updates**), privacy/security, accessibility and uninstall links.
 
 ### Updates
 

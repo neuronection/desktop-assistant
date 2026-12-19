@@ -4,10 +4,12 @@ Voice has two independent halves: **speech input** (dictation) and
 **spoken replies** (text-to-speech). Each is served by a model assigned in
 **Settings → API Settings → Task Assignments**.
 
-The Voice tab is split into two sub-tabs to match: **Input** (dictation
-and post-processing) and **Replies** (spoken replies). Each sub-tab shows
-its assigned task model — Transcription for Input, Speech for Replies —
-with a **Configure models** link.
+The Voice tab has four sub-tabs: **Input** (dictation and post-processing,
+assigned to **Transcription** and **Voice post-processing**), **Replies**
+(spoken replies, assigned to **Speech**), **Live** (live-conversation
+barge-in, timeouts and spoken-reply limits), and **Selection speech** (the
+speaking HUD, audio cache, preset voices and speaking speed). Each sub-tab
+shows its assigned task model with a **Configure models** link.
 
 ## Speech input (dictation)
 
@@ -161,7 +163,9 @@ your assigned speech model; the text itself is never persisted.
   tray's **HUD style** submenu picks one directly. Card, knob and dot can
   be dragged (the knob slides along its edge and snaps, the card snaps to
   the nearest corner, the dot stays where you drop it) and the position is
-  remembered. The dot keeps a 12 px safe distance from the screen edges
+  remembered across restarts, and the display the HUD was last on is
+  restored when it still exists (otherwise it clamps to an available
+  display). The dot keeps a 12 px safe distance from the screen edges
   and the taskbar, so it never ends up half on the border.
 - **One surface at a time.** The HUD and the launcher never share the
   screen: opening the launcher hides the HUD (even with **Keep on screen**
@@ -242,7 +246,7 @@ The **Live** button in the composer turns the assistant into a continuous
 voice loop: it listens, sends what you say, speaks the reply, and keeps
 listening — no button presses between turns. You can also start it from
 anywhere with the global **Start Live Conversation** hotkey (default
-`Ctrl/Cmd+Alt+Space`, editable in Settings → General → Hotkeys) or the
+`Ctrl/Cmd+Alt+Space`, editable in **Settings → Hotkeys**) or the
 tray's **Start live conversation** item. Live starts in the **HUD**: the
 launcher is not shown (or is hidden once listening starts), and the HUD
 shows the presence in your chosen style. The microphone and reply audio run
@@ -282,7 +286,7 @@ uses the **active conversation** (turns append normally).
   Live) for a brief, muted hint of what was filtered.
 - **Quick interruption.** You don't have to speak over the assistant to
   stop it: press the global **Stop Speaking / Interrupt** hotkey (default
-  `Ctrl/Cmd+Shift+Space`, editable in Settings → General → Hotkeys) — it
+  `Ctrl/Cmd+Shift+Space`, editable in **Settings → Hotkeys**) — it
   works even when the window isn't focused. Press it once to stop the
   current reply (the session keeps listening), again to end live mode. With
   the window focused, `Escape` does the same: stop the reply → end live

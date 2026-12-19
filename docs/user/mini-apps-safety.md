@@ -16,12 +16,12 @@ closed component vocabulary the app owns; actions are closed typed ids
 pack cannot be tricked into executing something because there is nothing
 to execute.
 
-## Code packs need a real sandbox — currently blocked
+## Code packs need a real sandbox — blocked on every platform
 
 An imported pack whose content carries code is a **code pack**. On this
 build the family charter records the containment grade as **“none”** on
 Linux, macOS and Windows: the app blocks code-pack import and enabling
-outright, and the Apps tab plus the consent dialog show that grade
+outright, and Settings → Integrations → Packs plus the consent dialog show that grade
 verbatim. Declarative (data-only) packs are unaffected.
 
 When the grade names a real isolation backend, a code pack will run in

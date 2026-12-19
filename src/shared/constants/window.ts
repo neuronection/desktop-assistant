@@ -713,6 +713,21 @@ export function computeSpeechHudBoundsForStyle(input: {
   );
 }
 
+/** Pick the saved display when it still exists; otherwise fall back (multi-monitor restarts). */
+export function chooseSpeechHudDisplay<T extends { id: number }>(
+  savedId: number | null | undefined,
+  displays: readonly T[],
+  fallback: T
+): T {
+  if (typeof savedId === 'number' && Number.isFinite(savedId)) {
+    const match = displays.find((display) => display.id === savedId);
+    if (match) {
+      return match;
+    }
+  }
+  return fallback;
+}
+
 /** The window's edge-travel ratio for a bounds snapshot (drag persistence). */
 export function ratioForEdgeBounds(
   bounds: HudBounds,

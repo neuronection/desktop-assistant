@@ -43,7 +43,6 @@ import { modelSelectionKey, resolveTaskModel } from '@shared/ai/tasks';
 import { DesktopContextBar } from './desktop/DesktopContextBar';
 import { buildPickerProviders, filterModelProviders } from './modelOptions';
 import { findActiveDownload } from './DownloadCard';
-import { ExpandableTraceMeta } from './TraceTimeline';
 import { NoticeBanner } from './NoticeBanner';
 import { CompactFlow } from './areas/CompactFlow';
 import { SpeechDiscoveryCard } from './SpeechDiscoveryCard';

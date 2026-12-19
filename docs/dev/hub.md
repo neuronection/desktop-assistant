@@ -73,9 +73,10 @@ Everything executes in `HubService`:
 
 - **Selection actions** re-read the primary selection in main, trim it to
   `selectionMaxChars`, and call the audited translation service or the
-  speech bus. The popover hides them until `getHubActions` reports a
-  selection; the dock never offers them. The renderer only sends the
-  action id.
+  speech bus. They appear on the dock/popover/menu/dot surfaces when
+  `getHubActions` reports selection or clipboard text and are hidden
+  otherwise (the manifest in `src/shared/hubControls.json` owns the exact
+  surfaces). The renderer only sends the action id.
 - **Live** uses `HotkeyService.triggerStartLive/EndLive`, the same seam
   the tray and hotkeys use.
 - **Dictate** stays in the HUD while the edge dock or the dot is up:

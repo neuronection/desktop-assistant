@@ -244,6 +244,8 @@ export interface VoiceSettings {
   /** Dot position as fractions of the work area travel. */
   speechHudDotXRatio: number;
   speechHudDotYRatio: number;
+  /** Display id the HUD was last placed on; null = pick by cursor/primary. */
+  speechHudDisplayId: number | null;
   /** Exclude the HUD from screen capture (off by default — also hides it from magnifiers). */
   hudContentProtection: boolean;
   /** Show the latest line inside the wide dock (off/latest). */
@@ -1290,7 +1292,7 @@ export interface ElectronAPI {
   openReleasePage: () => Promise<{ success: boolean }>;
 
   createConversation: (title: string) => Promise<any>;
-  getAllConversations: () => Promise<any[]>;
+  getAllConversations: () => Promise<import('./types').Conversation[]>;
   getConversationById: (id: string) => Promise<any | null>;
   updateConversation: (id: string, title: string) => Promise<any>;
   duplicateConversation: (id: string, title?: string) => Promise<any>;

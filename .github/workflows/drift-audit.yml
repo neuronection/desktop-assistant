@@ -5,37 +5,38 @@ on:
     - cron: '0 6 * * 1'
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   audit:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: read
-      issues: write
     steps:
-      - uses: actions/checkout@v7.0.1
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 26
-      - name: Run assistant-ui drift audit
+      - name: Verify the vendored drift script pin
+        run: node scripts/check-workflows.mjs
+      - name: Run assistant-ui drift audit (vendored script)
         run: |
-          curl -fsSL https://raw.githubusercontent.com/neuronection/assistant-ui/main/scripts/audit-usage.mjs -o /tmp/audit-usage.mjs
           set +e
-          node /tmp/audit-usage.mjs ./src/renderer > /tmp/audit-report.txt 2>&1
+          node scripts/assistant-ui-audit-usage.mjs ./src/renderer > /tmp/audit-report.txt 2>&1
           status=$?
           set -e
+          cat /tmp/audit-report.txt
           if [ $status -eq 0 ]; then
             echo "No drift found"
             exit 0
           fi
-          existing=$(gh issue list --state open --search 'in:title "assistant-ui drift detected"' --json number --jq '.[0].number // empty')
-          if [ -n "$existing" ]; then
-            gh issue comment "$existing" --body-file /tmp/audit-report.txt
-          else
-            gh issue create \
-              --title "assistant-ui drift detected" \
-              --body-file /tmp/audit-report.txt \
-              --label "tech-debt"
-          fi
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GH_REPO: ${{ github.repository }}
+          echo "::error::assistant-ui drift detected — see the uploaded audit report"
+          exit "$status"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: failure()
+        with:
+          name: assistant-ui-drift-report
+          path: /tmp/audit-report.txt
+          if-no-files-found: ignore

@@ -197,7 +197,7 @@
       "proofs": [
         "Palette keyword (or /keyword) inserts the body into the composer instead of starting a turn",
         "Placeholders {date}, {clipboard} and {cursor}; the caret lands where {cursor} was",
-        "Managed in Settings → Commands → Snippets, local config only",
+        "Managed in Settings → Integrations → Commands → Snippets, local config only",
         "Not exposed to the agent and not a model prompt"
       ],
       "links": [
@@ -472,7 +472,7 @@
       "proofs": [
         "Dock states show Quick actions plus speech Pause/Stop, dictation Send/Stop or live Interrupt/End; response hover Copy",
         "The dot's hover strip offers Speak selection, Dictate and Live toggle in a user-set order; dictation keeps Send/Stop open on the dot",
-        "The card fades when idle even when pinned, and HUD positions survive style changes and restarts",
+        "The card fades when idle even when pinned; HUD positions survive restarts and restore the saved display or clamp to an available one",
         "Translation results stay in the panel with copy/open/retry; clicking the dock line opens the launcher with the text selected",
         "HUD size presets resize the 204–240 px face, 22–26 px square glass controls and 11–13 px text; Custom applies once"
       ],

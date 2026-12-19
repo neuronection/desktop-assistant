@@ -13,7 +13,7 @@ safety model), and [troubleshooting](mini-apps-troubleshooting.md).
 Assess any folder for files that could be safely deleted:
 
 1. Start from either surface: the command palette (Ctrl+K → "Deletion
-   review — assess a folder") or **Settings → Apps → Mini-apps** → the
+   review — assess a folder") or **Settings → Integrations → Packs** → the
    pack's **Runs** page → **Run…**. Pick a folder (system folders and
    over-broad locations are
    refused). From the palette, the launcher jumps straight to the run's
@@ -35,7 +35,7 @@ Pack settings cover everything you'd tweak: the keep-fresh window,
 exception globs, excluded extensions, and whether content excerpts may be
 sent to the decision model (off by default — only names and metadata are
 used). Every pack that declares settings gets its own form on its
-**Configure** page (Settings → Apps → Mini-apps → **Configure**); packs
+**Configure** page (Settings → Integrations → Packs → **Configure**); packs
 with nothing to configure (the Calculator) show a plain page. The
 Translate pad's delay is configured on its Configure page; the
 translation **engines** (providers, keys, routing) stay
@@ -48,7 +48,7 @@ back to the normal command behavior) or remove them entirely — removal is
 permanent across restarts, and **Restore pre-installed apps** brings them
 back.
 
-## Managing packs (Settings → Apps → Mini-apps)
+## Managing packs (Settings → Integrations → Packs)
 
 - **Import pack…** picks a pack file (`.json`). Invalid packs are rejected
   with precise, path-level reasons — nothing installs. Imports can also
@@ -76,7 +76,7 @@ Changing settings does not require a new pack version.
 
 Assessment packs run on a folder you choose:
 
-1. **Settings → Apps → Mini-apps** → the pack's **Runs** page →
+1. **Settings → Integrations → Packs** → the pack's **Runs** page →
    **Run…**, pick the
    folder. The folder is validated (system folders, your home itself and
    other broad roots are refused with the reason).
@@ -126,7 +126,7 @@ report shows what it actually used (both from the app's local audit log).
 
 ## Settings surfaces (family-shared)
 
-Settings → Apps → Mini-apps renders through the same UI kit the other
+Settings → Integrations → Packs renders through the same UI kit the other
 Neuronection assistants use: pack cards, pack settings forms, the
 extension-sources list, the add-source dialog and the install consent
 dialog look and behave identically family-wide (origin and tier chips,

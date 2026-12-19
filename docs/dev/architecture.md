@@ -88,12 +88,14 @@ proven by `tsc` + build with an unchanged IPC surface.
   renderer can write a key but can never read one back — it talks to
   STT/AI only through IPC, so no secret crosses into the untrusted
   process.
-- Model output is treated as untrusted input: markdown is parsed
-  (marked + highlight.js + KaTeX) and sanitized (DOMPurify) before
-  rendering (`src/renderer/utils/markdownParser.ts`).
+- Model output is treated as untrusted input: Markdown renders through the
+  shared `MarkdownSurface` from `@neuronection/assistant-ui` (`react-markdown`
+  with no raw HTML rendering; KaTeX output is library-generated), and
+  DOMPurify is used only for custom SVG (`sanitizeSvg`).
 - **Crash & permission posture:** every window root mounts a
-  TEXT-keyed `ErrorBoundary` failure card with a reload action, and
-  `window.onerror`/`unhandledrejection` report through the validated
+  React window root (launcher/desktop, settings, result viewer, speech overlay,
+  pack window) mounts a TEXT-keyed `ErrorBoundary` failure card with a reload
+  action, and reports through the validated
   `system:renderer-error` IPC seam into the main-side logger. Main
   installs `uncaughtException`/`unhandledRejection` handlers (log +
   continue — the tray app never dies silently; `src/main/crash.ts`) and
@@ -200,7 +202,7 @@ proven by `tsc` + build with an unchanged IPC surface.
   decision funnel (one audited `AiCall` per question batch, typed error
   mapping), the run bridge (start/progress/cancel, per-pack isolation),
   and `capabilitiesFor` gating every bridge on the declared capability
-  set at registration. Settings → Apps → Mini-apps renders the pack list,
+  set at registration. Settings → Integrations → Packs renders the pack list,
   capability badges and the config auto-form; the `app-pack` CLI
   (`npm run app-pack -- init | validate`) is author tooling over the
   same validator, and the contract publishes a generated JSON Schema
@@ -866,7 +868,7 @@ funnel may short-circuit the agent entirely. The layers:
   default on) — gates digests and the decision-prompt context; memory
   recall keeps its own separate toggle. The launcher status line and its
   expanded step list show the decision step (engine + confidence + route), app selection,
-  `enable_app`, and every tool call; the Apps tab readout shows the
+  `enable_app`, and every tool call; the Settings → Integrations → MCP apps readout shows the
   cached digest per app (S6).
 
 **Skill-pack pause (2026-09-21).** The global skill-pack library
@@ -1191,7 +1193,7 @@ turn flows (main)
   tool catalog with `appName` + inline health. Each app can
   also carry user-authored **standing directives** — capped, fenced into
   every turn's system prompt while the app is enabled (bound or not),
-  editable only in the Apps tab; the model and servers can never write
+  editable only in Settings → Integrations → MCP apps; the model and servers can never write
   them. The agent also sees an always-present **app directory** (one
   line per enabled app) and can activate an app mid-turn with an
   `enable_app` tool call — its cached tools become callable for the rest

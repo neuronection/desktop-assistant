@@ -3,7 +3,7 @@ import { PACK_LIMITS, type MiniAppRunExecutionView, type PackError, type PackVer
 import type { FsResult, PackFs } from '../capabilities/fs';
 import type { PackAskResult } from '../capabilities/decide';
 import type { PackRunBridge } from '../capabilities/run';
-import { runAssessment, type RunnerEvent } from '../runner/runner';
+import { runAssessment } from '../runner/runner';
 import { adjustTreeForVerdict, reduceRunTree, type RunTreeView } from './tree';
 import type { MiniAppRunItemRow, MiniAppRunPatch, MiniAppRunRow, MiniAppRunStore, MiniAppRunTotals } from './store';
 

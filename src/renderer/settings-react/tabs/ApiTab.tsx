@@ -456,17 +456,6 @@ export function ApiTab({
       })}
     </span>
   ) : null;
-  const inheritLabel: string = useMemo(() => {
-    if (!decisionDefaultId) {
-      return TEXT.API_DECISION_INHERITS_EMPTY;
-    }
-    const model = taskCatalog
-      .flatMap((p) => p.models)
-      .find((m) => m.id === decisionDefaultId);
-    return interpolate(TEXT.API_DECISION_INHERITS, {
-      model: model?.name ?? decisionDefaultId,
-    });
-  }, [taskCatalog, config.taskAssignments]);
 
   // ADR-0037: the default decision row is single-slot — no fallback leg.
   // 2026-10-14 ruling: kind rows are too — fallback stays config-only.

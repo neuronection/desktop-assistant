@@ -7,8 +7,8 @@ import {
   validateDimensions,
   computeCornerResizeBounds,
   computeMovedPosition,
-  computeSpeechHudBounds,
   computeSpeechHudBoundsForStyle,
+  chooseSpeechHudDisplay,
   decideSpeechHudVisibility,
   speechHudTransparentFor,
   dragHudBounds,
@@ -21,7 +21,6 @@ import {
   buildLiveHostWindowOptions,
   buildHubPopoverWindowOptions,
   buildTransportPopoverWindowOptions,
-  computeTransportPopoverBounds,
   HUB_POPOVER_SIZE,
   getCenterPosition,
   getWebPreferences,
@@ -541,13 +540,17 @@ export class WindowManager extends EventEmitter {
     }
   }
 
-  private positionSpeechOverlay(window: BrowserWindow): void {
-    const bounds = window.getBounds();
-    const display =
-      bounds.width > 0 && bounds.height > 0
-        ? screen.getDisplayMatching(bounds)
+  private speechHudDisplay(window?: BrowserWindow | null): Electron.Display {
+    const savedId = this.configService.getConfig().voice?.speechHudDisplayId ?? null;
+    const fallback =
+      window && !window.isDestroyed() && window.isVisible()
+        ? screen.getDisplayMatching(window.getBounds())
         : screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
-    this.applySpeechHudBounds(window, this.speechHudBounds(display.workArea));
+    return chooseSpeechHudDisplay(savedId, screen.getAllDisplays(), fallback);
+  }
+
+  private positionSpeechOverlay(window: BrowserWindow): void {
+    this.applySpeechHudBounds(window, this.speechHudBounds(this.speechHudDisplay(window).workArea));
   }
 
   /**
@@ -622,7 +625,7 @@ export class WindowManager extends EventEmitter {
     if (!this.speechOverlay || this.speechOverlay.isDestroyed()) {
       return;
     }
-    const display = screen.getDisplayMatching(this.speechOverlay.getBounds());
+    const display = this.speechHudDisplay(this.speechOverlay);
     const bounds = this.speechHudBounds(display.workArea);
     const current = this.speechOverlay.getBounds();
     if (current.width === bounds.width && current.height === bounds.height) {
@@ -844,7 +847,7 @@ export class WindowManager extends EventEmitter {
         dock: this.speechHudDock(),
       })
     );
-    void this.persistSpeechHudPlacement(placement).finally(() => {
+    void this.persistSpeechHudPlacement({ ...placement, displayId: display.id }).finally(() => {
       this.sendEdgePreview(side);
       this.refreshSpeechHud();
     });
@@ -867,6 +870,7 @@ export class WindowManager extends EventEmitter {
     corner?: string;
     edge?: { side: SpeechHudEdgeSide; ratio: number };
     dot?: { xRatio: number; yRatio: number };
+    displayId?: number;
   }): Promise<void> {
     const current = this.configService.getConfig();
     const voice = { ...current.voice };
@@ -881,6 +885,9 @@ export class WindowManager extends EventEmitter {
       voice.speechHudDotXRatio = placement.dot.xRatio;
       voice.speechHudDotYRatio = placement.dot.yRatio;
     }
+    if (typeof placement.displayId === 'number') {
+      voice.speechHudDisplayId = placement.displayId;
+    }
     try {
       await this.configService.updateConfig({ ...current, voice });
       for (const window of BrowserWindow.getAllWindows()) {
@@ -892,6 +899,7 @@ export class WindowManager extends EventEmitter {
               speechHudEdgeRatio: voice.speechHudEdgeRatio,
               speechHudDotXRatio: voice.speechHudDotXRatio,
               speechHudDotYRatio: voice.speechHudDotYRatio,
+              speechHudDisplayId: voice.speechHudDisplayId,
             },
           });
         }
@@ -1477,7 +1485,6 @@ export class WindowManager extends EventEmitter {
         this.desktopWindow = null;
       } else if (windowType === 'result') {
         this.resultWindow = null;
-      } else {
       }
     });
 
@@ -1504,7 +1511,6 @@ export class WindowManager extends EventEmitter {
         if (!this.isAppQuitting) {
           event.preventDefault();
           this.hideMainWindow();
-        } else {
         }
       });
 
@@ -2210,12 +2216,8 @@ export class WindowManager extends EventEmitter {
     return this.settingsWindow;
   }
 
-  private isQuitting(): boolean {
-    return (global as any).isQuitting === true;
-  }
-
   public setQuitting(quitting: boolean): void {
-    (global as any).isQuitting = quitting;
+    this.isAppQuitting = quitting;
     console.log(`Application quitting state set to: ${quitting}`);
   }
 

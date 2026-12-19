@@ -1,5 +1,7 @@
 # Core Concepts
 
+> **Shipped status: blocked on every platform.** The containment grade is `none` on Linux, macOS and Windows, so code-pack (T2) import and enabling are refused in this build. The material below documents the seam/contract and its tests — it is not a runnable path in this release.
+
 This chapter defines the nouns the rest of the pack SDK uses — manifest,
 kind, tier, capability, run, source, consent and digest — each once, and
 shows how they connect. The vocabulary is family-wide (the extension

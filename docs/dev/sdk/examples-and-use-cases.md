@@ -1,5 +1,7 @@
 # Examples & Use Cases
 
+> **Shipped status: blocked on every platform.** The containment grade is `none` on Linux, macOS and Windows, so code-pack (T2) import and enabling are refused in this build. The material below documents the seam/contract and its tests — it is not a runnable path in this release.
+
 Four complete recipes, each in the recipe frame: **when to use**, **when NOT
 to use**, **complete code**, **what to be careful at**. Every code block
 here is real: the assessment manifest below passes
@@ -63,7 +65,7 @@ OK repo-health@0.1.0 (assessment; capabilities: fs-read, run, report)
 ```
 
 No `decide`, no `propose` — rules finalize everything; unmatched items land
-in `ask` with the review queue. Import it via Settings → Apps → Mini-apps →
+in `ask` with the review queue. Import it via Settings → Integrations → Packs →
 **Import pack…**.
 
 **What to be careful at.**
@@ -138,7 +140,7 @@ binding in `src/packs/renderer.ts` (`SURFACE_RENDERER_BINDINGS`) — see
   module; the mode controller and `MiniAppSurface` are generic — no
   pack/command ids outside `src/packs/<id>/`.
 
-## Recipe 3 — a sandboxed Tier-2 code pack
+## Recipe 3 — a sandboxed Tier-2 code pack (BLOCKED on every platform — not runnable in this build)
 
 **When to use.** You need actual logic (computation, state, unit
 conversion, calls to *host* capabilities) that cannot be expressed as
@@ -155,10 +157,12 @@ components are a NO at every tier). And you cannot skip the pipeline:
 direct manifest import of code packs is refused; T2 installs only through
 a source with consent + digest pinning.
 
-**Complete code.** The runnable example is the repo's reference fixture
+**Reference shape (not installable in this build).** The repo's test
+fixture
 [`tests/fixtures/sandbox/reference-pack/`](https://github.com/neuronection/desktop-assistant/blob/main/tests/fixtures/sandbox/reference-pack/manifest.json)
-— **copyable**; it is exactly the template the sandbox tests install
-through the real pipeline. Its manifest:
+is the template the sandbox tests install through the pipeline once a real
+containment backend ships; code-pack import and enabling are refused while
+the grade is `none`. Its manifest:
 
 ```json
 {
@@ -318,7 +322,7 @@ your-pack-repo/
 - Private repos: users configure named credential slots in their encrypted
   key store (`ext-source:<slot>`); tokens never ride the URL.
 
-Users' side: Settings → Apps → Mini-apps → **Add source…** → paste the
+Users' side: Settings → Integrations → Packs → **Add source…** → paste the
 https URL → **Check for updates** → **Install…** (consent) — the flow is
 documented in
 [Importing packs from sources](../../user/mini-apps-sources.md).

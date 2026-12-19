@@ -7,15 +7,17 @@ anything on their own: every install and every meaningful update asks you
 first. The pack basics live in [Mini-apps](mini-apps.md); the safety side
 in [What a pack can never do](mini-apps-safety.md).
 
+> **Code packs are blocked on every platform in this build.** The containment grade is “none” on Linux, macOS and Windows, so any T2/code-pack install or enable is refused. Declarative data packs (T0) work normally.
+
 ## Where sources live
 
-**Settings → Apps → Mini-apps → Extension sources** opens the sources
+**Settings → Integrations → Packs → Extension sources** opens the sources
 page: your subscribed sources, the packs each one provides, install and
 update consent, and digest-drift recovery.
 
 ## Import a pack file
 
-**Settings → Apps → Mini-apps → Import pack…** and pick a pack file
+**Settings → Integrations → Packs → Import pack…** and pick a pack file
 (`.json`). Invalid packs are rejected with precise, path-level reasons —
 nothing installs. Imported file packs arrive **enabled**. Re-importing a
 pack you already have requires the new file to raise its version.
@@ -54,13 +56,14 @@ encrypted key store; a token never goes into the URL.
 
 - every **capability** the pack declares, verbatim;
 - the **tier** — imported data packs are **T0 — declarative data only**:
-  no code, no network; imported code packs are **T2 — sandboxed**, with
-  the plain-language sandbox disclosure;
+  no code, no network; imported code packs would be **T2 — sandboxed**, but
+  are **blocked on every platform** while the containment grade is “none”
+  (the plain-language sandbox disclosure is shown only when a real backend ships);
 - the author / license / repository / description **exactly as the pack
   declares them** — never paraphrased;
 - the exact **content digest** the install will be pinned to.
 
-For sandboxed code packs the dialog states verbatim: *"This extension's
+For sandboxed code packs (once a real sandbox backend ships; refused today) the dialog states verbatim: *"This extension's
 code runs sandboxed, not reviewed. Sandboxing limits the blast radius of
 this code; it is not a review of its intent. The import is pinned to this
 exact content digest."* For data packs: *"This extension is declarative
@@ -82,8 +85,7 @@ between — the recorded consent always binds what really landed.
 capabilities, same settings schema — apply with one click. Anything that
 grows the pack (new capabilities, changed settings) asks for consent
 again, like a browser permission prompt; refusing leaves everything as it
-was. Code packs **always** re-consent: there is no automatic path that
-ever replaces code you approved.
+was. Code packs **always** re-consent when the sandbox is available: there is no automatic path that ever replaces code you approved. They cannot install or update in this build (grade “none”).
 
 If a pinned ref's content silently changes underneath you (the exact
 bytes you consented to no longer match), the source is flagged
@@ -102,7 +104,6 @@ by any of this.
 
 Source installs land content-addressed under your app data folder
 (`<app data>/mini-apps/<pack id>/<digest>/`), pinned to the digest you
-consented to; the sandbox re-checks that digest before the pack's code
-ever runs again. Pack cards show where each pack came from: *bundled*
+consented to; when a sandbox backend ships, the sandbox re-checks that digest before the pack's code ever runs again. Code packs are blocked on every platform today. Pack cards show where each pack came from: *bundled*
 (shipped with the app), *imported* (with its pin + provenance), or
 *listed* (offered by a source, not installed).

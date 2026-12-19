@@ -96,6 +96,20 @@ describe('guarded fetch', () => {
     expect(redirecting).toHaveBeenCalledTimes(2);
   });
 
+  it('logs redirect hops in off mode and strips auth headers on cross-origin hops', async () => {
+    const redirecting = vi
+      .fn()
+      .mockResolvedValueOnce(new Response(null, { status: 302, headers: { location: 'https://other.example/next' } }))
+      .mockResolvedValueOnce(new Response('ok'));
+    const guarded = createGuardedFetch(redirecting as unknown as typeof fetch, () => 'off');
+    await expect(
+      guarded('https://start.example/go', { headers: { Authorization: 'Bearer secret', 'X-Trace': 'keep' } })
+    ).resolves.toBeInstanceOf(Response);
+    expect(getEgressLog().map((entry) => entry.host)).toEqual(['other.example', 'start.example']);
+    const hopInit = redirecting.mock.calls[1][1] as { headers?: Record<string, string> };
+    expect(hopInit.headers).toEqual({ 'X-Trace': 'keep' });
+  });
+
   it('allows the update exemption in strict mode only inside an update purpose', async () => {
     const guarded = createGuardedFetch(original as unknown as typeof fetch, () => 'strict-local');
     await expect(guarded('https://neuronection.com/api/v1/versions/desktop.json')).rejects.toBeInstanceOf(EgressBlockedError);

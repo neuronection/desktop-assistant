@@ -6,7 +6,8 @@ assistant family.
 ## Ground rules
 
 1. **Never commit untested code.** Run the verification gate before every
-   commit (`npm run verify`); tests for new behavior land in the same
+   commit (`npm run verify`), plus `npm run i18n` and `npm run check:zh-hans`
+   when user-facing strings change; tests for new behavior land in the same
    commit.
 2. **Docs ship with code.** Behavior/schema/API changes update docs and
    `CHANGELOG.md` (`## [Unreleased]`) in the same commit.
@@ -26,7 +27,7 @@ npm run dev        # vite + tsc watch + electron
 Verification gate:
 
 ```bash
-npm run verify    # eslint + tsc (renderer & main) + vitest + build
+npm run verify    # prisma generate + lint + typecheck + named contract gates + coverage + vitest + extension conformance + build + workflow/notices/preload checks
 ```
 
 ## Pull requests

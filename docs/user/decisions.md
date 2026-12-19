@@ -7,7 +7,7 @@ to the normal chat answer.
 
 Decisions are **off until a decision model is assigned**. A decision model
 is an ordinary provider model: the provider (key + base URL) and the model
-row live in **Settings → API**, and the assignments sit in the **Decision
+row live in **Settings → API Settings**, and the assignments sit in the **Decision
 models** group of the task list (one slot per capability, each with a
 primary and a fallback). **Settings → Tools → Decisions** keeps the
 *behavior*: thresholds, scope, routing, rules and the dry-run test, with a
@@ -18,7 +18,7 @@ deep-link card into the API settings.
 
 ## Assigning decision models
 
-In **Settings → API → Tasks**, the **Decision kinds** group offers four
+In **Settings → API Settings → Task Assignments**, the **Decision kinds** group offers four
 kind slots:
 
 | Slot | Serves |

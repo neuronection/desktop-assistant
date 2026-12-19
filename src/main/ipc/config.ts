@@ -117,7 +117,7 @@ export async function applyConfigPatch(
 }
 
 export function registerConfigIpc(deps: ConfigIpcDeps): void {
-  const { configService, windowManager, hotkeyService, trayManager } = deps;
+  const { configService, windowManager } = deps;
 
   register(IPC['config:load'], async () => {
     try {

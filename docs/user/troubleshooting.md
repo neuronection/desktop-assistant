@@ -40,7 +40,7 @@ streaming chat automatically.
 
 ## A tool never runs
 
-- The tool may be **disabled** — check **Settings → Tools → Native tools**
+- The tool may be **disabled** — check **Settings → Tools**
   (kill switch) or the app's per-tool toggle.
 - It may need a **granted folder** — file tools only touch folders you add
   in **Settings → Tools → Folders** (shell commands need a granted working
@@ -91,7 +91,7 @@ exactly what is missing.
 
 ## Decisions never fire
 
-Assign a decision model under **Settings → API → Tasks → Decision
+Assign a decision model under **Settings → API Settings → Task Assignments → Decision
 models** — an unassigned slot means the decision point does not run.
 Then check scope: nothing is in scope until you select apps or enable
 built-in tools in **Settings → Tools → Decisions → Scope**. With an empty
@@ -105,7 +105,10 @@ app's card. Tool snapshots refresh automatically when stale.
 ## Where are my files, and how do I reset?
 
 Everything lives in the app's `userData` directory (Linux:
-`~/.config/<app-name>/`): `conversations.db`, `config.json`,
+`~/.config/desktop-assistant/`, macOS: `~/Library/Application Support/Desktop Assistant/`,
+Windows: `%APPDATA%\Desktop Assistant\` — see
+[privacy and security](privacy-and-security.md#where-your-data-lives)):
+`conversations.db`, `config.json`,
 `window-state.json`, `logs/main.log`, and `secrets.json` when a keyring is
 available. Deleting the directory resets the app to first-run state. See
 [privacy and security](privacy-and-security.md).

@@ -133,7 +133,6 @@ import { createPrismaConnectorStore } from '@main/services/cloud/PrismaConnector
 import { clientIdFor, clientSecretFor, loadProviderCatalog } from '@main/services/cloud/ProviderCatalog';
 import { registerCalendarIpc } from '@main/ipc/calendar';
 import { TEXT, interpolate } from '@shared/constants/text';
-import { isKeylessProvider } from '@shared/ai/local';
 import { removeAllIpcHandlers } from '@main/ipc/register';
 import { setDocsAllowedRootsProvider } from '@main/services/DocsIndexService';
 import { roleForWebContents } from '@main/security/windowRoles';
@@ -565,18 +564,6 @@ export function setupIpcHandlers(
     },
   };
   const appDiscovery = new AppDiscoveryService();
-  const miniAppPalettePacks = () =>
-    miniAppRegistry
-      .getState()
-      .packs.filter((view) => (view.kind === 'assessment' || view.kind === 'surface') && !view.error)
-      .map((view) => ({
-        id: view.id,
-        kind: view.kind,
-        title: view.title,
-        description: view.description ?? '',
-        enabled: view.enabled,
-        ...(view.kind === 'surface' && view.commands.length > 0 ? { commands: view.commands } : {}),
-      }));
   const commandService = new CommandService({
     client: databaseService.isReady() ? databaseService.getClient() : null,
     config: () => configService.getConfig().commands ?? DEFAULT_CONFIG.commands,
@@ -683,11 +670,14 @@ export function setupIpcHandlers(
     .validateStoredIntegrations()
     .catch((error) => console.error('Integration validation failed:', error));
   const runPrune = (): void => {
-    void runRetentionPrune({
-      client: databaseService.getClient(),
-      retention: configService.getConfig().behavior.retention,
-      pruneToolResults: (maxAgeMs) => getToolResultService().prune(maxAgeMs),
-    }).catch((error) => console.error('Retention prune failed:', error));
+    void (async () => {
+      await runRetentionPrune({
+        client: databaseService.getClient(),
+        retention: configService.getConfig().behavior.retention,
+        pruneToolResults: (maxAgeMs) => getToolResultService().prune(maxAgeMs),
+      });
+      await commandService.pruneHistory();
+    })().catch((error) => console.error('Retention prune failed:', error));
   };
   runPrune();
   if (retentionTimer) {
@@ -1824,12 +1814,12 @@ export function setupIpcHandlers(
     },
     clientId: (row) => clientIdFor(row),
     clientSecret: (row) => clientSecretFor(row),
-    notify: (_accountId, condition) => {
+    notify: () => {
       void notificationService.notify({
         kind: 'system',
         severity: 'warn',
-        title: condition === 'failing' ? TEXT.CALENDAR_SYNC_FAILING_TITLE : TEXT.CALENDAR_NEEDS_AUTH_TITLE,
-        body: condition === 'failing' ? TEXT.CALENDAR_SYNC_FAILING_BODY : TEXT.CALENDAR_NEEDS_AUTH_BODY,
+        title: TEXT.CALENDAR_NEEDS_AUTH_TITLE,
+        body: TEXT.CALENDAR_NEEDS_AUTH_BODY,
         clickAction: 'open-settings',
       });
     },

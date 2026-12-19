@@ -22,8 +22,6 @@ export interface RunTreeView {
   directories: RunTreeDirectory[];
 }
 
-const VERDICTS: readonly PackVerdict[] = ['keep', 'ask', 'candidate'];
-
 function emptyCounts(): RunTreeCounts {
   return { keep: 0, ask: 0, candidate: 0 };
 }

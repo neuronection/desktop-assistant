@@ -37,7 +37,9 @@ for the safety model [What a pack can never do](mini-apps-safety.md).
 | **Open in window** just focuses an existing window | one window per pack, by design | — |
 | Window closed by itself | the pack was disabled/removed, mini-apps switched off, or the app quit | expected teardown; reopen from the report |
 
-## Sandboxed (code) packs
+## Sandboxed (code) packs — blocked on every platform today
+
+Code-pack (T2) import and enabling are refused while the containment grade is “none” on Linux, macOS and Windows; the rows below describe the seam’s failure modes only once a real sandbox backend ships.
 
 | Symptom | Cause | Fix |
 |---|---|---|
@@ -49,8 +51,7 @@ for the safety model [What a pack can never do](mini-apps-safety.md).
 **Is an imported pack safe because it was validated?** Validation checks
 *shape* — the pack does what it declares and nothing else. It is not a
 judgment of whether the task is useful or the thresholds sensible. Data
-packs can only do what you see; code packs are additionally sandboxed, and
-the consent dialog says exactly what that does and does not mean.
+packs can only do what you see; code packs are blocked on every platform while the containment grade is “none” (the planned sandbox and its consent dialog are described in [What a pack can never do](mini-apps-safety.md)).
 
 **Where is everything stored?** Pack installs live under your app data
 folder (`mini-apps/…`), runs and audits in the app's local database,

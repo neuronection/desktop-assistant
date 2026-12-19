@@ -1,5 +1,7 @@
 # Reference
 
+> **Shipped status: blocked on every platform.** The containment grade is `none` on Linux, macOS and Windows, so code-pack (T2) import and enabling are refused in this build. The material below documents the seam/contract and its tests — it is not a runnable path in this release.
+
 The tables: error codes, the capability-RPC protocol, the CLI, the closed
 vocabularies, limits, the IPC surface, kill switches and audit rows.
 Everything here is as-landed — vocabularies come from the generated

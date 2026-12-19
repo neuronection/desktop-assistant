@@ -1,7 +1,7 @@
 import type { JSX } from 'react';
 import { Modal, ModalContent, ModalHeader, ModalTitle, ModalBody } from '@neuronection/assistant-ui/modal';
 import { AnyPresetKey } from '@shared/ai/providerPresets';
-import { LLMProvider, type SetupProviderResult, type TaskAssignmentMap } from '@shared/types';
+import { LLMProvider, type TaskAssignmentMap } from '@shared/types';
 import { TEXT } from '@shared/constants/text';
 import { ProviderSetupFlow } from '@renderer/shared/setup/providerSetup/ProviderSetupFlow';
 import { SetupFirstRunCard, setupErrorText, setupModelLabel } from '@renderer/shared/setup/providerSetup/helpers';

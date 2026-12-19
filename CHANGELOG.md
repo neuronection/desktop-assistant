@@ -1,5 +1,7 @@
 ## [Unreleased]
 
+- **Audit remediation W4 — claims and operability truth (DA-007…DA-009, DA-035…DA-041, DA-114…DA-126, DA-201…DA-208):** T2 code-pack docs/pages now carry the blocked-every-platform notice, the recipe is marked non-runnable and the extension-source UI refuses T2 consent with the containment grade; SECURITY/privacy/security-model/user/dev docs were rewritten to match implemented controls (loopback OAuth callback + keyring tokens, shell cwd-only confinement, STT `AiCall` audit rows, background refresh/scheduled calls, 8 CSP entries, react-markdown/no raw HTML, complete data inventory, command history retention, `.bak` copies and owner-only modes, unsigned/SBOM/notices release guidance); provider-preset/expanded shortcuts and settings paths/labels were corrected across README and guides; `npm run verify:deps` + CI dependency audit, SHA-pinned workflow actions, pinned npm/packageManager, Dependabot grouping, timeouts, vendored SHA-256-pinned drift script with least-privilege artifact reporting, generated `THIRD-PARTY-NOTICES.md` plus LICENSE/notices packaging and `sbom.cdx.json` release asset; `release-notes.mjs` accepts both heading styles and appends a Verification status/known-unverified-paths section; HUD position now persists the display id and clamps when it disappears; production source maps disabled and duplicate Prisma packaging removed; command-history retention runs on the boot/periodic prune, memory forget scrubs `mergedFrom` provenance and egress logs redirect hops in `off` mode while stripping auth headers cross-origin; stale settings text literals and dead OAuth/IPC markers cleaned up; ESLint reduced to zero warnings; docs/STATUS/CHANGELOG refreshed.
+
 - **Audit remediation W3 — data safety and correctness (DA-010…DA-034):** atomic temp+fsync+rename JSON stores with per-file serialization for config/window-state/secrets, corrupt-store quarantine + fail-closed secrets and load warnings; conversation delete/clear cascades tool results/images, checkpoints, graph telemetry and nulls schedule/memory/audit refs (message delete repairs tree pointers; periodic retention prune); revoking a folder removes docs chunks and `docs_search` filters to granted roots; isolated demo/smoke data dir applied before logger/`.env`, every artifact honors the data-dir override, and STT temp audio uses private `capture-tmp/stt-*` dirs; chunked/serialized schedule timer with overflow cap and deleted-conversation recreation; queued turns reuse ids, emit failures and notify; renderer watchdog aligned to 420 s while stream turns abort on cancel/wall clock; live approval settlement/timeout exits paused and echo resets; lightweight conversation summaries + no tree re-read on message create; persist failures surface as failed turns, approval timeouts carry structured audit labels and notification writes serialize; generic notification previews by default with opt-in reply preview, docs and `Open logs folder` settings action; async quit cleanup teardown, boot-failure logging resilience, speech start generation guard and capture single-flight conflict rejection.
 - **Audit remediation W2 — security chain (DA-001…DA-016, DA-042):** window role registry + fail-closed role-based IPC scopes and exact-entry navigation/redirect guards with one allowlisted external opener; field-allowlisted config saves/imports and main-validated turn/direct-tool requests; stored-key provider endpoint binding and key clearing on endpoint change; plaintext tool args/results stripped from persisted metadata and role-routed event broadcasts (trace steps carry `argsHash` only, live/speech/dictation scoped by role/turn); Linux `basic_text`/`unknown` safeStorage backends fail closed; realpath/lstat symlink-rejecting confinement for file tools, snapshots and search roots; pinned-DNS SSRF validation before robots.txt and per redirect hop; off-main-thread bounded `grep_files` worker; main-side mini-app run-root gate, discarded renderer import paths and native consent confirmation for extension installs/re-consented updates; packaged update E2E feed disabled plus repository/release-origin validation and ephemeral installer cleanup.
 - **0.14.0-rc.1 W5 closure:** `verify:schema` now regenerates the Prisma diff and gates `src/main/resources/schema.sql` (and the regenerated file fixes the `PersonaMediaAsset` index-order drift); a captured `schema-v7.sql` fixture proves the v7 ladder converges with a fresh head boot; per-file coverage floors cover the largest new 0.14 modules; persona version history/diff and a persona/language e2e spec are tested; pack `sensitiveGlobs` are enforced before any content excerpt or feedback example reaches the decision model; the speech cache creates its directory `0700` and files `0600`; version documents are rejected when they belong to another product; tray initialization failures are recorded and surfaced by `--smoke` (`SMOKE_TRAY_OK`/`SMOKE_TRAY_FAILED`); packaged renderer smoke proves every entry executed its bootstrap via a readiness marker; and packaging no longer duplicates `src/main/resources`, packs stale `dist/main` leftovers, or ships the unreferenced `assets/demo/demo.gif`.
@@ -381,6 +383,12 @@
 
 ## [0.14.0-rc.1] - 2026-12-14
 
+### Closure fixes carried with 0.14.0-rc.1 (#70)
+
+- Phantom/aborted turn rollback keeps the conversation usable after a failed start; persona state refreshes on reload.
+- Boot-failure checkpoint logging survives unwritable data dirs and points at the log; locale fallback resolves exact tags to base languages.
+- TTS response bodies are bounded; packaged `--smoke` residency is isolated and update failures are logged.
+
 ### Fixed
 
 - **The packaged pack window opens again.** The factory resolved its page one directory too shallow (`dist/main/renderer/pack-window.html`, which the bundle does not contain), so every `ui:window` mini-app surface failed to load in an installed build while dev and the Playwright demo kept working. The path is now a single exported helper (`packWindowHtmlPath`) resolved from the renderer root, and a test asserts the resolved file exists.
@@ -586,8 +594,9 @@
   TypeScript-AST extractor (`3,176` keys; `npm run i18n` fails when stale).
 - A runtime resolver (`setLocale`/`t`/`pluralize`) makes every `TEXT.KEY`
   read locale-aware with English fallback; `app.language` persists through
-  configuration and General → Appearance switches it. Main rebuilds the tray
-  and speech HUD menus after the switch and reloads every renderer.
+  configuration and General → Appearance switches it. Main refreshes the tray
+  menu and reloads every renderer; the HUD right-click menu reads localized
+  labels when it opens.
 - Mini-app pack titles, descriptions and config/rule/live labels resolve in
   the active locale over the pack's declared default.
 - All six dictionaries are complete at 3,176 keys: `el`, `es`, `de`, `fr`
@@ -4154,7 +4163,7 @@
   `safeStorage` secrets, the local `AiCall`/`ToolCall` audit, and the
   content-only demo exposure.
 
-## [v0.9.0] - 2026-09-24
+## [0.9.0] - 2026-09-24
 ### Changed
 - **Fixed Hotkeys actually lists the fixed keys.** Settings → General →
   Hotkeys now shows the in-window shortcuts that aren't configurable global
@@ -4401,7 +4410,7 @@
   Settings → Hotkeys). A short arm delay, cancelled by any other key,
   keeps Ctrl+E / Ctrl+D / Ctrl+K and other Ctrl combos working untouched.
 
-## [v0.8.0] - 2026-09-21
+## [0.8.0] - 2026-09-21
 ### Added
 - **Preset-level fast-path posture.** `ToolAppPreset.fastPath`
   (`'eligible' | 'never'`, default eligible) declares whether a preset's
@@ -4861,7 +4870,7 @@
   the device digest (or skill lines) for tools the surface excludes —
   no more dangling context teaching the engine to refuse.
 
-## [v0.7.0] - 2026-09-19
+## [0.7.0] - 2026-09-19
 ### Changed
 - **Flatter Tools sub-tabs.** The Tools panel itself (verification
   defaults above, native tool catalog below a thin divider) and the
@@ -5047,7 +5056,7 @@
   focuses on mount (`useChatSession`), which also fixes the desktop
   window, which had no focus push path at all.
 
-## [v0.6.0] - 2026-09-18
+## [0.6.0] - 2026-09-18
 ### Changed
 - **Translate pad polish (user feedback).** Long translations render in
   a multiline result panel styled like the response area — wrapped,
@@ -5145,7 +5154,7 @@
   failover, keyring-resolved keys, abort propagation and typed errors
   for every unconfigured path. Service fetchers land in S2.
 
-## [v0.5.0] - 2026-09-18
+## [0.5.0] - 2026-09-18
 ### Changed
 - **`mcp:*` compat channels retired (plan-15 polish exit).** The seven
   plan-11 IPC channels (`mcp:get-servers` … `mcp:list-tools`), their
@@ -5725,7 +5734,7 @@
   `exclusiveMinimum` (zod `.positive()` → `.min(1)`), which the Gemini
   native API rejected with a 400 "Unknown name" for the whole request.
 
-## [v0.2.1] - 2026-09-10
+## [0.2.1] - 2026-09-10
 ### Added
 - `.gitleaks.toml` allowlisting the two secrets-handling test fixtures,
   whose synthetic API keys (fake by design) tripped the default

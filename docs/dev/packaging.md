@@ -14,9 +14,9 @@ Configuration: `electron-builder.json` — appId
 
 | Platform | Target | Artifact |
 |---|---|---|
-| Linux | AppImage + deb | `release/Desktop Assistant-*` |
-| Windows | NSIS | installer exe |
-| macOS | DMG | disk image |
+| Linux | AppImage + deb | `release/Desktop-Assistant-<version>-linux.AppImage` / `.deb` (stable aliases `Desktop-Assistant-linux.*`) |
+| Windows | NSIS | `Desktop-Assistant-<version>-setup.exe` (alias `Desktop-Assistant-windows-setup.exe`) |
+| macOS | DMG + ZIP (arm64 + x64) | `Desktop-Assistant-<version>-<arch>.dmg`/`.zip` (aliases `Desktop-Assistant-macos*.dmg`) |
 
 ### What gets packed
 
@@ -28,6 +28,10 @@ Configuration: `electron-builder.json` — appId
 - the runtime contracts (extraResources): `contracts/cloud-providers.json`
   plus `src/main/resources/**` (SQL bootstrap + the sandbox child) — shipped
   once under `resources/`, never duplicated inside the asar
+- `LICENSE`, `THIRD-PARTY-NOTICES.md` (extraResources) and the release
+  assets `sbom.cdx.json` / `SHA256SUMS.txt`
+- production builds disable TypeScript source maps (`sourceMap: false`) so
+  `.map` files do not ship in the asar
 - the build removes `dist/main`/`dist/preload` before compiling so stale
   artifacts from older layouts cannot be packed into the asar
 - `src/packs/*/docs` + their `docs-tree.json` (pack documentation the
@@ -121,7 +125,8 @@ test.
    the bundle, so a page that failed to ship fails the release instead
    of printing one console line; Windows uses `--enable-logging`
    because the GUI subsystem has no stdout) → `SHA256SUMS.txt` →
-   artifacts published on the GitHub release.
+   `LICENSE`, `THIRD-PARTY-NOTICES.md`, `sbom.cdx.json` → artifacts
+   published on the GitHub release.
    The Linux job runs the full `npm run verify` (all suites + coverage
    floors); Windows and macOS run the toolchain gate only (prisma
    generate + lint + typecheck + build), because the vitest suite still
@@ -130,7 +135,10 @@ test.
 4. The release body is the `## [<version>]` section of `CHANGELOG.md`,
    cut by the workflow (`body_path`) — never GitHub's commit digest, which
    advertised dependabot bumps as "what's new". A missing or empty section
-   fails the publish job.
+   fails the publish job. `scripts/release-notes.mjs` accepts both
+   `## [X.Y.Z]` and `## [vX.Y.Z]` headings (matching `tag-release.yml`) and
+   appends a generated **Verification status / known unverified paths**
+   section to the body.
 5. The workflow re-runs safely: tag/version assertion, per-job
    timeouts, a per-tag concurrency group, `if-no-files-found: error`
    artifact checks and `fail_on_unmatched_files` make partial or
@@ -146,8 +154,10 @@ Releases run only in CI; local `npm run dist` is for testing packaging.
 
 ## Known limitations
 
-- **No code signing** (Windows/macOS): org certificates don't exist yet;
-  SmartScreen/Gatekeeper warnings are expected. The release workflow
+- **No code signing or notarization** (Windows/macOS): org certificates
+  don't exist yet; SmartScreen/Gatekeeper warnings are expected. The README
+  carries unsigned-install guidance, and releases publish `SHA256SUMS.txt`,
+  `LICENSE`, `THIRD-PARTY-NOTICES.md` and `sbom.cdx.json`. The release workflow
   already wires the standard hooks (`WIN_CSC_LINK`/`WIN_CSC_KEY_PASSWORD`,
   `MACOS_CSC_LINK`/`MACOS_CSC_KEY_PASSWORD` repo secrets) and they stay
   inert until the secrets exist — signing then turns on with zero
