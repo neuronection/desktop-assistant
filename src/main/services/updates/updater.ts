@@ -9,6 +9,7 @@ import type { UpdateChannel, UpdateRelease } from '@shared/types';
 import { compareSemver, parseSemver } from './semver';
 import { withEgressPurpose } from '@main/security/egress-purpose';
 
+
 export interface AutoUpdaterLike {
   autoDownload: boolean;
   autoInstallOnAppQuit: boolean;
@@ -66,6 +67,19 @@ function installerFileName(assetUrl: string): string | null {
   return name;
 }
 
+function isTrustedAssetUrl(raw: string): boolean {
+  try {
+    const url = new URL(raw);
+    return (
+      url.protocol === 'https:' &&
+      url.hostname === 'github.com' &&
+      url.pathname.startsWith('/neuronection/desktop-assistant/releases/download/')
+    );
+  } catch {
+    return false;
+  }
+}
+
 function checksumsUrl(assetUrl: string): string {
   const url = new URL(assetUrl);
   const index = url.pathname.lastIndexOf('/');
@@ -113,8 +127,11 @@ export class UpdateInstaller {
     this.onDownloaded = deps.onDownloaded ?? (() => undefined);
     this.loadUpdater = deps.loadUpdater ?? loadAutoUpdater;
     this.e2eFeedUrl =
-      deps.e2eFeedUrl ??
-      (process.env.DESKTOP_UPDATE_E2E === '1' ? process.env.DESKTOP_UPDATE_E2E_URL ?? null : null);
+      deps.e2eFeedUrl !== undefined
+        ? deps.e2eFeedUrl
+        : !this.isPackaged && process.env.DESKTOP_UPDATE_E2E === '1'
+          ? process.env.DESKTOP_UPDATE_E2E_URL ?? null
+          : null;
   }
 
   support(): InstallerSupport {
@@ -170,17 +187,24 @@ export class UpdateInstaller {
   private async applyWizard(offered: UpdateRelease): Promise<InstallerApplyResult> {
     const assetUrl = this.pickAsset(offered);
     if (!assetUrl) return { ok: false, reason: 'no-asset' };
+    if (!isTrustedAssetUrl(assetUrl)) return { ok: false, reason: 'untrusted-asset' };
 
     const fileName = installerFileName(assetUrl);
     if (!fileName) return { ok: false, reason: 'invalid-asset' };
 
+    const ephemeral = this.downloadDir === null;
     const dir = this.downloadDir ?? (await mkdtemp(join(tmpdir(), 'neuronection-updates-')));
     const dest = join(dir, fileName);
+    const cleanup = async (): Promise<void> => {
+      if (ephemeral) {
+        await rm(dir, { recursive: true, force: true }).catch(() => undefined);
+      }
+    };
 
     try {
       await this.downloadAndVerify(assetUrl, checksumsUrl(assetUrl), fileName, dest, dir);
     } catch (error) {
-      await rm(dest, { force: true });
+      await cleanup();
       return {
         ok: false,
         reason: `download-failed: ${error instanceof Error ? error.message : String(error)}`,
@@ -189,10 +213,17 @@ export class UpdateInstaller {
     try {
       await this.openPath(dest);
     } catch (error) {
+      await cleanup();
       return {
         ok: false,
         reason: `open-failed: ${error instanceof Error ? error.message : String(error)}`,
       };
+    }
+    // Keep the installer file on disk for the OS hand-off; schedule removal of
+    // our ephemeral temp directory once the installer process has had time to
+    // open it (best-effort, never deletes a caller-provided downloadDir).
+    if (ephemeral) {
+      setTimeout(() => void cleanup(), 60_000).unref?.();
     }
     return { ok: true };
   }

@@ -1,5 +1,6 @@
 import { existsSync, statSync } from 'fs';
-import { dirname, isAbsolute, parse, relative, resolve, sep } from 'path';
+import { lstat, realpath } from 'fs/promises';
+import { dirname, isAbsolute, join, parse, relative, resolve, sep } from 'path';
 import type { ToolPolicySettings } from '@shared/config/AppConfig';
 import type { ToolClassDefaults, ToolRiskClass, ToolVerificationCondition, ToolVerificationSettings } from '@shared/turns';
 import { MCP_TOOL_PREFIX } from '@shared/mcp';
@@ -360,6 +361,75 @@ export function resolveWithinRoot(root: string, target: string): string | null {
     return null;
   }
   return resolvedTarget;
+}
+
+/**
+ * Async canonical confinement: resolves the granted root and target with
+ * realpath/lstat, rejects symlink components, and returns the canonical path
+ * inside the root. `allowMissing` supports creating a new file/folder only
+ * when every existing ancestor resolves inside the root.
+ */
+export async function resolveConfinedWithinRoot(
+  root: string,
+  target: string,
+  options: { allowMissing?: boolean } = {}
+): Promise<string | null> {
+  const lexicalRoot = resolve(root);
+  const realRoot = await realpath(lexicalRoot).catch(() => null);
+  if (realRoot === null) {
+    return null;
+  }
+  const resolvedTarget = resolve(target);
+  const rel = relative(lexicalRoot, resolvedTarget);
+  if (rel.startsWith('..') || isAbsolute(rel)) {
+    return null;
+  }
+  if (rel === '') {
+    return realRoot;
+  }
+  const components = rel.split(sep).filter((component) => component !== '' && component !== '.');
+  let current = lexicalRoot;
+  let missingFrom: number | null = null;
+  for (let index = 0; index < components.length; index += 1) {
+    current = join(current, components[index]);
+    const info = await lstat(current).catch(() => null);
+    if (!info) {
+      missingFrom = index;
+      break;
+    }
+    if (info.isSymbolicLink()) {
+      return null;
+    }
+  }
+  if (missingFrom !== null) {
+    if (options.allowMissing !== true) {
+      return null;
+    }
+    return join(realRoot, ...components);
+  }
+  const realTarget = await realpath(resolvedTarget).catch(() => null);
+  if (realTarget === null) {
+    return null;
+  }
+  const realRel = relative(realRoot, realTarget);
+  if (realRel.startsWith('..') || isAbsolute(realRel)) {
+    return null;
+  }
+  return realTarget;
+}
+
+export async function resolveConfinedWithinGrantedRoots(
+  roots: string[],
+  target: string,
+  options: { allowMissing?: boolean } = {}
+): Promise<string | null> {
+  for (const root of roots) {
+    const inside = await resolveConfinedWithinRoot(root, target, options);
+    if (inside !== null) {
+      return inside;
+    }
+  }
+  return null;
 }
 
 export function resolveWithinGrantedRoots(roots: string[], target: string): string | null {

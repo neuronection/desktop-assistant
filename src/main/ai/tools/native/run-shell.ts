@@ -2,7 +2,7 @@ import { execFile } from 'child_process';
 import { promisify } from 'util';
 import { z } from 'zod';
 import type { NativeToolDefinition, ToolExecContext } from '../types';
-import { describeRootBreach, resolveWithinGrantedRoots } from '../policy';
+import { describeRootBreach, resolveConfinedWithinGrantedRoots } from '../policy';
 
 const execFileAsync = promisify(execFile);
 
@@ -65,7 +65,7 @@ export const runShellTool: NativeToolDefinition<{ command: string; cwd?: string;
     if (requestedCwd === undefined) {
       return 'Error: no granted folder is available. Grant a folder in Settings → Tools to use run_shell.';
     }
-    const cwd = resolveWithinGrantedRoots(roots, requestedCwd);
+    const cwd = await resolveConfinedWithinGrantedRoots(roots, requestedCwd);
     if (cwd === null) {
       return `Error: ${describeRootBreach(requestedCwd)}`;
     }

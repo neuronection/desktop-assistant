@@ -1,7 +1,7 @@
 import { stat } from 'fs/promises';
 import { z } from 'zod';
 import type { NativeToolDefinition, ToolExecContext } from '../types';
-import { describeRootBreach, resolveWithinGrantedRoots } from '../policy';
+import { describeRootBreach, resolveConfinedWithinGrantedRoots } from '../policy';
 
 const schema = z.object({
   path: z.string().describe('File or folder to delete (moved to the OS trash). Must be inside a granted folder.'),
@@ -19,7 +19,7 @@ export const fileDeleteTool: NativeToolDefinition<{ path: string }> = {
   resultCharCap: 300,
   summarize: (args) => `Delete ${args.path}`,
   async exec(args, ctx: ToolExecContext) {
-    const resolved = resolveWithinGrantedRoots(ctx.grantedRoots ?? [], args.path);
+    const resolved = await resolveConfinedWithinGrantedRoots(ctx.grantedRoots ?? [], args.path, { allowMissing: true });
     if (resolved === null) {
       return `Error: ${describeRootBreach(args.path)}`;
     }

@@ -204,6 +204,19 @@ describe('LiveSessionService — barge-in (plan 25 D4/D16)', () => {
     expect(service.getSnapshot()).toMatchObject({ downgraded: false, capture: 'open' });
   });
 
+  it('resets the echo streak on a fresh session start', async () => {
+    const host = new FakeHost();
+    const service = new LiveSessionService(host);
+    await toSpeaking(host, service);
+    host.intent = { intent: 'ignore', source: 'echo' };
+    await service.speechDetected({ transcript: 'a', currentSentence: 'x' });
+    await service.speechDetected({ transcript: 'b', currentSentence: 'x' });
+    service.stop('user');
+    await toSpeaking(host, service);
+    await service.speechDetected({ transcript: 'c', currentSentence: 'x' });
+    expect(service.getSnapshot().downgraded).toBe(false);
+  });
+
   it('auto-downgrades after repeated echo-ignored candidates', async () => {
     const host = new FakeHost();
     const service = new LiveSessionService(host);

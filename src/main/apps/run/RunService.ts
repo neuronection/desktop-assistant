@@ -600,6 +600,11 @@ export class MiniAppRunService {
   recentRuns(packId?: string, limit?: number): Promise<MiniAppRunRow[]> {
     return this.deps.store.recentRuns(packId, limit);
   }
+
+  async allRunRoots(): Promise<string[]> {
+    const rows = await this.deps.store.allRuns().catch(() => []);
+    return [...new Set(rows.map((row) => row.rootPath).filter((root): root is string => typeof root === 'string' && root.length > 0))];
+  }
 }
 
 type RunnerStatusLike = 'done' | 'paused' | 'canceled' | 'failed';

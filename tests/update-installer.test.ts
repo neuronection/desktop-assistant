@@ -164,6 +164,44 @@ describe('UpdateInstaller wizard apply (download → verify → hand off)', () =
     expect(existsSync(join(downloadDir, 'Desktop-Assistant-0.11.0-setup.exe'))).toBe(false);
   });
 
+  it('refuses an installer asset outside the project GitHub release origin', async () => {
+    const openPath = vi.fn(async () => undefined);
+    const installer = new UpdateInstaller({ ...baseFor('win32'), downloadDir, openPath });
+    const result = await installer.apply({
+      ...release,
+      assets: {
+        windows: {
+          exe: 'https://evil.example/Desktop-Assistant-0.11.0-setup.exe',
+        },
+      },
+    });
+    expect(result).toEqual({ ok: false, reason: 'untrusted-asset' });
+    expect(openPath).not.toHaveBeenCalled();
+  });
+
+  it('never redirects the update feed in packaged builds even with E2E env vars', async () => {
+    const previousGate = process.env.DESKTOP_UPDATE_E2E;
+    const previousUrl = process.env.DESKTOP_UPDATE_E2E_URL;
+    process.env.DESKTOP_UPDATE_E2E = '1';
+    process.env.DESKTOP_UPDATE_E2E_URL = 'http://127.0.0.1:9999/evil';
+    try {
+      const updater = fakeUpdater('0.11.0');
+      const installer = new UpdateInstaller({
+        ...baseFor('linux'),
+        isAppImage: true,
+        isPackaged: true,
+        loadUpdater: async () => updater,
+      });
+      await installer.apply(release);
+      expect(updater.setFeedURL).not.toHaveBeenCalled();
+    } finally {
+      if (previousGate === undefined) delete process.env.DESKTOP_UPDATE_E2E;
+      else process.env.DESKTOP_UPDATE_E2E = previousGate;
+      if (previousUrl === undefined) delete process.env.DESKTOP_UPDATE_E2E_URL;
+      else process.env.DESKTOP_UPDATE_E2E_URL = previousUrl;
+    }
+  });
+
   it('refuses with no-asset when the platform has no installer', async () => {
     const installer = new UpdateInstaller({
       ...baseFor('win32'),

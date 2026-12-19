@@ -91,17 +91,17 @@ export class FileSnapshotService {
     );
   }
 
-  revert(id: string, allowed: (path: string) => boolean): Promise<FileRevertResult> {
+  revert(id: string, allowed: (path: string) => boolean | Promise<boolean>): Promise<FileRevertResult> {
     return this.runExclusive(() => this.revertUnlocked(id, allowed));
   }
 
-  private async revertUnlocked(id: string, allowed: (path: string) => boolean): Promise<FileRevertResult> {
+  private async revertUnlocked(id: string, allowed: (path: string) => boolean | Promise<boolean>): Promise<FileRevertResult> {
     const client = this.getClient();
     const row = await client.fileSnapshot.findUnique({ where: { id } });
     if (!row) {
       return { ok: false, error: 'not-found' };
     }
-    if (!allowed(row.path)) {
+    if (!(await allowed(row.path))) {
       return { ok: false, error: 'outside-granted-roots' };
     }
     const current = await lstat(row.path).catch(() => null);

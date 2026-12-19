@@ -1,4 +1,4 @@
-import { app, BrowserWindow, clipboard, desktopCapturer, dialog, screen, shell, webContents } from 'electron';
+import { app, BrowserWindow, clipboard, desktopCapturer, dialog, screen, webContents } from 'electron';
 import { join } from 'path';
 import { randomUUID } from 'crypto';
 import { DatabaseService } from '@main/services/DatabaseService';
@@ -89,7 +89,7 @@ import { speechNoticeInput } from '@main/services/speechNotices';
 import { buildLiveApprovalNotification } from '@main/liveNotifications';
 import type { HotkeyConfig } from '@shared/types';
 import { cancelAudioOp } from '@main/ai/audioOps';
-import { broadcastSpeechState, sendToSpeechOverlays } from '@main/ipc/speechBroadcast';
+import { sendToSpeechOverlays } from '@main/ipc/speechBroadcast';
 import { registerSystemIpc, openValidatedPath } from '@main/ipc/system';
 import { registerNotificationsIpc } from '@main/ipc/notifications';
 import { registerToolsIpc } from '@main/ipc/tools';
@@ -135,6 +135,14 @@ import { registerCalendarIpc } from '@main/ipc/calendar';
 import { TEXT, interpolate } from '@shared/constants/text';
 import { isKeylessProvider } from '@shared/ai/local';
 import { removeAllIpcHandlers } from '@main/ipc/register';
+import { roleForWebContents } from '@main/security/windowRoles';
+import {
+  dictationStateForRole,
+  liveEventForRole,
+  redactTurnEventForRole,
+  speechSnapshotForRole,
+} from '@main/security/eventRouting';
+import { openExternalSafely } from '@main/security/openExternal';
 
 /**
  * The IPC composition root: constructs the shared services once, hands
@@ -884,15 +892,21 @@ export function setupIpcHandlers(
     },
     broadcast: (event: TurnEvent) => {
       BrowserWindow.getAllWindows().forEach((window) => {
-        if (!window.isDestroyed()) {
-          window.webContents.send('ai:turn-event', event);
+        if (window.isDestroyed()) {
+          return;
+        }
+        const role = roleForWebContents(window.webContents.id);
+        const payload = role ? redactTurnEventForRole(event, role) : null;
+        if (payload) {
+          window.webContents.send('ai:turn-event', payload);
         }
       });
-      if (liveSession && isLiveActive(liveSession.getSnapshot().state)) {
-        if (event.conversationId && event.conversationId !== liveConversationId) {
-          liveTurnText = '';
-          liveConversationId = event.conversationId;
-        }
+      if (
+        liveSession &&
+        isLiveActive(liveSession.getSnapshot().state) &&
+        liveConversationId !== null &&
+        event.conversationId === liveConversationId
+      ) {
         if (event.phase === 'queued') {
           liveTurnText = '';
         }
@@ -1019,7 +1033,7 @@ export function setupIpcHandlers(
       final,
     };
     BrowserWindow.getAllWindows().forEach((window) => {
-      if (!window.isDestroyed() && window.webContents.getURL().includes('speech-overlay.html')) {
+      if (!window.isDestroyed() && roleForWebContents(window.webContents.id) === 'overlay') {
         window.webContents.send('live:caption', payload);
       }
     });
@@ -1073,8 +1087,13 @@ export function setupIpcHandlers(
       clearLiveHandoff();
     }
     BrowserWindow.getAllWindows().forEach((window) => {
-      if (!window.isDestroyed()) {
-        window.webContents.send('live:event', event);
+      if (window.isDestroyed()) {
+        return;
+      }
+      const role = roleForWebContents(window.webContents.id);
+      const payload = role ? liveEventForRole(event, role) : null;
+      if (payload) {
+        window.webContents.send('live:event', payload);
       }
     });
   };
@@ -1321,7 +1340,16 @@ export function setupIpcHandlers(
     broadcast: (snapshot) => {
       trayManager.setSpeechState(snapshot);
       void windowManager.applySpeechSnapshot(snapshot);
-      broadcastSpeechState(BrowserWindow.getAllWindows(), snapshot);
+      BrowserWindow.getAllWindows().forEach((window) => {
+        if (window.isDestroyed()) {
+          return;
+        }
+        const role = roleForWebContents(window.webContents.id);
+        const payload = role ? speechSnapshotForRole(snapshot, role) : null;
+        if (payload) {
+          window.webContents.send('speech:state', payload);
+        }
+      });
     },
     notify: (notice) => {
       void notificationService.notify(speechNoticeInput(notice));
@@ -1338,8 +1366,8 @@ export function setupIpcHandlers(
     cacheLookup: (key) => speechCache.lookup(key),
     cacheStore: (key, audio) => speechCache.store(key, audio),
     cacheRegister: (keys) => speechCache.registerUtterance(keys),
-    play: (instruction) => sendToSpeechOverlays(BrowserWindow.getAllWindows(), 'speech:play', instruction),
-    stopPlayback: () => sendToSpeechOverlays(BrowserWindow.getAllWindows(), 'speech:stop'),
+    play: (instruction) => sendToSpeechOverlays(BrowserWindow.getAllWindows(), 'speech:play', instruction, (id) => roleForWebContents(id) === 'overlay'),
+    stopPlayback: () => sendToSpeechOverlays(BrowserWindow.getAllWindows(), 'speech:stop', undefined, (id) => roleForWebContents(id) === 'overlay'),
     selectionMaxChars: () => configService.getConfig().voice?.selectionMaxChars ?? 8000,
     now: () => Date.now(),
     onHistoryAvailable: (available) => trayManager.setSpeechReplayAvailable(available),
@@ -1386,6 +1414,8 @@ export function setupIpcHandlers(
     turnManager,
     liveSession: () => liveSession,
     evaluateUtterance: evaluateVoiceUtterance,
+    resolveDirectToolCommand: (commandId) =>
+      commandService.list().find((entry) => entry.id === commandId)?.toolName ?? null,
   });
   registerAttachmentIpc({ attachmentService });
   registerConfigIpc({ configService, windowManager, hotkeyService, trayManager });
@@ -1440,7 +1470,7 @@ export function setupIpcHandlers(
     session: liveSession!,
     onLevel: (level) => {
       BrowserWindow.getAllWindows().forEach((window) => {
-        if (!window.isDestroyed() && window.webContents.getURL().includes('speech-overlay.html')) {
+        if (!window.isDestroyed() && roleForWebContents(window.webContents.id) === 'overlay') {
           window.webContents.send('live:mic-level', level);
         }
       });
@@ -1607,8 +1637,8 @@ export function setupIpcHandlers(
       if (window.isDestroyed()) {
         return;
       }
-      const url = window.webContents.getURL();
-      if (url.includes('speech-overlay.html') || url.includes('hub-popover.html')) {
+      const role = roleForWebContents(window.webContents.id);
+      if (role === 'overlay' || role === 'hub') {
         window.webContents.send('hub:result', result);
       }
     });
@@ -1621,7 +1651,7 @@ export function setupIpcHandlers(
       if (window.isDestroyed()) {
         return;
       }
-      if (window.webContents.getURL().includes('speech-overlay.html')) {
+      if (roleForWebContents(window.webContents.id) === 'overlay') {
         window.webContents.send('hub:selection', state);
       }
     });
@@ -1632,8 +1662,8 @@ export function setupIpcHandlers(
       if (window.isDestroyed()) {
         return;
       }
-      const url = window.webContents.getURL();
-      if (url.includes('speech-overlay.html') || url.includes('hub-popover.html')) {
+      const role = roleForWebContents(window.webContents.id);
+      if (role === 'overlay' || role === 'hub') {
         window.webContents.send('hub:busy', busy);
       }
     });
@@ -1746,17 +1776,26 @@ export function setupIpcHandlers(
     service: dictationService,
     broadcast: (snapshot: DictationSnapshot) => {
       webContents.getAllWebContents().forEach((contents) => {
-        if (!contents.isDestroyed() && contents.getType() === 'window') {
+        if (!contents.isDestroyed() && contents.getType() === 'window' && dictationStateForRole(roleForWebContents(contents.id))) {
           contents.send('dictation:state', snapshot);
         }
       });
     },
   });
   registerWindowIpc({ windowManager });
-  registerMiniAppIpc(miniApps, miniApps.fsEnv);
+  registerMiniAppIpc(miniApps, miniApps.fsEnv, {
+    grantedRoots: () => toolPolicy.grantedRoots() ?? [],
+    knownRunRoots: () => miniApps.runService.allRunRoots(),
+  });
 
   const connectorAccountsStore = createPrismaConnectorStore(() => databaseService.getClient());
-  const openAuthorizeUrl = (url: string): Promise<unknown> => shell.openExternal(url);
+  const openAuthorizeUrl = async (url: string): Promise<unknown> => {
+    const opened = await openExternalSafely(url);
+    if (!opened) {
+      throw new Error('Blocked external authorization URL.');
+    }
+    return true;
+  };
   const oauthService = new OAuthService({
     secrets: SecretService.getInstance(),
     accounts: connectorAccountsStore,

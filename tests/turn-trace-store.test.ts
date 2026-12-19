@@ -86,6 +86,15 @@ describe('createTurnTraceStore', () => {
     expect(store.getSnapshot().steps.map((step) => step.node)).toEqual(['model_request', 'tools']);
   });
 
+  it('ignores a queued event for a different turn while the current turn is active', () => {
+    const store = createTurnTraceStore();
+    store.handleEvent({ ...turn, seq: 1, phase: 'queued' });
+    store.handleEvent({ ...turn, seq: 2, phase: 'thinking', step: thinking });
+    store.handleEvent({ tempMessageId: 'turn_other', conversationId: 'conv_other', seq: 1, phase: 'queued' });
+    expect(store.getSnapshot().turnId).toBe('turn_1');
+    expect(store.getSnapshot().phase).toBe('thinking');
+  });
+
   it('ignores events from a different turn', () => {
     const store = createTurnTraceStore();
     store.handleEvent({ ...turn, seq: 1, phase: 'queued' });

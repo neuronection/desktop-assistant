@@ -2,6 +2,7 @@ import { app, safeStorage } from 'electron';
 import { readFile, writeFile, mkdir, chmod } from 'fs/promises';
 import { existsSync } from 'fs';
 import { join, dirname } from 'path';
+import { isSecureStorageAvailable } from '@main/security/storageBackend';
 
 export interface SecretBackend {
   isEncryptionAvailable(): boolean;
@@ -40,6 +41,13 @@ export class SecretService {
     return this.backend ?? safeStorage;
   }
 
+  private backendAvailable(): boolean {
+    if (this.backend) {
+      return this.backend.isEncryptionAvailable();
+    }
+    return isSecureStorageAvailable();
+  }
+
   private async loadStore(): Promise<Record<string, string>> {
     if (this.store) {
       return this.store;
@@ -74,7 +82,7 @@ export class SecretService {
       return;
     }
     const backend = this.getBackend();
-    if (!backend.isEncryptionAvailable()) {
+    if (!this.backendAvailable()) {
       throw new Error('OS-protected secret storage is not available on this system (keyring/backend missing). The key was NOT saved.');
     }
     const store = await this.loadStore();
@@ -108,7 +116,7 @@ export class SecretService {
   }
 
   isEncryptionAvailable(): boolean {
-    return this.getBackend().isEncryptionAvailable();
+    return this.backendAvailable();
   }
 
   static keyHint(value: string): string {

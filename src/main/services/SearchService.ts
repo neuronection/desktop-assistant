@@ -63,6 +63,15 @@ export class SearchService {
       }
       assertHttpUrl(config.baseUrl, 'Base URL');
     }
+    const existing = this.config().find((provider) => provider.id === config.id);
+    const endpointChanged = Boolean(
+      existing &&
+        (existing.type !== config.type || (existing.baseUrl ?? '') !== (config.baseUrl ?? ''))
+    );
+    if (key === undefined && endpointChanged) {
+      await SecretService.getInstance().deleteSecret(searchProviderSecretKey(config.id));
+      config.keyHint = undefined;
+    }
     if (key !== undefined) {
       const secretService = SecretService.getInstance();
       if (key.trim() === '') {

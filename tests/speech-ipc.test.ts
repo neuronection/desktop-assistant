@@ -22,13 +22,28 @@ import { registerSpeechIpc } from '@main/ipc/speech';
 import { registerLiveIpc } from '@main/ipc/live';
 import { broadcastSpeechState, sendToSpeechOverlays, type SpeechWindowLike } from '@main/ipc/speechBroadcast';
 
-const eventFrom = (url: string) => ({ sender: { getURL: () => url } });
-const settingsEvent = eventFrom('http://localhost:3300/settings.html');
-const launcherEvent = eventFrom('http://localhost:3300/');
-const overlayEvent = eventFrom('http://localhost:3300/speech-overlay.html');
-const liveHostEvent = eventFrom('http://localhost:3300/live-host.html');
-const packEvent = eventFrom('http://localhost:3300/pack-window.html');
-const resultEvent = eventFrom('http://localhost:3300/result-viewer.html?call=x');
+import { clearWindowRolesForTests, registerWindowRole, type AppWindowRole } from '@main/security/windowRoles';
+
+let nextSenderId = 1;
+const roleForTestUrl = (url: string): AppWindowRole => {
+  if (url.includes('settings.html')) return 'settings';
+  if (url.includes('pack-window.html')) return 'pack';
+  if (url.includes('result-viewer.html')) return 'result';
+  if (url.includes('speech-overlay.html')) return 'overlay';
+  if (url.includes('live-host.html')) return 'live-host';
+  return 'launcher';
+};
+const eventFrom = (url: string) => {
+  const id = nextSenderId++;
+  registerWindowRole(id, roleForTestUrl(url));
+  return { sender: { id, getURL: () => url } };
+};
+let settingsEvent = eventFrom('http://localhost:3300/settings.html');
+let launcherEvent = eventFrom('http://localhost:3300/');
+let overlayEvent = eventFrom('http://localhost:3300/speech-overlay.html');
+let liveHostEvent = eventFrom('http://localhost:3300/live-host.html');
+let packEvent = eventFrom('http://localhost:3300/pack-window.html');
+let resultEvent = eventFrom('http://localhost:3300/result-viewer.html?call=x');
 
 const stats: SpeechCacheStats = { enabled: true, available: false, utterances: 3, bytes: 512 };
 
@@ -82,6 +97,13 @@ function setup(): {
 
 beforeEach(() => {
   handlers.clear();
+  clearWindowRolesForTests();
+  settingsEvent = eventFrom('http://localhost:3300/settings.html');
+  launcherEvent = eventFrom('http://localhost:3300/');
+  overlayEvent = eventFrom('http://localhost:3300/speech-overlay.html');
+  liveHostEvent = eventFrom('http://localhost:3300/live-host.html');
+  packEvent = eventFrom('http://localhost:3300/pack-window.html');
+  resultEvent = eventFrom('http://localhost:3300/result-viewer.html?call=x');
 });
 
 describe('speech IPC (plan 58 §4.6)', () => {
@@ -249,9 +271,11 @@ describe('speech IPC (plan 58 §4.6)', () => {
 describe('speech broadcast reachability (plan 58 §4.6)', () => {
   function windowAt(url: string, options: { destroyed?: boolean } = {}) {
     const send = vi.fn();
+    const id = nextSenderId++;
+    registerWindowRole(id, roleForTestUrl(url));
     const target: SpeechWindowLike = {
       isDestroyed: () => options.destroyed === true,
-      webContents: { send, getURL: () => url },
+      webContents: { id, send, getURL: () => url },
     };
     return { target, send };
   }

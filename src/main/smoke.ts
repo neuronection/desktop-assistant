@@ -2,6 +2,7 @@ import { app, BrowserWindow } from 'electron';
 import { existsSync } from 'fs';
 import { join } from 'path';
 import { loadProviderCatalog } from '@main/services/cloud/ProviderCatalog';
+import { registerWindowRole, roleForEntry, unregisterWindowRole } from '@main/security/windowRoles';
 
 const BRIDGE_PROBE =
   "typeof window.electronAPI === 'object' && window.electronAPI !== null && typeof window.electronAPI.onTurnEvent === 'function'";
@@ -95,6 +96,10 @@ export async function verifyRendererPages(timeoutMs = LOAD_TIMEOUT_MS): Promise<
   });
   try {
     for (const entry of RENDERER_ENTRIES) {
+      const role = roleForEntry(entry);
+      if (role) {
+        registerWindowRole((probe.webContents as unknown as { id: number }).id, role);
+      }
       const failure = await new Promise<string | null>((resolve) => {
         const timer = setTimeout(() => {
           cleanup();
@@ -124,6 +129,9 @@ export async function verifyRendererPages(timeoutMs = LOAD_TIMEOUT_MS): Promise<
         return failure;
       }
       const executed = await waitForRendererExecuted(probe.webContents, entry, timeoutMs);
+      if (role) {
+        unregisterWindowRole((probe.webContents as unknown as { id: number }).id);
+      }
       if (!executed) {
         return `${entry} loaded but did not execute`;
       }

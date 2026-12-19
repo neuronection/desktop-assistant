@@ -14,9 +14,16 @@ output is untrusted input, and execution capability is gated by policy.
   see raw channel strings, and there are no ad-hoc channels. Adding one
   means touching `ipc-handlers.ts`, `preload.ts`, `src/shared/types.ts`
   and [ipc.md](ipc.md) together.
+- **Window scope is role-based and fails closed.** Main records
+  `webContents.id → role` when each window is created (`windowRoles.ts`);
+  every IPC descriptor is checked against that role (never URL substrings),
+  and unregistered senders are denied. Privileged channels are narrowed to
+  the roles that need them; config saves are field-allowlisted, and direct
+  tool turns require a main-resolvable command id.
 - **Handlers validate inputs.** No handler accepts arbitrary paths from
   the renderer without a dialog round-trip; argument shapes are checked
-  before use.
+  before use (zod descriptors), and mini-app run roots must come from the
+  OS picker, a tool-granted root or an existing run (main-side gate).
 
 ## Renderer hardening
 
@@ -24,8 +31,11 @@ output is untrusted input, and execution capability is gated by policy.
   styles only). The chat entry adds `media-src 'self' data:` for TTS
   playback of main-synthesized audio (base64 data URLs only — no network
   origins).
-- Windows deny popups (`setWindowOpenHandler`) and out-of-origin
-  navigation (`will-navigate`).
+- Windows deny popups (`setWindowOpenHandler` → one `openExternalSafely`
+  allowlist of `http`/`https`/`mailto`), and navigation/redirect/frame
+  navigation is limited to the role's exact bundled/dev entry page
+  (`will-navigate`, `will-redirect`, `will-frame-navigate`). Release links
+  are further restricted to the project's GitHub release pages.
 - In dev, Vite relaxes the CSP meta (`devCspRelax`) for HMR; the committed
   policy stays strict and is what production ships.
 - **Model output is untrusted input.** Markdown is parsed (marked +
@@ -46,7 +56,12 @@ contain key material — providers keep only a masked `apiKeyHint`.
 - The renderer can **write** a key but never **read** one back. AI/STT
   calls run in main, so no secret crosses into the untrusted process.
 - If the OS backend is unavailable the service **fails closed**: new keys
-  are discarded with an error, never written in plaintext.
+  are discarded with an error, never written in plaintext. On Linux,
+  `safeStorage` backends `basic_text` and `unknown` count as unavailable.
+- Stored-key provider catalog/test calls resolve the persisted endpoint and
+  secret main-side (renderer-supplied `apiBase`/keys are ignored); changing a
+  provider/search/translation endpoint or type without a replacement key
+  clears the stored secret.
 - Never log key material. Keyring blobs use namespaced keys
   (`provider:<id>`, `mcp:<id>:env`, `app:<id>:*`, search/translation
   keys). Decision-model keys ride their provider rows (`provider:<id>`
@@ -70,10 +85,13 @@ conveniences. A simulated `ctrl+c` once sent SIGINT to a focused terminal
 
 - **Policy engine** risk classes + grants + kill switch + class defaults
   decide run/approve/deny (see [tools-and-policy.md](tools-and-policy.md)).
-- **Filesystem confinement**: file tools resolve every path against granted
-  roots; traversal is rejected. Shell commands run with a working directory
-  inside granted roots, but the command itself is not filesystem-sandboxed
-  (it runs with the OS user's access and confirms every call).
+- **Filesystem confinement**: file tools resolve every path with
+  `realpath`/`lstat` against granted roots, reject symlink components and
+  traversal, and return canonical paths inside the root; file snapshots and
+  search roots use the same confinement. Shell commands run with a working
+  directory inside granted roots, but the command itself is not
+  filesystem-sandboxed (it runs with the OS user's access and confirms every
+  call).
 - **MCP output is untrusted input.** Server tools are namespaced, default
   to state-changing, and their results are treated as observations, never
   as instructions.
@@ -83,8 +101,11 @@ conveniences. A simulated `ctrl+c` once sent SIGINT to a focused terminal
   for `clipboard_read`, `screen_capture`, `recall_screenshot`, `web_fetch`,
   `web_search`, `translate` and `mcp_resource`. Trusted workspace is an
   explicit opt-in preset for built-in state-changing tools.
-- **SSRF guard**: `net-guard.ts` validates DNS-resolved targets and every
-  redirect hop for `web_fetch` and `download_file`.
+- **SSRF guard**: `net-guard.ts` validates DNS-resolved targets (including
+  special-purpose ranges), validates before robots.txt, pins the resolved
+  address through the fetch dispatcher, and checks every manual redirect hop
+  for `web_fetch` and `download_file`. `grep_files` regex matching runs in a
+  timed worker with pattern/glob/line caps and abort checks.
 - **Approvals default-deny**: main auto-denies after 60 s; resolution is
   idempotent.
 
@@ -108,7 +129,7 @@ adds its row in the same change.
 | Integration command HTTP calls (pack `urlTemplate`) | running a command from an imported integration pack | header secret refs in the keyring | user-imported manifest; 10 s timeout; response truncated to 4 kB |
 | `web_fetch` / `download_file` | a model tool call, behind approval and the SSRF guard | none | the guard validates DNS resolution and every redirect hop |
 | Update check (`neuronection.com` version API) | boot or a manual check | none | plain GET, no install ID, no identifiers |
-| Update download (GitHub release assets) | after explicit user consent | none | checksum verified before install |
+| Update download (GitHub release assets) | after explicit user consent | none | project GitHub release assets only; checksum verified before install |
 
 Model output never becomes a destination: tool results, MCP output and
 fetched pages are observations, and the policy engine gates what runs.
@@ -134,7 +155,15 @@ assets work while arbitrary code cannot use those hosts as a tunnel.
 Subprocess egress is **outside** this chokepoint: `run_shell` and pack git
 sources spawn processes whose network access the fetch wrapper cannot see.
 Strict-local mode therefore does not contain them; shell approvals and the
-source-consent flow remain the control there.
+source-consent flow remain the control there. Mini-app extension installs and
+re-consented updates additionally require a main-process native confirmation
+dialog before consent is recorded; imports discard renderer-supplied origin
+paths.
+
+Updates: the E2E feed override is disabled in packaged builds; version
+documents must match the desktop-assistant project and repository, release
+URLs must be project GitHub release pages, and wizard downloads refuse asset
+URLs outside that release origin.
 This is the enforcement behind [D16](../../projects/desktop-assistant/plans/79-launcher-verbs-and-trust-moats.md);
 the per-turn receipt reads the same log filtered by turn id.
 
@@ -147,7 +176,12 @@ action, not a model tool call).
 ## Auditing
 
 Every AI call (`AiCall`) and tool call (`ToolCall`) is recorded locally;
-tool args are hashed, never stored. Audit data never leaves the machine.
+tool args are hashed, never stored. Persisted/broadcast trace steps carry
+only a short safe summary and `argsHash` — raw tool args and result text are
+stripped before metadata persistence and event fan-out. Turn events, live
+transcripts and dictation state are routed by window role (chat roles only);
+speech chunk text is redacted for non-HUD consumers. Audit data never leaves
+the machine.
 Persona localization audits only request id, locale codes/target count,
 outcome/error code and model/provider/token/cost metadata — never source or
 generated text; provider error messages are redacted before audit/logging

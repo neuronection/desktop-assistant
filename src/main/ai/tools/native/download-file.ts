@@ -3,8 +3,8 @@ import { mkdir, stat, unlink } from 'fs/promises';
 import { dirname, extname, join, resolve } from 'path';
 import { z } from 'zod';
 import type { NativeToolDefinition, ToolExecContext } from '../types';
-import { describeRootBreach, resolveWithinGrantedRoots } from '../policy';
-import { followPublicRedirects, isBlockedByRobots } from '../net-guard';
+import { describeRootBreach, resolveConfinedWithinGrantedRoots } from '../policy';
+import { assertPublicResolvedUrl, followPublicRedirects, isBlockedByRobots } from '../net-guard';
 import { downloads } from '../downloads';
 import { appendArtifactMarker } from '@shared/artifacts';
 
@@ -83,18 +83,23 @@ export const downloadFileTool: NativeToolDefinition<DownloadArgs> = {
     if (roots.length === 0) {
       return 'Error: no folder is granted for downloads. Ask the user to grant one (Settings → Tools) or pick a destination inside an approved folder.';
     }
-    const source = new URL(args.url);
-    if (await isBlockedByRobots(source)) {
-      return `Blocked by robots.txt for ${source.origin}.`;
+    let source: URL;
+    try {
+      source = await assertPublicResolvedUrl(args.url);
+    } catch (error) {
+      return `Error: ${(error as Error).message}`;
     }
     const requested = args.path ?? join(resolve(roots[0]), sanitizeFilename(args.url));
-    const destination = resolveWithinGrantedRoots(roots, requested);
+    const destination = await resolveConfinedWithinGrantedRoots(roots, requested, { allowMissing: true });
     if (destination === null) {
       return `Error: ${describeRootBreach(requested)}`;
     }
     const existing = await stat(destination).catch(() => null);
     if (existing?.isDirectory()) {
       return `Error: '${destination}' is a folder — pick a file path.`;
+    }
+    if (await isBlockedByRobots(source)) {
+      return `Blocked by robots.txt for ${source.origin}.`;
     }
     const target = existing ? await resolveCollision(destination) : destination;
     await mkdir(dirname(target), { recursive: true });
@@ -109,9 +114,9 @@ export const downloadFileTool: NativeToolDefinition<DownloadArgs> = {
     let writerError: Error | null = null;
     let writer: WriteStream | null = null;
     try {
-      const { response } = await followPublicRedirects(args.url, (hopUrl, init) =>
-        fetch(hopUrl, { ...init, signal: controller.signal })
-      );
+      const { response } = await followPublicRedirects(args.url, undefined, {
+        signal: controller.signal,
+      });
       if (!response.ok || !response.body) {
         handle.finish('failed');
         return `The server responded with HTTP ${response.status} ${response.statusText}${response.ok ? ' and no content' : ''}.`;

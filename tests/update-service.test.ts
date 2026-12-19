@@ -97,6 +97,19 @@ describe('version doc validation (vendored contract)', () => {
     expect(validateVersionDoc(doc())).toEqual({ ok: true });
   });
 
+  it('rejects a document targeting another repository or an untrusted release URL', () => {
+    const otherRepo = validateVersionDoc(doc({ repo: 'other/desktop-assistant' }));
+    expect(otherRepo.ok).toBe(false);
+    if (!otherRepo.ok) {
+      expect(otherRepo.reason).toContain('repository');
+    }
+    const evilUrl = validateVersionDoc({
+      ...doc(),
+      latestStable: { ...release('0.10.0', 'stable'), url: 'https://evil.example/releases/tag/v0.10.0' },
+    });
+    expect(evilUrl.ok).toBe(false);
+  });
+
   it('rejects a stable version carrying a prerelease suffix on the stable channel', () => {
     const bad = doc({ latestStable: release('0.11.0-rc.1', 'stable') });
     expect(validateVersionDoc(bad).ok).toBe(false);

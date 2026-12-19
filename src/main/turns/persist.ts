@@ -1,6 +1,7 @@
 import { MessageRole } from '@shared/database-types';
 import type { TurnMetadata } from '@shared/turns';
 import type { TurnContext, TurnManagerDeps } from './TurnManager';
+import { sanitizeTraceSteps } from '@main/security/eventRouting';
 
 const TRACE_STEP_CAP = 12;
 
@@ -8,7 +9,7 @@ export function capTraceSteps(steps: TurnMetadata['steps']): TurnMetadata['steps
   if (!steps) {
     return steps;
   }
-  return steps
+  return (sanitizeTraceSteps(steps) ?? [])
     .map((step) =>
       step.summary && step.summary.length > 160 ? { ...step, summary: `${step.summary.slice(0, 159)}…` } : step
     )

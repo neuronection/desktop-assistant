@@ -841,6 +841,14 @@ export function useChatSession(options: UseChatSessionOptions = {}) {
       return request;
     },
     onFinishTurn: async (outcome) => {
+      const activeConversationId = manager.getActiveConversation()?.id ?? turnSourceIdRef.current;
+      if (
+        activeConversationId &&
+        !activeConversationId.startsWith('temp-') &&
+        outcome.conversationId !== activeConversationId
+      ) {
+        return;
+      }
       if (outcome.phase === 'failed') {
         NotificationService.showError(interpolate(TEXT.SESSION_TURN_ERROR, { error: outcome.error }));
       }
@@ -880,7 +888,17 @@ export function useChatSession(options: UseChatSessionOptions = {}) {
             : TEXT.NOTICE_TURN_LIMIT_TIME;
       NotificationService.showInfo(message);
     },
-    onTurnEvent: (event) => traceStoreRef.current.handleEvent(event),
+    onTurnEvent: (event) => {
+      const activeConversationId = manager.getActiveConversation()?.id ?? turnSourceIdRef.current;
+      if (
+        activeConversationId &&
+        !activeConversationId.startsWith('temp-') &&
+        event.conversationId !== activeConversationId
+      ) {
+        return;
+      }
+      traceStoreRef.current.handleEvent(event);
+    },
   });
 
   // The transport is a STABLE singleton: its hooks read the latest ref, so

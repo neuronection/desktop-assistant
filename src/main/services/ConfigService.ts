@@ -230,6 +230,17 @@ export class MainConfigService {
   async updateConfig(updates: Partial<AppConfig>): Promise<void> {
     if (updates.providers !== undefined) {
       validateProviders(updates.providers);
+      for (const provider of updates.providers) {
+        const existing = this.config.providers.find((candidate) => candidate.id === provider.id);
+        if (
+          existing &&
+          !provider.apiKey &&
+          (existing.type !== provider.type || (existing.apiBase ?? '') !== (provider.apiBase ?? ''))
+        ) {
+          await SecretService.getInstance().deleteSecret(providerSecretKey(provider.id));
+          provider.apiKeyHint = undefined;
+        }
+      }
     }
     this.config = { ...this.config, ...updates };
     await this.saveConfig();
@@ -274,6 +285,13 @@ export class MainConfigService {
         ...providerToUpdate,
         name: (providerToUpdate.name ?? '').trim(),
       };
+      const existing = this.config.providers[index];
+      const endpointChanged =
+        existing.type !== normalized.type || (existing.apiBase ?? '') !== (normalized.apiBase ?? '');
+      if (endpointChanged && !normalized.apiKey) {
+        await SecretService.getInstance().deleteSecret(providerSecretKey(normalized.id));
+        normalized.apiKeyHint = undefined;
+      }
       const next = [...this.config.providers];
       next[index] = normalized;
       validateProviders(next);

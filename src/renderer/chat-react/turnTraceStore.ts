@@ -88,6 +88,15 @@ export function createTurnTraceStore() {
   return {
     handleEvent(event: TurnEvent): void {
       if (event.phase === 'queued') {
+        const active =
+          snapshot.turnId !== null &&
+          snapshot.phase !== null &&
+          snapshot.phase !== 'finished' &&
+          snapshot.phase !== 'failed' &&
+          snapshot.phase !== 'cancelled';
+        if (active && snapshot.turnId !== event.tempMessageId) {
+          return;
+        }
         snapshot = {
           turnId: event.tempMessageId,
           conversationId: event.conversationId,

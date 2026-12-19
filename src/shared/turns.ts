@@ -137,6 +137,8 @@ export interface TurnTraceStep {
   endedAt?: number;
   summary?: string;
   detail?: unknown;
+  /** Stable hash of the tool arguments (persisted/broadcast traces never carry raw args). */
+  argsHash?: string;
   /** Tool execution outcome (tool_result steps). */
   status?: 'ok' | 'error';
   /** Full, untruncated tool response text (tool_result steps). */

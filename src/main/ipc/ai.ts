@@ -6,7 +6,6 @@ import { FAIL_VERDICT, type UtteranceVerdict } from '@main/ai/utterance';
 import { probeDecisionProvider } from '@main/ai/decide/systemone/probe';
 import { ALL_PROVIDER_PRESETS, presetKeyForProvider } from '@shared/ai/providerPresets';
 import { TEXT } from '@shared/constants/text';
-import { SecretService, providerSecretKey } from '@main/services/SecretService';
 import type { AIService } from '@main/services/AIService';
 import type { SttService } from '@main/services/SttService';
 import type { TtsService } from '@main/services/TtsService';
@@ -24,6 +23,7 @@ export interface AiIpcDeps {
   turnManager: TurnManager;
   liveSession: () => LiveSessionService | null;
   evaluateUtterance: (text: string, conversationId?: string) => Promise<UtteranceVerdict>;
+  resolveDirectToolCommand?: (commandId: string) => string | null;
 }
 
 export function registerAiIpc(deps: AiIpcDeps): void {
@@ -63,6 +63,13 @@ export function registerAiIpc(deps: AiIpcDeps): void {
 
   register(IPC['ai:turn-start'], async (event, request: TurnStartRequest) => {
     try {
+      if (request.directTool) {
+        const commandId = request.directTool.commandId;
+        const resolvedName = commandId ? deps.resolveDirectToolCommand?.(commandId) ?? null : null;
+        if (!resolvedName || resolvedName !== request.directTool.name) {
+          throw new Error('Direct tool invocation requires a valid command id.');
+        }
+      }
       return await turnManager.start(request);
     } catch (error) {
       console.error('Failed to start turn:', error);
@@ -82,7 +89,7 @@ export function registerAiIpc(deps: AiIpcDeps): void {
     return resolved;
   });
 
-  register(IPC['ai:fetch-models'], async (event, provider: LLMProvider): Promise<IPCResponse<Model[]>> => {
+  register(IPC['ai:fetch-models'], async (_event, provider: LLMProvider): Promise<IPCResponse<Model[]>> => {
     if (provider.type === LLMProviderType.DECISION) {
       return { success: true, data: [] };
     }
@@ -95,25 +102,28 @@ export function registerAiIpc(deps: AiIpcDeps): void {
     }
   });
 
-  register(IPC['ai:test-provider'], async (event, provider: LLMProvider): Promise<ProviderTestResult> => {
+  register(IPC['ai:test-provider'], async (_event, provider: LLMProvider): Promise<ProviderTestResult> => {
     const startedAt = Date.now();
-    if (provider.type === LLMProviderType.DECISION) {
+    let resolved: { provider: LLMProvider; key: string };
+    try {
+      resolved = await aiService.resolveRequestProvider(provider);
+    } catch (error) {
+      return { ok: false, latencyMs: Date.now() - startedAt, modelCount: 0, error: (error as Error).message };
+    }
+    const target = resolved.provider;
+    if (target.type === LLMProviderType.DECISION) {
       // §15 single-source: a key-only probe derives its model id from the
       // provider's preset stamp in the canonical data — never a code
       // literal. No models and no derivable preset → honest failure with
       // an actionable message instead of an invented id.
       const probeModel =
-        (provider.availableModels ?? []).find((model) => (model.caps ?? []).includes('decision')) ??
-        (provider.availableModels ?? [])[0];
+        (target.availableModels ?? []).find((model) => (model.caps ?? []).includes('decision')) ??
+        (target.availableModels ?? [])[0];
       if (probeModel) {
-        const key =
-          provider.apiKey ||
-          (await SecretService.getInstance().getSecret(providerSecretKey(provider.id))) ||
-          '';
-        const probe = await probeDecisionProvider({ provider, model: probeModel, apiKey: key });
+        const probe = await probeDecisionProvider({ provider: target, model: probeModel, apiKey: resolved.key });
         return { ok: probe.ok, latencyMs: probe.latencyMs, modelCount: probe.ok ? 1 : 0, error: probe.error ?? null };
       }
-      const presetKey = presetKeyForProvider(provider);
+      const presetKey = presetKeyForProvider(target);
       const preset = presetKey ? ALL_PROVIDER_PRESETS[presetKey] : undefined;
       const probeId = preset?.decisionDefault ?? preset?.decisionModels?.[0]?.modelId ?? '';
       if (!probeId) {
@@ -124,19 +134,15 @@ export function registerAiIpc(deps: AiIpcDeps): void {
           error: TEXT.DECISION_TEST_NEEDS_MODEL,
         };
       }
-      const key =
-        provider.apiKey ||
-        (await SecretService.getInstance().getSecret(providerSecretKey(provider.id))) ||
-        '';
       const probe = await probeDecisionProvider({
-        provider,
-        model: { id: probeId, name: probeId, providerType: provider.type, providerId: provider.id },
-        apiKey: key,
+        provider: target,
+        model: { id: probeId, name: probeId, providerType: target.type, providerId: target.id },
+        apiKey: resolved.key,
       });
       return { ok: probe.ok, latencyMs: probe.latencyMs, modelCount: probe.ok ? 1 : 0, error: probe.error ?? null };
     }
     try {
-      const models = await aiService.fetchAvailableModels(provider);
+      const models = await aiService.fetchAvailableModels(target);
       const latencyMs = Date.now() - startedAt;
       if (models.length === 0) {
         return { ok: false, latencyMs, modelCount: 0, error: 'No models reachable (check the API key).' };
