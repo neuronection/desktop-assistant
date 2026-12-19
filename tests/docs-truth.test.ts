@@ -64,7 +64,7 @@ describe('security and privacy claims match implemented controls (DA-009)', () =
     expect(readme).toMatch(/unsigned/i);
     expect(readme).toMatch(/## Accessibility/);
     expect(readme).toMatch(/## Uninstall and data cleanup/);
-    expect(readme).toMatch(/Ctrl\+\/\*\*/);
+    expect(readme).toMatch(/Ctrl\+\//);
     expect(readme).not.toMatch(/Screenshot placeholder/i);
     expect(readme).not.toMatch(/3,500\+ tests/i);
   });

@@ -173,7 +173,7 @@ views; create/update accept optional `avatar` and `tags`.
   result shape (reasons `avatar_*`, `tag_*`, `tags`, `duplicate_tag`,
   `media_too_large`). `duplicate` copies both fields.
 
-### Local media assets (plan 253, backend/main-process lane)
+### Local media assets (backend and main process)
 
 - **Contract extension:** vendored `contracts/personas/persona.schema.json` now
   accepts optional `asset_id` (64-char lowercase SHA-256 of canonical bytes) and
@@ -244,7 +244,7 @@ views; create/update accept optional `avatar` and `tags`.
   existing asset refs remain readable via protocol/IPC/read and `data_url`
   personas keep working.
 
-## Locale provenance and audited review (plan 250 prep)
+## Locale provenance and audited review
 
 `PersonaLocale` already carries `source`, `sourceHash`, `reviewedBy` and
 `reviewedAt` from schema v8; the service now uses those columns instead of
@@ -277,7 +277,7 @@ hard-coding `source = 'authored'`:
   Built-in/imported rows return `read_only`. Duplicate copies the locale
   fields. No new migration/schema version was needed.
 
-## AI metadata localization (plan 250 / ADR-0087)
+## AI metadata localization
 
 AI localization drafts localized `name`, `description` and `languageNotes`
 only — never prompts, policies, tool rules, skill variables or tags. It is
@@ -364,7 +364,7 @@ declare the same `personas` tab and `tools.personas` domain.
 - **Routes**: the settings renderer owns `#/settings/personas` hash routes
   (list, `/new`, `/:id`) and `settings:open` accepts `{ personaId }` /
   `{ personaNew }`; cards use `hrefFor` and the editor has Back-to-list. The
-  settings window keeps exactly one `<nav>` (plan 251; no app sidebar).
+  settings window keeps exactly one `<nav>` (no app sidebar).
 - **List**: `PersonaCardGrid` over `personas:list` with avatar/icon, tags,
   scope/published-archived/default/imported/read-only badges, search, scope
   and tag filters, paging footer, and card actions routed through the shared
@@ -372,7 +372,7 @@ declare the same `personas` tab and `tools.personas` domain.
   empty, no-results and error/Retry are explicit; a failed action reports
   inline without hiding the list.
 - **Editor**: a full focused page (`PersonasTab` → `PersonaEditor`), not a
-  modal, with the plan 253 editor polish:
+  modal, with the following editor improvements.
   - **Identity block**: avatar picker tile + initials/icon/accent fallback,
     large name input (unique per user, 1–40), immutable key/ID subtitle shown
     read-only on edit (create shows `user-<slug>-xxxxxxxx` preview), description
@@ -453,7 +453,7 @@ declare the same `personas` tab and `tools.personas` domain.
   `url`/`thumbUrl`, never putting uploaded base64 into renderer state; legacy
   `dataUrl`/`imageUrl` values still render, and remote URLs are dropped to the
   deterministic icon/initial fallback. No external image fetch is used.
-- **Renderer upload UX (plan 253)**: `PersonaAvatarPicker`/`PersonaTagEditor`
+- **Renderer upload UX**: `PersonaAvatarPicker`/`PersonaTagEditor`
   in `PersonaEditor` receive `onUpload` backed by
   `renderer/shared/personaMedia.ts`:
   - `uploadPersonaPickerFile` rejects files/context over the 5 MiB raw cap
