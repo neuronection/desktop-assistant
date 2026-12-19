@@ -177,8 +177,9 @@ export function ChatApp(_props: ChatAppProps): JSX.Element {
     setInput,
     voiceState,
     voiceAvailable,
-    confirmClear,
-    setConfirmClear,
+    clearTargetId,
+    requestClearConversation,
+    dismissClearConversation,
     deletingSession,
     setDeletingSession,
     composerRef,
@@ -555,7 +556,7 @@ export function ChatApp(_props: ChatAppProps): JSX.Element {
   const blurStateRef = useLatestRef({
     hideOnBlur: config?.behavior?.hideOnBlur === true,
     voiceState,
-    confirmClear,
+    confirmClear: clearTargetId !== null,
     deletingSession,
   });
 
@@ -1446,9 +1447,8 @@ export function ChatApp(_props: ChatAppProps): JSX.Element {
           onRenameCommit={(id, title) => void renameConversation(id, title)}
           onDelete={(id) => setDeletingSession(id)}
           onExport={(id) => void exportConversation(id)}
-          footerDisabled={messages.length === 0}
-          onClear={() => setConfirmClear(true)}
-          onDuplicate={() => void duplicateConversation()}
+          onClear={(id) => requestClearConversation(id)}
+          onDuplicate={(id) => void duplicateConversation(id)}
           modelLabel={activeModelLabel}
         />
       )}
@@ -1537,8 +1537,8 @@ export function ChatApp(_props: ChatAppProps): JSX.Element {
             />
           )}
           <ConfirmationModal
-            open={confirmClear}
-            onOpenChange={setConfirmClear}
+            open={clearTargetId !== null}
+            onOpenChange={(open) => { if (!open) dismissClearConversation(); }}
             title={TEXT.CONFIRM_CLEAR_TITLE}
             description={TEXT.CONFIRM_CLEAR_DESCRIPTION}
             confirmLabel={TEXT.CLEAR_BUTTON}
@@ -1660,8 +1660,8 @@ export function ChatApp(_props: ChatAppProps): JSX.Element {
       <ResizeHandle corner="bottom-right" onResizeStart={enterManualResize} />
       <ResizeHandle corner="bottom-left" onResizeStart={enterManualResize} />
       <ConfirmationModal
-        open={confirmClear}
-        onOpenChange={setConfirmClear}
+        open={clearTargetId !== null}
+        onOpenChange={(open) => { if (!open) dismissClearConversation(); }}
         title={TEXT.CONFIRM_CLEAR_TITLE}
         description={TEXT.CONFIRM_CLEAR_DESCRIPTION}
         confirmLabel={TEXT.CLEAR_BUTTON}

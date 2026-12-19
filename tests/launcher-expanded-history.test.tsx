@@ -102,9 +102,19 @@ describe('expanded launcher history rail', () => {
     expect(screen.getByText('Greeting and planning')).toBeTruthy();
     expect(container.querySelector('.da-session-time')).toBeTruthy();
     expect(screen.getByText(new RegExp(`^${TEXT.DESKTOP_LOCAL_BADGE}`))).toBeTruthy();
-    expect(screen.getByTitle(TEXT.CONVERSATION_DUPLICATE)).toBeTruthy();
-    expect(screen.getByTestId('clear-conversation')).toBeTruthy();
+    expect(container.querySelector('[data-testid="duplicate-conversation"]')).toBeNull();
+    expect(container.querySelector('[data-testid="clear-conversation"]')).toBeNull();
     expect(screen.queryByRole('button', { name: TEXT.DESKTOP_NEW_CHAT })).toBeNull();
+
+    fireEvent.pointerDown(screen.getAllByRole('button', { name: TEXT.DESKTOP_SESSION_ACTIONS })[0], {
+      button: 0,
+      ctrlKey: false,
+    });
+    expect(await screen.findByRole('menuitem', { name: TEXT.DESKTOP_SESSION_RENAME })).toBeTruthy();
+    expect(screen.getByRole('menuitem', { name: TEXT.CONVERSATION_DUPLICATE })).toBeTruthy();
+    expect(screen.getByRole('menuitem', { name: TEXT.DESKTOP_SESSION_EXPORT })).toBeTruthy();
+    expect(screen.getByRole('menuitem', { name: TEXT.LAUNCHER_CLEAR_CONVERSATION })).toBeTruthy();
+    expect(screen.getByRole('menuitem', { name: TEXT.DELETE_BUTTON })).toBeTruthy();
   });
 
   it('groups the topbar actions in a predictable order with one New conversation action', async () => {

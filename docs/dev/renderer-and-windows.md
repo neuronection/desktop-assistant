@@ -47,7 +47,7 @@ Key chat-react modules:
 | `desktop/*` | Desktop-only experience pieces (`DesktopWelcome`, `DesktopContextBar`, `useDesktopShellState`) — sidebar/inspector persistence and shell state |
 | `areas/ChatWorkspace.tsx` + `areas/ChatComposer.tsx` + `areas/ComposerStack.tsx` + `areas/TranscriptArea.tsx` + `areas/WorkspaceContextBar.tsx` | One chat-workspace implementation shared by expanded launcher and desktop: shell layout (`ChatWorkspace`), transcript anchor + saved/live handoff, composer stack/context bar, and window-chrome-free composition. Hosts own window behavior (`ChatApp` compact/expanded state, desktop shortcuts/window controls) and pass a `variant` (`expanded`/`desktop`) for compact vs page sizing, desktop inspector, welcome hero, drag/drop and fullscreen/minimize controls. `useWorkspaceModel` centralizes chat-model resolution and provider picker projection. |
 | `shared/SelectionContextMenu.tsx` | Selected-text right-click menu (`@neuronection/assistant-ui/context-menu`): Copy, Translate (portal result panel with Copy), Insert into draft (`onInsertText`) and Speak selection; editable fields delegate to the native edit menu (`system:show-context-menu`). Mounted by `ChatWorkspace` (expanded/desktop), the compact launcher and Settings. |
-| `shared/Conversation*` + `shared/WorkspaceTopbar.tsx` | Sidebar and topbar primitives shared by desktop and the expanded launcher: `ConversationSidebar` (desktop nav/rail or launcher history header), `ConversationSearch` (title fuzzy search, full-text message search opt-in per window), `ConversationSessionList` (date-grouped rows, inline rename/export/delete actions), `ConversationRailFooter` (Duplicate/Clear) and `WorkspaceTopbar` (view switcher, window controls, history/new-chat toggle) |
+| `shared/Conversation*` + `shared/WorkspaceTopbar.tsx` | Sidebar and topbar primitives shared by desktop and the expanded launcher: `ConversationSidebar` (desktop nav/rail or launcher history header), `ConversationSearch` (title fuzzy search, full-text message search opt-in per window), `ConversationSessionList` (date-grouped rows with inline rename and a `⋯` menu for duplicate/export/clear/delete) and `WorkspaceTopbar` (view switcher, window controls, history/new-chat toggle) |
 | `shared/setup/*` | Shared setup guide: `SetupWizardHost` + `useSetupWizardState` + `steps/*`; `providerSetup/*` is the single extracted provider setup flow reused by the guide and Settings → API Settings (`SetupWizard.tsx` is a thin Modal wrapper) |
 | `styles/desktop.css` | Desktop tokens/layout under `.da-desktop-shell` plus the shared sidebar search/session-row primitives used by both sidebars (container queries) |
 | `useChatSession.ts` | Shared session/turn wiring — never fork turn logic per window |
@@ -98,9 +98,10 @@ windows).
   header row above the scroll text; the panel height budget includes that
   row (`RESPONSE_ACTION_ROW_PX`), so actions never cover the reply.
   The expanded history rail reuses `ConversationSearch`,
-  `ConversationSessionList`, `ConversationRailFooter` and the sidebar
-  wrapper classes so its date groups, title/time rows, action menu and
-  footer match the desktop sidebar; title search is shared, while the
+  `ConversationSessionList` and the sidebar wrapper classes so its date
+  groups, title/time rows and row action menu match the desktop sidebar;
+  the footer carries only the Local status row (Duplicate/Clear live in
+  each conversation's `⋯` menu). Title search is shared, while the
   desktop-only full-text message search stays in the desktop window.
   Entering expanded mode calls `scrollTranscriptToResponseStart`
   (`transcriptScroll.ts`) so the transcript starts at the latest reply

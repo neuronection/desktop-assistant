@@ -70,10 +70,9 @@ conversation-rail toggle and title on the left, with **New conversation**,
 the right; the View control switches between Compact, Expanded and Desktop in
 one click. Opening the header's
 **History** rail shows the same date-grouped conversation rows (title with
-relative time beneath, plus a **⋯** Rename / Export / Delete menu) and
-**Duplicate** / **Clear** footer as the desktop sidebar, with title search and
-a **New chat** icon beside it; full-text message search remains in the desktop
-window.
+relative time beneath, plus a **⋯** Rename / Duplicate / Export / Clear /
+Delete menu) as the desktop sidebar, with title search and a **New chat** icon
+beside it; full-text message search remains in the desktop window.
 
 The compact launcher's composer toolbar also carries a discreet **model
 chip** showing the active chat model. Clicking it opens an in-flow model
@@ -166,10 +165,12 @@ full three-zone workspace.
   nav row (**Chats** heading + icon actions for **Commands**, **Mini-apps**,
   **Memory**, **Setup guide**), and a date-grouped conversation list where
   each row shows the title with a second-line relative time and a single
-  **⋯** actions menu (**Rename**, **Export**, **Delete**) so the full title
-  area stays usable; **Duplicate** / **Clear** sit at the foot. Clear still
-  asks for confirmation and acts on the active conversation. Slim
-  arrow-less scrollbars use the full sidebar edge without extra padding.
+  **⋯** actions menu (**Rename**, **Duplicate**, **Export**, **Clear**,
+  **Delete**) so the full title area stays usable. Clear still asks for
+  confirmation and acts on that conversation; Duplicate opens the copy.
+  The footer is only the **Local** status row; the old Duplicate / Clear
+  buttons are gone. Slim arrow-less scrollbars use the full sidebar edge
+  without extra padding.
   The header toggle collapses the sidebar to a 64 px icon rail (`Ctrl+B`
   shows/hides it) and its close button hides it in place; both states
   persist in `window-state.json`.

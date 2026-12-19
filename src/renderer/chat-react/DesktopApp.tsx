@@ -77,8 +77,9 @@ export function DesktopApp(): JSX.Element {
     config,
     input,
     setInput,
-    confirmClear,
-    setConfirmClear,
+    clearTargetId,
+    requestClearConversation,
+    dismissClearConversation,
     deletingSession,
     setDeletingSession,
     composerRef,
@@ -446,9 +447,8 @@ export function DesktopApp(): JSX.Element {
           onOpenMiniApps={() => void window.electronAPI.onSettingsOpen({ tab: 'apps' })}
           onOpenMemory={() => void window.electronAPI.onSettingsOpen({ tab: 'tools', section: 'memories' })}
           onOpenSetup={() => openSetupWizardLocal('welcome')}
-          footerDisabled={messages.length === 0}
-          onClear={() => setConfirmClear(true)}
-          onDuplicate={() => void duplicateConversation()}
+          onClear={(id) => requestClearConversation(id)}
+          onDuplicate={(id) => void duplicateConversation(id)}
           modelLabel={activeModelLabel}
           searchInputRef={searchInputRef}
         />
@@ -573,8 +573,8 @@ export function DesktopApp(): JSX.Element {
             />
           )}
           <ConfirmationModal
-            open={confirmClear}
-            onOpenChange={setConfirmClear}
+            open={clearTargetId !== null}
+            onOpenChange={(open) => { if (!open) dismissClearConversation(); }}
             title={TEXT.CONFIRM_CLEAR_TITLE}
             description={TEXT.CONFIRM_CLEAR_DESCRIPTION}
             confirmLabel={TEXT.CLEAR_BUTTON}

@@ -129,14 +129,13 @@ describe('launcher expanded mode', () => {
     expect(within(group).getByRole('button', { name: TEXT.INSPECTOR_SPEAK })).toBeTruthy();
   });
 
-  it('keeps Clear out of the panel header and at the foot of the history rail', async () => {
+  it('keeps Clear out of the panel header and the history rail footer', async () => {
     const container = await renderExpanded();
     expect(screen.queryByRole('button', { name: TEXT.LAUNCHER_CLEAR_CONVERSATION })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: TEXT.LAUNCHER_HISTORY_SHOW }));
-    await waitFor(() => expect(container.querySelector('[data-testid="clear-conversation"]')).toBeTruthy());
-    const clear = container.querySelector('[data-testid="clear-conversation"]') as HTMLButtonElement;
-    expect(clear.getAttribute('aria-label')).toBe(TEXT.LAUNCHER_CLEAR_CONVERSATION);
-    expect(clear.disabled).toBe(false);
+    await waitFor(() => expect(container.querySelector('.da-sidebar-footer')).toBeTruthy());
+    expect(container.querySelector('[data-testid="clear-conversation"]')).toBeNull();
+    expect(container.querySelector('[data-testid="duplicate-conversation"]')).toBeNull();
   });
 
   it('persists the expanded history rail visibility', async () => {

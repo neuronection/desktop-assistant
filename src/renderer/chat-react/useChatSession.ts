@@ -123,7 +123,7 @@ export function useChatSession(options: UseChatSessionOptions = {}) {
   const [voiceState, setVoiceState] = useState<VoiceState>('idle');
   const [voiceLevel, setVoiceLevel] = useState(0);
   const [voiceInterim, setVoiceInterim] = useState('');
-  const [confirmClear, setConfirmClear] = useState(false);
+  const [clearTargetId, setClearTargetId] = useState<string | null>(null);
   const [deletingSession, setDeletingSession] = useState<string | null>(null);
   const [selectionSupported, setSelectionSupported] = useState(false);
   const composerRef = useRef<HTMLTextAreaElement | null>(null);
@@ -2133,13 +2133,27 @@ export function useChatSession(options: UseChatSessionOptions = {}) {
     refreshConversations,
   });
 
+  const requestClearConversation = useCallback(
+    (id?: string): void => {
+      const targetId = id ?? manager.getActiveConversation()?.id ?? activeId;
+      if (targetId !== null && targetId !== undefined) {
+        setClearTargetId(targetId);
+      }
+    },
+    [activeId, manager]
+  );
+
+  const dismissClearConversation = useCallback((): void => {
+    setClearTargetId(null);
+  }, []);
+
   /** Renderer-owned conversation actions (plan 74) — `/clear`, `/delete`, `/export`. */
   const runConversationAction = useCallback(
     async (entry: CommandEntry): Promise<boolean> => {
       switch (entry.action) {
         case 'nav:clear-conversation':
           setInput('');
-          setConfirmClear(true);
+          requestClearConversation();
           return true;
         case 'nav:delete-conversation': {
           const id = manager.getActiveConversation()?.id ?? activeId;
@@ -2161,15 +2175,25 @@ export function useChatSession(options: UseChatSessionOptions = {}) {
           return false;
       }
     },
-    [activeId, duplicateConversation, exportConversation, manager]
+    [activeId, duplicateConversation, exportConversation, manager, requestClearConversation]
   );
 
   const clearConversation = useCallback(async () => {
-    await manager.clearActiveConversationMessages();
+    const targetId = clearTargetId ?? activeId ?? manager.getActiveConversation()?.id ?? null;
+    if (targetId === null) {
+      setClearTargetId(null);
+      return;
+    }
+    const active = manager.getActiveConversation();
+    if (active?.id === targetId) {
+      await manager.clearActiveConversationMessages();
+    } else if (!targetId.startsWith('temp-')) {
+      await window.electronAPI.clearMessagesByConversation(targetId);
+    }
     await Promise.all([refreshMessages(), refreshBranchTree()]);
-    setConfirmClear(false);
+    setClearTargetId(null);
     onSessionChanged?.();
-  }, [manager, onSessionChanged, refreshMessages, refreshBranchTree]);
+  }, [activeId, clearTargetId, manager, onSessionChanged, refreshMessages, refreshBranchTree]);
 
   const setConversationModel = useCallback(async (key: string | null): Promise<void> => {
     const active = manager.getActiveConversation();
@@ -2293,8 +2317,9 @@ export function useChatSession(options: UseChatSessionOptions = {}) {
     captureTextBusy,
     runCaptureTextAction,
     dismissCaptureText,
-    confirmClear,
-    setConfirmClear,
+    clearTargetId,
+    requestClearConversation,
+    dismissClearConversation,
     deletingSession,
     setDeletingSession,
     composerRef,

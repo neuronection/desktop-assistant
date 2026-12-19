@@ -13,7 +13,6 @@ import {
   SquarePen,
   X,
 } from 'lucide-react';
-import { ConversationRailFooter } from './ConversationRailFooter';
 import { ConversationSearch } from './ConversationSearch';
 import { ConversationSessionList } from './ConversationSessionList';
 import { TEXT } from '@shared/constants/text';
@@ -37,9 +36,8 @@ export interface ConversationSidebarProps {
   onOpenMiniApps?: () => void;
   onOpenMemory?: () => void;
   onOpenSetup?: () => void;
-  footerDisabled: boolean;
-  onClear: () => void;
-  onDuplicate: () => void;
+  onClear: (id: string) => void;
+  onDuplicate: (id: string) => void;
   modelLabel?: string | null;
   searchInputRef?: RefObject<HTMLInputElement | null>;
 }
@@ -68,7 +66,6 @@ export const ConversationSidebar = memo(function ConversationSidebar({
   onOpenMiniApps,
   onOpenMemory,
   onOpenSetup,
-  footerDisabled,
   onClear,
   onDuplicate,
   modelLabel,
@@ -262,12 +259,13 @@ export const ConversationSidebar = memo(function ConversationSidebar({
             onRenameCommit={onRenameCommit}
             onDelete={onDelete}
             onExport={onExport}
+            onDuplicate={onDuplicate}
+            onClear={onClear}
           />
         )}
       </div>
 
-      <div className="da-sidebar-footer space-y-1">
-        <ConversationRailFooter disabled={footerDisabled} onClear={onClear} onDuplicate={onDuplicate} />
+      <div className="da-sidebar-footer">
         <div className="da-sidebar-status flex items-center gap-1.5 px-1 pb-1" title={TEXT.DESKTOP_LOCAL_HINT}>
           <span className="da-local-dot" aria-hidden />
           <span className="truncate text-[11px] text-[var(--as-muted-fg)]">

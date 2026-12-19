@@ -303,14 +303,6 @@
   padding-top: 4px;
 }
 
-.da-sidebar-footer > div:first-child {
-  padding-top: 4px;
-}
-
-.da-sidebar-footer button {
-  height: 28px;
-  min-height: 28px;
-}
 
 .da-sidebar-status {
   padding-bottom: 0;
