@@ -13,7 +13,9 @@ composer, or press `Ctrl+K` / `Cmd+K`.
   used** tools — only ones you ran in the last six hours, newest first.
   Stale tools are left out rather than padding the list. Below that, every
   command the app has is listed by category, so `/` alone is also a complete
-  browser (the list scrolls inside the palette).
+  browser (the list scrolls inside the palette). In the expanded launcher
+  and desktop window the palette is capped to the space above the composer,
+  so only the result list scrolls and the composer stays visible.
 - Typed results are grouped across categories **Applications**, **Tools**,
   **Web**, **Navigation**, **Custom**, **Integrations**, with recently
   and frequently used rows ranked higher inside the same match tier.

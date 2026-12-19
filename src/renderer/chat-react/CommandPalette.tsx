@@ -137,6 +137,7 @@ export function CommandPalette(props: CommandPaletteProps): JSX.Element {
   return (
     <div
       data-no-drag
+      data-as="command-palette"
       className="da-rise mb-1 overflow-hidden rounded-lg border border-[var(--as-border)] bg-[var(--as-surface-raised)] text-sm shadow-xl"
       style={{ borderColor: 'color-mix(in srgb, var(--as-fg) 18%, transparent)' }}
     >
@@ -179,12 +180,12 @@ export function CommandPalette(props: CommandPaletteProps): JSX.Element {
       ))}
       </div>
       {model.query === '' && (
-        <p className="border-t border-[var(--as-border)] px-3 py-1 text-[10px] opacity-60" data-testid="palette-prefix-hint">
+        <p className="shrink-0 border-t border-[var(--as-border)] px-3 py-1 text-[10px] opacity-60" data-testid="palette-prefix-hint">
           {TEXT.COMMAND_PREFIX_HINT}
         </p>
       )}
       {model.browseHidden !== undefined && (
-        <p role="status" className="border-t border-[var(--as-border)] px-3 py-1 text-[10px] opacity-60" data-testid="palette-browse-more">
+        <p role="status" className="shrink-0 border-t border-[var(--as-border)] px-3 py-1 text-[10px] opacity-60" data-testid="palette-browse-more">
           {interpolate(TEXT.COMMAND_BROWSE_MORE, { count: model.browseHidden })}
         </p>
       )}

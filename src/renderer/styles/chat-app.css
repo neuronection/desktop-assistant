@@ -398,3 +398,26 @@ body {
   outline: 2px solid var(--as-focus-ring);
   outline-offset: -2px;
 }
+
+/* Expanded launcher and desktop: the command palette lives in-flow above the
+   composer inside the fixed-height ChatPanel. Cap its height to the viewport
+   and let the result list shrink/scroll so the composer stays inside the
+   window instead of being clipped below the bottom edge. */
+[data-as="chat-panel"] [data-as="command-palette"] {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+[data-as="chat-panel"][data-variant="bubble"] [data-as="command-palette"] {
+  max-height: min(26rem, calc(100dvh - 13rem));
+}
+
+[data-as="chat-panel"][data-variant="page"] [data-as="command-palette"] {
+  max-height: min(26rem, calc(100dvh - 15rem));
+}
+
+[data-as="chat-panel"] [data-as="command-palette"] [data-testid="command-list"] {
+  flex: 0 1 auto;
+  min-height: 0;
+}
