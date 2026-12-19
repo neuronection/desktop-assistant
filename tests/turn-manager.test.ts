@@ -333,6 +333,92 @@ describe('TurnManager', () => {
     await expect(manager.start(request)).resolves.toMatchObject({ queued: false });
   });
 
+  it('reuses the queued turn id through drain so HUD/trace events match', async () => {
+    let release: (() => void) | null = null;
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    let calls = 0;
+    const chatStream = async function* () {
+      calls += 1;
+      if (calls === 1) {
+        await gate;
+        yield 'first';
+      } else {
+        yield 'second';
+      }
+    };
+    const { deps, events } = makeDeps({ gateway: { chatStream } });
+    const manager = new TurnManager(deps);
+    await manager.start(request);
+    const queued = await manager.start(request);
+    expect(queued.queued).toBe(true);
+    release?.();
+    await vi.waitFor(() => expect(events.filter((event) => event.phase === 'finished')).toHaveLength(2));
+    const queuedEvents = events.filter((event) => event.tempMessageId === queued.tempMessageId);
+    expect(queuedEvents.some((event) => event.phase === 'queued')).toBe(true);
+    expect(queuedEvents.some((event) => event.phase === 'finished')).toBe(true);
+  });
+
+  it('emits failed and notifies when a queued turn cannot start', async () => {
+    let checks = 0;
+    const notify = vi.fn();
+    const { deps, events } = makeDeps({
+      budgetCheck: async () => (++checks <= 2 ? { ok: true as const } : { ok: false as const, reason: 'daily' as const }),
+      notify,
+    });
+    const manager = new TurnManager(deps);
+    await manager.start(request);
+    const queued = await manager.start(request);
+    await vi.waitFor(() =>
+      expect(events.some((event) => event.tempMessageId === queued.tempMessageId && event.phase === 'failed')).toBe(true)
+    );
+    expect(notify).toHaveBeenCalledWith(expect.any(String), expect.stringMatching(/budget/i));
+  });
+
+  it('turns a failed assistant persistence into a terminal failed event', async () => {
+    const { deps, events } = makeDeps();
+    const originalCreate = deps.messages.createMessage.bind(deps.messages);
+    deps.messages.createMessage = (async (...args: Parameters<typeof originalCreate>) => {
+      if (args[1] === MessageRole.ASSISTANT) {
+        throw new Error('disk full');
+      }
+      return originalCreate(...args);
+    }) as typeof deps.messages.createMessage;
+    const manager = new TurnManager(deps);
+    await manager.start(request);
+    await vi.waitFor(() => expect(events.at(-1)?.phase).toBe('failed'));
+    expect(events.some((event) => event.phase === 'finished')).toBe(false);
+    expect(events.at(-1)?.error).toContain('could not be saved');
+  });
+
+  it('uses generic notification bodies by default and reply previews only when opted in', async () => {
+    const notify = vi.fn();
+    const generic = makeDeps({ notify });
+    await new TurnManager(generic.deps).start(request);
+    await vi.waitFor(() => expect(generic.events.at(-1)?.phase).toBe('finished'));
+    expect(notify).toHaveBeenCalledWith('Turn complete', 'Your response is ready.');
+
+    const previewNotify = vi.fn();
+    const preview = makeDeps({ notify: previewNotify });
+    preview.deps.getConfig = () => ({ providers: [provider], behavior: { notifyPreview: true } }) as ReturnType<TurnManagerDeps['getConfig']>;
+    await new TurnManager(preview.deps).start(request);
+    await vi.waitFor(() => expect(preview.events.at(-1)?.phase).toBe('finished'));
+    expect(previewNotify).toHaveBeenCalledWith('Turn complete', 'Hello');
+  });
+
+  it('aborts a hung stream turn on the wall clock and fails it', async () => {
+    const chatStream = async function* (input: { signal?: AbortSignal }) {
+      await new Promise<void>((_resolve, reject) => {
+        input.signal?.addEventListener('abort', () => reject(new Error('aborted')), { once: true });
+      });
+      yield 'never';
+    };
+    const { deps, events } = makeDeps({ gateway: { chatStream }, wallClockMs: 30 });
+    const manager = new TurnManager(deps);
+    await manager.start(request);
+    await vi.waitFor(() => expect(events.at(-1)?.phase).toBe('failed'));
+    expect(events.at(-1)?.error).toMatch(/time budget/);
+  });
+
   it('reports failure and persists an error message', async () => {
     const { deps, events, messages } = makeDeps({
       gateway: {

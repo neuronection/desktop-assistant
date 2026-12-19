@@ -101,13 +101,26 @@ function toRecord(row: {
 export class NotificationService {
   private readonly now: () => number;
   private readonly newId: () => string;
+  private notifyQueue: Promise<void> = Promise.resolve();
 
   constructor(private readonly deps: NotificationServiceDeps) {
     this.now = deps.now ?? (() => Date.now());
     this.newId = deps.newId ?? (() => randomUUID());
   }
 
-  async notify(input: NotificationInput): Promise<NotificationResult> {
+  notify(input: NotificationInput): Promise<NotificationResult> {
+    const run = this.notifyQueue.then(
+      () => this.notifyInternal(input),
+      () => this.notifyInternal(input)
+    );
+    this.notifyQueue = run.then(
+      () => undefined,
+      () => undefined
+    );
+    return run;
+  }
+
+  private async notifyInternal(input: NotificationInput, retried = false): Promise<NotificationResult> {
     const client = this.deps.client();
     const rate = this.deps.rate();
     const at = input.at ?? this.now();
@@ -147,20 +160,29 @@ export class NotificationService {
       return { record: null, deduped: false, suppressed: true };
     }
 
-    const row = await client.notification.create({
-      data: {
-        id: this.newId(),
-        kind: input.kind,
-        severity: input.severity,
-        title: input.title.slice(0, 200),
-        body: input.body.slice(0, 2000),
-        payload: payload as never,
-        sourceRef: input.sourceRef ?? null,
-        clickAction,
-        dedupeKey,
-        createdAt: new Date(at),
-      },
-    });
+    let row;
+    try {
+      row = await client.notification.create({
+        data: {
+          id: this.newId(),
+          kind: input.kind,
+          severity: input.severity,
+          title: input.title.slice(0, 200),
+          body: input.body.slice(0, 2000),
+          payload: payload as never,
+          sourceRef: input.sourceRef ?? null,
+          clickAction,
+          dedupeKey,
+          createdAt: new Date(at),
+        },
+      });
+    } catch (error) {
+      const unique = (error as { code?: string } | null)?.code === 'P2002' || /unique/i.test(String((error as Error)?.message ?? ''));
+      if (!retried && unique) {
+        return this.notifyInternal(input, true);
+      }
+      throw error;
+    }
     const record = toRecord(row);
     await this.show(record);
     this.emit({ reason: 'created', record });

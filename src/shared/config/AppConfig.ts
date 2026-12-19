@@ -387,6 +387,7 @@ export const DEFAULT_CONFIG: AppConfig = {
       defaultMode: 'launcher',
       autoScroll: false,
       notifyOnComplete: true,
+      notifyPreview: false,
       hideOnBlur: false,
       traceDetails: false,
       memoryContext: true,

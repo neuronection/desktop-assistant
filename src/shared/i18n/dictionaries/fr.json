@@ -3174,5 +3174,10 @@
   "COMMANDS_SOURCE_APP": "Application",
   "COMMANDS_SOURCE_SYSTEM": "Système",
   "COMMANDS_SOURCE_USER": "Personnalisée",
-  "COMMANDS_SOURCE_INTEGRATION": "Pack"
+  "COMMANDS_SOURCE_INTEGRATION": "Pack",
+  "GENERAL_NOTIFY_PREVIEW": "Inclure un aperçu de la réponse dans les notifications en arrière-plan",
+  "GENERAL_NOTIFY_PREVIEW_HINT": "Désactivé, les textes des notifications restent génériques — utile sur les écrans verrouillés et partagés.",
+  "NOTIFY_TURN_COMPLETE_BODY": "Votre réponse est prête.",
+  "NOTIFY_TURN_FAILED_BODY": "L’échange a échoué. Ouvrez Desktop Assistant pour plus de détails.",
+  "GENERAL_OPEN_LOGS": "Ouvrir le dossier des journaux"
 }

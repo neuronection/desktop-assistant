@@ -500,6 +500,7 @@ readable).
 | `system:get-app-version` | invoke | all | `[]` | `unknown` | getAppVersion (invoke) | the running app version (`app.getVersion()`), shown in Settings → About |
 | `system:get-platform` | invoke | all | `[]` | `unknown` | getPlatform (invoke) | the OS platform string (`process.platform`), used by Settings to label per-platform paths |
 | `system:open-external` | invoke | launcher, desktop, settings | `[string]` | `unknown` | openExternal (invoke) | system IPC channel. |
+| `system:open-logs` | invoke | settings | `[]` | `unknown` | openLogsFolder (invoke) | opens the main-process log folder (`<dataDir>/logs`) in the OS file manager; returns an error string or `null` |
 | `system:open-path` | invoke | launcher, desktop, settings, result | `[string]` | `unknown` | openPath (invoke) | opens a file-artifact with its default application on explicit user click; main-side re-validates (exists, non-executable, files confined to granted roots — same rails as the `open_path` tool); returns an error string or `null` |
 | `system:renderer-error` | invoke | all | `[object]` | `unknown` | reportRendererError (invoke) | renderer crash report: `window.onerror`/`unhandledrejection` and the per-window `ErrorBoundary` forward `{ message, stack?, source }` here; main logs through its logger (never silent), no user-facing prompt |
 | `system:show-context-menu` | invoke | all | `[]` | `unknown` | showContextMenu (invoke) | native context menu (renderer-driven template) |
@@ -588,4 +589,4 @@ readable).
 | `window:ui-state` | invoke | all | `[]` | `unknown` | getUiState (invoke) | chrome visibility persisted in the window-state file (history rail, inspector) — state, not a settings knob |
 | `window:ui-state-save` | invoke | all | `[object]` | `unknown` | saveUiState (invoke) | persist the desktop/launcher chrome patch (history rail, collapsed sidebar, inspector visibility and tab) |
 
-**Channels:** 359 (289 invoke, 29 send, 41 event).
+**Channels:** 360 (290 invoke, 29 send, 41 event).

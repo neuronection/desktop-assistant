@@ -111,6 +111,8 @@ Only the requests you cause:
   Provider data-handling/retention rules for your configured account apply to
   that call; disable the flag or unassign the task to stop it.
 
+Background completion notifications show a generic body by default; enabling **Include reply preview in background notifications** in Settings → General puts the reply preview into the OS notification and local inbox (the inbox keeps notifications according to the configured retention window). OS notification previews can appear on lock screens and shared displays.
+
 The update check (a plain version metadata GET) and a release download you
 approve are the only destinations that are not one of the above.
 

@@ -1,6 +1,7 @@
 import { app } from 'electron';
 import { existsSync, readFileSync } from 'fs';
 import { join } from 'path';
+import { getAppDataPath } from '@main/utils/config';
 
 /**
  * Load `.env` into `process.env` for the MAIN process (plan 52 setup path).
@@ -63,7 +64,7 @@ function envPath(): string {
   // userData so an operator can drop one in without rebuilding.
   try {
     if (app.isPackaged) {
-      return join(app.getPath('userData'), '.env');
+      return join(getAppDataPath(), '.env');
     }
     return join(app.getAppPath(), '.env');
   } catch {

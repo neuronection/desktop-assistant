@@ -195,6 +195,21 @@ generated text; provider error messages are redacted before audit/logging
 - `.gitleaks.toml` configures secret scanning; `THIRD-PARTY-NOTICES.md`
   tracks dependencies.
 
+## Data durability and lifecycle
+
+Config, window state and the secrets store write atomically (temp file +
+fsync + rename, serialized per file). A corrupt JSON store is quarantined as
+`<file>.corrupt-<ts>` instead of being silently overwritten, and a corrupt
+secrets store fails closed. Deleting a conversation cascades tool-result rows
+and image files, checkpoints, graph telemetry, and nulls schedule/memory/audit
+references; deleting a message repairs branch pointers. Revoking a granted
+folder removes its docs index chunks, and `docs_search` only returns hits under
+currently granted roots. The data-dir override is honored by every artifact
+(logs, caches, tool results, packs); demo and smoke modes isolate their whole
+workspace before logging or `.env` loading. STT temp audio lives under the
+private `<dataDir>/capture-tmp/stt-*` directory (0700 dir, 0600 file, `wx`)
+and is removed on success, failure or the boot sweep.
+
 ## Test isolation
 
 Tests never touch a real app instance, the OS keyring, or the network.

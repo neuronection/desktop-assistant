@@ -10,8 +10,33 @@ import { initLogger, logLine } from '@main/log';
 import { resolvePermissionRequest } from '@main/security/permissions';
 import { openExternalSafely } from '@main/security/openExternal';
 import { isAllowedWindowNavigation, roleForWebContents } from '@main/security/windowRoles';
+import { getAppDataPath } from '@main/utils/config';
 
-initLogger();
+// CI packaged-bundle smoke mode: boot, prove readiness, exit 0.
+const SMOKE = process.argv.includes('--smoke');
+// Demo mode (family identity-auth §13, Class L content-only): must run
+// before any service or logger resolves paths, so the whole workspace
+// (config, database, secrets, logs, tool results) lands in the isolated demo
+// data dir — even when DESKTOP_ASSISTANT_DATA_DIR is set.
+const DEMO = isDemoLaunch(process.argv);
+if (DEMO) {
+  applyDemoDataDir(process.argv);
+}
+// The packaged smoke may run on a maintainer's own machine. Isolate the whole
+// workspace, not just `getAppDataPath()`, so logs, the speech cache, tool
+// results, snapshots and pack work dirs never touch the real profile.
+if (SMOKE) {
+  const smokeDir = process.env.DESKTOP_ASSISTANT_DATA_DIR;
+  if (smokeDir) {
+    app.setPath('userData', smokeDir);
+  }
+}
+
+initLogger(getAppDataPath());
+logLine(
+  'info',
+  `startup v${app.getVersion()} packaged=${app.isPackaged} platform=${process.platform}-${process.arch} dataDir=${getAppDataPath()}`
+);
 installCrashHandlers({
   error: (...args: unknown[]) => {
     console.error(...args);
@@ -30,25 +55,6 @@ loadEnvFile();
 // handlers themselves are bound during initialization.
 registerSpeechCacheScheme();
 registerPersonaMediaScheme();
-
-// CI packaged-bundle smoke mode: boot, prove readiness, exit 0.
-const SMOKE = process.argv.includes('--smoke');
-// Demo mode (family identity-auth §13, Class L content-only): must run
-// before any service resolves paths, so the whole workspace (config,
-// database, secrets, tool results) lands in the isolated demo data dir.
-const DEMO = isDemoLaunch(process.argv);
-if (DEMO) {
-  applyDemoDataDir(process.argv);
-}
-// The packaged smoke may run on a maintainer's own machine. Isolate the whole
-// workspace, not just `getAppDataPath()`, so logs, the speech cache, tool
-// results, snapshots and pack work dirs never touch the real profile.
-if (SMOKE) {
-  const smokeDir = process.env.DESKTOP_ASSISTANT_DATA_DIR;
-  if (smokeDir) {
-    app.setPath('userData', smokeDir);
-  }
-}
 
 if (process.env.DESKTOP_ASSISTANT_DISABLE_GPU === '1') {
   app.disableHardwareAcceleration();

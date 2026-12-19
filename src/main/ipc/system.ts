@@ -9,7 +9,10 @@ import type { ToolPolicyEngine } from '@main/ai/tools/policy';
 import { register } from './register';
 import { IPC } from '@shared/ipc/registry';
 import { TEXT } from '@shared/constants/text';
-import { logLine } from '@main/log';
+import { currentLogPath, logLine } from '@main/log';
+import { getAppDataPath } from '@main/utils/config';
+import { mkdir } from 'fs/promises';
+import { dirname, join } from 'path';
 import { openExternalSafely } from '@main/security/openExternal';
 
 /** Every channel this module registers (the teardown list consumes this). */
@@ -180,6 +183,14 @@ export function registerSystemIpc(deps: SystemIpcDeps): void {
     const line = `[renderer-error:${payload.source}] ${payload.message}${payload.stack ? ` ${payload.stack}` : ''}`;
     console.error(line);
     logLine('error', line.slice(0, 8000));
+  });
+
+  register(IPC['system:open-logs'], async (): Promise<string | null> => {
+    const logPath = currentLogPath();
+    const dir = logPath ? dirname(logPath) : join(getAppDataPath(), 'logs');
+    await mkdir(dir, { recursive: true }).catch(() => undefined);
+    const error = await shell.openPath(dir);
+    return error || null;
   });
 
   register(IPC['clipboard:write-text'], async (_event, text: string) => {

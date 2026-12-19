@@ -1,8 +1,9 @@
-import { app, safeStorage } from 'electron';
-import { readFile, writeFile, mkdir, chmod } from 'fs/promises';
-import { existsSync } from 'fs';
-import { join, dirname } from 'path';
+import { safeStorage } from 'electron';
+import { join } from 'path';
 import { isSecureStorageAvailable } from '@main/security/storageBackend';
+import { getAppDataPath } from '@main/utils/config';
+import { readJsonFile, writeJsonAtomic } from '@main/utils/jsonStore';
+import { logLine } from '@main/log';
 
 export interface SecretBackend {
   isEncryptionAvailable(): boolean;
@@ -16,13 +17,15 @@ export class SecretService {
   private static instance: SecretService;
   private backend: SecretBackend | null = null;
   private store: Record<string, string> | null = null;
+  private loadPromise: Promise<Record<string, string>> | null = null;
+  private loadError: string | null = null;
   private readonly storePath: string;
 
   private constructor() {
     // Honors DESKTOP_ASSISTANT_DATA_DIR like every other data location —
     // dev/test profiles must never read or write the real keyring store
     // (family security isolation; found by the plan 26 smoke pass).
-    this.storePath = join(process.env.DESKTOP_ASSISTANT_DATA_DIR ?? app.getPath('userData'), 'secrets.json');
+    this.storePath = join(getAppDataPath(), 'secrets.json');
   }
 
   static getInstance(): SecretService {
@@ -35,6 +38,8 @@ export class SecretService {
   setBackend(backend: SecretBackend): void {
     this.backend = backend;
     this.store = null;
+    this.loadPromise = null;
+    this.loadError = null;
   }
 
   private getBackend(): SecretBackend {
@@ -52,29 +57,38 @@ export class SecretService {
     if (this.store) {
       return this.store;
     }
-    const store: Record<string, string> = {};
-    try {
-      if (existsSync(this.storePath)) {
-        Object.assign(store, JSON.parse(await readFile(this.storePath, 'utf-8')));
-      }
-    } catch (error) {
-      console.error('Failed to read secrets store, starting empty:', error);
+    if (!this.loadPromise) {
+      this.loadPromise = (async () => {
+        const result = await readJsonFile<Record<string, string>>(this.storePath, {
+          quarantine: true,
+          isValid: (value) =>
+            Boolean(value) &&
+            typeof value === 'object' &&
+            !Array.isArray(value) &&
+            Object.values(value as Record<string, unknown>).every((entry) => typeof entry === 'string'),
+        });
+        if (result.status === 'ok') {
+          this.store = result.value;
+          return result.value;
+        }
+        if (result.status === 'missing') {
+          this.store = {};
+          return this.store;
+        }
+        const detail =
+          result.status === 'corrupt'
+            ? `corrupt store quarantined at ${result.backupPath ?? '(quarantine failed)'}: ${result.error}`
+            : `read error: ${result.error}`;
+        this.loadError = `Secret store is unreadable (${detail}). Refusing to overwrite it.`;
+        logLine('error', this.loadError);
+        throw new Error(this.loadError);
+      })();
     }
-    this.store = store;
-    return store;
+    return this.loadPromise;
   }
 
   private async persistStore(): Promise<void> {
-    const dir = dirname(this.storePath);
-    if (!existsSync(dir)) {
-      await mkdir(dir, { recursive: true });
-    }
-    // Owner-only file mode (plan 46 S1): the store holds encrypted blobs,
-    // but 0600 keeps other local accounts out of the file entirely.
-    await writeFile(this.storePath, JSON.stringify(this.store ?? {}), { mode: 0o600 });
-    if (process.platform !== 'win32') {
-      await chmod(this.storePath, 0o600);
-    }
+    await writeJsonAtomic(this.storePath, this.store ?? {}, { mode: 0o600 });
   }
 
   async setSecret(key: string, value: string): Promise<void> {

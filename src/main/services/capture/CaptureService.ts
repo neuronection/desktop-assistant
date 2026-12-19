@@ -66,18 +66,25 @@ function dataUrl(image: EncodedImage): string {
  */
 export class CaptureService {
   private active: Promise<CaptureOutcome> | null = null;
+  private activeRequest: string | null = null;
   private sourceCache: { at: number; value: CaptureSourceList } | null = null;
   private warmed = false;
 
   constructor(private readonly deps: CaptureServiceDeps) {}
 
-  /** Single-flight: a second request shares the running session. */
+  /** Single-flight: an identical second request shares the running session; a differing one is rejected. */
   public begin(request: CaptureRequest): Promise<CaptureOutcome> {
+    const key = JSON.stringify(request);
     if (this.active) {
-      return this.active;
+      if (this.activeRequest === key) {
+        return this.active;
+      }
+      return Promise.resolve(failure('failed', 'Another capture is already in progress.'));
     }
+    this.activeRequest = key;
     this.active = this.run(request).finally(() => {
       this.active = null;
+      this.activeRequest = null;
     });
     return this.active;
   }
@@ -290,7 +297,20 @@ export class CaptureService {
    * Capture a window by title (the agent tool's `windowName`): same hide /
    * reveal lifecycle as `begin`.
    */
-  public async captureNamedWindow(name: string): Promise<CaptureOutcome> {
+  public captureNamedWindow(name: string): Promise<CaptureOutcome> {
+    if (this.active) {
+      return Promise.resolve(failure('failed', 'Another capture is already in progress.'));
+    }
+    this.activeRequest = `window:${name}`;
+    this.active = this.runNamedWindow(name).finally(() => {
+      this.active = null;
+      this.activeRequest = null;
+    });
+    return this.active;
+  }
+
+  private async runNamedWindow(name: string): Promise<CaptureOutcome> {
+    this.invalidateSources();
     await this.deps.hideSurfaces();
     try {
       const display = this.pickDisplay();

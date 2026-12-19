@@ -231,6 +231,7 @@ const BRIDGE_ENTRIES: ReadonlyArray<readonly [channel: string, method: string, k
   ['system:show-item-in-folder', 'showItemInFolder', 'invoke'],
   ['system:open-path', 'openPath', 'invoke'],
   ['system:renderer-error', 'reportRendererError', 'invoke'],
+  ['system:open-logs', 'openLogsFolder', 'invoke'],
   ['clipboard:write-text', 'writeToClipboard', 'invoke'],
   ['clipboard:read-text', 'readFromClipboard', 'invoke'],
   ['notification:show', 'showNotification', 'invoke'],

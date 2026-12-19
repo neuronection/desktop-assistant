@@ -52,6 +52,15 @@ describe('capture temp directory', () => {
     expect(await readdir(dir)).toEqual(['keep-me']);
   });
 
+  it('removes crashed stt- subdirectories at boot but keeps other directories', async () => {
+    const dir = join(directory, 'capture-tmp');
+    await mkdir(join(dir, 'stt-crashed'), { recursive: true });
+    await writeFile(join(dir, 'stt-crashed', 'audio.wav'), 'x');
+    await mkdir(join(dir, 'unrelated'), { recursive: true });
+    expect(await sweepCaptureTemp(dir)).toBe(1);
+    expect(await readdir(dir)).toEqual(['unrelated']);
+  });
+
   it('treats a missing directory as nothing to sweep', async () => {
     expect(await sweepCaptureTemp(join(directory, 'nope'))).toBe(0);
   });

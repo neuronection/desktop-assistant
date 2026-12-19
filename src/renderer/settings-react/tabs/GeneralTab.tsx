@@ -32,6 +32,7 @@ export function GeneralTab({ config, onChange, onThemeChange, setupCompletedAt =
     defaultMode: config.behavior?.defaultMode ?? 'launcher',
     autoScroll: config.behavior?.autoScroll ?? false,
     notifyOnComplete: config.behavior?.notifyOnComplete ?? true,
+    notifyPreview: config.behavior?.notifyPreview ?? false,
     hideOnBlur: config.behavior?.hideOnBlur ?? false,
     traceDetails: config.behavior?.traceDetails ?? false,
     memoryContext: config.behavior?.memoryContext ?? true,
@@ -67,6 +68,16 @@ export function GeneralTab({ config, onChange, onThemeChange, setupCompletedAt =
         <p className="text-sm opacity-60">{TEXT.GENERAL_SUBTITLE}</p>
       </section>
       <OnboardingSection config={config} onChange={onChange} />
+      <div className="flex items-center gap-2">
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={() => void window.electronAPI.openLogsFolder?.()}
+        >
+          {TEXT.GENERAL_OPEN_LOGS}
+        </Button>
+      </div>
       <section className="space-y-2 rounded-xl border border-[var(--as-border)] p-3">
         <div className="space-y-1">
           <h4 className="text-sm font-semibold">{TEXT.DESKTOP_SETUP_GUIDE}</h4>
@@ -136,6 +147,17 @@ export function GeneralTab({ config, onChange, onThemeChange, setupCompletedAt =
         />
         {TEXT.GENERAL_NOTIFY_COMPLETE}
       </label>
+      <div className="space-y-1">
+        <label className="flex items-center gap-2 text-sm">
+          <input
+            type="checkbox"
+            checked={behavior.notifyPreview}
+            onChange={(e) => setBehavior({ notifyPreview: e.target.checked })}
+          />
+          {TEXT.GENERAL_NOTIFY_PREVIEW}
+        </label>
+        <p className="text-xs opacity-60">{TEXT.GENERAL_NOTIFY_PREVIEW_HINT}</p>
+      </div>
       <div className="space-y-1">
         <label className="flex items-center gap-2 text-sm">
           <input

@@ -1,4 +1,5 @@
 import { app, BrowserWindow } from 'electron';
+import { getAppDataPath } from '@main/utils/config';
 import { randomUUID, createHash } from 'crypto';
 import { mkdir, rename, copyFile, rm } from 'fs/promises';
 import type { AppConfig } from '@shared/config/AppConfig';
@@ -170,7 +171,7 @@ export function createMiniAppStack(deps: MiniAppStackDeps): MiniAppStack {
       },
     },
     transport: new ChildGitTransport(),
-    contentRoot: () => join(app.getPath('userData'), 'mini-apps'),
+    contentRoot: () => join(getAppDataPath(), 'mini-apps'),
     localSourcesAllowed: () => !app.isPackaged,
     localSourceRoots: () =>
       (process.env.DA_EXTENSION_LOCAL_SOURCE_ROOTS ?? '')
@@ -191,7 +192,7 @@ export function createMiniAppStack(deps: MiniAppStackDeps): MiniAppStack {
   const runBridge = new PackRunBridge({ newId: () => randomUUID(), now: () => Date.now() });
   const fsEnv: PackFsEnv = {
     home: app.getPath('home'),
-    userData: app.getPath('userData'),
+    userData: getAppDataPath(),
     platform: process.platform === 'win32' ? 'win32' : process.platform === 'darwin' ? 'darwin' : 'linux',
     ...(process.env.SYSTEMROOT ? { systemRoot: process.env.SYSTEMROOT } : {}),
     ...(process.env.PROGRAMFILES ? { programFiles: process.env.PROGRAMFILES } : {}),
@@ -513,7 +514,7 @@ export function createMiniAppStack(deps: MiniAppStackDeps): MiniAppStack {
     },
   };
 
-  const quarantineService = new QuarantineService(quarantineFs, quarantineStore, async () => app.getPath('userData'));
+  const quarantineService = new QuarantineService(quarantineFs, quarantineStore, async () => getAppDataPath());
 
   const proposalStore: ProposalStore = {
     create: async (row) => {
@@ -644,7 +645,7 @@ export function createMiniAppStack(deps: MiniAppStackDeps): MiniAppStack {
         ? join(process.resourcesPath, 'resources', 'sandbox-child.cjs')
         : join(app.getAppPath(), 'src', 'main', 'resources', 'sandbox-child.cjs'),
     workdir: (packId) => {
-      const dir = join(app.getPath('userData'), 'mini-apps', 'work', packId);
+      const dir = join(getAppDataPath(), 'mini-apps', 'work', packId);
       mkdirSync(dir, { recursive: true });
       return dir;
     },

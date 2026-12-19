@@ -17,8 +17,12 @@ export interface BootFailureOptions {
  */
 export function reportBootFailure(error: unknown, options: BootFailureOptions): void {
   const message = error instanceof Error ? error.message : String(error);
-  initLogger(options.dataDirectory);
-  logLine('error', `initialize failed: ${message}`);
+  try {
+    initLogger(options.dataDirectory);
+    logLine('error', `initialize failed: ${message}`);
+  } catch (logError) {
+    console.error('Could not initialize the log file:', logError);
+  }
   console.error('Failed to initialize Desktop Assistant:', error);
   if (options.isDev || options.isSmoke) {
     return;

@@ -160,6 +160,17 @@ describe('MessageService (plan 46 S2)', () => {
     expect(await messages.searchMessages('hidden-root')).toHaveLength(0);
   });
 
+  it('repairs parent/activeChild/activeRoot pointers when deleting a mid-chain message', async () => {
+    const { messages, conversationId } = await freshServices();
+    const first = await messages.createMessage('u1', MessageRole.USER, conversationId);
+    const second = await messages.createMessage('a1', MessageRole.ASSISTANT, conversationId);
+    await messages.createMessage('u2', MessageRole.USER, conversationId);
+    await messages.deleteMessage(second.id);
+    const rows = await messages.getMessagesByConversation(conversationId);
+    expect(rows.map((row: { content: string }) => row.content)).toEqual(['u1', 'u2']);
+    expect(rows[1].parentId).toBe(first.id);
+  });
+
   it('keeps the FTS index in sync after edit and delete', async () => {
     const { messages, conversationId } = await freshServices();
     await messages.setup();

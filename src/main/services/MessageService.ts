@@ -117,8 +117,15 @@ export class MessageService {
 
       await this.conversationService.touchConversation(conversationId);
 
-      const decorated = await this.getMessageById(message.id);
-      return decorated ?? this.mapMessage(message);
+      return {
+        ...this.mapMessage(message),
+        parentId: message.parentId ?? null,
+        activeChildId: message.activeChildId ?? null,
+        childIds: [],
+        variantIndex: 0,
+        variantCount: 1,
+        siblingIds: [message.id],
+      };
     } catch (error) {
       console.error('Failed to create message:', error);
       throw new Error(`Failed to create message: ${error}`);
@@ -313,8 +320,29 @@ export class MessageService {
         return null;
       }
 
-      const tree = await this.getConversationTree(message.conversationId);
-      return tree.decorated.find((candidate) => candidate.id === id) ?? this.mapMessage(message);
+      const [siblings, children] = await Promise.all([
+        this.db.message.findMany({
+          where: { conversationId: message.conversationId, parentId: message.parentId ?? null },
+          orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+          select: { id: true },
+        }),
+        this.db.message.findMany({
+          where: { conversationId: message.conversationId, parentId: id },
+          orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+          select: { id: true },
+        }),
+      ]);
+      const siblingIds = siblings.length > 0 ? siblings.map((row) => row.id) : [message.id];
+      const variantIndex = Math.max(0, siblingIds.indexOf(message.id));
+      return {
+        ...this.mapMessage(message),
+        parentId: message.parentId ?? null,
+        activeChildId: message.activeChildId ?? null,
+        childIds: children.map((row) => row.id),
+        variantIndex,
+        variantCount: siblingIds.length,
+        siblingIds,
+      };
     } catch (error) {
       console.error('Failed to get message by ID:', error);
       throw new Error(`Failed to get message: ${error}`);
@@ -355,21 +383,61 @@ export class MessageService {
   }
 
   /**
-   * Delete message
+   * Delete message and repair branch pointers so children are reparented to the
+   * deleted row's parent and activeChildId/activeRootId never dangle.
    */
   async deleteMessage(id: string): Promise<void> {
     try {
       const message = await this.db.message.findUnique({
         where: { id },
-        select: { conversationId: true }
+        select: { conversationId: true, parentId: true, activeChildId: true }
       });
 
       if (!message) {
         throw new Error('Message not found');
       }
 
-      await this.db.message.delete({
-        where: { id }
+      await this.db.$transaction(async (tx) => {
+        const children = await tx.message.findMany({
+          where: { parentId: id },
+          orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+          select: { id: true },
+        });
+        const replacement =
+          (message.activeChildId ? children.find((child) => child.id === message.activeChildId)?.id : undefined) ??
+          children.at(-1)?.id ??
+          null;
+        if (children.length > 0) {
+          await tx.message.updateMany({
+            where: { parentId: id },
+            data: { parentId: message.parentId ?? null },
+          });
+        }
+        if (message.parentId) {
+          const parent = await tx.message.findUnique({
+            where: { id: message.parentId },
+            select: { activeChildId: true },
+          });
+          if (parent?.activeChildId === id) {
+            await tx.message.update({
+              where: { id: message.parentId },
+              data: { activeChildId: replacement },
+            });
+          }
+        } else {
+          const conversation = await tx.conversation.findUnique({
+            where: { id: message.conversationId },
+            select: { activeRootId: true },
+          });
+          if (conversation?.activeRootId === id) {
+            await tx.conversation.update({
+              where: { id: message.conversationId },
+              data: { activeRootId: replacement },
+            });
+          }
+        }
+        await tx.message.delete({ where: { id } });
+        await tx.toolCall.updateMany({ where: { messageId: id }, data: { messageId: null } });
       });
 
       // Update conversation timestamp
@@ -382,19 +450,20 @@ export class MessageService {
   }
 
   /**
-   * Delete multiple messages
+   * Delete multiple messages with the same tree-pointer repair as deleteMessage.
    */
   async deleteMessages(ids: string[]): Promise<number> {
     try {
-      const result = await this.db.message.deleteMany({
-        where: {
-          id: {
-            in: ids
-          }
+      let removed = 0;
+      for (const id of ids) {
+        const exists = await this.db.message.findUnique({ where: { id }, select: { id: true } });
+        if (!exists) {
+          continue;
         }
-      });
-
-      return result.count;
+        await this.deleteMessage(id);
+        removed += 1;
+      }
+      return removed;
     } catch (error) {
       console.error('Failed to delete messages:', error);
       throw new Error(`Failed to delete messages: ${error}`);
@@ -402,19 +471,25 @@ export class MessageService {
   }
 
   /**
-   * Clear all messages from a conversation
+   * Clear all messages from a conversation (and its tree root pointer).
    */
   async clearMessagesByConversation(conversationId: string): Promise<void> {
     try {
-      await this.db.message.deleteMany({
-        where: {
-          conversationId
-        }
+      await this.db.$transaction(async (tx) => {
+        await tx.message.deleteMany({
+          where: {
+            conversationId
+          }
+        });
+        await tx.conversation.updateMany({
+          where: { id: conversationId },
+          data: { activeRootId: null },
+        });
       });
 
     } catch (error) {
       console.error('Failed to clear messages by conversation:', error);
-      throw new Error(`Failed to clear messages: ${error}`);
+      throw new Error(`Failed to clear messages by conversation: ${error}`);
     }
   }
 

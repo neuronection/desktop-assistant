@@ -10,6 +10,7 @@ import type { ToolPolicyEngine } from '@main/ai/tools/policy';
 import type { ToolAppService } from '@main/services/ToolAppService';
 import type { McpManager } from '@main/ai/tools/mcp';
 import type { WindowManager } from '@main/window';
+import { getDocsIndexService } from '@main/services/DocsIndexService';
 import { register } from './register';
 import { IPC } from '@shared/ipc/registry';
 
@@ -149,7 +150,14 @@ export function registerToolsIpc(deps: ToolsIpcDeps): void {
   register(IPC['tools:remove-root'], async (_event, root: string) => {
     const config = configService.getConfig();
     await configService.updateConfig({
-      tools: { ...config.tools, grantedRoots: config.tools.grantedRoots.filter((existing) => existing !== root) },
+      tools: {
+        ...config.tools,
+        grantedRoots: config.tools.grantedRoots.filter((existing) => existing !== root),
+        indexedRoots: config.tools.indexedRoots.filter((existing) => existing !== root),
+      },
+    });
+    await getDocsIndexService().removeRoot(root).catch((error) => {
+      console.error('Failed to remove docs chunks for revoked root:', error);
     });
     return true;
   });

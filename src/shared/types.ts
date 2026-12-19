@@ -403,6 +403,8 @@ export interface BehaviorSettings {
   autoScroll: boolean;
   /** Notify (system notification) when a turn finishes while no chat window is visible. */
   notifyOnComplete: boolean;
+  /** Include reply/error preview text in background notifications (default off = generic body). */
+  notifyPreview: boolean;
   /** Hide the launcher when it loses focus. */
   hideOnBlur: boolean;
   /** Show per-turn trace timelines (phases, tool calls, durations). */
@@ -1409,6 +1411,7 @@ export interface ElectronAPI {
 
   showContextMenu: () => Promise<void>;
   openExternal: (url: string) => Promise<void>;
+  openLogsFolder?: () => Promise<string | null>;
   openPath: (path: string) => Promise<string | null>;
   showItemInFolder: (path: string) => Promise<void>;
   reportRendererError: (payload: { message: string; stack?: string; source: 'error' | 'unhandledrejection' | 'boundary' }) => Promise<void>;

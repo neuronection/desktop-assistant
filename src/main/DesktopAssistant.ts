@@ -1,4 +1,5 @@
 import { app, BrowserWindow, powerMonitor } from 'electron';
+import { getAppDataPath } from '@main/utils/config';
 import { WindowManager } from '@main/window';
 import { TrayManager } from '@main/tray';
 import { setupIpcHandlers } from '@main/ipc-handlers';
@@ -18,7 +19,7 @@ import { setAiCallPriceResolver } from '@main/ai/audit';
 import { createAiCallPriceResolver } from '@main/ai/pricing';
 import { installEgressGuard } from '@main/security/egress';
 import { reportBootFailure } from '@main/bootFailure';
-import { initLogger } from '@main/log';
+import { initLogger, logLine } from '@main/log';
 import { resolveInitialLocale, setLocale } from '@shared/i18n';
 
 export class DesktopAssistant {
@@ -32,6 +33,9 @@ export class DesktopAssistant {
   private speechService: SpeechService | null = null;
   private isInitialized = false;
   private initializationError: unknown = null;
+  private ipcCleanup: (() => Promise<void> | void) | null = null;
+  private cleanupStarted = false;
+  private cleanupDone = false;
 
   constructor() {
     this.windowManager = new WindowManager();
@@ -46,7 +50,7 @@ export class DesktopAssistant {
       return;
     }
     this.initializationError = null;
-    initLogger(app.getPath('userData'));
+    initLogger(getAppDataPath());
     try {
       
       if (this.isDev) {
@@ -116,6 +120,7 @@ export class DesktopAssistant {
         this.updateService
       );
       this.speechService = ipcHandlers?.speech ?? null;
+      this.ipcCleanup = ipcHandlers?.cleanup ?? null;
       if (ipcHandlers?.personaMedia) {
         registerPersonaMediaProtocol(ipcHandlers.personaMedia);
       }
@@ -126,6 +131,11 @@ export class DesktopAssistant {
         endLive: () => this.hotkeyService.triggerEndLive(),
       });
       this.trayManager.initialize();
+      const loadWarning = this.configService.getLoadWarning();
+      if (loadWarning) {
+        logLine('warn', loadWarning);
+        this.trayManager.showNotification('Desktop Assistant — workspace reset', loadWarning);
+      }
 
       if (this.speechService) {
         this.trayManager.setSpeechState(this.speechService.getSnapshot());
@@ -152,7 +162,7 @@ export class DesktopAssistant {
       reportBootFailure(error, {
         isDev: this.isDev,
         isSmoke: process.argv.includes('--smoke'),
-        dataDirectory: app.getPath('userData'),
+        dataDirectory: getAppDataPath(),
       });
       if (this.isDev) {
         throw error;
@@ -190,7 +200,20 @@ export class DesktopAssistant {
       this.windowManager.destroySpeechOverlay();
       this.windowManager.setQuitting(true);
     });
-    app.on('will-quit', () => this.cleanup());
+    app.on('will-quit', (event) => {
+      if (this.cleanupDone) {
+        return;
+      }
+      event.preventDefault();
+      if (this.cleanupStarted) {
+        return;
+      }
+      this.cleanupStarted = true;
+      void this.cleanup().finally(() => {
+        this.cleanupDone = true;
+        app.quit();
+      });
+    });
 
     this.windowManager.on('window-closed', () => {
     });
@@ -244,14 +267,34 @@ export class DesktopAssistant {
       .catch((error) => console.error('Failed to set the HUD style:', error));
   }
 
-  private cleanup(): void {
+  private async cleanup(): Promise<void> {
     try {
-      if (this.hotkeyService) {
-        this.hotkeyService.unregisterAll();
+      try {
+        this.hotkeyService?.unregisterAll();
+      } catch (error) {
+        console.error('Hotkey cleanup failed:', error);
       }
-      this.updateService?.stop();
-      this.databaseService.cleanup();
-      
+      try {
+        this.updateService?.stop();
+      } catch (error) {
+        console.error('Update cleanup failed:', error);
+      }
+      try {
+        this.speechService?.suspend();
+      } catch (error) {
+        console.error('Speech cleanup failed:', error);
+      }
+      try {
+        await this.ipcCleanup?.();
+      } catch (error) {
+        console.error('IPC cleanup failed:', error);
+      }
+      try {
+        this.windowManager.destroy();
+      } catch (error) {
+        console.error('Window cleanup failed:', error);
+      }
+      await this.databaseService.cleanup();
       console.log('Cleanup completed');
     } catch (error) {
       console.error('Error during cleanup:', error);

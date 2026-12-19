@@ -3174,5 +3174,10 @@
   "COMMANDS_SOURCE_APP": "Aplicación",
   "COMMANDS_SOURCE_SYSTEM": "Sistema",
   "COMMANDS_SOURCE_USER": "Personalizada",
-  "COMMANDS_SOURCE_INTEGRATION": "Paquete"
+  "COMMANDS_SOURCE_INTEGRATION": "Paquete",
+  "GENERAL_NOTIFY_PREVIEW": "Incluir vista previa de la respuesta en las notificaciones en segundo plano",
+  "GENERAL_NOTIFY_PREVIEW_HINT": "Desactivado mantiene genéricos los textos de las notificaciones — útil en pantallas bloqueadas y compartidas.",
+  "NOTIFY_TURN_COMPLETE_BODY": "Tu respuesta está lista.",
+  "NOTIFY_TURN_FAILED_BODY": "El turno falló. Abre Desktop Assistant para ver los detalles.",
+  "GENERAL_OPEN_LOGS": "Abrir carpeta de registros"
 }

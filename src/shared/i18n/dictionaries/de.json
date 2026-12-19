@@ -3174,5 +3174,10 @@
   "COMMANDS_SOURCE_APP": "App",
   "COMMANDS_SOURCE_SYSTEM": "System",
   "COMMANDS_SOURCE_USER": "Benutzerdefiniert",
-  "COMMANDS_SOURCE_INTEGRATION": "Paket"
+  "COMMANDS_SOURCE_INTEGRATION": "Paket",
+  "GENERAL_NOTIFY_PREVIEW": "Antwortvorschau in Hintergrundbenachrichtigungen einschließen",
+  "GENERAL_NOTIFY_PREVIEW_HINT": "Aus lässt Benachrichtigungstexte allgemein — praktisch auf Sperrbildschirmen und geteilten Anzeigen.",
+  "NOTIFY_TURN_COMPLETE_BODY": "Deine Antwort ist fertig.",
+  "NOTIFY_TURN_FAILED_BODY": "Der Gesprächsschritt ist fehlgeschlagen. Öffne Desktop Assistant für Details.",
+  "GENERAL_OPEN_LOGS": "Protokollordner öffnen"
 }

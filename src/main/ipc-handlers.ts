@@ -135,6 +135,7 @@ import { registerCalendarIpc } from '@main/ipc/calendar';
 import { TEXT, interpolate } from '@shared/constants/text';
 import { isKeylessProvider } from '@shared/ai/local';
 import { removeAllIpcHandlers } from '@main/ipc/register';
+import { setDocsAllowedRootsProvider } from '@main/services/DocsIndexService';
 import { roleForWebContents } from '@main/security/windowRoles';
 import {
   dictationStateForRole,
@@ -143,6 +144,9 @@ import {
   speechSnapshotForRole,
 } from '@main/security/eventRouting';
 import { openExternalSafely } from '@main/security/openExternal';
+
+const RETENTION_PRUNE_INTERVAL_MS = 6 * 60 * 60 * 1000;
+let retentionTimer: ReturnType<typeof setInterval> | null = null;
 
 /**
  * The IPC composition root: constructs the shared services once, hands
@@ -153,6 +157,7 @@ import { openExternalSafely } from '@main/security/openExternal';
 export interface IpcHandlersHandle {
   speech: SpeechService;
   personaMedia: PersonaMediaService;
+  cleanup: () => Promise<void>;
 }
 
 /** A draft action's failure, said in words the HUD can display. */
@@ -284,7 +289,7 @@ export function setupIpcHandlers(
   clipboardService.start();
   const fileSnapshots = new FileSnapshotService(
     () => databaseService.getClient(),
-    join(app.getPath('userData'), 'file-snapshots')
+    join(getAppDataPath(), 'file-snapshots')
   );
   const captureFile = (path: string): Promise<void> => fileSnapshots.capture(path).then(() => undefined);
   void fileSnapshots.prune().catch((error) => console.error('File snapshot prune failed:', error));
@@ -677,11 +682,19 @@ export function setupIpcHandlers(
   void commandService
     .validateStoredIntegrations()
     .catch((error) => console.error('Integration validation failed:', error));
-  void runRetentionPrune({
-    client: databaseService.getClient(),
-    retention: configService.getConfig().behavior.retention,
-    pruneToolResults: (maxAgeMs) => getToolResultService().prune(maxAgeMs),
-  }).catch((error) => console.error('Retention prune failed:', error));
+  const runPrune = (): void => {
+    void runRetentionPrune({
+      client: databaseService.getClient(),
+      retention: configService.getConfig().behavior.retention,
+      pruneToolResults: (maxAgeMs) => getToolResultService().prune(maxAgeMs),
+    }).catch((error) => console.error('Retention prune failed:', error));
+  };
+  runPrune();
+  if (retentionTimer) {
+    clearInterval(retentionTimer);
+  }
+  retentionTimer = setInterval(runPrune, RETENTION_PRUNE_INTERVAL_MS);
+  retentionTimer.unref?.();
   const mcpManagerAdapter = {
     statusFor: (serverId: string) => mcpManager.statusFor(serverId),
     cachedToolsFor: (serverId: string) => mcpManager.cachedToolsFor(serverId),
@@ -955,6 +968,7 @@ export function setupIpcHandlers(
       commandService.record(record);
     },
     checkpointer,
+    onApprovalSettled: () => liveSession?.approvalResolved(),
   });
 
   const liveTimers = new Map<number, ReturnType<typeof setTimeout>>();
@@ -1244,17 +1258,20 @@ export function setupIpcHandlers(
       },
     },
     runTurn: async (prompt, conversationId) => {
-      await turnManager.start({
-        conversationId: conversationId ?? `temp-schedule-${randomUUID()}`,
-        content: prompt,
-      });
-      return conversationId;
+      let targetId = conversationId;
+      if (!targetId || !(await conversationService.conversationExists(targetId).catch(() => false))) {
+        const created = await conversationService.createConversation(`Schedule — ${prompt.slice(0, 40)}`);
+        targetId = created.id;
+      }
+      await turnManager.start({ conversationId: targetId, content: prompt });
+      return targetId;
     },
     createConversation: async (title) => {
       const created = await conversationService.createConversation(title);
       return { id: created.id };
     },
     isBusy: () => turnManager.isActive(),
+    conversationExists: (id) => conversationService.conversationExists(id),
     notifyBudget: (title, body) => {
       void notificationService.notify({ kind: 'schedule', severity: 'warn', title, body, clickAction: 'none' });
     },
@@ -1458,6 +1475,7 @@ export function setupIpcHandlers(
   registerClipboardIpc({ clipboardService });
   registerOnboardingIpc({ onboardingService });
   registerSetupIpc({ configService, windowManager, hotkeyService, trayManager });
+  setDocsAllowedRootsProvider(() => configService.getConfig().tools.grantedRoots);
   registerDocsIpc({ configService });
   registerAppsIpc({ configService, appService, mcpManager, contextDigests });
   registerSchedulesIpc({ scheduleService });
@@ -1491,7 +1509,7 @@ export function setupIpcHandlers(
     hud: false,
     popover: false,
   };
-  const captureTemp = captureTempDir(app.getPath('userData'));
+  const captureTemp = captureTempDir(getAppDataPath());
   void ensureCaptureTempDir(captureTemp)
     .then(() => sweepCaptureTemp(captureTemp))
     .catch(() => undefined);
@@ -1830,11 +1848,42 @@ export function setupIpcHandlers(
   });
   registerCalendarIpc({ connectorService });
 
+  const cleanup = async (): Promise<void> => {
+    if (retentionTimer) {
+      clearInterval(retentionTimer);
+      retentionTimer = null;
+    }
+    clipboardService.stop();
+    scheduleService.stop();
+    if (liveSession && isLiveActive(liveSession.getSnapshot().state)) {
+      liveSession.stop('quit');
+    }
+    speechService.suspend();
+    for (const timer of liveTimers.values()) {
+      clearTimeout(timer);
+    }
+    liveTimers.clear();
+    if (liveCaptionTimer) {
+      clearTimeout(liveCaptionTimer);
+      liveCaptionTimer = null;
+    }
+    if (liveHandoffTimer) {
+      clearTimeout(liveHandoffTimer);
+      liveHandoffTimer = null;
+    }
+    oauthService.stopAll();
+    removeAllIpcHandlers();
+  };
+
   console.log('IPC handlers registered successfully');
-  return { speech: speechService, personaMedia: personaMediaService };
+  return { speech: speechService, personaMedia: personaMediaService, cleanup };
 }
 
 export function removeIpcHandlers(): void {
+  if (retentionTimer) {
+    clearInterval(retentionTimer);
+    retentionTimer = null;
+  }
   removeAllIpcHandlers();
   console.log('IPC handlers removed');
 }

@@ -1,8 +1,10 @@
 import OpenAI from 'openai';
 import * as fsSync from 'fs';
 import { promises as fs } from 'fs';
-import * as os from 'os';
-import * as path from 'path';
+import { randomUUID } from 'node:crypto';
+import { join } from 'node:path';
+import { getAppDataPath } from '@main/utils/config';
+import { captureTempDir, ensureCaptureTempDir } from '@main/services/capture/temp';
 
 const NO_SPEECH_PATTERNS: RegExp[] = [
   /no significant text/i,
@@ -97,10 +99,16 @@ export async function transcribeAudio(params: {
     ...(params.timeout ? { timeout: params.timeout } : {}),
   });
 
-  const tempFilePath = path.join(os.tmpdir(), `audio-${Date.now()}.wav`);
+  const tempRoot = captureTempDir(getAppDataPath());
+  await ensureCaptureTempDir(tempRoot);
+  const tempDir = await fs.mkdtemp(join(tempRoot, 'stt-'));
+  await fs.chmod(tempDir, 0o700).catch(() => undefined);
+  const tempFilePath = join(tempDir, `audio-${randomUUID()}.wav`);
+  let fileStream: ReturnType<typeof fsSync.createReadStream> | null = null;
   try {
-    await fs.writeFile(tempFilePath, params.audio);
-    const fileStream = fsSync.createReadStream(tempFilePath);
+    await fs.writeFile(tempFilePath, params.audio, { flag: 'wx', mode: 0o600 });
+    await fs.chmod(tempFilePath, 0o600).catch(() => undefined);
+    fileStream = fsSync.createReadStream(tempFilePath);
     const requestOptions = params.signal ? [{ signal: params.signal }] : [];
 
     // whisper-1 exposes per-segment confidence; use it to reject noise decodes.
@@ -127,10 +135,9 @@ export async function transcribeAudio(params: {
     }, ...requestOptions);
     return transcription.text;
   } finally {
-    try {
-      await fs.unlink(tempFilePath);
-    } catch (cleanupError) {
-      console.error('Failed to delete temporary audio file:', cleanupError);
-    }
+    fileStream?.destroy();
+    await fs.rm(tempDir, { recursive: true, force: true }).catch((cleanupError) => {
+      console.error('Failed to delete temporary audio directory:', cleanupError);
+    });
   }
 }

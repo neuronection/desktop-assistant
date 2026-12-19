@@ -215,15 +215,18 @@ export function reduceLive(snapshot: LiveSnapshot, action: LiveAction): LiveSnap
       return snapshot;
 
     case 'turn_finished':
-      return snapshot.state === 'thinking' ? transition(snapshot, 'preparing') : snapshot;
+      return snapshot.state === 'thinking' || snapshot.state === 'paused'
+        ? transition(snapshot, 'preparing', { reason: undefined })
+        : snapshot;
 
     case 'turn_failed':
       if (
         snapshot.state === 'thinking' ||
         snapshot.state === 'preparing' ||
-        snapshot.state === 'speaking'
+        snapshot.state === 'speaking' ||
+        snapshot.state === 'paused'
       ) {
-        return transition(snapshot, 'listening', { candidate: false });
+        return transition(snapshot, 'listening', { candidate: false, reason: undefined });
       }
       return snapshot;
 

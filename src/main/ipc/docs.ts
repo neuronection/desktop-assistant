@@ -43,12 +43,13 @@ export function registerDocsIpc(deps: DocsIpcDeps): void {
 
   register(IPC['docs:re-index'], async (_event, root: string | null) => {
     const config = configService.getConfig();
-    const roots = root === null ? config.tools.indexedRoots : [root];
+    const active = config.tools.indexedRoots.filter((entry) => config.tools.grantedRoots.includes(entry));
+    const roots = root === null ? active : [root];
     let files = 0;
     let chunks = 0;
     let truncated = false;
     for (const target of roots) {
-      if (!config.tools.indexedRoots.includes(target)) {
+      if (!config.tools.indexedRoots.includes(target) || !config.tools.grantedRoots.includes(target)) {
         continue;
       }
       const summary = await getDocsIndexService().indexRoot(target);

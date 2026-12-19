@@ -95,6 +95,7 @@ export class SpeechService {
   private readonly dedupe = new Map<string, number>();
   private assignmentNotified = false;
   private starting = false;
+  private startGeneration = 0;
   private playbackGuard: ReturnType<typeof setTimeout> | null = null;
   private readonly epoch = Math.floor(Date.now() / 1000) * 1000;
   private counter = 0;
@@ -309,7 +310,11 @@ export class SpeechService {
     request: SpeechRequest & { text: string },
     overrides?: SpeechTargetOverrides
   ): Promise<SpeechSpeakOutcome> {
+    const generation = ++this.startGeneration;
     const target = await this.host.resolveTarget(overrides);
+    if (generation !== this.startGeneration) {
+      return 'ignored';
+    }
     if (!target) {
       if (!this.assignmentNotified) {
         this.assignmentNotified = true;
@@ -500,6 +505,7 @@ export class SpeechService {
   }
 
   private halt(): void {
+    this.startGeneration += 1;
     this.clearPlaybackGuard();
     const active = this.active;
     this.active = null;

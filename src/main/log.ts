@@ -1,6 +1,7 @@
 import { app } from 'electron';
 import { appendFileSync, existsSync, mkdirSync, renameSync, statSync } from 'fs';
 import { join } from 'path';
+import { getAppDataPath } from '@main/utils/config';
 
 const MAX_BYTES = 1_000_000;
 const KEEP = 3;
@@ -14,7 +15,7 @@ let logPath: string | null = null;
  * behind to diagnose.
  */
 export function initLogger(directory?: string): string {
-  const base = directory ?? app.getPath('userData');
+  const base = directory ?? getAppDataPath();
   const dir = join(base, 'logs');
   mkdirSync(dir, { recursive: true });
   logPath = join(dir, 'main.log');

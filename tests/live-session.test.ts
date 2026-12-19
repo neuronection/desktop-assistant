@@ -302,6 +302,27 @@ describe('LiveSessionService — approvals, failures, idle', () => {
     expect(service.getSnapshot().state).toBe('thinking');
   });
 
+  it('leaves paused when the turn finishes or fails without an explicit approval resolution', async () => {
+    const host = new FakeHost();
+    const service = new LiveSessionService(host);
+    service.start();
+    service.micReady();
+    await service.phraseCommitted('what is the weather');
+    service.approvalPending();
+    expect(service.getSnapshot().state).toBe('paused');
+    service.turnFinished();
+    expect(service.getSnapshot().state).toBe('preparing');
+
+    const host2 = new FakeHost();
+    const service2 = new LiveSessionService(host2);
+    service2.start();
+    service2.micReady();
+    await service2.phraseCommitted('what is the weather');
+    service2.approvalPending();
+    service2.turnFailed();
+    expect(service2.getSnapshot().state).toBe('listening');
+  });
+
   it('returns to listening when a turn fails', async () => {
     const host = new FakeHost();
     const service = new LiveSessionService(host);

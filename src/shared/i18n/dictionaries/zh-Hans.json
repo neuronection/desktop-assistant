@@ -3174,5 +3174,10 @@
   "COMMANDS_SOURCE_APP": "应用",
   "COMMANDS_SOURCE_SYSTEM": "系统",
   "COMMANDS_SOURCE_USER": "自定义",
-  "COMMANDS_SOURCE_INTEGRATION": "扩展包"
+  "COMMANDS_SOURCE_INTEGRATION": "扩展包",
+  "GENERAL_NOTIFY_PREVIEW": "在后台通知中包含回复预览",
+  "GENERAL_NOTIFY_PREVIEW_HINT": "关闭后通知正文保持通用——适合锁屏和共享屏幕。",
+  "NOTIFY_TURN_COMPLETE_BODY": "您的回复已准备好。",
+  "NOTIFY_TURN_FAILED_BODY": "本轮对话失败。请打开 Desktop Assistant 查看详情。",
+  "GENERAL_OPEN_LOGS": "打开日志文件夹"
 }

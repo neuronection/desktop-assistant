@@ -229,6 +229,9 @@ export interface TurnStartRequest {
   branch?: TurnBranchRequest;
 }
 
+/** Renderer watchdog: above the main agent wall clock + approval waits + salvage grace. */
+export const TURN_RENDERER_TIMEOUT_MS = 420_000;
+
 export interface TurnStartResult {
   tempMessageId: string;
   /** True when the turn is waiting behind the active turn of this conversation. */

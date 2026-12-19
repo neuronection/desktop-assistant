@@ -2,12 +2,14 @@
 import { app } from 'electron';
 import { join } from 'path';
 
-export const isDev = !app.isPackaged;
+export const isDev = !(app as typeof app | undefined)?.isPackaged;
 
 export const getAppDataPath = (): string => {
-  const override = process.env.DESKTOP_ASSISTANT_DATA_DIR;
-  if (override) {
-    return override;
+  if (!process.argv.includes('--demo')) {
+    const override = process.env.DESKTOP_ASSISTANT_DATA_DIR;
+    if (override) {
+      return override;
+    }
   }
   return app.getPath('userData');
 };

@@ -7,9 +7,14 @@ import type { TurnContext, TurnManagerDeps } from './TurnManager';
 
 export const APPROVAL_TIMEOUT_MS = TIMING.APPROVAL_TIMEOUT_MS;
 
+export interface ApprovalWaitOutcome {
+  resolution: ApprovalResolution | null;
+  timedOut: boolean;
+}
+
 interface PendingApproval {
   requests: TurnInterruptPayload['requests'];
-  resolve(resolution: ApprovalResolution): void;
+  resolve(outcome: ApprovalWaitOutcome): void;
 }
 
 export class ApprovalGate {
@@ -25,7 +30,7 @@ export class ApprovalGate {
     this.pending = null;
     this.recordGrants(pending.requests, resolution);
     void this.recordRootGrants(pending.requests, resolution);
-    pending.resolve(resolution);
+    pending.resolve({ resolution, timedOut: false });
     return true;
   }
 
@@ -41,25 +46,28 @@ export class ApprovalGate {
   wait(
     requests: TurnInterruptPayload['requests'],
     cancelledPromise: Promise<void>
-  ): Promise<ApprovalResolution | null> {
+  ): Promise<ApprovalWaitOutcome> {
     return new Promise((resolve) => {
       let settled = false;
-      const finish = (resolution: ApprovalResolution | null): void => {
+      const finish = (outcome: ApprovalWaitOutcome): void => {
         if (settled) {
           return;
         }
         settled = true;
         clearTimeout(denyTimer);
         this.pending = null;
-        resolve(resolution);
+        resolve(outcome);
       };
       const denyTimer = setTimeout(() => {
         finish({
-          decisions: requests.map(() => ({ type: 'reject', message: 'Approval timed out (auto-denied).' })),
+          timedOut: true,
+          resolution: {
+            decisions: requests.map(() => ({ type: 'reject', message: 'Approval timed out (auto-denied).' })),
+          },
         });
       }, APPROVAL_TIMEOUT_MS);
       this.pending = { requests, resolve: finish };
-      void cancelledPromise.then(() => finish(null));
+      void cancelledPromise.then(() => finish({ resolution: null, timedOut: false }));
     });
   }
 

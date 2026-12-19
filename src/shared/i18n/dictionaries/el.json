@@ -3174,5 +3174,10 @@
   "COMMANDS_SOURCE_APP": "Εφαρμογή",
   "COMMANDS_SOURCE_SYSTEM": "Σύστημα",
   "COMMANDS_SOURCE_USER": "Προσαρμοσμένη",
-  "COMMANDS_SOURCE_INTEGRATION": "Πακέτο"
+  "COMMANDS_SOURCE_INTEGRATION": "Πακέτο",
+  "GENERAL_NOTIFY_PREVIEW": "Συμπερίληψη προεπισκόπησης απάντησης στις ειδοποιήσεις παρασκηνίου",
+  "GENERAL_NOTIFY_PREVIEW_HINT": "Αν είναι ανενεργό, τα κείμενα των ειδοποιήσεων μένουν γενικά — χρήσιμο σε οθόνες κλειδώματος και κοινές οθόνες.",
+  "NOTIFY_TURN_COMPLETE_BODY": "Η απάντησή σας είναι έτοιμη.",
+  "NOTIFY_TURN_FAILED_BODY": "Η σειρά απέτυχε. Ανοίξτε το Desktop Assistant για λεπτομέρειες.",
+  "GENERAL_OPEN_LOGS": "Άνοιγμα φακέλου αρχείων καταγραφής"
 }
