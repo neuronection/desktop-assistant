@@ -2,7 +2,6 @@ import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useReducer, us
 import { Button } from '@neuronection/assistant-ui/button';
 import { ConfirmationModal } from '@neuronection/assistant-ui/confirmation-modal';
 import { ChatPanel } from '@neuronection/assistant-ui/chat-panel';
-import { ChatSessionList } from '@neuronection/assistant-ui/chat-session-list';
 import { Check, ChevronDown, Ellipsis, Heart, History, LayoutGrid, Plus, Search, Settings, UserRound, X } from 'lucide-react';
 import { PersonaAvatar } from '@neuronection/assistant-ui/persona-switcher';
 import { ThemeType } from '@shared/constants/themes';
@@ -55,6 +54,8 @@ import { TranscriptArea } from './areas/TranscriptArea';
 import { ViewSwitcher } from '@renderer/shared/ViewSwitcher';
 import { inWindowShortcutFor } from '@shared/shortcuts';
 import { ConversationRailFooter } from '@renderer/shared/ConversationRailFooter';
+import { ConversationSearch } from '@renderer/shared/ConversationSearch';
+import { ConversationSessionList } from '@renderer/shared/ConversationSessionList';
 import { useWindowSelection } from './useWindowSelection';
 
 interface ChatAppProps {
@@ -65,6 +66,8 @@ export function ChatApp(_props: ChatAppProps): JSX.Element {
   const [launcher, dispatch] = useReducer(launcherReducer, initialLauncherState);
   const [historyVisible, setHistoryVisible] = useState(false);
   const [showSessions, setShowSessions] = useState(false);
+  const [historyQuery, setHistoryQuery] = useState('');
+  const historySearchRef = useRef<HTMLInputElement | null>(null);
   const chromeRef = useRef<HTMLDivElement | null>(null);
   const launcherPersonaButtonRef = useRef<HTMLButtonElement | null>(null);
   const launcherModelButtonRef = useRef<HTMLButtonElement | null>(null);
@@ -129,10 +132,19 @@ export function ChatApp(_props: ChatAppProps): JSX.Element {
   const applyHistoryVisible = useCallback((visible: boolean): void => {
     setHistoryVisible(visible);
     setShowSessions(visible);
+    if (!visible) {
+      setHistoryQuery('');
+    }
     if (typeof window.electronAPI.saveUiState === 'function') {
       void window.electronAPI.saveUiState({ launcherHistoryVisible: visible }).catch(() => undefined);
     }
   }, []);
+
+  useEffect(() => {
+    if (!historyVisible || !showSessions) {
+      setHistoryQuery('');
+    }
+  }, [historyVisible, showSessions]);
 
   const session = useChatSession({
     onSessionChanged: () => {
@@ -1587,16 +1599,17 @@ export function ChatApp(_props: ChatAppProps): JSX.Element {
       {launcher.ui === 'expanded' ? (
         <>
           {historyVisible && showSessions && (
-            <aside data-no-drag className="flex w-64 shrink-0 flex-col border-r border-[var(--as-border)] p-2">
-              <div className="flex items-center justify-between px-1 pb-1">
-                <span className="text-xs font-semibold opacity-80">{TEXT.MENU_HISTORY}</span>
+            <aside data-no-drag className="da-sidebar-full flex w-64 shrink-0 flex-col gap-2 border-r border-[var(--as-border)] p-2">
+              <div className="da-sidebar-header flex items-center gap-1.5 px-1 pt-1">
+                <span className="min-w-0 flex-1 truncate text-[13px] font-semibold">{TEXT.MENU_HISTORY}</span>
                 <Button
                   variant="ghost"
                   size="icon"
-                  className="size-7"
+                  className="da-desktop-icon-button-sm"
                   title={TEXT.LAUNCHER_HISTORY_CLOSE}
                   aria-label={TEXT.LAUNCHER_HISTORY_CLOSE}
                   onClick={() => {
+                    setHistoryQuery('');
                     setHistoryVisible(false);
                     setShowSessions(false);
                   }}
@@ -1604,24 +1617,40 @@ export function ChatApp(_props: ChatAppProps): JSX.Element {
                   <X className="h-4 w-4" aria-hidden />
                 </Button>
               </div>
-              <div className="min-h-0 flex-1 overflow-y-auto p-1 -m-1">
-                <ChatSessionList
-                  sessions={conversations}
-                  activeId={activeId}
-                  onSelect={(id) => void selectSession(id)}
-                  onNew={() => void newConversation()}
-                  onRenameCommit={(id, title) => void renameConversation(id, title)}
-                  onDelete={(id) => setDeletingSession(id)}
-                  onExport={(id) => void exportConversation(id)}
-                  searchable={true}
-                  groupByDate={true}
-                />
-              </div>
-              <ConversationRailFooter
-                disabled={messages.length === 0}
-                onClear={() => setConfirmClear(true)}
-                onDuplicate={() => void duplicateConversation()}
+              <ConversationSearch
+                query={historyQuery}
+                onQueryChange={setHistoryQuery}
+                conversations={conversations}
+                onSelectSession={(id) => void selectSession(id)}
+                inputRef={historySearchRef}
+                onNewConversation={() => void newConversation()}
+                includeMessageSearch={false}
               />
+              <div className="da-sidebar-history min-h-0 flex-1 overflow-y-auto outline-none">
+                {!historyQuery.trim() && (
+                  <ConversationSessionList
+                    sessions={conversations}
+                    activeId={activeId}
+                    onSelect={(id) => void selectSession(id)}
+                    onRenameCommit={(id, title) => void renameConversation(id, title)}
+                    onDelete={(id) => setDeletingSession(id)}
+                    onExport={(id) => void exportConversation(id)}
+                  />
+                )}
+              </div>
+              <div className="da-sidebar-footer space-y-1">
+                <ConversationRailFooter
+                  disabled={messages.length === 0}
+                  onClear={() => setConfirmClear(true)}
+                  onDuplicate={() => void duplicateConversation()}
+                />
+                <div className="da-sidebar-status flex items-center gap-1.5 px-1 pb-1" title={TEXT.DESKTOP_LOCAL_HINT}>
+                  <span className="da-local-dot" aria-hidden />
+                  <span className="truncate text-[11px] text-[var(--as-muted-fg)]">
+                    {TEXT.DESKTOP_LOCAL_BADGE}{activeModelLabel ? ` · ${activeModelLabel}` : ''}
+                  </span>
+                </div>
+              </div>
             </aside>
           )}
           <div className="min-w-0 flex-1">

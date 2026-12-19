@@ -1,5 +1,6 @@
 ## [Unreleased]
 
+- **Expanded launcher history rail matches the desktop sidebar:** the expanded launcher now reuses the shared `ConversationSearch`, `ConversationSessionList` and `ConversationRailFooter` primitives (plus the desktop header/footer/status wrapper styles) so history rows carry the same date groups, two-line title/relative-time layout and **⋯** Rename / Export / Delete action menu as desktop mode instead of the cramped library rows; title search and New chat sit in the shared search row, and the footer adds the Local status line. The search/session components moved from `desktop/` to `shared/` and message-content search stays desktop-only.
 - **Anchored streaming replies:** in the expanded launcher and desktop transcript a new turn first starts at the latest user message, then once generation begins the transcript reserves a viewport of space below the reply and scrolls its first line to the top so the answer fills downward; the anchor holds through the live-to-saved handoff, and opt-in auto-scroll engages once the reply is taller than the viewport.
 
 ## [0.14.0-rc.2] - 2026-12-19

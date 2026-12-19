@@ -5,27 +5,29 @@ import { searchScore } from '@neuronection/assistant-ui/fuzzy';
 import type { MessageSearchHit } from '@shared/messageSearch';
 import { TEXT, interpolate } from '@shared/constants/text';
 
-export interface DesktopSearchProps {
+export interface ConversationSearchProps {
   query: string;
   onQueryChange: (query: string) => void;
   conversations: ChatSessionView[];
   onSelectSession: (id: string) => void;
   inputRef: RefObject<HTMLInputElement | null>;
   onNewConversation?: () => void;
+  includeMessageSearch?: boolean;
 }
 
 type ResultItem =
   | { kind: 'conversation'; id: string; title: string }
   | { kind: 'message'; hit: MessageSearchHit };
 
-export function DesktopSearch({
+export function ConversationSearch({
   query,
   onQueryChange,
   conversations,
   onSelectSession,
   inputRef,
   onNewConversation,
-}: DesktopSearchProps): JSX.Element {
+  includeMessageSearch = true,
+}: ConversationSearchProps): JSX.Element {
   const [messageHits, setMessageHits] = useState<MessageSearchHit[]>([]);
   const [messageSearching, setMessageSearching] = useState(false);
   const [messageError, setMessageError] = useState<string | null>(null);
@@ -33,9 +35,11 @@ export function DesktopSearch({
   const [selectedIndex, setSelectedIndex] = useState(0);
 
   const trimmed = query.trim();
+  const searchLabel = includeMessageSearch ? TEXT.DESKTOP_SEARCH_LABEL : TEXT.DESKTOP_SESSION_SEARCH;
+  const searchPlaceholder = includeMessageSearch ? TEXT.DESKTOP_SEARCH_PLACEHOLDER : TEXT.DESKTOP_SESSION_SEARCH_PLACEHOLDER;
 
   useEffect(() => {
-    if (trimmed.length < 2) {
+    if (!includeMessageSearch || trimmed.length < 2) {
       setMessageHits([]);
       setMessageError(null);
       setMessageSearching(false);
@@ -72,7 +76,7 @@ export function DesktopSearch({
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [trimmed, retry]);
+  }, [trimmed, retry, includeMessageSearch]);
 
   const filteredConversations = useMemo(() => {
     if (!trimmed) {
@@ -185,8 +189,8 @@ export function DesktopSearch({
             ref={inputRef}
             type="search"
             role="searchbox"
-            aria-label={TEXT.DESKTOP_SEARCH_LABEL}
-            placeholder={TEXT.DESKTOP_SEARCH_PLACEHOLDER}
+            aria-label={searchLabel}
+            placeholder={searchPlaceholder}
             value={query}
             onChange={(event) => onQueryChange(event.target.value)}
             onKeyDown={onKeyDown}
@@ -238,7 +242,7 @@ export function DesktopSearch({
                   </ul>
                 </section>
               )}
-              {trimmed.length >= 2 && (
+              {includeMessageSearch && trimmed.length >= 2 && (
                 <section className="da-desktop-search-group" aria-label={TEXT.DESKTOP_SEARCH_MESSAGES_GROUP}>
                   <h2 className="da-desktop-search-heading">{TEXT.DESKTOP_SEARCH_MESSAGES_GROUP}</h2>
                   {messageError ? (

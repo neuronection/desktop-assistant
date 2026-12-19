@@ -5,7 +5,7 @@ import { Download, MoreHorizontal, Pencil, Trash2 } from 'lucide-react';
 import { getLocale } from '@shared/i18n';
 import { TEXT } from '@shared/constants/text';
 
-export interface DesktopSessionListProps {
+export interface ConversationSessionListProps {
   sessions: ChatSessionView[];
   activeId: string | null;
   onSelect: (id: string) => void;
@@ -77,14 +77,14 @@ function bucketLabel(bucket: SessionBucket): string {
   }
 }
 
-export function DesktopSessionList({
+export function ConversationSessionList({
   sessions,
   activeId,
   onSelect,
   onRenameCommit,
   onDelete,
   onExport,
-}: DesktopSessionListProps): JSX.Element {
+}: ConversationSessionListProps): JSX.Element {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [draftTitle, setDraftTitle] = useState('');
   const cancelRenameRef = useRef(false);

@@ -44,9 +44,10 @@ Key chat-react modules:
 |---|---|
 | `ChatApp.tsx` | Launcher; Escape ladder, `Ctrl+E`/`Ctrl+D`/`Ctrl+K`, window resize budget |
 | `DesktopApp.tsx` | Desktop window composition root (`?mode=desktop` branch in `main.tsx`) |
-| `desktop/*` | Desktop shell (`DesktopShell`, `DesktopTopbar`, `DesktopSidebar`, `DesktopSearch`, `DesktopWelcome`, `DesktopContextBar`, `useDesktopShellState`) — layout state + unified search; turn/session logic stays in `useChatSession` |
+| `desktop/*` | Desktop shell (`DesktopShell`, `DesktopTopbar`, `DesktopSidebar`, `DesktopWelcome`, `DesktopContextBar`, `useDesktopShellState`) — layout state; turn/session logic stays in `useChatSession` |
+| `shared/Conversation*` | Sidebar primitives shared by the desktop sidebar and the expanded launcher history rail: `ConversationSearch` (title fuzzy search, full-text message search opt-in per window), `ConversationSessionList` (date-grouped rows, inline rename/export/delete actions) and `ConversationRailFooter` (Duplicate/Clear) |
 | `shared/setup/*` | Shared setup guide: `SetupWizardHost` + `useSetupWizardState` + `steps/*`; `providerSetup/*` is the single extracted provider setup flow reused by the guide and Settings → API Settings (`SetupWizard.tsx` is a thin Modal wrapper) |
-| `styles/desktop.css` | Desktop-only tokens/layout under `.da-desktop-shell` (container queries; launcher CSS untouched) |
+| `styles/desktop.css` | Desktop tokens/layout under `.da-desktop-shell` plus the shared sidebar search/session-row primitives used by both sidebars (container queries) |
 | `useChatSession.ts` | Shared session/turn wiring — never fork turn logic per window |
 | `ipcTransport.ts` + chat-core `useChatStream` | Turn stream over the preload bridge |
 | `launcherState.ts` | The launcher state machine reducer |
@@ -94,6 +95,11 @@ windows).
   mid-read or adding a second CTA. Speak/desktop/expand live in a reserved
   header row above the scroll text; the panel height budget includes that
   row (`RESPONSE_ACTION_ROW_PX`), so actions never cover the reply.
+  The expanded history rail reuses `ConversationSearch`,
+  `ConversationSessionList`, `ConversationRailFooter` and the sidebar
+  wrapper classes so its date groups, title/time rows, action menu and
+  footer match the desktop sidebar; title search is shared, while the
+  desktop-only full-text message search stays in the desktop window.
   Entering expanded mode calls `scrollTranscriptToResponseStart`
   (`transcriptScroll.ts`) so the transcript starts at the latest reply
   (live row first, then the last assistant message), not at the top of

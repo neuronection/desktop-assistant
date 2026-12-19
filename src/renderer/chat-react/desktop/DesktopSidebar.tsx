@@ -14,9 +14,9 @@ import {
   X,
 } from 'lucide-react';
 import { ConversationRailFooter } from '@renderer/shared/ConversationRailFooter';
+import { ConversationSearch } from '@renderer/shared/ConversationSearch';
+import { ConversationSessionList } from '@renderer/shared/ConversationSessionList';
 import { TEXT } from '@shared/constants/text';
-import { DesktopSearch } from './DesktopSearch';
-import { DesktopSessionList } from './DesktopSessionList';
 
 export interface DesktopSidebarProps {
   collapsed: boolean;
@@ -193,7 +193,7 @@ export const DesktopSidebar = memo(function DesktopSidebar({
         </Button>
       </div>
 
-      <DesktopSearch
+      <ConversationSearch
         query={query}
         onQueryChange={setQuery}
         conversations={conversations}
@@ -239,7 +239,7 @@ export const DesktopSidebar = memo(function DesktopSidebar({
 
       <div ref={historyRef} tabIndex={-1} className="da-sidebar-history min-h-0 flex-1 overflow-y-auto outline-none">
         {!query.trim() && (
-          <DesktopSessionList
+          <ConversationSessionList
             sessions={conversations}
             activeId={activeId}
             onSelect={onSelectSession}

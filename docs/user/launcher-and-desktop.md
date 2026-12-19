@@ -65,7 +65,12 @@ compact.
 In expanded mode the composer footer carries the **model** picker, the
 **persona** picker and the **Speak replies** toggle next to attach, capture,
 dictation, live and send, matching the desktop window. The header **View**
-button switches between Compact, Expanded and Desktop.
+button switches between Compact, Expanded and Desktop. Opening the header's
+**History** rail shows the same date-grouped conversation rows (title with
+relative time beneath, plus a **⋯** Rename / Export / Delete menu) and
+**Duplicate** / **Clear** footer as the desktop sidebar, with title search and
+a **New chat** icon beside it; full-text message search remains in the desktop
+window.
 
 The compact launcher's composer toolbar also carries a discreet **model
 chip** showing the active chat model. Clicking it opens an in-flow model
