@@ -1,7 +1,6 @@
 import type { JSX, ReactNode } from 'react';
 import { Button } from '@neuronection/assistant-ui/button';
 import {
-  History,
   Maximize2,
   Minimize2,
   Minus,
@@ -71,26 +70,20 @@ export function WorkspaceTopbar({
         aria-pressed={sessionsVisible}
         onClick={onToggleSessions}
       >
-        {isDesktop ? (
-          sessionsVisible ? (
-            <PanelLeftClose className="h-4 w-4" aria-hidden />
-          ) : (
-            <PanelLeftOpen className="h-4 w-4" aria-hidden />
-          )
+        {sessionsVisible ? (
+          <PanelLeftClose className="h-4 w-4" aria-hidden />
         ) : (
-          <History className="h-4 w-4" aria-hidden />
+          <PanelLeftOpen className="h-4 w-4" aria-hidden />
         )}
       </Button>
-      <h1 className={isDesktop ? 'da-desktop-title min-w-0 flex-1 truncate' : 'min-w-0 flex-1 truncate text-sm font-semibold opacity-80'}>
-        {title}
-      </h1>
+      <h1 className="da-desktop-title min-w-0 flex-1 truncate">{title}</h1>
       {identity}
-      <div className="da-desktop-topbar-actions flex shrink-0 items-center gap-1">
+      <div className="da-desktop-topbar-actions flex shrink-0 items-center gap-1.5">
         <div className="da-desktop-topbar-group flex items-center gap-1">
           {!isDesktop && onNewConversation && (
             <Button
               type="button"
-              variant="default"
+              variant="outline"
               size="icon"
               className="size-7"
               title={TEXT.MENU_NEW_CONVERSATION}
@@ -119,79 +112,60 @@ export function WorkspaceTopbar({
               )}
             </Button>
           )}
-          {isDesktop && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            className={isDesktop ? 'da-desktop-icon-button' : 'size-7'}
+            title={TEXT.LAUNCHER_SETTINGS_TITLE}
+            aria-label={TEXT.LAUNCHER_SETTINGS_TITLE}
+            onClick={onOpenSettings}
+          >
+            <Settings className="h-4 w-4" aria-hidden />
+          </Button>
+          <ViewSwitcher current={currentView} onSelect={onSelectView} hints={viewHints} />
+        </div>
+        <span className="da-desktop-topbar-divider" aria-hidden />
+        <div className="da-desktop-topbar-group flex items-center gap-1">
+          {isDesktop && onToggleFullScreen && (
             <Button
               type="button"
               variant="ghost"
               size="icon"
               className="da-desktop-icon-button"
-              title={TEXT.LAUNCHER_SETTINGS_TITLE}
-              aria-label={TEXT.LAUNCHER_SETTINGS_TITLE}
-              onClick={onOpenSettings}
+              title={fullScreen ? TEXT.DESKTOP_EXIT_FULLSCREEN : TEXT.DESKTOP_FULLSCREEN}
+              aria-label={fullScreen ? TEXT.DESKTOP_EXIT_FULLSCREEN : TEXT.DESKTOP_FULLSCREEN}
+              aria-pressed={fullScreen}
+              onClick={onToggleFullScreen}
             >
-              <Settings className="h-4 w-4" aria-hidden />
+              {fullScreen ? <Minimize2 className="h-4 w-4" aria-hidden /> : <Maximize2 className="h-4 w-4" aria-hidden />}
             </Button>
           )}
-          <ViewSwitcher current={currentView} onSelect={onSelectView} hints={viewHints} />
-          {!isDesktop && (
+          {isDesktop && onMinimize && (
             <Button
               type="button"
               variant="ghost"
               size="icon"
-              className="size-7"
-              title={TEXT.LAUNCHER_SETTINGS_TITLE}
-              aria-label={TEXT.LAUNCHER_SETTINGS_TITLE}
-              onClick={onOpenSettings}
+              className="da-desktop-icon-button"
+              title={TEXT.DESKTOP_MINIMIZE}
+              aria-label={TEXT.DESKTOP_MINIMIZE}
+              onClick={onMinimize}
             >
-              <Settings className="h-4 w-4" aria-hidden />
+              <Minus className="h-4 w-4" aria-hidden />
             </Button>
           )}
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            className={isDesktop ? 'da-desktop-icon-button' : 'size-7'}
+            title={TEXT.DESKTOP_HIDE_TO_TRAY}
+            aria-label={TEXT.DESKTOP_HIDE_TO_TRAY}
+            onClick={onHide}
+          >
+            <X className="h-4 w-4" aria-hidden />
+          </Button>
         </div>
-        {isDesktop && (
-          <>
-            <span className="da-desktop-topbar-divider" aria-hidden />
-            <div className="da-desktop-topbar-group flex items-center gap-1">
-              {onToggleFullScreen && (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  className="da-desktop-icon-button"
-                  title={fullScreen ? TEXT.DESKTOP_EXIT_FULLSCREEN : TEXT.DESKTOP_FULLSCREEN}
-                  aria-label={fullScreen ? TEXT.DESKTOP_EXIT_FULLSCREEN : TEXT.DESKTOP_FULLSCREEN}
-                  aria-pressed={fullScreen}
-                  onClick={onToggleFullScreen}
-                >
-                  {fullScreen ? <Minimize2 className="h-4 w-4" aria-hidden /> : <Maximize2 className="h-4 w-4" aria-hidden />}
-                </Button>
-              )}
-              {onMinimize && (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  className="da-desktop-icon-button"
-                  title={TEXT.DESKTOP_MINIMIZE}
-                  aria-label={TEXT.DESKTOP_MINIMIZE}
-                  onClick={onMinimize}
-                >
-                  <Minus className="h-4 w-4" aria-hidden />
-                </Button>
-              )}
-            </div>
-          </>
-        )}
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          className={isDesktop ? 'da-desktop-icon-button' : 'size-7'}
-          title={TEXT.DESKTOP_HIDE_TO_TRAY}
-          aria-label={TEXT.DESKTOP_HIDE_TO_TRAY}
-          onClick={onHide}
-        >
-          <X className="h-4 w-4" aria-hidden />
-        </Button>
       </div>
     </div>
   );

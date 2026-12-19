@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, afterEach, beforeAll, vi } from 'vitest';
-import { cleanup, render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { cleanup, render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { ChatApp } from '@renderer/chat-react/ChatApp';
 import { AppConfig, DEFAULT_CONFIG } from '@shared/config/AppConfig';
 import { TEXT } from '@shared/constants/text';
@@ -104,6 +104,21 @@ describe('expanded launcher history rail', () => {
     expect(screen.getByText(new RegExp(`^${TEXT.DESKTOP_LOCAL_BADGE}`))).toBeTruthy();
     expect(screen.getByTitle(TEXT.CONVERSATION_DUPLICATE)).toBeTruthy();
     expect(screen.getByTestId('clear-conversation')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: TEXT.DESKTOP_NEW_CHAT })).toBeNull();
+  });
+
+  it('groups the topbar actions in a predictable order with one New conversation action', async () => {
+    const container = await openExpandedHistory();
+    const header = container.querySelector('[data-as="chat-panel-header"]') as HTMLElement;
+    const newChat = within(header).getByRole('button', { name: TEXT.MENU_NEW_CONVERSATION });
+    const settings = within(header).getByRole('button', { name: TEXT.LAUNCHER_SETTINGS_TITLE });
+    const switcher = within(header).getByRole('group', { name: TEXT.SWITCH_VIEW_ARIA });
+    const hide = within(header).getByRole('button', { name: TEXT.DESKTOP_HIDE_TO_TRAY });
+    const follows = (first: Node, second: Node): boolean =>
+      Boolean(first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(follows(newChat, settings)).toBe(true);
+    expect(follows(settings, switcher)).toBe(true);
+    expect(follows(switcher, hide)).toBe(true);
   });
 
   it('filters conversations by title with the shared search field', async () => {

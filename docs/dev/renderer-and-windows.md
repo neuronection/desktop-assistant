@@ -122,7 +122,11 @@ windows).
   Tools). Expanded launcher uses the same workspace primitives with the
   `expanded` variant (bubble panel, history-only sidebar, no inspector or
   minimize/fullscreen), so transcript, composer stack, topbar actions and
-  sidebar rows stay one implementation. `desktop.css` scopes tokens and container queries to
+  sidebar rows stay one implementation. Both topbars group actions in the
+  same order: sidebar/history toggle → title → New conversation (expanded
+  only) / inspector (desktop only) → Settings → segmented View switcher →
+  divider → window controls/hide; the launcher’s history search row omits
+  its duplicate New chat button. `desktop.css` scopes tokens and container queries to
   `.da-desktop-shell`: the Context panel docks only at shell widths
   ≥1240 px and becomes an overlay sheet with scrim below that (Escape
   closes it and returns focus to the toggle); the sidebar collapses to a

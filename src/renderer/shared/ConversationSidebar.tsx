@@ -212,7 +212,7 @@ export const ConversationSidebar = memo(function ConversationSidebar({
         conversations={conversations}
         onSelectSession={onSelectSession}
         inputRef={inputRef}
-        onNewConversation={onNewConversation}
+        onNewConversation={isLauncher ? undefined : onNewConversation}
         includeMessageSearch={!isLauncher}
       />
 

@@ -64,9 +64,11 @@ compact.
 
 In expanded mode the composer footer carries the **model** picker, the
 **persona** picker and the **Speak replies** toggle next to attach, capture,
-dictation, live and send, matching the desktop window. The header **View**
-segmented control switches between Compact, Expanded and Desktop in one
-click. Opening the header's
+dictation, live and send, matching the desktop window. The header carries the
+conversation-rail toggle and title on the left, with **New conversation**,
+**Settings**, the **View** segmented control and **Hide to tray** grouped on
+the right; the View control switches between Compact, Expanded and Desktop in
+one click. Opening the header's
 **History** rail shows the same date-grouped conversation rows (title with
 relative time beneath, plus a **⋯** Rename / Export / Delete menu) and
 **Duplicate** / **Clear** footer as the desktop sidebar, with title search and
