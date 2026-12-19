@@ -30,14 +30,24 @@ export interface CommandsTabProps {
 
 const CATEGORY_FILTERS: (CommandCategory | 'all')[] = ['all', 'apps', 'tools', 'web', 'navigation', 'custom', 'integrations'];
 
-const SOURCE_LABELS: Record<string, string> = {
-  native: 'Native',
-  mcp: 'MCP',
-  app: 'App',
-  system: 'System',
-  user: 'Custom',
-  integration: 'Pack',
-};
+export function commandSourceLabel(source: string): string {
+  switch (source) {
+    case 'native':
+      return TEXT.COMMANDS_SOURCE_NATIVE;
+    case 'mcp':
+      return TEXT.COMMANDS_SOURCE_MCP;
+    case 'app':
+      return TEXT.COMMANDS_SOURCE_APP;
+    case 'system':
+      return TEXT.COMMANDS_SOURCE_SYSTEM;
+    case 'user':
+      return TEXT.COMMANDS_SOURCE_USER;
+    case 'integration':
+      return TEXT.COMMANDS_SOURCE_INTEGRATION;
+    default:
+      return source;
+  }
+}
 
 export function CommandsTab({ config, updateConfig, focusCommandId }: CommandsTabProps): JSX.Element {
   const commands = config.commands;
@@ -452,7 +462,7 @@ export function CommandsTab({ config, updateConfig, focusCommandId }: CommandsTa
                 <CommandGlyph entry={entry} />
                 <span className="flex-1 truncate">
                   {entry.title}
-                  <span className="ml-1 text-[10px] uppercase opacity-50">{SOURCE_LABELS[entry.source] ?? entry.source}</span>
+                  <span className="ml-1 text-[10px] uppercase opacity-50">{commandSourceLabel(entry.source)}</span>
                 </span>
                 {commands.pins.includes(entry.id) && <Badge variant="secondary">{TEXT.COMMAND_PIN}</Badge>}
                 {(entry.aliases.length > 0 || commands.extraAliases[entry.id]?.length) && (
@@ -652,7 +662,7 @@ function CommandDetailsModal({
         </ModalHeader>
         <ModalBody className="flex flex-col gap-3 text-xs">
           <div className="flex items-center gap-1">
-            <Badge variant="secondary">{SOURCE_LABELS[entry.source] ?? entry.source}</Badge>
+            <Badge variant="secondary">{commandSourceLabel(entry.source)}</Badge>
             {entry.risk && <Badge variant="outline">{entry.risk}</Badge>}
             {entry.slash && <kbd className="rounded border border-[var(--as-border)] px-1 py-0.5">/{entry.slash}</kbd>}
           </div>

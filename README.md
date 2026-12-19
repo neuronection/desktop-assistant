@@ -407,12 +407,16 @@ engine; secrets resolve in main at call time and never cross back. Deep dive:
 | Provider | API URL | Docs |
 |----------|---------|------|
 | OpenAI | `https://api.openai.com/v1` | [Docs](https://platform.openai.com/docs/quickstart) |
+| Google Gemini | `https://generativelanguage.googleapis.com/v1beta` | [Docs](https://ai.google.dev/gemini-api/docs) |
+| OpenRouter | `https://openrouter.ai/api/v1` | [Docs](https://openrouter.ai/docs) |
+| Anthropic | `https://api.anthropic.com` | [Docs](https://docs.anthropic.com) |
 | Groq | `https://api.groq.com/openai/v1` | [Docs](https://console.groq.com/docs/quickstart) |
-| TogetherAI | `https://api.together.xyz/v1` | [Docs](https://docs.together.ai/docs/introduction) |
-| FireworksAI | `https://api.fireworks.ai/inference/v1` | [Docs](https://docs.fireworks.ai/getting-started/introduction) |
+| Mistral | `https://api.mistral.ai/v1` | [Docs](https://docs.mistral.ai) |
+| DeepSeek | `https://api.deepseek.com/v1` | [Docs](https://api-docs.deepseek.com) |
 | Ollama (local) | `http://localhost:11434/v1` | [Docs](https://github.com/ollama/ollama#quickstart) |
 
-Any OpenAI-compatible endpoint works — add it with its base URL and key in settings.
+The TypeSafe decision-model preset rides the OpenRouter card. Any other
+OpenAI-compatible endpoint works — add it with its base URL and key in settings.
 
 For the optional decision layer, see [Decisions](#decisions): assign a decision model
 per capability slot (a purpose-built decision transport or an ordinary chat model).

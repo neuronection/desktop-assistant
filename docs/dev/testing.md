@@ -21,7 +21,7 @@ Run just the tests with `npm run test` (or `npx vitest run`).
 
 ### Suite sizing under load
 
-The suite runs 422 files, including expensive axe scans and multi-await
+The suite runs 449 files, including expensive axe scans and multi-await
 jsdom flows. Vitest's 5s default timeout is sized for a quiet single-file
 run; under full-suite worker contention the heaviest classes (three axe
 scans in one test, or a dynamic `ChatApp` import plus chained `findBy`
@@ -182,8 +182,12 @@ npm run coverage   # vitest run --coverage (v8, text + json-summary)
 (lines/branches, measured 2026-10-24 and recorded in the config
 comment): main `ai` 82/74, `apps` 65/58, `db` 88/85, `services` 75/70,
 `turns` 88/79, `renderer` 70/67, `shared` 65/72, `packs` 90/86,
-`preload` 85/95, plus a 50/50 global net. Floors rise as suites grow
-and are **never lowered without a recorded reason** in the commit.
+`preload` 85/95, plus a 50/50 global net. The 0.14 cycle added
+**per-file floors** for the largest new modules (`PersonaService`,
+`personaMedia`, the setup wizard renderer, desktop workspace, shared
+model combobox/filter and window drag hook) so a new service cannot hide
+under a directory average. Floors rise as suites grow and are **never
+lowered without a recorded reason** in the commit.
 Electron-lifecycle shells are deliberately ungated: the `src/main/ipc/`
 registrars execute only under the live `register` wrapper (their parity
 is proven by the source-level registry/conformance tests), and
@@ -215,6 +219,11 @@ end-to-end:
 2. **Settings provider form** — expand → settings → API tab → provider
    card menu → Edit → clear the name → Save → the exact
    validation-error copy (`TEXT.API_NAME_REQUIRED`) surfaces as a toast.
+3. **Language switch** — Settings → General → switch to German → Save →
+   both windows reload with localized labels, including the launcher
+   composer placeholder.
+4. **Persona manage** — launcher persona picker → Manage → settings editor
+   opens and its inputs remain clickable.
 
 Specs live in `tests/e2e/`, driven by `playwright.config.ts` (one
 worker; each test boots its own app instance serially).

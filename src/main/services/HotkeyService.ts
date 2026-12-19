@@ -2,7 +2,7 @@
 
 import { globalShortcut } from 'electron';
 import { HotkeyAction, type HotkeyConfig, type HotkeyRegistrationStatus, type HotkeySettings } from '@shared/types';
-import type { ShortcutsView } from '@shared/shortcuts';
+import { defaultHotkeyLabel, localizeHotkeys, type ShortcutsView } from '@shared/shortcuts';
 import { TEXT } from '@shared/constants/text';
 import { MainConfigService } from '@main/services/ConfigService';
 import { WindowManager } from '@main/window';
@@ -12,73 +12,73 @@ export const DEFAULT_HOTKEYS: HotkeySettings = {
   [HotkeyAction.ToggleWindow]: {
     action: HotkeyAction.ToggleWindow,
     accelerator: 'Control+Space',
-    label: 'Toggle App Window',
+    label: defaultHotkeyLabel(HotkeyAction.ToggleWindow),
     isEditable: true,
   },
   [HotkeyAction.OpenSettings]: {
     action: HotkeyAction.OpenSettings,
     accelerator: 'CommandOrControl+,',
-    label: 'Open Settings',
+    label: defaultHotkeyLabel(HotkeyAction.OpenSettings),
     isEditable: true,
   },
   [HotkeyAction.StartRecording]: {
       action: HotkeyAction.StartRecording,
       accelerator: null,
-      label: 'Start Voice Recording',
+      label: defaultHotkeyLabel(HotkeyAction.StartRecording),
       isEditable: true
   },
   [HotkeyAction.ToggleExpand]: {
     action: HotkeyAction.ToggleExpand,
     accelerator: null,
-    label: 'Expand/Collapse Launcher',
+    label: defaultHotkeyLabel(HotkeyAction.ToggleExpand),
     isEditable: true,
   },
   [HotkeyAction.OpenDesktop]: {
     action: HotkeyAction.OpenDesktop,
     accelerator: null,
-    label: 'Open Desktop Mode',
+    label: defaultHotkeyLabel(HotkeyAction.OpenDesktop),
     isEditable: true,
   },
   [HotkeyAction.OpenCommandPalette]: {
     action: HotkeyAction.OpenCommandPalette,
     accelerator: null,
-    label: 'Open Command Palette',
+    label: defaultHotkeyLabel(HotkeyAction.OpenCommandPalette),
     isEditable: true,
   },
   [HotkeyAction.StopSpeaking]: {
     action: HotkeyAction.StopSpeaking,
     accelerator: 'CommandOrControl+Shift+Space',
-    label: 'Stop Speaking / Interrupt',
+    label: defaultHotkeyLabel(HotkeyAction.StopSpeaking),
     isEditable: true,
   },
   [HotkeyAction.SpeakSelection]: {
     action: HotkeyAction.SpeakSelection,
     accelerator: 'CommandOrControl+Shift+S',
-    label: TEXT.SPEECH_HOTKEY_SPEAK_SELECTION,
+    label: defaultHotkeyLabel(HotkeyAction.SpeakSelection),
     isEditable: true,
   },
   [HotkeyAction.PauseSpeaking]: {
     action: HotkeyAction.PauseSpeaking,
     accelerator: null,
-    label: TEXT.SPEECH_HOTKEY_PAUSE_SPEAKING,
+    label: defaultHotkeyLabel(HotkeyAction.PauseSpeaking),
     isEditable: true,
   },
   [HotkeyAction.CaptureScreen]: {
     action: HotkeyAction.CaptureScreen,
     accelerator: null,
-    label: TEXT.HOTKEY_CAPTURE_SCREEN,
+    label: defaultHotkeyLabel(HotkeyAction.CaptureScreen),
     isEditable: true,
   },
   [HotkeyAction.CaptureRegion]: {
     action: HotkeyAction.CaptureRegion,
     accelerator: null,
-    label: TEXT.HOTKEY_CAPTURE_REGION,
+    label: defaultHotkeyLabel(HotkeyAction.CaptureRegion),
     isEditable: true,
   },
   [HotkeyAction.StartLiveConversation]: {
     action: HotkeyAction.StartLiveConversation,
     accelerator: 'CommandOrControl+Alt+Space',
-    label: 'Start Live Conversation',
+    label: defaultHotkeyLabel(HotkeyAction.StartLiveConversation),
     isEditable: true,
   }
 };
@@ -202,14 +202,19 @@ export class HotkeyService {
   private loadHotkeys(): HotkeySettings {
     const config = this.configService.getConfig();
     // Merge saved hotkeys with defaults to ensure all actions are covered
-    return {
+    return localizeHotkeys({
       ...DEFAULT_HOTKEYS,
       ...(config.hotkeys || {}),
-    };
+    });
   }
 
   public getSettings(): HotkeySettings {
-    return this.currentHotkeys;
+    return localizeHotkeys(this.currentHotkeys);
+  }
+
+  /** Refresh built-in labels after a locale switch; accelerators stay untouched. */
+  public refreshLabels(): void {
+    this.currentHotkeys = localizeHotkeys(this.currentHotkeys);
   }
 
   /**
@@ -231,7 +236,7 @@ export class HotkeyService {
       action: hotkey.action as string,
       // Labels come from the shipped defaults, never the persisted copy: a
       // shallow config merge would otherwise keep a stale renamed label.
-      label: DEFAULT_HOTKEYS[hotkey.action]?.label ?? hotkey.label,
+      label: defaultHotkeyLabel(hotkey.action) ?? hotkey.label,
       accelerator: hotkey.accelerator,
     }));
     const commands = this.commandBindings().flatMap(({ commandId, accelerator }) => {
@@ -349,7 +354,7 @@ export class HotkeyService {
       }
       rows.push({
         action: hotkey.action,
-        label: DEFAULT_HOTKEYS[hotkey.action]?.label ?? hotkey.label,
+        label: defaultHotkeyLabel(hotkey.action) ?? hotkey.label,
         accelerator: hotkey.accelerator,
         available: !failed(hotkey.action, hotkey.accelerator),
       });

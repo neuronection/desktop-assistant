@@ -272,6 +272,14 @@ const TEXT_EN = {
   VIEWER_OPEN: 'Open image',
   HOTKEY_CAPTURE_SCREEN: 'Capture screen (window under the pointer)',
   HOTKEY_CAPTURE_REGION: 'Capture screen region',
+  HOTKEY_ACTION_TOGGLE_WINDOW: 'Toggle App Window',
+  HOTKEY_ACTION_OPEN_SETTINGS: 'Open Settings',
+  HOTKEY_ACTION_START_RECORDING: 'Start Voice Recording',
+  HOTKEY_ACTION_TOGGLE_EXPAND: 'Expand/Collapse Launcher',
+  HOTKEY_ACTION_OPEN_DESKTOP: 'Open Desktop Mode',
+  HOTKEY_ACTION_OPEN_COMMAND_PALETTE: 'Open Command Palette',
+  HOTKEY_ACTION_STOP_SPEAKING: 'Stop Speaking / Interrupt',
+  HOTKEY_ACTION_START_LIVE_CONVERSATION: 'Start Live Conversation',
 
   // =============================================================================
   // SCREEN PICKER
@@ -1823,6 +1831,12 @@ const TEXT_EN = {
   UPDATE_APPLY_UNKNOWN: 'The update failed for an unknown reason. Try again.',
   UPDATE_OPENED: 'Installer opened — follow its steps and restart the app once it finishes.',
   COMMANDS_PALETTE_TITLE: 'Command palette',
+  COMMANDS_SOURCE_NATIVE: 'Native',
+  COMMANDS_SOURCE_MCP: 'MCP',
+  COMMANDS_SOURCE_APP: 'App',
+  COMMANDS_SOURCE_SYSTEM: 'System',
+  COMMANDS_SOURCE_USER: 'Custom',
+  COMMANDS_SOURCE_INTEGRATION: 'Pack',
   COMMANDS_ENABLED_LABEL: 'Enable the command palette',
   COMMANDS_LIST_TITLE: 'All commands',
   COMMANDS_LIST_SEARCH: 'Search commands',
@@ -3430,6 +3444,8 @@ const TEXT_EN = {
   SETUP_GUIDE_RUN: 'Run setup guide',
   COMMAND_OPEN_SETUP: 'Open setup guide',
   COMMAND_OPEN_SETUP_SUBTITLE: 'Re-run guided setup for AI, voice, safety and extras',
+  FUNDING_CHANNEL_BUY_ME_A_COFFEE_DESCRIPTION: 'One-off support — funds hosting and development.',
+  FUNDING_CHANNEL_GITHUB_STAR_DESCRIPTION: 'Free — stars are the only marketing the project has.',
 } as const;
 
 // =============================================================================

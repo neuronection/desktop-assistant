@@ -3158,5 +3158,21 @@
   "LAUNCHER_MODEL_EMPTY": "Keine Modelle verfügbar. Fügen Sie Modelle unter Einstellungen → API hinzu.",
   "LAUNCHER_MODEL_SEARCH_LABEL": "Modelle durchsuchen",
   "LAUNCHER_MODEL_SEARCH_PLACEHOLDER": "Modelle durchsuchen…",
-  "LAUNCHER_MODEL_NO_MATCHES": "Keine passenden Modelle."
+  "LAUNCHER_MODEL_NO_MATCHES": "Keine passenden Modelle.",
+  "HOTKEY_ACTION_TOGGLE_WINDOW": "App-Fenster umschalten",
+  "HOTKEY_ACTION_OPEN_SETTINGS": "Einstellungen öffnen",
+  "HOTKEY_ACTION_START_RECORDING": "Sprachaufnahme starten",
+  "HOTKEY_ACTION_TOGGLE_EXPAND": "Launcher ein-/ausklappen",
+  "HOTKEY_ACTION_OPEN_DESKTOP": "Desktop-Modus öffnen",
+  "HOTKEY_ACTION_OPEN_COMMAND_PALETTE": "Befehlspalette öffnen",
+  "HOTKEY_ACTION_STOP_SPEAKING": "Sprechen beenden / unterbrechen",
+  "HOTKEY_ACTION_START_LIVE_CONVERSATION": "Live-Gespräch starten",
+  "FUNDING_CHANNEL_BUY_ME_A_COFFEE_DESCRIPTION": "Einmalige Unterstützung — finanziert Hosting und Entwicklung.",
+  "FUNDING_CHANNEL_GITHUB_STAR_DESCRIPTION": "Kostenlos — Sterne sind die einzige Werbung des Projekts.",
+  "COMMANDS_SOURCE_NATIVE": "Nativ",
+  "COMMANDS_SOURCE_MCP": "MCP",
+  "COMMANDS_SOURCE_APP": "App",
+  "COMMANDS_SOURCE_SYSTEM": "System",
+  "COMMANDS_SOURCE_USER": "Benutzerdefiniert",
+  "COMMANDS_SOURCE_INTEGRATION": "Paket"
 }

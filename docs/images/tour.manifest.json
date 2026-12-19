@@ -96,7 +96,7 @@
           "viewport": "launcher-search",
           "id": "answer",
           "file": "launcher-search-launcher-search--answer.png",
-          "caption": "The answer lands with its sources.",
+          "caption": "Approve the search once — the answer lands with its sources.",
           "holdMs": 2400,
           "still": true
         },
@@ -323,7 +323,7 @@
           "viewport": "launcher-personas",
           "id": "open",
           "file": "launcher-personas-launcher-personas--open.png",
-          "caption": "Expand the launcher and open the persona picker from the conversation header.",
+          "caption": "Expand the launcher and open the persona picker from the composer context bar.",
           "holdMs": 2200,
           "still": true
         },
@@ -338,7 +338,7 @@
           "viewport": "launcher-personas-320",
           "id": "open",
           "file": "launcher-personas-launcher-personas-320--open.png",
-          "caption": "Expand the launcher and open the persona picker from the conversation header.",
+          "caption": "Expand the launcher and open the persona picker from the composer context bar.",
           "holdMs": 2200,
           "still": true
         },
@@ -400,7 +400,7 @@
     {
       "name": "desktop-personas",
       "group": "Desktop",
-      "caption": "Personas — the desktop header keeps the conversation title and adds the behavior identity.",
+      "caption": "Personas — the desktop composer context bar keeps the behavior identity beside the model.",
       "narration": "The conversation keeps its own title. The persona trigger beside it changes tone and tool set from the next message, never the transcript you already have.",
       "viewports": [
         "desktop"
@@ -413,7 +413,7 @@
           "viewport": "desktop",
           "id": "open",
           "file": "desktop-personas-desktop--open.png",
-          "caption": "Open the persona picker beside the conversation title.",
+          "caption": "Open the persona picker from the composer context bar.",
           "holdMs": 2200,
           "still": true
         },
@@ -442,7 +442,7 @@
           "viewport": "desktop",
           "id": "open",
           "file": "desktop-personas-dark-desktop--open.png",
-          "caption": "Open the persona picker beside the conversation title.",
+          "caption": "Open the persona picker from the composer context bar.",
           "holdMs": 2200,
           "still": true
         },
@@ -544,6 +544,79 @@
           "file": "settings-personas-dark-settings-320--editor.png",
           "caption": "New persona — the identity block, summary rows and locale editor in the dark theme.",
           "holdMs": 2600
+        }
+      ]
+    },
+    {
+      "name": "launcher-model",
+      "group": "Launcher",
+      "caption": "Model chooser — pick the conversation model in the compact launcher with fuzzy search.",
+      "narration": "Choose which model answers this conversation without leaving the compact launcher. Search by model or provider; the chooser stays in flow above the composer.",
+      "viewports": [
+        "launcher-model"
+      ],
+      "files": {
+        "launcher-model": "launcher-model-launcher-model--open.png"
+      },
+      "frames": [
+        {
+          "viewport": "launcher-model",
+          "id": "open",
+          "file": "launcher-model-launcher-model--open.png",
+          "caption": "The active model sits discreetly in the composer toolbar; click it to switch.",
+          "holdMs": 2200,
+          "still": true
+        },
+        {
+          "viewport": "launcher-model",
+          "id": "search",
+          "file": "launcher-model-launcher-model--search.png",
+          "caption": "Search by model or provider — keyboard navigation and Enter select.",
+          "holdMs": 2200
+        }
+      ]
+    },
+    {
+      "name": "desktop-welcome",
+      "group": "Desktop",
+      "caption": "Desktop workspace — three-zone shell with a focused welcome hero and composer.",
+      "narration": "A full workspace when a conversation needs room: history on the left, the conversation in the middle, and the context panel on demand.",
+      "viewports": [
+        "desktop"
+      ],
+      "files": {
+        "desktop": "desktop-welcome-desktop--overview.png"
+      },
+      "frames": [
+        {
+          "viewport": "desktop",
+          "id": "overview",
+          "file": "desktop-welcome-desktop--overview.png",
+          "caption": "New chat — welcome hero, suggestions and the composer in the three-zone workspace.",
+          "holdMs": 2600,
+          "still": true
+        }
+      ]
+    },
+    {
+      "name": "setup-wizard",
+      "group": "Desktop",
+      "caption": "Setup guide — a re-runnable seven-step wizard for AI, models, voice, safety and extras.",
+      "narration": "Run the guided setup once, or again whenever you like: AI provider, model assignments, voice, safety and optional integrations, applied in one save.",
+      "viewports": [
+        "desktop"
+      ],
+      "files": {
+        "desktop": "setup-wizard-desktop--welcome.png"
+      },
+      "frames": [
+        {
+          "viewport": "desktop",
+          "id": "welcome",
+          "file": "setup-wizard-desktop--welcome.png",
+          "caption": "The setup guide opens from the desktop sidebar or Settings — safe to re-run.",
+          "holdMs": 2600,
+          "still": true
         }
       ]
     }

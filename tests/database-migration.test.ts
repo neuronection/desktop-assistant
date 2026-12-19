@@ -17,6 +17,7 @@ const { DatabaseService } = await import('@main/services/DatabaseService');
 const SCHEMA_SQL = await readFile(path.resolve(__dirname, '../src/main/resources/schema.sql'), 'utf8');
 const BEFORE_PLAN36_SQL = await readFile(path.resolve(__dirname, 'fixtures/schema-before-plan36.sql'), 'utf8');
 const V090_SQL = await readFile(path.resolve(__dirname, 'fixtures/schema-v0.9.0.sql'), 'utf8');
+const V7_SQL = await readFile(path.resolve(__dirname, 'fixtures/schema-v7.sql'), 'utf8');
 
 interface TableSnapshot {
   columns: { name: string; type: string; notnull: number; pk: number }[];
@@ -29,7 +30,12 @@ async function snapshot(client: PrismaClient): Promise<Record<string, TableSnaps
   );
   const result: Record<string, TableSnapshot> = {};
   for (const { name } of tables) {
-    const columns = await client.$queryRawUnsafe<TableSnapshot['columns']>(`PRAGMA table_info("${name}");`);
+    const rawColumns = await client.$queryRawUnsafe<Array<TableSnapshot['columns'][number] & { cid: number }>>(
+      `PRAGMA table_info("${name}");`
+    );
+    const columns = rawColumns
+      .map(({ name: columnName, type, notnull, pk }) => ({ name: columnName, type, notnull, pk }))
+      .sort((a, b) => a.name.localeCompare(b.name));
     const indexes = await client.$queryRawUnsafe<Array<{ name: string; unique: number }>>(
       `PRAGMA index_list("${name}");`
     );
@@ -91,6 +97,41 @@ describe('schema boot after the plan-36 flatten', () => {
       expect.arrayContaining(['parentId', 'activeChildId'])
     );
     await service.cleanup();
+  });
+
+  it('lifts the captured v7 fixture to the head and converges with a fresh boot', async () => {
+    const freshDir = await mkdtemp(path.join(tmpdir(), 'db-v7-fresh-'));
+    const v7Dir = await mkdtemp(path.join(tmpdir(), 'db-v7-lift-'));
+    dir = freshDir;
+    try {
+      const fresh = await openDatabase(path.join(freshDir, 'conversations.db'));
+      await bootDatabase(fresh, SCHEMA_SQL);
+      const freshSnapshot = await snapshot(fresh);
+      await fresh.$disconnect();
+
+      const legacy = await openDatabase(path.join(v7Dir, 'conversations.db'));
+      await executeScript(legacy, V7_SQL);
+      await legacy.$executeRawUnsafe(
+        `INSERT INTO "Conversation" ("id","title","updatedAt") VALUES ('conv-v7','Before personas',CURRENT_TIMESTAMP);`
+      );
+      await legacy.$executeRawUnsafe(
+        `INSERT INTO "Message" ("id","content","role","conversationId") VALUES ('msg-v7','Kept across the ladder','user','conv-v7');`
+      );
+      await legacy.$executeRawUnsafe('PRAGMA user_version = 7;');
+      await legacy.$disconnect();
+
+      const reopened = await openDatabase(path.join(v7Dir, 'conversations.db'));
+      expect(await bootDatabase(reopened, SCHEMA_SQL, path.join(v7Dir, 'conversations.db'))).toBe('upgraded');
+      expect(await readUserVersion(reopened)).toBe(SCHEMA_VERSION);
+      expect(await snapshot(reopened)).toEqual(freshSnapshot);
+      expect(await reopened.conversation.count()).toBe(1);
+      expect(await reopened.message.count()).toBe(1);
+      expect(await reopened.persona.count({ where: { scope: 'built-in' } })).toBeGreaterThan(0);
+      await reopened.$disconnect();
+    } finally {
+      await rm(freshDir, { recursive: true, force: true });
+      await rm(v7Dir, { recursive: true, force: true });
+    }
   });
 
   it('an existing head database converges with a fresh boot and keeps its data', async () => {

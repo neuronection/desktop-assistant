@@ -1,5 +1,6 @@
 import { Coffee } from 'lucide-react';
 import type { SponsorChannel } from '@neuronection/assistant-ui';
+import { TEXT } from '@shared/constants/text';
 
 export const NEURONECTION_URL = 'https://neuronection.com';
 
@@ -16,7 +17,9 @@ export const SPONSOR_CHANNELS: SponsorChannel[] = [
     id: 'buymeacoffee',
     name: 'Buy Me a Coffee',
     href: 'https://buymeacoffee.com/neuronection',
-    description: 'One-off support — funds hosting and development.',
+    get description() {
+      return TEXT.FUNDING_CHANNEL_BUY_ME_A_COFFEE_DESCRIPTION;
+    },
     icon: Coffee,
     external: true,
     highlight: true,
@@ -25,7 +28,9 @@ export const SPONSOR_CHANNELS: SponsorChannel[] = [
     id: 'github-star',
     name: 'Star on GitHub',
     href: 'https://github.com/neuronection/desktop-assistant',
-    description: 'Free — stars are the only marketing the project has.',
+    get description() {
+      return TEXT.FUNDING_CHANNEL_GITHUB_STAR_DESCRIPTION;
+    },
     icon: GitHubGlyph,
     external: true,
   },

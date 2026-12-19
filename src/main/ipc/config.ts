@@ -28,6 +28,8 @@ async function applyLanguageChange(deps: ConfigIpcDeps, previous: string): Promi
     return;
   }
   await setLocale(next);
+  configService.localizeHotkeyLabels();
+  deps.hotkeyService.refreshLabels();
   trayManager.refreshMenu();
   setImmediate(() => {
     for (const window of BrowserWindow.getAllWindows()) {

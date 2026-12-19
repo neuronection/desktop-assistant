@@ -164,6 +164,10 @@ export class DesktopAssistant {
     return this.initializationError;
   }
 
+  public getTrayError(): string | null {
+    return this.trayManager.getInitializationError();
+  }
+
   private showStartupNotification(): void {
     this.trayManager.showNotification(
       'Desktop Assistant',

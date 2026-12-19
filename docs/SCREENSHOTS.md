@@ -52,9 +52,9 @@ _Personas — choose how the assistant replies without leaving the conversation.
 
 _2 frames in order._
 
-**Expand the launcher and open the persona picker from the conversation header.**
+**Expand the launcher and open the persona picker from the composer context bar.**
 
-![launcher-personas — Expand the launcher and open the persona picker from the conversation header.](images/launcher-personas-launcher-personas--open.png)
+![launcher-personas — Expand the launcher and open the persona picker from the composer context bar.](images/launcher-personas-launcher-personas--open.png)
 
 **Built-in and personal personas with avatars, tags, search and the current one marked.**
 
@@ -77,6 +77,24 @@ _2 frames in order._
 **Built-in and personal personas with avatars, tags, search and the current one marked.**
 
 ![launcher-personas-dark — Built-in and personal personas with avatars, tags, search and the current one marked.](images/launcher-personas-dark-launcher-personas--pick.png)
+
+### launcher-model
+
+_Model chooser — pick the conversation model in the compact launcher with fuzzy search._
+
+![launcher-model — Model chooser — pick the conversation model in the compact launcher with fuzzy search.](images/launcher-model-launcher-model--open.png)
+
+#### Storyboard
+
+_2 frames in order._
+
+**The active model sits discreetly in the composer toolbar; click it to switch.**
+
+![launcher-model — The active model sits discreetly in the composer toolbar; click it to switch.](images/launcher-model-launcher-model--open.png)
+
+**Search by model or provider — keyboard navigation and Enter select.**
+
+![launcher-model — Search by model or provider — keyboard navigation and Enter select.](images/launcher-model-launcher-model--search.png)
 
 ## Tools
 
@@ -102,9 +120,9 @@ _5 frames in order._
 
 ![launcher-search — web_search runs — one visible step, no hidden magic.](images/launcher-search-launcher-search--tool.png)
 
-**The answer lands with its sources.**
+**Approve the search once — the answer lands with its sources.**
 
-![launcher-search — The answer lands with its sources.](images/launcher-search-launcher-search--answer.png)
+![launcher-search — Approve the search once — the answer lands with its sources.](images/launcher-search-launcher-search--answer.png)
 
 **Open the trace: the search query and every step are inspectable.**
 
@@ -176,6 +194,54 @@ _Desktop window — the full conversation with tool steps and artifacts._
 
 ![desktop-tools — Desktop window — the full conversation with tool steps and artifacts.](images/desktop-tools-desktop--conversation.png)
 
+### desktop-personas
+
+_Personas — the desktop composer context bar keeps the behavior identity beside the model._
+
+![desktop-personas — Personas — the desktop composer context bar keeps the behavior identity beside the model.](images/desktop-personas-desktop--open.png)
+
+#### Storyboard
+
+_2 frames in order._
+
+**Open the persona picker from the composer context bar.**
+
+![desktop-personas — Open the persona picker from the composer context bar.](images/desktop-personas-desktop--open.png)
+
+**The chosen persona waits as Pending until the next message.**
+
+![desktop-personas — The chosen persona waits as Pending until the next message.](images/desktop-personas-desktop--pending.png)
+
+### desktop-personas-dark
+
+_Personas in the dark theme — the desktop header trigger and picker._
+
+![desktop-personas-dark — Personas in the dark theme — the desktop header trigger and picker.](images/desktop-personas-dark-desktop--open.png)
+
+#### Storyboard
+
+_2 frames in order._
+
+**Open the persona picker from the composer context bar.**
+
+![desktop-personas-dark — Open the persona picker from the composer context bar.](images/desktop-personas-dark-desktop--open.png)
+
+**The chosen persona waits as Pending until the next message.**
+
+![desktop-personas-dark — The chosen persona waits as Pending until the next message.](images/desktop-personas-dark-desktop--pending.png)
+
+### desktop-welcome
+
+_Desktop workspace — three-zone shell with a focused welcome hero and composer._
+
+![desktop-welcome — Desktop workspace — three-zone shell with a focused welcome hero and composer.](images/desktop-welcome-desktop--overview.png)
+
+### setup-wizard
+
+_Setup guide — a re-runnable seven-step wizard for AI, models, voice, safety and extras._
+
+![setup-wizard — Setup guide — a re-runnable seven-step wizard for AI, models, voice, safety and extras.](images/setup-wizard-desktop--welcome.png)
+
 ### desktop-branching
 
 _Branches — edit a message, keep the original, and inspect the tree._
@@ -193,42 +259,6 @@ _2 frames in order._
 **Open the branch tree — every variant is inspectable.**
 
 ![desktop-branching — Open the branch tree — every variant is inspectable.](images/desktop-branching-desktop--tree.png)
-
-### desktop-personas
-
-_Personas — the desktop header keeps the conversation title and adds the behavior identity._
-
-![desktop-personas — Personas — the desktop header keeps the conversation title and adds the behavior identity.](images/desktop-personas-desktop--open.png)
-
-#### Storyboard
-
-_2 frames in order._
-
-**Open the persona picker beside the conversation title.**
-
-![desktop-personas — Open the persona picker beside the conversation title.](images/desktop-personas-desktop--open.png)
-
-**The chosen persona waits as Pending until the next message.**
-
-![desktop-personas — The chosen persona waits as Pending until the next message.](images/desktop-personas-desktop--pending.png)
-
-### desktop-personas-dark
-
-_Personas in the dark theme — the desktop header trigger and picker._
-
-![desktop-personas-dark — Personas in the dark theme — the desktop header trigger and picker.](images/desktop-personas-dark-desktop--open.png)
-
-#### Storyboard
-
-_2 frames in order._
-
-**Open the persona picker beside the conversation title.**
-
-![desktop-personas-dark — Open the persona picker beside the conversation title.](images/desktop-personas-dark-desktop--open.png)
-
-**The chosen persona waits as Pending until the next message.**
-
-![desktop-personas-dark — The chosen persona waits as Pending until the next message.](images/desktop-personas-dark-desktop--pending.png)
 
 ## Settings
 

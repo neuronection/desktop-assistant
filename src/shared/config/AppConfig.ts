@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { AiTask, ConversationSettings, BehaviorSettings, HotkeyAction, HotkeySettings, LLMProvider, LLMProviderType, ModelCapability, Preferences, UpdateSettings, VoiceSettings, WindowSettings, TaskAssignmentMap, TaskFallbackMap } from '../types';
+import { defaultHotkeyLabel, localizeHotkeys } from '../shortcuts';
 import { CONFIG_SCHEMA_VERSION, stripUnknownKeys } from './configVersion';
 import type { UsageSettings } from '@shared/usage';
 import type { EgressSettings } from '@shared/egress';
@@ -413,73 +414,73 @@ export const DEFAULT_CONFIG: AppConfig = {
     [HotkeyAction.ToggleWindow]: {
       action: HotkeyAction.ToggleWindow,
       accelerator: 'Control+Space',
-      label: 'Toggle App Window',
+      label: defaultHotkeyLabel(HotkeyAction.ToggleWindow),
       isEditable: true,
     },
     [HotkeyAction.OpenSettings]: {
       action: HotkeyAction.OpenSettings,
       accelerator: 'CommandOrControl+,',
-      label: 'Open Settings',
+      label: defaultHotkeyLabel(HotkeyAction.OpenSettings),
       isEditable: true,
     },
     [HotkeyAction.StartRecording]: {
       action: HotkeyAction.StartRecording,
       accelerator: null,
-      label: 'Start Voice Recording',
+      label: defaultHotkeyLabel(HotkeyAction.StartRecording),
       isEditable: true,
     },
     [HotkeyAction.ToggleExpand]: {
       action: HotkeyAction.ToggleExpand,
       accelerator: null,
-      label: 'Expand/Collapse Launcher',
+      label: defaultHotkeyLabel(HotkeyAction.ToggleExpand),
       isEditable: true,
     },
     [HotkeyAction.OpenDesktop]: {
       action: HotkeyAction.OpenDesktop,
       accelerator: null,
-      label: 'Open Desktop Mode',
+      label: defaultHotkeyLabel(HotkeyAction.OpenDesktop),
       isEditable: true,
     },
     [HotkeyAction.OpenCommandPalette]: {
       action: HotkeyAction.OpenCommandPalette,
       accelerator: null,
-      label: 'Open Command Palette',
+      label: defaultHotkeyLabel(HotkeyAction.OpenCommandPalette),
       isEditable: true,
     },
     [HotkeyAction.StopSpeaking]: {
       action: HotkeyAction.StopSpeaking,
       accelerator: 'CommandOrControl+Shift+Space',
-      label: 'Stop Speaking / Interrupt',
+      label: defaultHotkeyLabel(HotkeyAction.StopSpeaking),
       isEditable: true,
     },
     [HotkeyAction.SpeakSelection]: {
       action: HotkeyAction.SpeakSelection,
       accelerator: 'CommandOrControl+Shift+S',
-      label: TEXT.SPEECH_HOTKEY_SPEAK_SELECTION,
+      label: defaultHotkeyLabel(HotkeyAction.SpeakSelection),
       isEditable: true,
     },
     [HotkeyAction.PauseSpeaking]: {
       action: HotkeyAction.PauseSpeaking,
       accelerator: null,
-      label: TEXT.SPEECH_HOTKEY_PAUSE_SPEAKING,
+      label: defaultHotkeyLabel(HotkeyAction.PauseSpeaking),
       isEditable: true,
     },
     [HotkeyAction.CaptureScreen]: {
       action: HotkeyAction.CaptureScreen,
       accelerator: null,
-      label: 'Capture Screen',
+      label: defaultHotkeyLabel(HotkeyAction.CaptureScreen),
       isEditable: true,
     },
     [HotkeyAction.CaptureRegion]: {
       action: HotkeyAction.CaptureRegion,
       accelerator: null,
-      label: 'Capture Screen Region',
+      label: defaultHotkeyLabel(HotkeyAction.CaptureRegion),
       isEditable: true,
     },
     [HotkeyAction.StartLiveConversation]: {
       action: HotkeyAction.StartLiveConversation,
       accelerator: 'CommandOrControl+Alt+Space',
-      label: 'Start Live Conversation',
+      label: defaultHotkeyLabel(HotkeyAction.StartLiveConversation),
       isEditable: true,
     },
   },
@@ -1112,7 +1113,7 @@ export function mergeWithDefaults(rawConfig: Partial<AppConfig>): AppConfig {  /
     conversation: { ...DEFAULT_CONFIG.conversation, ...config.conversation },
     voice: { ...DEFAULT_CONFIG.voice, ...config.voice, ...sanitizeSpeechSettings(config.voice) },
     behavior: { ...DEFAULT_CONFIG.behavior, ...config.behavior },
-    hotkeys: { ...DEFAULT_CONFIG.hotkeys, ...config.hotkeys },
+    hotkeys: localizeHotkeys({ ...DEFAULT_CONFIG.hotkeys, ...config.hotkeys }),
     tools: {
       toolGrants: { ...DEFAULT_CONFIG.tools.toolGrants, ...config.tools?.toolGrants },
       disabledTools: config.tools?.disabledTools ?? DEFAULT_CONFIG.tools.disabledTools,
