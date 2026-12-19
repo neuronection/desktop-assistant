@@ -5,6 +5,16 @@ import { join } from 'path';
 
 let dataDir: string;
 
+const appOn = vi.hoisted(() => {
+  const listeners = new Map<string, (...args: unknown[]) => unknown>();
+  return {
+    listeners,
+    fn: vi.fn((event: string, listener: (...args: unknown[]) => unknown) => {
+      listeners.set(event, listener);
+    }),
+  };
+});
+
 const windowManagerInstance = {
   createMainWindow: vi.fn(async () => ({ id: 1 })),
   loadApp: vi.fn(async () => undefined),
@@ -16,6 +26,7 @@ const windowManagerInstance = {
   setHudMenuControls: vi.fn(),
   showSettingsWindow: vi.fn(),
   showDesktopWindow: vi.fn(),
+  destroy: vi.fn(),
   getMainWindow: vi.fn(() => null),
   on: vi.fn(),
 };
@@ -35,7 +46,7 @@ vi.mock('electron', () => ({
     getAppPath: () => process.cwd(),
     whenReady: () => Promise.resolve(),
     quit: vi.fn(),
-    on: vi.fn(),
+    on: appOn.fn,
     setLoginItemSettings: vi.fn(),
     getLoginItemSettings: vi.fn(() => ({ openAtLogin: false })),
     requestSingleInstanceLock: vi.fn(() => true),
@@ -100,6 +111,7 @@ const boot = async () => {
 beforeEach(() => {
   vi.resetModules();
   vi.clearAllMocks();
+  appOn.listeners.clear();
   updateServiceOptions.length = 0;
   dataDir = mkdtempSync(join(tmpdir(), 'da-boot-'));
 });
@@ -141,6 +153,19 @@ describe('DesktopAssistant boot smoke (plan 46 S2, mocked Electron)', () => {
     expect(consoleError).toHaveBeenCalledWith(expect.stringContaining('Failed to initialize'), expect.anything());
     expect(windowManagerInstance.loadApp).not.toHaveBeenCalled();
     consoleError.mockRestore();
+  });
+
+  it('defers quit until cleanup finishes and then exits the app', async () => {
+    const consoleLog = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+    const { app } = await import('electron');
+    await boot();
+    const willQuit = appOn.listeners.get('will-quit');
+    expect(willQuit).toBeTypeOf('function');
+    let prevented = false;
+    willQuit!({ preventDefault: () => { prevented = true; } });
+    expect(prevented).toBe(true);
+    await vi.waitFor(() => expect(app.exit).toHaveBeenCalledWith(0));
+    consoleLog.mockRestore();
   });
 
   it('quit() marks the window manager quitting and quits the app', async () => {

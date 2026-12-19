@@ -211,7 +211,7 @@ export class DesktopAssistant {
       this.cleanupStarted = true;
       void this.cleanup().finally(() => {
         this.cleanupDone = true;
-        app.quit();
+        app.exit(0);
       });
     });
 
