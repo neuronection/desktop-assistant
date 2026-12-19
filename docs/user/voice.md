@@ -39,7 +39,7 @@ Four ways to dictate:
 | Setting | What it does |
 |---|---|
 | **Enable voice input** | Master switch |
-| **Transcription language** | Pin a language, or auto-detect. Pin it when auto-detect wobbles on accents or noise |
+| **Transcription language** | Searchable dropdown: pin a language, or auto-detect. Pin it when auto-detect wobbles on accents or noise |
 | **Live interim transcript** | Transcribes each phrase after a short pause while you keep talking |
 | **Phrase pause** | How much silence closes a phrase before it is transcribed |
 | **Send every** | Commits the transcript after this much continuous speech, even without a pause. Needed for auto-send on long dictations |

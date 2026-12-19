@@ -22,6 +22,7 @@ import type {
 } from '@shared/translation';
 import type { CustomLanguageEntry } from '@shared/languages';
 import { LANGUAGES, isLanguageCode, normalizeCustomLanguageCode } from '@shared/languages';
+import { languageComboboxLabels } from '@renderer/shared/languageOptions';
 import { DEFAULT_CONFIG } from '@shared/config/AppConfig';
 import { TEXT, interpolate } from '@shared/constants/text';
 import { SelectField } from './fields';
@@ -384,6 +385,7 @@ export function TranslationSection(): JSX.Element {
           value={settings.defaultTarget ?? ''}
           onChange={(value) => persist({ ...settings, defaultTarget: value || null })}
           hint={TEXT.TRANSLATION_DEFAULT_TARGET_HINT}
+          {...languageComboboxLabels()}
         />
       </div>
       <p className="text-xs opacity-50">{TEXT.TRANSLATION_MODE_HINT}</p>

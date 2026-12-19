@@ -9,6 +9,7 @@ import { DEFAULT_SETUP_WIZARD_STATE, type OnboardingStatus } from '@shared/onboa
 import { modelSelectionKey } from '@shared/ai/tasks';
 import { LLMProviderType, type LLMProvider } from '@shared/types';
 import { TEXT } from '@shared/constants/text';
+import { chooseOption } from './combobox';
 
 beforeAll(() => {
   if (!('ResizeObserver' in window)) {
@@ -191,9 +192,9 @@ describe('SetupWizardHost', () => {
     const onFinished = vi.fn();
     const api = mockWizardApi(config);
     render(<SetupWizardHost config={config} autoOpen onFinished={onFinished} />);
-    const dialog = await screen.findByRole('dialog', { name: TEXT.SETUP_WIZARD_TITLE });
+    await screen.findByRole('dialog', { name: TEXT.SETUP_WIZARD_TITLE });
 
-    fireEvent.change(within(dialog).getByLabelText(TEXT.SETUP_WIZARD_LANGUAGE_LABEL), { target: { value: 'de' } });
+    chooseOption(/English/, /German/);
     await nextStep();
     expect(screen.getByText(TEXT.SETUP_WIZARD_STEP_PROVIDER)).toBeTruthy();
     await nextStep();
@@ -206,7 +207,7 @@ describe('SetupWizardHost', () => {
     expect(screen.getByText(TEXT.SETUP_WIZARD_STEP_SAFETY)).toBeTruthy();
     fireEvent.click(screen.getByRole('radio', { name: new RegExp(TEXT.TOOLS_PRESET_TRUSTED) }));
     fireEvent.click(screen.getByRole('checkbox', { name: new RegExp(TEXT.SETUP_WIZARD_CLIPBOARD_LABEL) }));
-    fireEvent.change(screen.getByLabelText(TEXT.SETUP_WIZARD_EGRESS_TITLE), { target: { value: 'strict-local' } });
+    chooseOption(TEXT.SETUP_WIZARD_EGRESS_TITLE, TEXT.EGRESS_MODE_STRICT);
     await nextStep();
     expect(screen.getByText(TEXT.SETUP_WIZARD_STEP_EXTRAS)).toBeTruthy();
     await nextStep();
@@ -224,6 +225,30 @@ describe('SetupWizardHost', () => {
     expect(patch.providers).toBeUndefined();
     await waitFor(() => expect(onFinished).toHaveBeenCalledWith('completed'));
     expect(api.dismissSetupWizard).not.toHaveBeenCalled();
+  });
+
+  it('searches the interface and transcription language comboboxes', async () => {
+    await openWizard(configuredConfig());
+    const dialog = screen.getByRole('dialog', { name: TEXT.SETUP_WIZARD_TITLE });
+
+    fireEvent.click(within(dialog).getByRole('combobox'));
+    const languageSearch = await screen.findByRole('combobox', { name: TEXT.LANGUAGE_PICKER_SEARCH });
+    fireEvent.change(languageSearch, { target: { value: 'germ' } });
+    await waitFor(() => expect(screen.getAllByRole('option')).toHaveLength(1));
+    expect(screen.getByRole('option', { name: /German/ })).toBeTruthy();
+    fireEvent.click(screen.getByRole('option', { name: /German/ }));
+
+    await nextStep();
+    await nextStep();
+    await nextStep();
+    expect(screen.getByText(TEXT.SETUP_WIZARD_STEP_VOICE)).toBeTruthy();
+    fireEvent.click(screen.getByLabelText(TEXT.SETUP_WIZARD_VOICE_LANGUAGE_LABEL));
+    const transcriptionSearch = await screen.findByRole('combobox', { name: TEXT.LANGUAGE_PICKER_SEARCH });
+    fireEvent.change(transcriptionSearch, { target: { value: 'deut' } });
+    await waitFor(() => expect(screen.getAllByRole('option')).toHaveLength(1));
+    expect(screen.getByRole('option', { name: /Deutsch/ })).toBeTruthy();
+    fireEvent.click(screen.getByRole('option', { name: /Deutsch/ }));
+    expect(screen.getByLabelText(TEXT.SETUP_WIZARD_VOICE_LANGUAGE_LABEL).textContent).toContain('Deutsch');
   });
 
   it('gates Next until a chat model exists and requires explicit confirmation to finish without chat', async () => {

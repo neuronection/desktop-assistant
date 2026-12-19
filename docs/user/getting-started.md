@@ -48,6 +48,8 @@ components in seven steps: **Welcome & language**, **AI provider**,
   (`/setup`), the tray **Set up AI…** entry, **Settings → General → Run
   setup guide**, or **Settings → API Settings → Set up AI** (which opens at
   the AI provider step).
+- **Welcome & language** and **Voice & speech** use searchable language
+  dropdowns for the interface language and the transcription language.
 - In **AI provider**, pick a provider card — OpenAI, Google Gemini,
   OpenRouter, Anthropic, Groq, Mistral, DeepSeek, or local **Ollama**
   (detected automatically when it is running) — paste your API key and

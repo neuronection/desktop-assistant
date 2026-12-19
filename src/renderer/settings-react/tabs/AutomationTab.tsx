@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type JSX } from 'react';
 import { Badge } from '@neuronection/assistant-ui/badge';
 import { Button } from '@neuronection/assistant-ui/button';
+import { Combobox } from '@neuronection/assistant-ui/combobox';
 import { ConfirmationModal } from '@neuronection/assistant-ui/confirmation-modal';
 import { EmptyState } from '@neuronection/assistant-ui/empty-state';
 import { Modal, ModalContent, ModalBody, ModalHeader, ModalTitle } from '@neuronection/assistant-ui/modal';
@@ -435,23 +436,18 @@ export function AutomationTab(): JSX.Element {
               </fieldset>
               {wizard.kind === 'mini-app' ? (
                 <>
-                  <label className="flex flex-col gap-1">
+                  <div className="flex flex-col gap-1">
                     <span className="text-xs font-medium opacity-70">{TEXT.AUTOMATION_WIZARD_PACK}</span>
-                    <select
-                      className={`rounded-md border bg-transparent px-2 py-1.5 text-sm outline-none focus:border-[var(--as-primary)] ${
-                        wizard.packId ? 'border-[var(--as-border)]' : 'border-[var(--as-danger)]/60'
-                      }`}
+                    <Combobox
+                      id="automation-wizard-pack"
+                      hideLabel
+                      label={TEXT.AUTOMATION_WIZARD_PACK}
+                      placeholder="—"
+                      options={assessmentPacks.map((pack) => ({ value: pack.id, label: pack.title }))}
                       value={wizard.packId}
-                      onChange={(event) => setWizard({ ...wizard, packId: event.target.value })}
-                    >
-                      <option value="">—</option>
-                      {assessmentPacks.map((pack) => (
-                        <option key={pack.id} value={pack.id}>
-                          {pack.title}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
+                      onChange={(value) => setWizard({ ...wizard, packId: value })}
+                    />
+                  </div>
                   <div className="flex items-center gap-2">
                     <span className="text-xs font-medium opacity-70">{TEXT.AUTOMATION_WIZARD_ROOT_LABEL}</span>
                     <span className={`min-w-0 flex-1 truncate rounded-md border px-2 py-1 text-xs ${wizard.rootPath ? 'border-[var(--as-border)]' : 'border-[var(--as-danger)]/60'}`} title={wizard.rootPath}>

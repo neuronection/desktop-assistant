@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import type { ReactElement, ReactNode } from "react";
 import { Badge } from "@neuronection/assistant-ui/badge";
 import { Button } from "@neuronection/assistant-ui/button";
+import { Combobox } from "@neuronection/assistant-ui/combobox";
 import { TEXT, interpolate } from "@shared/constants/text";
 import {
   PACK_REPORT_COMPONENTS,
@@ -403,7 +404,7 @@ export function PackSurfaceRenderer({
         const facet = facetDefs.get(facetId);
         const active = activeFilters?.[facetId] ?? "";
         return (
-          <label
+          <div
             key={node.id}
             data-testid={`surface-${node.id}`}
             className="flex items-center gap-2 text-xs"
@@ -411,27 +412,27 @@ export function PackSurfaceRenderer({
             <span className="text-[var(--as-muted-foreground)]">
               {nodeLabel}
             </span>
-            <select
-              data-testid={`surface-select-${facetId}`}
-              className="rounded-md border border-[var(--as-border)] bg-[var(--as-background)] px-2 py-1 text-xs"
-              value={active}
-              onChange={(event) =>
-                onFilterChange?.(
-                  facetId,
-                  event.target.value === "" ? null : event.target.value,
-                )
-              }
-            >
-              <option value="">{TEXT.MINIAPPS_REPORT_FILTER_ALL}</option>
-              {options.map((option) => (
-                <option key={option} value={option}>
-                  {facet?.options.find(
-                    (candidate) => candidate.value === option,
-                  )?.label ?? label(`status.${option}`, option)}
-                </option>
-              ))}
-            </select>
-          </label>
+            <div data-testid={`surface-select-${facetId}`} className="w-36">
+              <Combobox
+                hideLabel
+                label={nodeLabel}
+                options={[
+                  { value: "", label: TEXT.MINIAPPS_REPORT_FILTER_ALL },
+                  ...options.map((option) => ({
+                    value: option,
+                    label:
+                      facet?.options.find(
+                        (candidate) => candidate.value === option,
+                      )?.label ?? label(`status.${option}`, option),
+                  })),
+                ]}
+                value={active}
+                onChange={(value) =>
+                  onFilterChange?.(facetId, value === "" ? null : value)
+                }
+              />
+            </div>
+          </div>
         );
       }
       case "actions": {

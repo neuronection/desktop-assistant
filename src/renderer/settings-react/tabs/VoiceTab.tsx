@@ -11,6 +11,7 @@ import { resolveVoiceProfile } from '@shared/ai/voices';
 import type { DecisionSettingsState } from '@shared/ai/decisions';
 import { TEXT, interpolate } from '@shared/constants/text';
 import { pickLanguages } from '@shared/languages';
+import { STT_LANGUAGE_CODES, languageComboboxLabels, sttLanguageLabel } from '@renderer/shared/languageOptions';
 import { Field, Label, SelectField } from './fields';
 
 export interface VoiceTabProps {
@@ -25,12 +26,7 @@ export interface VoiceTabProps {
 
 const inputClass = 'w-full rounded-md border border-[var(--as-border)] bg-[var(--as-input)] px-3 py-2 text-sm';
 
-/** STT source languages, same curated set and order as before, sliced from the shared catalog (ADR-0024). */
-const STT_LANGUAGES = pickLanguages([
-  'en', 'de', 'fr', 'es', 'it', 'pt', 'nl', 'pl', 'ru', 'uk',
-  'tr', 'el', 'ar', 'he', 'hi', 'zh', 'ja', 'ko', 'sv', 'da',
-  'nb', 'fi', 'cs', 'ro', 'hu',
-]);
+const STT_LANGUAGES = pickLanguages(STT_LANGUAGE_CODES);
 
 const GAP_OPTIONS = [400, 700, 1000, 1500];
 const MAX_SEGMENT_OPTIONS = [0, 5000, 10000, 15000, 30000];
@@ -53,9 +49,7 @@ function cacheSizeLabel(bytes: number): string {
   return interpolate(TEXT.VOICE_SPEECH_CACHE_SIZE, { size: mb < 10 ? mb.toFixed(1) : Math.round(mb) });
 }
 
-export function sttLanguageLabel(entry: { nativeName: string; code: string; flag?: string }): string {
-  return entry.flag ? `${entry.flag} ${entry.nativeName} (${entry.code})` : `${entry.nativeName} (${entry.code})`;
-}
+export { sttLanguageLabel } from '@renderer/shared/languageOptions';
 
 function secondsLabel(text: string, ms: number): string {
   if (ms === 0) {
@@ -256,6 +250,7 @@ export function VoiceTab({ config, onChange, onOpenTasks, onOpenDecision, onOpen
                   label: sttLanguageLabel(entry),
                 })),
               ]}
+              {...languageComboboxLabels()}
             />
 
             <SelectField

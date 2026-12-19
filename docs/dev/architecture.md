@@ -1712,8 +1712,12 @@ desktop window's title bar.
   Picking a language in settings sets `app.languageExplicit`, so detection
   never overrides it afterwards.
 - Language labels come from the family helper (`localeLabel`/`localeOptions`):
-  the settings selector and the pack launch language browser render the
-  `flag nativeName` primary line with the faint English name. The vendored
+  the settings selector, the setup wizard and the pack launch language
+  browser render the `flag nativeName` primary line with the faint English
+  name. `renderer/shared/languageOptions.ts` owns the STT language codes,
+  labels, options and localized search labels shared by Settings and the
+  wizard; every wizard/settings dropdown is the searchable assistant-ui
+  `Combobox`. The vendored
   `src/shared/catalogs/languages.json` is the byte-identical family catalog
   (`templateVersion` 3, base `languages` plus exact `variants`).
 - `npm run check:zh-hans` is the H12 substitute gate (Traditional-only

@@ -1,5 +1,6 @@
 import type { JSX } from 'react';
 import { Button } from '@neuronection/assistant-ui/button';
+import { Combobox } from '@neuronection/assistant-ui/combobox';
 import { X } from 'lucide-react';
 import { AppConfig } from '@shared/config/AppConfig';
 import type { EgressMode } from '@shared/egress';
@@ -156,18 +157,14 @@ export function SafetyStep({
         <label htmlFor="setup-wizard-egress" className="block text-sm font-semibold">
           {TEXT.SETUP_WIZARD_EGRESS_TITLE}
         </label>
-        <select
+        <Combobox
           id="setup-wizard-egress"
-          className="w-full rounded-[var(--as-radius)] border border-[var(--as-border)] bg-[var(--as-surface)] px-3 py-2 text-sm"
+          hideLabel
+          label={TEXT.SETUP_WIZARD_EGRESS_TITLE}
+          options={egressOptions()}
           value={draft.egressMode}
-          onChange={(event) => onEgressChange(event.target.value as EgressMode)}
-        >
-          {egressOptions().map((option) => (
-            <option key={option.value} value={option.value}>
-              {option.label}
-            </option>
-          ))}
-        </select>
+          onChange={(value) => onEgressChange(value as EgressMode)}
+        />
         <p className="text-xs text-[var(--as-muted-fg)]">{TEXT.SETUP_WIZARD_EGRESS_HINT}</p>
       </div>
 

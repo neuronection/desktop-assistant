@@ -141,7 +141,9 @@ windows).
   `setup:dismiss` records dismissal, `setup:open`/`setup:request-open`
   route tray/launcher/palette entry points to the desktop window (the
   compact launcher never hosts the wizard), and `SetupWizardHost` auto-opens
-  once on a first desktop launch until completed or dismissed. The
+  once on a first desktop launch until completed or dismissed. Its interface
+  language and transcription language pickers are searchable assistant-ui
+  `Combobox`es; so is the egress picker. The
   Extras/Safety/Voice deep links route through `settings:open`; the
   provider flow is shared with the standalone Settings → API Settings path.
 
@@ -221,7 +223,11 @@ hide-on-blur closes the window mid-dialog.
 - Dropdowns are the library `Combobox`, never a native `<select>`: native
   popups are OS-drawn and ignore the app theme. Use the shared
   `SelectField` (`settings-react/tabs/fields.tsx`) — label + combobox +
-  hint — or `Combobox` directly for label-less/compact cases.
+  hint, with optional `searchLabel`/`searchPlaceholder`/`emptyLabel` — or
+  `Combobox` directly for label-less/compact cases. `shared/languageOptions.ts`
+  owns the STT language codes/labels, searchable language options and the
+  localized search labels reused by Settings, the wizard and the pack surface
+  renderer.
 - Every new panel gets an axe scan in `tests/a11y-settings-app.test.tsx`.
 
 Theme is applied through `theme.ts` re-mapping `--as-*` tokens from

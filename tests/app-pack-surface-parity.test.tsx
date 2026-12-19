@@ -2,7 +2,7 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import { readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { cleanup, render, fireEvent, getByText } from '@testing-library/react';
+import { cleanup, render, fireEvent, getByText, screen } from '@testing-library/react';
 import axe from 'axe-core';
 import {
   PACK_REPORT_COMPONENTS,
@@ -101,10 +101,12 @@ function assertExpectation(entry: Expectation, utils: ReturnType<typeof render>[
       }
       if (entry.optionText !== undefined) {
         const expected = (entry.optionText as unknown[]).map(asText);
-        const select = el!.querySelector('select');
-        expect(select, `component ${id}: no select`).not.toBeNull();
-        const options = Array.from(select!.options).map((option) => option.textContent);
+        const trigger = el!.querySelector<HTMLElement>('[role="combobox"]');
+        expect(trigger, `component ${id}: no combobox`).not.toBeNull();
+        fireEvent.click(trigger!);
+        const options = screen.getAllByRole('option').map((option) => option.textContent);
         expect(options).toEqual(expected);
+        fireEvent.click(trigger!);
       }
       return;
     }
@@ -269,11 +271,26 @@ describe('surface renderer — family fixture parity wall (ADR-0040 clause 16 / 
 
     for (const entry of (fixtureCase.expect as Expectation[]).filter((candidate) => candidate.kind === 'change')) {
       const testId = asText(entry.select);
-      const selectEl = queryTestId(utils.container, testId) as HTMLSelectElement;
-      expect(selectEl).not.toBeNull();
+      const host = queryTestId(utils.container, testId);
+      expect(host, `select host missing: ${testId}`).not.toBeNull();
+      const trigger = host!.querySelector<HTMLElement>('[role="combobox"]');
+      expect(trigger, `select combobox missing: ${testId}`).not.toBeNull();
       const value = asText(entry.value);
-      expect(Array.from(selectEl.options).some((option) => option.value === value)).toBe(true);
-      fireEvent.change(selectEl, { target: { value } });
+      const facetId = testId.replace(/^surface-select-/, '');
+      const surface = fixtureCase.surface as Record<string, unknown>;
+      const nodes = (surface.nodes ?? []) as Array<Record<string, unknown>>;
+      const node = nodes.find((candidate) => candidate.type === 'select' && (candidate.bind ?? candidate.id) === facetId);
+      expect(node, `select node missing: ${facetId}`).not.toBeUndefined();
+      const filters = (fixtureCase.filters ?? []) as Array<Record<string, unknown>>;
+      const facet = filters.find((candidate) => candidate.id === facetId);
+      const facetOptions = (facet?.options ?? []) as Array<Record<string, unknown>>;
+      const labels = { ...((surface.labels ?? {}) as Record<string, string>), ...((fixtureCase.labels ?? {}) as Record<string, string>) };
+      const optionLabel = asText(
+        facetOptions.find((candidate) => candidate.value === value)?.label ?? labels[`status.${value}`] ?? value
+      );
+      fireEvent.click(trigger!);
+      const option = await screen.findByRole('option', { name: optionLabel });
+      fireEvent.click(option);
       const event = entry.event as { facet: string; value: string | null };
       expect(filterEvents[filterEvents.length - 1]).toEqual({ facet: event.facet, value: event.value });
     }

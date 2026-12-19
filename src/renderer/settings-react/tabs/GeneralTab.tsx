@@ -3,6 +3,7 @@ import { ThemeType } from '@shared/constants/themes';
 import { AppConfig } from '@shared/config/AppConfig';
 import { TEXT } from '@shared/constants/text';
 import { localeOptions } from '@neuronection/assistant-ui/languages';
+import { languageComboboxLabels } from '@renderer/shared/languageOptions';
 import { Button } from '@neuronection/assistant-ui/button';
 import { SelectField } from './fields';
 import { OnboardingSection } from './OnboardingSection';
@@ -113,6 +114,7 @@ export function GeneralTab({ config, onChange, onThemeChange, setupCompletedAt =
         onChange={(next) =>
           onChange({ language: normalizeLocale(next) ?? DEFAULT_LOCALE, languageExplicit: true })
         }
+        {...languageComboboxLabels()}
       />
       <div className="space-y-1">
         <label className="flex items-center gap-2 text-sm">

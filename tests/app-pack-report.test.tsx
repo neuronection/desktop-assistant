@@ -370,7 +370,8 @@ describe('PackReportRenderer — structured columns, sort, group, facet counts (
 
   it('filters by the decidedBy select node', async () => {
     await openFilesTab();
-    fireEvent.change(screen.getByTestId('surface-select-decidedByKind'), { target: { value: 'engine' } });
+    fireEvent.click(within(screen.getByTestId('surface-select-decidedByKind')).getByRole('combobox'));
+    fireEvent.click(await screen.findByRole('option', { name: /engine/i }));
     expect(screen.getByTestId('report-row-cache/junk.tmp')).toBeTruthy();
     expect(screen.queryByTestId('report-row-fresh.txt')).toBeNull();
   });
