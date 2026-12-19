@@ -126,7 +126,11 @@ windows).
   same order: sidebar/history toggle → title → New conversation (expanded
   only) / inspector (desktop only) → Settings → segmented View switcher →
   divider → window controls/hide; the launcher’s history search row omits
-  its duplicate New chat button. `desktop.css` scopes tokens and container queries to
+  its duplicate New chat button. `ViewSwitcher` has two variants: the
+  bordered `segmented` pill in the workspace headers and the borderless
+  `toolbar` group inside the compact composer footer (no container border
+  or fill, 28 px segments, tint-only active state) so the compact window
+  keeps only the window and composer outlines. `desktop.css` scopes tokens and container queries to
   `.da-desktop-shell`: the Context panel docks only at shell widths
   ≥1240 px and becomes an overlay sheet with scrim below that (Escape
   closes it and returns focus to the toggle); the sidebar collapses to a

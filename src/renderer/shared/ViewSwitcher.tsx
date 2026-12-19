@@ -28,7 +28,10 @@ function shortcutHints(): Partial<Record<ViewId, string>> {
   };
 }
 
+export type ViewSwitcherVariant = 'segmented' | 'toolbar';
+
 export interface ViewSwitcherProps {
+  variant?: ViewSwitcherVariant;
   current: ViewId;
   onSelect: (view: ViewId) => void;
   hints?: Partial<Record<ViewId, string>>;
@@ -37,6 +40,7 @@ export interface ViewSwitcherProps {
 }
 
 export function ViewSwitcher({
+  variant = 'segmented',
   current,
   onSelect,
   hints,
@@ -85,7 +89,8 @@ export function ViewSwitcher({
       aria-label={TEXT.SWITCH_VIEW_ARIA}
       data-testid="view-switcher"
       onKeyDown={onKeyDown}
-      className={`da-view-switcher ${className}`}
+      data-variant={variant}
+      className={`da-view-switcher${variant === 'toolbar' ? ' da-view-switcher--toolbar' : ''} ${className}`.trim()}
     >
       {viewsList.map((view) => {
         const active = view.id === current;

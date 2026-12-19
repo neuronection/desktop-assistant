@@ -73,6 +73,13 @@ describe('ViewSwitcher — one segmented control for the three views (plan 73)',
     ).toBeNull();
   });
 
+  it('flattens to a borderless toolbar group inside the compact composer', () => {
+    render(<ViewSwitcher variant="toolbar" current="compact" onSelect={vi.fn()} />);
+    const group = screen.getByRole('group', { name: TEXT.SWITCH_VIEW_ARIA });
+    expect(group.getAttribute('data-variant')).toBe('toolbar');
+    expect(group.className).toContain('da-view-switcher--toolbar');
+  });
+
   it('is axe-clean', { timeout: 30_000 }, async () => {
     const { container } = render(<ViewSwitcher current="desktop" onSelect={vi.fn()} />);
     const results = await axe.run(container);

@@ -1275,6 +1275,7 @@ export function ChatApp(_props: ChatAppProps): JSX.Element {
         </Button>
       )}
       <ViewSwitcher
+        variant="toolbar"
         current="compact"
         hints={viewHints}
         attention={panelClamped ? { expanded: true } : undefined}

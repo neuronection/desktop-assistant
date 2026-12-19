@@ -231,10 +231,11 @@ Both the desktop header and the expanded launcher's header (also the
 drag handle) carry one **View** segmented control — three icon segments
 for **Compact**, **Expanded** and **Desktop** with the active one pressed.
 Switching is one click and hands the conversation over — streaming
-continues there. The same control sits in the compact launcher's input
-toolbar (the response card no longer carries its own desktop/expand
-buttons), with the **Expanded** segment highlighted when a reply is
-clamped. Tooltips and accessible names include the in-window chords for
+continues there. The same three icons sit in the compact launcher's input toolbar as a
+borderless flat group (matching the neighboring toolbar buttons, so the
+window, composer card and view control don't stack nested borders), with
+the **Expanded** icon highlighted when a reply is clamped and a tinted
+fill marking the active segment in either placement. Tooltips and accessible names include the in-window chords for
 **Expanded** and **Desktop** (Ctrl+E / Ctrl+D), read from the one
 in-window registry — those chords are fixed, not settings; the Shortcuts
 sheet covers the configurable global hotkeys. The expanded launcher's
