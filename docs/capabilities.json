@@ -413,7 +413,7 @@
       "category": "ai",
       "status": "shipped",
       "proofs": [
-        "Push-to-talk: hold Control in the launcher, release to transcribe",
+        "Push-to-talk: hold Alt in the launcher, release to transcribe",
         "Voice auto-send is fail-closed: an unfinished phrase keeps listening",
         "Interim transcript appears per phrase; transcription language can be pinned",
         "Choose a preset voice for the assigned speech model or type a custom name, with a preview",

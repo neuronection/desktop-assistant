@@ -299,7 +299,7 @@ In-window:
 | `Ctrl+K` / `Cmd+K` | Open the command palette |
 | `Ctrl+/` / `Cmd+/` | Open the shortcuts sheet |
 | `Escape` | Escape ladder (see above) |
-| Hold `Control` | Push-to-talk while the launcher is focused (voice enabled) |
+| Hold `Alt` (`Option` on macOS) | Push-to-talk while the launcher is focused (voice enabled) |
 
 Plus any **command hotkeys** you bind in **Settings → Hotkeys**.
 

@@ -29,7 +29,7 @@ Four ways to dictate:
    recording and keeps the text; **Stop** does the same (**hold** it to
    discard), and **Continue** re-opens the mic on the same session and appends
    what you say next.
-3. **Push-to-talk** — hold `Control` while the launcher is focused; release
+3. **Push-to-talk** — hold `Alt` (`Option` on macOS) while the launcher is focused; release
    to transcribe.
 4. **Global hotkey** — assign a key combination to **Start Voice
    Recording** in **Settings → Hotkeys**.

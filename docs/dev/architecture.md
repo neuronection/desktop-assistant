@@ -1643,10 +1643,10 @@ caps the cost of a mis-aimed select-all.
   broadcast; expand/desktop hotkeys are global and configurable
   (Settings → Hotkeys), with in-window Ctrl+E / Ctrl+D always active. The
   launcher hotkey defaults to `Control+Space`; voice is unbound globally
-  by default and driven **in-window**: holding Control in the focused
-  launcher starts recording and releasing transcribes it
+  by default and driven **in-window**: holding Alt (`Option` on macOS) in
+  the focused launcher starts recording and releasing transcribes it
   (`chat-react/usePushToTalk.ts` — a short arm delay cancelled by any
-  other key keeps Ctrl combos intact; see `useChatSession`'s
+  other key keeps Alt combos intact; see `useChatSession`'s
   `startPushToTalk`/`stopPushToTalk`).
 - **Autostart (residency)**: Settings → General → "Launch on system
   startup" (`preferences.autostart`, applied by `ResidencyService` at
