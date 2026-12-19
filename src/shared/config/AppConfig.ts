@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { AiTask, ConversationSettings, BehaviorSettings, HotkeyAction, HotkeySettings, LLMProvider, LLMProviderType, Preferences, UpdateSettings, VoiceSettings, WindowSettings, TaskAssignmentMap, TaskFallbackMap } from '../types';
+import { AiTask, ASSIGNABLE_AI_TASKS, ConversationSettings, BehaviorSettings, HotkeyAction, HotkeySettings, LLMProvider, LLMProviderType, Preferences, UpdateSettings, VoiceSettings, WindowSettings, TaskAssignmentMap, TaskFallbackMap } from '../types';
 import { defaultHotkeyLabel, localizeHotkeys } from '../shortcuts';
 import { CONFIG_SCHEMA_VERSION, stripUnknownKeys } from './configVersion';
 import type { UsageSettings } from '@shared/usage';
@@ -737,9 +737,7 @@ function mergeTranslation(partial: TranslationSettings | undefined): Translation
   };
 }
 
-const ASSIGNABLE_TASK_IDS: readonly string[] = Object.values(AiTask).filter(
-  (task) => task !== AiTask.INTENT
-);
+const ASSIGNABLE_TASK_IDS: readonly string[] = ASSIGNABLE_AI_TASKS;
 
 /**
  * Keeps only known assignment keys (assignable tasks + `decision:<cap>`

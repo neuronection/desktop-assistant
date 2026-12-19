@@ -6,6 +6,10 @@ output is untrusted input, and execution capability is gated by policy.
 
 ## Trust boundary
 
+- **One local owner scope (identity class L).** The OS user is the identity;
+  there is no personal/system/admin AI split. Provider, model and task
+  assignment config is one local surface and every assignable task resolves
+  local config (family ADR-0069; plan 260 T5 class-L exception).
 - **Renderer processes are untrusted.** `contextIsolation: true`,
   `nodeIntegration: false`; production adds `sandbox: true`
   (`src/shared/constants/window.ts`).

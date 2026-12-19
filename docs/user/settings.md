@@ -43,6 +43,10 @@ nothing.
 
 ## API Settings
 
+Desktop Assistant has one local AI surface owned by the OS user: **Providers**,
+**Models** and **Task Assignments** all edit the same local config. There is
+no account, personal, admin or system AI split.
+
 Three sub-tabs: **Providers**, **Models**, **Task Assignments**.
 
 ### Providers

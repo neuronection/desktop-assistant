@@ -117,7 +117,10 @@ proven by `tsc` + build with an unchanged IPC surface.
   `tests/adminSurface.test.ts` proves there is no `/settings/users`, no admin
   nav entry, no admin user table and no fabricated admin route, while the
   shipped settings nav still equals the `settings-map` desktop tabs. Local
-  settings remain the offline-capable surface.
+  settings remain the offline-capable surface. The same class-L exception
+  covers AI settings (family ADR-0069; plan 260 T5): one local owner surface
+  (`ai.providers`, `ai.models`, `ai.tasks`) with no personal/system split,
+  where every assignable task resolves local `taskAssignments`.
 
 ## Persistence
 

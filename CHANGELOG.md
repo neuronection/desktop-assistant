@@ -1,5 +1,7 @@
 ## [Unreleased]
 
+- **Class-L task-scope audit (plan 260 T5):** documented and pinned the standalone Desktop Assistant exception — one local owner AI surface (`ai.providers`, `ai.models`, `ai.tasks`) with no account/personal/system/admin AI split; every assignable task declares `local_owner` scope policy (`TASK_SCOPE_POLICIES`) and resolves the single local `config.taskAssignments` map; `embed` and `plumbing` remain assignable local slots while `intent` stays an audit-only label excluded from config sanitization. Updated AI-layer, architecture, security-model, settings and README docs with targeted task/config/UI/settings-map tests.
+
 ## [0.14.0-rc.3] - 2026-12-20
 
 - **Tray shows HUD and live status with on/off controls:** the tray menu now has a disabled HUD status/mode line (`HUD: Card · Visible` / `Ready` / `Off` / `Hidden (chat open)`), a dynamic **Hide the HUD** / **Show the HUD** toggle, and **HUD style** + **When to show the HUD** radio submenus (posture changes clear the session hide/show override). Live conversation gets a persistent status/duplex line (`Live: Listening · full-duplex`, `Paused for approval`, `Live: error`, `Live: off`), active speech shows its progress line in the menu, and the tray tooltip combines live/speech activity with the unread suffix instead of letting them overwrite each other.
@@ -21,6 +23,7 @@
 - **Segmented view switcher replaces the mode dropdown:** Compact / Expanded / Desktop now render as a three-icon segmented pill in the compact composer toolbar, expanded launcher header and desktop topbar — one click to switch, active segment pressed, tooltips/accessible names with the Ctrl+E and Ctrl+D chords, arrow-key focus movement and the overflow highlight on the Expand segment; the popover grid, mode-menu state and compact inline menu are removed.
 - **Expanded launcher history rail matches the desktop sidebar:** the expanded launcher now reuses the shared `ConversationSearch`, `ConversationSessionList` and `ConversationRailFooter` primitives (plus the desktop header/footer/status wrapper styles) so history rows carry the same date groups, two-line title/relative-time layout and **⋯** Rename / Export / Delete action menu as desktop mode instead of the cramped library rows; title search and New chat sit in the shared search row, and the footer adds the Local status line. The search/session components moved from `desktop/` to `shared/` and message-content search stays desktop-only.
 - **Anchored streaming replies:** in the expanded launcher and desktop transcript a new turn first starts at the latest user message, then once generation begins the transcript reserves a viewport of space below the reply and scrolls its first line to the top so the answer fills downward; the anchor holds through the live-to-saved handoff, and opt-in auto-scroll engages once the reply is taller than the viewport.
+
 
 ## [0.14.0-rc.2] - 2026-12-19
 
