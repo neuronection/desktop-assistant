@@ -460,6 +460,7 @@
   "AUTOMATION_RELATIVE_HOURS": "dans {hours} h {minutes} min",
   "AUTOMATION_RELATIVE_MINUTES": "dans {count} min",
   "CHAT_EDIT_MESSAGE": "Modifier le message",
+  "CHAT_MESSAGE_ACTIONS": "Actions du message",
   "CHAT_NEXT_VARIANT": "Variante suivante",
   "CHAT_PREVIOUS_VARIANT": "Variante précédente",
   "CHAT_REGENERATE": "Régénérer",

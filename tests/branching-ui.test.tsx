@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { ChatApp } from '@renderer/chat-react/ChatApp';
 import { DesktopApp } from '@renderer/chat-react/DesktopApp';
 import { AppConfig, DEFAULT_CONFIG } from '@shared/config/AppConfig';
@@ -148,7 +148,12 @@ describe('branching UI surfaces (plan 40 S3)', () => {
       expect(window.electronAPI.selectMessage).toHaveBeenCalledWith(expect.any(String))
     );
 
-    fireEvent.click(screen.getByLabelText(TEXT.CHAT_EDIT_MESSAGE));
+    const userMessage = screen.getByText('original question').closest('[data-as="chat-message"]') as HTMLElement;
+    fireEvent.pointerDown(within(userMessage).getByRole('button', { name: TEXT.CHAT_MESSAGE_ACTIONS }), {
+      button: 0,
+      ctrlKey: false,
+    });
+    fireEvent.click(await screen.findByRole('menuitem', { name: TEXT.CHAT_EDIT_MESSAGE }));
     const editor = await waitFor(() => {
       const found = screen.getAllByLabelText(TEXT.CHAT_EDIT_MESSAGE).find((element) => element.tagName === 'TEXTAREA');
       expect(found).toBeTruthy();

@@ -781,8 +781,8 @@ uniform. The plain gateway stream is reserved for models without the
   a `da-voice-wave` speaking bar with a stop control renders in both
   windows, and hidden windows still speak — completion notifications
   are unchanged. Explicit speaks bypass the toggle: a "Speak reply"
-  button on assistant replies (launcher done-state header + desktop
-  message rows) and a "Speak selection" chip whenever text is selected
+  action on assistant replies (launcher done-state header + the message
+  actions popup in the transcript workspace) and a "Speak selection" chip whenever text is selected
   in a chat window — both route through `speakText` (toggle not
   required, `tts` assignment still is); starting a new speak stops the
   current one. Streaming TTS intentionally deferred (provider

@@ -460,6 +460,7 @@
   "CAPTURE_WAITING": "Quellen werden geladen…",
   "CHAT_CANCEL_EDIT": "Bearbeitung abbrechen",
   "CHAT_EDIT_MESSAGE": "Nachricht bearbeiten",
+  "CHAT_MESSAGE_ACTIONS": "Nachrichtenaktionen",
   "CHAT_NEXT_VARIANT": "Nächste Variante",
   "CHAT_PREVIOUS_VARIANT": "Vorherige Variante",
   "CHAT_REGENERATE": "Neu generieren",

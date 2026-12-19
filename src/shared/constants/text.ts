@@ -81,6 +81,7 @@ const TEXT_EN = {
   LAUNCHER_CHAT_MESSAGES: 'messages',
   LAUNCHER_CONTEXT_EXPAND: 'Expand conversation (Ctrl+E)',
   CHAT_EDIT_MESSAGE: 'Edit message',
+  CHAT_MESSAGE_ACTIONS: 'Message actions',
   CHAT_REGENERATE: 'Regenerate',
   CHAT_SAVE_RESEND: 'Save & resend',
   CHAT_CANCEL_EDIT: 'Cancel edit',

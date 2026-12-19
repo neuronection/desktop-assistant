@@ -460,6 +460,7 @@
   "CAPTURE_WAITING": "Cargando fuentes…",
   "CHAT_CANCEL_EDIT": "Cancelar edición",
   "CHAT_EDIT_MESSAGE": "Editar mensaje",
+  "CHAT_MESSAGE_ACTIONS": "Acciones del mensaje",
   "CHAT_NEXT_VARIANT": "Variante siguiente",
   "CHAT_PREVIOUS_VARIANT": "Variante anterior",
   "CHAT_REGENERATE": "Volver a generar",

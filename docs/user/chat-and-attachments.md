@@ -87,6 +87,11 @@ ask about it. The clipboard is only read when you click.
 
 A conversation is a tree, not a single overwritten transcript:
 
+- Every message has a **⋯ Message actions** popup (also opened by
+  right-clicking a message when no text is selected). Assistant replies
+  offer **Copy**, **Speak reply** and **Regenerate**; user prompts offer
+  **Copy** and **Edit message**. Right-clicking selected text still opens
+  the selection menu instead.
 - **Edit** a user message to send a corrected prompt. The edit becomes a
   new sibling under the same parent and the conversation moves to it; the
   original question and its answer stay available as variants.

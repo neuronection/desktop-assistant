@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { useEffect, type JSX } from 'react';
 import { describe, it, expect, afterEach, beforeAll, vi } from 'vitest';
-import { cleanup, render, screen, fireEvent, waitFor, act } from '@testing-library/react';
+import { cleanup, render, screen, fireEvent, waitFor, act, within } from '@testing-library/react';
 import { DesktopApp } from '@renderer/chat-react/DesktopApp';
 import { useChatSession } from '@renderer/chat-react/useChatSession';
 import { PERSONA_ICON_COMPONENTS, toPersonaItem } from '@renderer/chat-react/PersonaSwitcher';
@@ -282,10 +282,16 @@ describe('persona switch semantics', () => {
     });
     render(<DesktopApp />);
     await screen.findByRole('textbox');
+    await screen.findByRole('button', { name: /Persona: General assistant/ });
     await openPicker();
     chooseRow('Research');
 
-    fireEvent.click(screen.getByRole('button', { name: TEXT.CHAT_REGENERATE }));
+    const assistantMessage = screen.getByText('Hello!').closest('[data-as="chat-message"]') as HTMLElement;
+    fireEvent.pointerDown(within(assistantMessage).getByRole('button', { name: TEXT.CHAT_MESSAGE_ACTIONS }), {
+      button: 0,
+      ctrlKey: false,
+    });
+    fireEvent.click(await screen.findByRole('menuitem', { name: TEXT.CHAT_REGENERATE }));
     await waitFor(() => expect(harness.api.regenerateMessage).toHaveBeenCalled());
     expect(harness.api.setConversationPersonaId).not.toHaveBeenCalled();
     expect(screen.getByRole('button', { name: pendingName('Research') })).toBeTruthy();

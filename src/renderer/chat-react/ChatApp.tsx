@@ -1489,6 +1489,8 @@ export function ChatApp(_props: ChatAppProps): JSX.Element {
           personaEnabled={personaEnabled}
           personaCurrentId={personaCurrentId}
           onOpenRunReport={(packId, runId) => void openRunReport(packId, runId)}
+          speechState={speechState}
+          onSpeak={(text) => void speakText(text)}
           emptyState={(
             <div>
               <OnboardingCard />

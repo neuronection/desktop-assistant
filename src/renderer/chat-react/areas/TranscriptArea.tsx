@@ -3,7 +3,6 @@ import { ChatMessage } from '@neuronection/assistant-ui/chat-message';
 import { ChatTranscript } from '@neuronection/assistant-ui/chat-transcript';
 import { MarkdownSurface } from '@neuronection/assistant-ui/chat-markdown';
 import type { ChatMessageView } from '@neuronection/assistant-ui/chat-core';
-import { Loader2, Volume2 } from 'lucide-react';
 import { ArtifactChips } from '../ArtifactChips';
 import { MessageAttachments } from '../MessageAttachments';
 import { StreamedContent } from '../StreamedContent';
@@ -118,6 +117,8 @@ export function TranscriptArea({
                 onEdit={onEdit}
                 onRegenerate={onRegenerate}
                 onSelectVariant={onSelectVariant}
+                speechState={speechState}
+                onSpeak={onSpeak}
               >
                 {message.role === 'assistant' ? (
                   <>
@@ -138,22 +139,6 @@ export function TranscriptArea({
                         artifacts={(message.meta as unknown as TurnMetadata | undefined)?.artifacts ?? []}
                         className="mt-1"
                       />
-                    )}
-                    {!isExpanded && message.content && onSpeak && (
-                      <button
-                        type="button"
-                        className="mt-1 flex w-fit items-center gap-1 rounded px-1 py-0.5 text-[11px] text-[var(--as-muted-fg)] transition-colors hover:text-[var(--as-fg)] disabled:text-[var(--as-muted-fg)]"
-                        aria-label={TEXT.SPEECH_SPEAK_REPLY}
-                        disabled={speechState === 'loading'}
-                        onClick={() => onSpeak(message.content)}
-                      >
-                        {speechState === 'loading' ? (
-                          <Loader2 className="h-3 w-3 animate-spin" aria-hidden />
-                        ) : (
-                          <Volume2 className="h-3 w-3" aria-hidden />
-                        )}
-                        {TEXT.SPEECH_SPEAK_REPLY}
-                      </button>
                     )}
                   </>
                 ) : undefined}
