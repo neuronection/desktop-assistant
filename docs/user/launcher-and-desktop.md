@@ -31,9 +31,9 @@ badge instead of duplicating a row.
 While a reply streams, paragraph wrapping already matches the finished
 markdown — a single newline in the model text does not become a visible
 line break. Code and math blocks keep their whitespace while streaming.
-The reply card keeps **Speak reply**, **Open desktop mode** and **Expand**
-in a small header row above the text, so the actions stay visible without
-covering what you are reading.
+The reply card keeps **Speak reply** in a small header row above the text,
+so the action stays visible without covering what you are reading; view
+switching lives in the composer toolbar's segmented control.
 
 A slim line above the composer tells you where you are: **New chat**
 when the conversation is empty, otherwise the message count (for
@@ -65,7 +65,8 @@ compact.
 In expanded mode the composer footer carries the **model** picker, the
 **persona** picker and the **Speak replies** toggle next to attach, capture,
 dictation, live and send, matching the desktop window. The header **View**
-button switches between Compact, Expanded and Desktop. Opening the header's
+segmented control switches between Compact, Expanded and Desktop in one
+click. Opening the header's
 **History** rail shows the same date-grouped conversation rows (title with
 relative time beneath, plus a **⋯** Rename / Export / Delete menu) and
 **Duplicate** / **Clear** footer as the desktop sidebar, with title search and
@@ -225,19 +226,19 @@ staged and applied once on **Finish**, and re-running never deletes
 providers, models, conversations, personas or other data.
 
 Both the desktop header and the expanded launcher's header (also the
-drag handle) carry one **View** control instead of separate launcher /
-expanded / desktop buttons: it shows the current view and opens a grid
-of **Compact**, **Expanded** and **Desktop** with the active one checked.
-Switching hands the conversation over — streaming continues there. In the
-compact launcher the same grid opens from the **view button in the input
-toolbar** (the response card no longer carries its own desktop/expand
-buttons). Every grid shows the in-window chord under **Expanded** and
-**Desktop** (Ctrl+E / Ctrl+D), read from the one in-window registry — those
-chips are fixed chords, not settings; the Shortcuts sheet covers the
-configurable global hotkeys. The expanded
-launcher's header also carries **Hide to tray**; the launcher has no
-minimize — a minimize request (even from the taskbar's window menu)
-hides the window to the tray instead.
+drag handle) carry one **View** segmented control — three icon segments
+for **Compact**, **Expanded** and **Desktop** with the active one pressed.
+Switching is one click and hands the conversation over — streaming
+continues there. The same control sits in the compact launcher's input
+toolbar (the response card no longer carries its own desktop/expand
+buttons), with the **Expanded** segment highlighted when a reply is
+clamped. Tooltips and accessible names include the in-window chords for
+**Expanded** and **Desktop** (Ctrl+E / Ctrl+D), read from the one
+in-window registry — those chords are fixed, not settings; the Shortcuts
+sheet covers the configurable global hotkeys. The expanded launcher's
+header also carries **Hide to tray**; the launcher has no minimize — a
+minimize request (even from the taskbar's window menu) hides the window
+to the tray instead.
 
 ## Handoff between windows
 

@@ -1262,8 +1262,12 @@ from `CommandInvocation`. With an empty query the renderer builds a
 launch pad (Pinned → Suggested ≤ 4 → Recently used ≤ 3 within six hours,
 newest first, no stale padding); typed queries rank as before
 with the recency boost ordering by age. Window views are switched by ONE
-`ViewSwitcher` (compact/expanded/desktop grid) — a handoff menu,
-not tabs: every view is its own window.
+`ViewSwitcher` — a three-icon segmented pill (Compact / Expanded /
+Desktop) with the active segment pressed, tooltips carrying Ctrl+E /
+Ctrl+D and arrow-key focus movement — a direct handoff control, not a
+popover menu or tabs: every view is its own window, and the compact
+launcher mounts it directly in the composer toolbar (the Expand segment
+gets the overflow attention ring when the reply is clamped).
 
 ### Live conversation mode
 

@@ -105,15 +105,16 @@ describe('launcher expanded mode', () => {
     expect(container.querySelector('aside')).toBeNull();
   });
 
-  it('has no composer dropdown in expand mode — one view switcher in the top menu', async () => {
+  it('has no composer dropdown in expand mode — one segmented view switcher in the header', async () => {
     const container = await renderExpanded();
 
     expect(screen.queryByRole('button', { name: 'More' })).toBeNull();
-    const switcher = screen.getByRole('button', { name: TEXT.SWITCH_VIEW_ARIA });
-    expect(switcher.textContent).toContain(TEXT.VIEW_EXPANDED);
+    expect(screen.getByRole('group', { name: TEXT.SWITCH_VIEW_ARIA })).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: new RegExp(TEXT.VIEW_EXPANDED) }).getAttribute('aria-pressed')
+    ).toBe('true');
 
-    fireEvent.click(switcher);
-    fireEvent.click(screen.getByRole('menuitemradio', { name: new RegExp(TEXT.VIEW_COMPACT) }));
+    fireEvent.click(screen.getByRole('button', { name: new RegExp(TEXT.VIEW_COMPACT) }));
     await waitFor(() => expect(container.querySelector('[data-as="chat-panel-header"]')).toBeNull());
     expect(container.querySelector('aside')).toBeNull();
   });
@@ -146,11 +147,10 @@ describe('launcher expanded mode', () => {
     );
   });
 
-  it('shows the fixed in-window chords on the view switcher cards', async () => {
+  it('shows the fixed in-window chords on the view switcher segments', async () => {
     await renderExpanded();
-    fireEvent.click(screen.getByRole('button', { name: TEXT.SWITCH_VIEW_ARIA }));
-    expect(screen.getByRole('menuitemradio', { name: new RegExp(TEXT.VIEW_EXPANDED) }).textContent).toContain('Ctrl+E');
-    expect(screen.getByRole('menuitemradio', { name: new RegExp(TEXT.VIEW_DESKTOP) }).textContent).toContain('Ctrl+D');
+    expect(screen.getByRole('button', { name: new RegExp(TEXT.VIEW_EXPANDED) }).getAttribute('title')).toContain('Ctrl+E');
+    expect(screen.getByRole('button', { name: new RegExp(TEXT.VIEW_DESKTOP) }).getAttribute('title')).toContain('Ctrl+D');
   });
 
   it('keeps hide-to-tray as the only window control in the top menu — no minimize', async () => {

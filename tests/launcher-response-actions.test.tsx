@@ -4,9 +4,7 @@ import { StrictMode } from 'react';
 import { cleanup, render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { ChatApp } from '@renderer/chat-react/ChatApp';
 import { AppConfig, DEFAULT_CONFIG } from '@shared/config/AppConfig';
-import { getWindowSize, WINDOW_SIZE } from '@shared/constants/window';
 import { TEXT } from '@shared/constants/text';
-import { WindowState } from '@shared/types';
 import type { TurnEvent } from '@shared/types';
 
 beforeAll(() => {
@@ -85,34 +83,24 @@ describe('launcher response area actions', () => {
     expect(screen.queryByRole('button', { name: 'Expand (Ctrl+E)' })).toBeNull();
   });
 
-  it('opens the view menu from the input toolbar and hands the view over', async () => {
+  it('switches view in one click from the segmented control in the input toolbar', async () => {
     const { openDesktop } = await startTurn();
 
-    const trigger = screen.getByRole('button', { name: TEXT.SWITCH_VIEW_ARIA });
-    expect(trigger.getAttribute('aria-expanded')).toBe('false');
-    fireEvent.click(trigger);
-    expect(trigger.getAttribute('aria-expanded')).toBe('true');
-
-    const menu = await screen.findByTestId('compact-view-menu');
-    const options = Array.from(menu.querySelectorAll('[role="menuitemradio"]')).map((node) => node.textContent ?? '');
-    expect(options).toHaveLength(3);
-    expect(options[1]).toContain(TEXT.VIEW_EXPANDED);
-    expect(options[2]).toContain(TEXT.VIEW_DESKTOP);
-
-    fireEvent.click(
-      Array.from(menu.querySelectorAll('[role="menuitemradio"]')).find((node) =>
-        node.textContent?.includes(TEXT.VIEW_DESKTOP)
-      ) as HTMLElement
-    );
+    expect(screen.getByRole('group', { name: TEXT.SWITCH_VIEW_ARIA })).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: new RegExp(TEXT.VIEW_COMPACT) }).getAttribute('aria-pressed')
+    ).toBe('true');
+    fireEvent.click(screen.getByRole('button', { name: new RegExp(TEXT.VIEW_DESKTOP) }));
     await waitFor(() => expect(openDesktop).toHaveBeenCalledWith(expect.any(String)));
     expect(screen.queryByTestId('compact-view-menu')).toBeNull();
   });
 
-  it('never renders the monitor action while idle (toolbar stays minimal)', async () => {
+  it('keeps the segmented view switcher available while idle', async () => {
     const { resizeWindow } = mockApi();
     render(<StrictMode><ChatApp onThemeChange={vi.fn()} /></StrictMode>);
     await screen.findByRole('textbox');
-    expect(screen.queryByRole('button', { name: 'Open desktop mode (Ctrl+D)' })).toBeNull();
+    expect(screen.getByRole('group', { name: TEXT.SWITCH_VIEW_ARIA })).toBeTruthy();
+    expect(screen.getByRole('button', { name: new RegExp(TEXT.VIEW_EXPANDED) })).toBeTruthy();
     expect(resizeWindow).toHaveBeenCalled();
   });
 

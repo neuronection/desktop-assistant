@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, afterEach, beforeAll, vi } from 'vitest';
-import { cleanup, render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { cleanup, render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import axe from 'axe-core';
 import { DesktopApp } from '@renderer/chat-react/DesktopApp';
 import { DEFAULT_CONFIG } from '@shared/config/AppConfig';
@@ -362,17 +362,15 @@ describe('desktop mini apps', () => {
     expect(screen.queryByPlaceholderText(/Type an expression/i)).toBeNull();
   });
 
-  it('hands off to the launcher window from the one view switcher', async () => {
+  it('hands off to the launcher window from the segmented view switcher', async () => {
     const api = mockApi();
     render(<DesktopApp />);
     await screen.findByRole('textbox');
-    const switcher = screen.getByRole('button', { name: TEXT.SWITCH_VIEW_ARIA });
-    expect(switcher.textContent).toContain(TEXT.VIEW_DESKTOP);
-    fireEvent.click(switcher);
-    fireEvent.click(screen.getByRole('menuitemradio', { name: new RegExp(TEXT.VIEW_COMPACT) }));
+    const switcher = screen.getByRole('group', { name: TEXT.SWITCH_VIEW_ARIA });
+    expect(within(switcher).getByRole('button', { name: new RegExp(TEXT.VIEW_DESKTOP) }).getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(within(switcher).getByRole('button', { name: new RegExp(TEXT.VIEW_COMPACT) }));
     expect(api.openLauncher).toHaveBeenCalledWith('compact', expect.any(String));
-    fireEvent.click(screen.getByRole('button', { name: TEXT.SWITCH_VIEW_ARIA }));
-    fireEvent.click(screen.getByRole('menuitemradio', { name: new RegExp(TEXT.VIEW_EXPANDED) }));
+    fireEvent.click(within(switcher).getByRole('button', { name: new RegExp(TEXT.VIEW_EXPANDED) }));
     expect(api.openLauncher).toHaveBeenCalledWith('expanded', expect.any(String));
     expect(screen.getByRole('textbox')).toBeTruthy();
   });

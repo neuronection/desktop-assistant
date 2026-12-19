@@ -64,9 +64,8 @@ body {
   cursor: pointer;
 }
 
-/* ChatPanel's actions wrapper scrolls horizontally for narrow headers; the
-   expanded launcher's ViewSwitcher popover lives inside it and must not be
-   clipped to the header strip. */
+/* ChatPanel's actions wrapper scrolls horizontally for narrow headers; its
+   header controls and any anchored popovers must not be clipped. */
 .chat-drag-root [data-as='chat-panel-header'] > div:not(:first-child) {
   position: relative;
   z-index: 20;
@@ -153,6 +152,60 @@ body {
 
 .da-transcript-response-anchor {
   min-height: var(--da-transcript-response-space, 0px);
+}
+
+.da-view-switcher {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex: none;
+  padding: 2px;
+  border: 1px solid var(--as-border);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--as-surface) 72%, transparent);
+}
+
+.da-view-switcher-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--as-muted-fg);
+  cursor: pointer;
+  transition: background-color 140ms ease-out, color 140ms ease-out, box-shadow 140ms ease-out;
+}
+
+.da-view-switcher-button:hover {
+  background: var(--as-secondary);
+  color: var(--as-fg);
+}
+
+.da-view-switcher-button[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--as-primary) 15%, transparent);
+  color: var(--as-primary);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--as-primary) 38%, transparent);
+}
+
+.da-view-switcher-button[data-expand-hint='true'] {
+  background: color-mix(in srgb, var(--as-primary) 15%, transparent);
+  color: var(--as-primary);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--as-primary) 38%, transparent);
+}
+
+.da-view-switcher-button:focus-visible {
+  outline: 2px solid var(--as-focus-ring);
+  outline-offset: 1px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .da-view-switcher-button {
+    transition: none;
+  }
 }
 
 /* Transcript reply actions reuse the HUD rail one step smaller: 22 px

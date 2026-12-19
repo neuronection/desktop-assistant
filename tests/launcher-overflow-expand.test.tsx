@@ -93,13 +93,12 @@ describe('launcher response overflow', () => {
     });
     CapturingResizeObserver.instances.forEach((observer) => observer.trigger());
 
-    const viewButton = await screen.findByRole('button', { name: TEXT.SWITCH_VIEW_ARIA });
+    const switcher = await screen.findByRole('group', { name: TEXT.SWITCH_VIEW_ARIA });
+    const viewButton = within(switcher).getByRole('button', { name: new RegExp(TEXT.VIEW_EXPANDED) });
     await waitFor(() => expect(viewButton.getAttribute('data-expand-hint')).toBe('true'));
     expect(container.querySelector('[data-as="chat-panel-header"]')).toBeNull();
 
     fireEvent.click(viewButton);
-    const menu = await screen.findByTestId('compact-view-menu');
-    fireEvent.click(within(menu).getByRole('menuitemradio', { name: new RegExp(TEXT.VIEW_EXPANDED) }));
     await waitFor(() => expect(container.querySelector('[data-as="chat-panel-header"]')).toBeTruthy());
   });
 });

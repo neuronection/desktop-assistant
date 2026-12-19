@@ -2,7 +2,7 @@ import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useReducer, us
 import { Button } from '@neuronection/assistant-ui/button';
 import { ConfirmationModal } from '@neuronection/assistant-ui/confirmation-modal';
 import { ChatPanel } from '@neuronection/assistant-ui/chat-panel';
-import { Check, ChevronDown, Ellipsis, Heart, History, LayoutGrid, Plus, Search, Settings, UserRound, X } from 'lucide-react';
+import { Check, ChevronDown, Ellipsis, Heart, History, Plus, Search, Settings, UserRound, X } from 'lucide-react';
 import { PersonaAvatar } from '@neuronection/assistant-ui/persona-switcher';
 import { ThemeType } from '@shared/constants/themes';
 import { WINDOW_SIZE, getWindowSize } from '@shared/constants/window';
@@ -268,7 +268,6 @@ export function ChatApp(_props: ChatAppProps): JSX.Element {
   const [notice, setNotice] = useState<NoticeState | null>(null);
   const [updateVersion, setUpdateVersion] = useState<string | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
-  const [modeMenuOpen, setModeMenuOpen] = useState(false);
   const [modelMenuOpen, setModelMenuOpen] = useState(false);
   const [modelQuery, setModelQuery] = useState('');
   const [modelActiveIndex, setModelActiveIndex] = useState(0);
@@ -696,9 +695,7 @@ export function ChatApp(_props: ChatAppProps): JSX.Element {
     requestPalette: palette.requestOpen,
     closePalette: palette.close,
     attachMenuOpen,
-    modeMenuOpen,
     modelMenuOpen,
-    closeModeMenu: () => setModeMenuOpen(false),
     closeModelMenu,
   });
 
@@ -741,11 +738,6 @@ export function ChatApp(_props: ChatAppProps): JSX.Element {
         current.closeModelMenu(true);
         return;
       }
-      if (e.key === 'Escape' && current.modeMenuOpen) {
-        e.preventDefault();
-        current.closeModeMenu();
-        return;
-      }
       if (e.key === 'Escape' && current.miniApps.miniApp) {
         e.preventDefault();
         current.miniApps.exitMiniApp();
@@ -773,20 +765,6 @@ export function ChatApp(_props: ChatAppProps): JSX.Element {
     document.addEventListener('keydown', handler);
     return () => document.removeEventListener('keydown', handler);
   }, []);
-
-  useLayoutEffect(() => {
-    if (!modeMenuOpen) {
-      return undefined;
-    }
-    const onPointerDown = (event: PointerEvent): void => {
-      const target = event.target as HTMLElement | null;
-      if (!target?.closest('[data-mode-menu]')) {
-        setModeMenuOpen(false);
-      }
-    };
-    document.addEventListener('pointerdown', onPointerDown, true);
-    return () => document.removeEventListener('pointerdown', onPointerDown, true);
-  }, [modeMenuOpen]);
 
   useEffect(() => {
     if (!modelMenuOpen) {
@@ -1310,7 +1288,6 @@ export function ChatApp(_props: ChatAppProps): JSX.Element {
         aria-controls={hasConfiguredModelProvider && modelMenuOpen ? modelListId : undefined}
         onClick={() => {
           setMenuOpen(false);
-          setModeMenuOpen(false);
           setShortcutsOpen(false);
           if (personaPickerOpen) closePersonaPicker();
           if (!hasConfiguredModelProvider) {
@@ -1347,7 +1324,6 @@ export function ChatApp(_props: ChatAppProps): JSX.Element {
           aria-controls={personaPickerOpen ? 'compact-persona-picker' : undefined}
           onClick={() => {
             setMenuOpen(false);
-            setModeMenuOpen(false);
             closeModelMenu();
             setShortcutsOpen(false);
             if (personaPickerOpen) {
@@ -1370,31 +1346,18 @@ export function ChatApp(_props: ChatAppProps): JSX.Element {
           )}
         </Button>
       )}
-      <Button
-        type="button"
-        variant="ghost"
-        size="icon"
-        data-mode-menu
-        data-expand-hint={panelClamped || undefined}
-        className={`size-7 ${
-          panelClamped
-            ? 'bg-[var(--as-primary)]/15 text-[var(--as-primary)] ring-1 ring-[var(--as-primary)]/40 hover:bg-[var(--as-primary)]/25'
-            : 'opacity-60 hover:opacity-100'
-        }`}
-        title={TEXT.SWITCH_VIEW_ARIA}
-        aria-label={TEXT.SWITCH_VIEW_ARIA}
-        aria-haspopup="menu"
-        aria-expanded={modeMenuOpen}
-        onClick={() => {
-          if (personaPickerOpen) closePersonaPicker();
-          setMenuOpen(false);
-          closeModelMenu();
-          setShortcutsOpen(false);
-          setModeMenuOpen((open) => !open);
+      <ViewSwitcher
+        current="compact"
+        hints={viewHints}
+        attention={panelClamped ? { expanded: true } : undefined}
+        onSelect={(view) => {
+          if (view === 'expanded') {
+            dispatch({ type: 'toggle_expand' });
+          } else if (view === 'desktop') {
+            openActiveInDesktop();
+          }
         }}
-      >
-        <LayoutGrid className="h-3.5 w-3.5" aria-hidden />
-      </Button>
+      />
       <Button
         type="button"
         variant="ghost"
@@ -1825,27 +1788,6 @@ export function ChatApp(_props: ChatAppProps): JSX.Element {
               conversationMeta={conversationMeta}
             />
             {compactModelMenu}
-            {modeMenuOpen && (
-              <div
-                data-mode-menu
-                data-testid="compact-view-menu"
-                className="da-rise rounded-xl border border-[var(--as-border)] bg-[var(--as-surface-raised)] p-1.5"
-              >
-                <ViewSwitcher
-                  variant="inline"
-                  current="compact"
-                  hints={viewHints}
-                  onSelect={(view) => {
-                    setModeMenuOpen(false);
-                    if (view === 'expanded') {
-                      dispatch({ type: 'toggle_expand' });
-                    } else if (view === 'desktop') {
-                      openActiveInDesktop();
-                    }
-                  }}
-                />
-              </div>
-            )}
             {composer}
           </div>
         </div>
