@@ -106,32 +106,9 @@ export function ChatApp(_props: ChatAppProps): JSX.Element {
   const bootExpandPendingRef = useRef(true);
   const latestMessagesRef = useRef<Array<{ role?: string }>>([]);
 
-  useEffect(() => {
-    if (typeof window.electronAPI.getUiState !== 'function') {
-      return undefined;
-    }
-    let cancelled = false;
-    void window.electronAPI
-      .getUiState()
-      .then((state) => {
-        if (cancelled || typeof state.launcherHistoryVisible !== 'boolean') {
-          return;
-        }
-        setHistoryVisible(state.launcherHistoryVisible);
-        setShowSessions(state.launcherHistoryVisible);
-      })
-      .catch(() => undefined);
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
   const applyHistoryVisible = useCallback((visible: boolean): void => {
     setHistoryVisible(visible);
     setShowSessions(visible);
-    if (typeof window.electronAPI.saveUiState === 'function') {
-      void window.electronAPI.saveUiState({ launcherHistoryVisible: visible }).catch(() => undefined);
-    }
   }, []);
 
   const session = useChatSession({
@@ -847,8 +824,14 @@ export function ChatApp(_props: ChatAppProps): JSX.Element {
   const previousLauncherUiRef = useRef(launcher.ui);
 
   useLayoutEffect(() => {
-    const enteredExpanded = previousLauncherUiRef.current !== 'expanded' && launcher.ui === 'expanded';
+    const wasExpanded = previousLauncherUiRef.current === 'expanded';
+    const isExpanded = launcher.ui === 'expanded';
+    const enteredExpanded = !wasExpanded && isExpanded;
     previousLauncherUiRef.current = launcher.ui;
+    if (enteredExpanded || (wasExpanded && !isExpanded)) {
+      setHistoryVisible(false);
+      setShowSessions(false);
+    }
     if (enteredExpanded) {
       expandedFocusPendingRef.current = true;
     }

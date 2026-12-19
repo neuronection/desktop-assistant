@@ -103,7 +103,13 @@ windows).
   groups, title/time rows and row action menu match the desktop sidebar;
   the footer carries only the Local status row (Duplicate/Clear live in
   each conversation's `⋯` menu). Title search is shared, while the
-  desktop-only full-text message search stays in the desktop window.
+  desktop-only full-text message search stays in the desktop window. The
+  rail is session-only and always starts closed: entering expanded mode
+  (and leaving it) resets `historyVisible`/`showSessions` to false and
+  `ChatApp` no longer restores or persists `launcherHistoryVisible`, so a
+  stale window-state value cannot widen the expanded window or cover the
+  chat with the sidebar. Desktop's sidebar/inspector visibility keeps its
+  own `useDesktopShellState` persistence.
   Entering expanded mode calls `scrollTranscriptToResponseStart`
   (`transcriptScroll.ts`) so the transcript starts at the latest reply
   (live row first, then the last assistant message), not at the top of

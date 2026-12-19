@@ -72,7 +72,10 @@ one click. Opening the header's
 **History** rail shows the same date-grouped conversation rows (title with
 relative time beneath, plus a **⋯** Rename / Duplicate / Export / Clear /
 Delete menu) as the desktop sidebar, with title search and a **New chat** icon
-beside it; full-text message search remains in the desktop window.
+beside it; full-text message search remains in the desktop window. The rail
+starts **closed** every time expanded mode opens (its visibility is not
+restored from a previous session), so expanded mode opens directly on the
+multi-turn conversation; open history from the header toggle when needed.
 
 The compact launcher's composer toolbar also carries a discreet **model
 chip** showing the active chat model. Clicking it opens an in-flow model

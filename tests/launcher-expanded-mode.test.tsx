@@ -44,12 +44,12 @@ const CATALOG: CommandCatalogSnapshot = {
   pins: [],
 };
 
-function mockApi() {
+function mockApi(uiState: Record<string, unknown> = {}) {
   window.electronAPI = {
     loadConfig: vi.fn(async () => ({ ...DEFAULT_CONFIG }) as AppConfig),
     onConfigUpdate: vi.fn(() => () => {}),
     getConversationById: vi.fn(async () => null),
-    getUiState: vi.fn(async () => ({})),
+    getUiState: vi.fn(async () => uiState),
     saveUiState: vi.fn(async () => {}),
     getAllConversations: vi.fn(async () => []),
     onTurnEvent: vi.fn(() => () => {}),
@@ -74,8 +74,8 @@ function mockApi() {
   } as unknown as typeof window.electronAPI;
 }
 
-async function renderExpanded(): Promise<HTMLElement> {
-  mockApi();
+async function renderExpanded(uiState: Record<string, unknown> = {}): Promise<HTMLElement> {
+  mockApi(uiState);
   const { container } = render(<StrictMode><ChatApp onThemeChange={vi.fn()} /></StrictMode>);
   const textarea = await screen.findByRole('textbox');
   fireEvent.change(textarea, { target: { value: 'hello' } });
@@ -138,12 +138,21 @@ describe('launcher expanded mode', () => {
     expect(container.querySelector('[data-testid="duplicate-conversation"]')).toBeNull();
   });
 
-  it('persists the expanded history rail visibility', async () => {
-    await renderExpanded();
+  it('opens the history rail closed by default even when a previous session stored it open', async () => {
+    const container = await renderExpanded({ launcherHistoryVisible: true });
+    expect(container.querySelector('aside')).toBeNull();
+    expect(screen.getByRole('button', { name: TEXT.LAUNCHER_HISTORY_SHOW }).getAttribute('aria-pressed')).toBe('false');
+
     fireEvent.click(screen.getByRole('button', { name: TEXT.LAUNCHER_HISTORY_SHOW }));
-    await waitFor(() =>
-      expect(window.electronAPI.saveUiState as ReturnType<typeof vi.fn>).toHaveBeenCalledWith({ launcherHistoryVisible: true })
-    );
+    await waitFor(() => expect(container.querySelector('aside')).toBeTruthy());
+    expect(window.electronAPI.saveUiState).not.toHaveBeenCalled();
+
+    fireEvent.keyDown(document, { key: 'e', ctrlKey: true });
+    await waitFor(() => expect(container.querySelector('[data-as="chat-panel-header"]')).toBeNull());
+    fireEvent.keyDown(document, { key: 'e', ctrlKey: true });
+    await screen.findByRole('button', { name: 'New conversation' });
+    expect(container.querySelector('aside')).toBeNull();
+    expect(screen.getByRole('button', { name: TEXT.LAUNCHER_HISTORY_SHOW }).getAttribute('aria-pressed')).toBe('false');
   });
 
   it('shows the fixed in-window chords on the view switcher segments', async () => {
