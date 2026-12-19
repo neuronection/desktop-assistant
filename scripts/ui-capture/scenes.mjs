@@ -109,7 +109,11 @@ export const scenes = [
       },
       {
         id: "answer",
-        caption: "The answer lands with its sources.",
+        caption: "Approve the search once — the answer lands with its sources.",
+        actions: [
+          { action: "click", selector: 'button:has-text("Allow once")' },
+          { action: "wait", ms: 300 },
+        ],
         waitForSelector: "text=Flathub",
         settleMs: 300,
         holdMs: 2400,
@@ -240,52 +244,6 @@ export const scenes = [
     ],
   },
   {
-    name: "desktop-branching",
-    group: "Desktop",
-    caption: "Branches — edit a message, keep the original, and inspect the tree.",
-    narration: "A conversation is a tree. Edit a prompt or regenerate a reply and the original stays as a variant you can switch back to.",
-    path: "/?mode=desktop",
-    viewports: ["desktop"],
-    waitForSelector: "#app",
-    beats: [
-      {
-        id: "edit",
-        caption: "Edit a user message — the original becomes a variant.",
-        actions: [
-          { action: "click", selector: "text=New chat" },
-          { action: "wait", ms: 400 },
-          { action: "fill", selector: "textarea", value: "How do I take a screenshot?" },
-          { action: "press", selector: "textarea", key: "Enter" },
-          { action: "waitFor", selector: "text=Share screen", timeout: 20000 },
-          { action: "navigate", path: "/?mode=desktop" },
-          { action: "wait", ms: 1200 },
-          { action: "click", selector: "text=How do I take a screenshot?" },
-          { action: "wait", ms: 800 },
-          { action: "click", selector: "button[aria-label='Edit message']" },
-          { action: "wait", ms: 300 },
-          { action: "fill", selector: "textarea[aria-label='Edit message']", value: "How do I take a screenshot on Linux?" },
-          { action: "click", selector: "text=Save & resend" },
-          { action: "wait", ms: 1200 },
-        ],
-        waitForSelector: "[aria-label='Next variant']",
-        settleMs: 400,
-        holdMs: 2600,
-        still: true,
-      },
-      {
-        id: "tree",
-        caption: "Open the branch tree — every variant is inspectable.",
-        actions: [
-          { action: "click", selector: "[title='Show inspector']" },
-          { action: "wait", ms: 500 },
-        ],
-        waitForSelector: "[role='tree']",
-        settleMs: 400,
-        holdMs: 2400,
-      },
-    ],
-  },
-  {
     name: "launcher-personas",
     group: "Launcher",
     caption: "Personas — choose how the assistant replies without leaving the conversation.",
@@ -297,7 +255,7 @@ export const scenes = [
     beats: [
       {
         id: "open",
-        caption: "Expand the launcher and open the persona picker from the conversation header.",
+        caption: "Expand the launcher and open the persona picker from the composer context bar.",
         actions: [
           { action: "click", selector: "[data-mode-menu]" },
           { action: "wait", ms: 400 },
@@ -354,7 +312,7 @@ export const scenes = [
   {
     name: "desktop-personas",
     group: "Desktop",
-    caption: "Personas — the desktop header keeps the conversation title and adds the behavior identity.",
+    caption: "Personas — the desktop composer context bar keeps the behavior identity beside the model.",
     narration: "The conversation keeps its own title. The persona trigger beside it changes tone and tool set from the next message, never the transcript you already have.",
     path: "/?mode=desktop",
     viewports: ["desktop"],
@@ -362,7 +320,7 @@ export const scenes = [
     beats: [
       {
         id: "open",
-        caption: "Open the persona picker beside the conversation title.",
+        caption: "Open the persona picker from the composer context bar.",
         actions: [
           { action: "resize", width: "viewport", height: "viewport" },
           { action: "click", selector: "[data-as='persona-trigger']", force: true },
@@ -395,7 +353,7 @@ export const scenes = [
     beats: [
       {
         id: "open",
-        caption: "Open the persona picker beside the conversation title.",
+        caption: "Open the persona picker from the composer context bar.",
         actions: [
           { action: "resize", width: "viewport", height: "viewport" },
           { action: "click", selector: "[data-as='persona-trigger']", force: true },
@@ -551,6 +509,131 @@ export const scenes = [
         waitForSelector: "[data-capture='persona-editor']",
         settleMs: 400,
         holdMs: 2600,
+      },
+    ],
+  },
+  {
+    name: "launcher-model",
+    group: "Launcher",
+    caption: "Model chooser — pick the conversation model in the compact launcher with fuzzy search.",
+    narration: "Choose which model answers this conversation without leaving the compact launcher. Search by model or provider; the chooser stays in flow above the composer.",
+    path: "/",
+    fullPage: false,
+    viewports: ["launcher-model"],
+    waitForSelector: "#app",
+    beats: [
+      {
+        id: "open",
+        caption: "The active model sits discreetly in the composer toolbar; click it to switch.",
+        actions: [
+          { action: "click", selector: '[data-testid="launcher-model-button"]' },
+          { action: "wait", ms: 500 },
+        ],
+        waitForSelector: '[role="listbox"]',
+        settleMs: 300,
+        holdMs: 2200,
+        still: true,
+      },
+      {
+        id: "search",
+        caption: "Search by model or provider — keyboard navigation and Enter select.",
+        actions: [
+          { action: "fill", selector: '[aria-label="Search models"]', value: "demo" },
+          { action: "wait", ms: 300 },
+        ],
+        settleMs: 300,
+        holdMs: 2200,
+      },
+    ],
+  },
+  {
+    name: "desktop-welcome",
+    group: "Desktop",
+    caption: "Desktop workspace — three-zone shell with a focused welcome hero and composer.",
+    narration: "A full workspace when a conversation needs room: history on the left, the conversation in the middle, and the context panel on demand.",
+    path: "/?mode=desktop",
+    viewports: ["desktop"],
+    waitForSelector: "#app",
+    beats: [
+      {
+        id: "overview",
+        caption: "New chat — welcome hero, suggestions and the composer in the three-zone workspace.",
+        actions: [
+          { action: "click", selector: 'button[aria-label="New chat"]' },
+          { action: "wait", ms: 700 },
+        ],
+        settleMs: 400,
+        holdMs: 2600,
+        still: true,
+      },
+    ],
+  },
+  {
+    name: "setup-wizard",
+    group: "Desktop",
+    caption: "Setup guide — a re-runnable seven-step wizard for AI, models, voice, safety and extras.",
+    narration: "Run the guided setup once, or again whenever you like: AI provider, model assignments, voice, safety and optional integrations, applied in one save.",
+    path: "/?mode=desktop",
+    viewports: ["desktop"],
+    waitForSelector: "#app",
+    beats: [
+      {
+        id: "welcome",
+        caption: "The setup guide opens from the desktop sidebar or Settings — safe to re-run.",
+        actions: [
+          { action: "click", selector: 'button[aria-label="Setup guide"]' },
+          { action: "wait", ms: 900 },
+        ],
+        waitForSelector: "text=Set up Desktop Assistant",
+        settleMs: 400,
+        holdMs: 2600,
+        still: true,
+      },
+    ],
+  },
+  {
+    name: "desktop-branching",
+    group: "Desktop",
+    caption: "Branches — edit a message, keep the original, and inspect the tree.",
+    narration: "A conversation is a tree. Edit a prompt or regenerate a reply and the original stays as a variant you can switch back to.",
+    path: "/?mode=desktop",
+    viewports: ["desktop"],
+    waitForSelector: "#app",
+    beats: [
+      {
+        id: "edit",
+        caption: "Edit a user message — the original becomes a variant.",
+        actions: [
+          { action: "click", selector: "button[aria-label=\"New chat\"]" },
+          { action: "wait", ms: 400 },
+          { action: "fill", selector: "textarea", value: "How do I take a screenshot?" },
+          { action: "press", selector: "textarea", key: "Enter" },
+          { action: "waitFor", selector: "text=Share screen", timeout: 20000 },
+          { action: "navigate", path: "/?mode=desktop" },
+          { action: "wait", ms: 1200 },
+          { action: "click", selector: "text=How do I take a screenshot?" },
+          { action: "wait", ms: 800 },
+          { action: "click", selector: "button[aria-label='Edit message']" },
+          { action: "wait", ms: 300 },
+          { action: "fill", selector: "textarea[aria-label='Edit message']", value: "How do I take a screenshot on Linux?" },
+          { action: "click", selector: "text=Save & resend" },
+          { action: "wait", ms: 1200 },
+        ],
+        waitForSelector: "[aria-label='Next variant']",
+        settleMs: 400,
+        holdMs: 2600,
+        still: true,
+      },
+      {
+        id: "tree",
+        caption: "Open the branch tree — every variant is inspectable.",
+        actions: [
+          { action: "click", selector: "[title='Show context']" },
+          { action: "wait", ms: 500 },
+        ],
+        waitForSelector: "[role='tree']",
+        settleMs: 400,
+        holdMs: 2400,
       },
     ],
   },

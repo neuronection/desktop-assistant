@@ -11,6 +11,7 @@ import { ThemeType } from '@shared/constants/themes';
 import { AppConfig } from '@shared/config/AppConfig';
 import { applyTheme } from '@renderer/settings-react/theme';
 import { applyRendererLocale } from '@renderer/shared/i18nBootstrap';
+import { markRendererReady } from '@renderer/shared/rendererReady';
 
 async function bootstrap(): Promise<void> {
   installErrorReporting();
@@ -43,6 +44,7 @@ async function bootstrap(): Promise<void> {
       </ErrorBoundary>
     </React.StrictMode>
   );
+  markRendererReady('pack-window.html');
 }
 
 if (document.readyState === 'loading') {

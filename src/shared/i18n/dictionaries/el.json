@@ -3158,5 +3158,21 @@
   "LAUNCHER_MODEL_EMPTY": "Δεν υπάρχουν διαθέσιμα μοντέλα. Προσθέστε μοντέλα στις Ρυθμίσεις → API.",
   "LAUNCHER_MODEL_SEARCH_LABEL": "Αναζήτηση μοντέλων",
   "LAUNCHER_MODEL_SEARCH_PLACEHOLDER": "Αναζήτηση μοντέλων…",
-  "LAUNCHER_MODEL_NO_MATCHES": "Κανένα μοντέλο δεν ταιριάζει."
+  "LAUNCHER_MODEL_NO_MATCHES": "Κανένα μοντέλο δεν ταιριάζει.",
+  "HOTKEY_ACTION_TOGGLE_WINDOW": "Εναλλαγή παραθύρου εφαρμογής",
+  "HOTKEY_ACTION_OPEN_SETTINGS": "Άνοιγμα ρυθμίσεων",
+  "HOTKEY_ACTION_START_RECORDING": "Έναρξη φωνητικής εγγραφής",
+  "HOTKEY_ACTION_TOGGLE_EXPAND": "Εμφάνιση/απόκρυψη πλήρους προβολής",
+  "HOTKEY_ACTION_OPEN_DESKTOP": "Άνοιγμα λειτουργίας επιφάνειας εργασίας",
+  "HOTKEY_ACTION_OPEN_COMMAND_PALETTE": "Άνοιγμα παλέτας εντολών",
+  "HOTKEY_ACTION_STOP_SPEAKING": "Διακοπή ομιλίας / διακοπή",
+  "HOTKEY_ACTION_START_LIVE_CONVERSATION": "Έναρξη ζωντανής συνομιλίας",
+  "FUNDING_CHANNEL_BUY_ME_A_COFFEE_DESCRIPTION": "Μία φορά υποστήριξη — χρηματοδοτεί τη φιλοξενία και την ανάπτυξη.",
+  "FUNDING_CHANNEL_GITHUB_STAR_DESCRIPTION": "Δωρεάν — τα αστέρια είναι η μόνη διαφήμιση του έργου.",
+  "COMMANDS_SOURCE_NATIVE": "Ενσωματωμένη",
+  "COMMANDS_SOURCE_MCP": "MCP",
+  "COMMANDS_SOURCE_APP": "Εφαρμογή",
+  "COMMANDS_SOURCE_SYSTEM": "Σύστημα",
+  "COMMANDS_SOURCE_USER": "Προσαρμοσμένη",
+  "COMMANDS_SOURCE_INTEGRATION": "Πακέτο"
 }

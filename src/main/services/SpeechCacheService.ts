@@ -85,10 +85,10 @@ export function mimeForExtension(extension: string): string {
 }
 
 export interface SpeechCacheFileSystem {
-  mkdir(path: string, options: { recursive: boolean }): Promise<unknown>;
+  mkdir(path: string, options: { recursive: boolean; mode?: number }): Promise<unknown>;
   readdir(path: string): Promise<string[]>;
   readFile(path: string): Promise<Buffer>;
-  writeFile(path: string, data: Buffer): Promise<unknown>;
+  writeFile(path: string, data: Buffer, options?: { mode?: number }): Promise<unknown>;
   rename(from: string, to: string): Promise<void>;
   rm(path: string, options?: { force?: boolean; recursive?: boolean }): Promise<void>;
   stat(path: string): Promise<{ size: number; isFile(): boolean }>;
@@ -99,7 +99,7 @@ const nodeFs: SpeechCacheFileSystem = {
   mkdir: (path, options) => mkdir(path, options),
   readdir: (path) => readdir(path),
   readFile: (path) => readFile(path),
-  writeFile: (path, data) => writeFile(path, data),
+  writeFile: (path, data, options) => writeFile(path, data, options),
   rename: (from, to) => rename(from, to),
   rm: (path, options) => rm(path, options),
   stat: (path) => stat(path),
@@ -364,7 +364,7 @@ export class SpeechCacheService {
     try {
       await this.ensureDir();
       const buffer = Buffer.from(audio.audioBase64, 'base64');
-      await this.fs.writeFile(temp, buffer);
+      await this.fs.writeFile(temp, buffer, { mode: 0o600 });
       await this.renameWithRetry(temp, target);
       written = { name, size: buffer.length, mime: audio.mime };
       this.files.set(key, written);
@@ -483,7 +483,7 @@ export class SpeechCacheService {
     }
     const temp = join(this.dir, `${SPEECH_CACHE_INDEX_FILE}.tmp`);
     try {
-      await this.fs.writeFile(temp, Buffer.from(JSON.stringify(index), 'utf8'));
+      await this.fs.writeFile(temp, Buffer.from(JSON.stringify(index), 'utf8'), { mode: 0o600 });
       await this.renameWithRetry(temp, join(this.dir, SPEECH_CACHE_INDEX_FILE));
     } catch {
       await this.fs.rm(temp, { force: true }).catch(() => undefined);
@@ -516,7 +516,7 @@ export class SpeechCacheService {
   }
 
   private async ensureDir(): Promise<void> {
-    await this.fs.mkdir(this.dir, { recursive: true });
+    await this.fs.mkdir(this.dir, { recursive: true, mode: 0o700 });
   }
 
   private markUnavailable(error?: unknown): void {

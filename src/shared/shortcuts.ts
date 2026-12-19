@@ -1,4 +1,4 @@
-import { HotkeyAction } from '@shared/types';
+import { HotkeyAction, type HotkeySettings } from '@shared/types';
 import { TEXT } from '@shared/constants/text';
 
 /** The sheet's fixed sections (plan 59 D6); an empty section is never rendered. */
@@ -57,6 +57,50 @@ export interface InWindowShortcut {
  * D3/D6): the Shortcuts sheet and the Settings hotkeys page read THIS one,
  * so a chord can never be documented in one place and drift in the other.
  */
+/** Localized default label for a built-in global hotkey action. */
+export function defaultHotkeyLabel(action: HotkeyAction): string {
+  switch (action) {
+    case HotkeyAction.ToggleWindow:
+      return TEXT.HOTKEY_ACTION_TOGGLE_WINDOW;
+    case HotkeyAction.OpenSettings:
+      return TEXT.HOTKEY_ACTION_OPEN_SETTINGS;
+    case HotkeyAction.StartRecording:
+      return TEXT.HOTKEY_ACTION_START_RECORDING;
+    case HotkeyAction.ToggleExpand:
+      return TEXT.HOTKEY_ACTION_TOGGLE_EXPAND;
+    case HotkeyAction.OpenDesktop:
+      return TEXT.HOTKEY_ACTION_OPEN_DESKTOP;
+    case HotkeyAction.OpenCommandPalette:
+      return TEXT.HOTKEY_ACTION_OPEN_COMMAND_PALETTE;
+    case HotkeyAction.StopSpeaking:
+      return TEXT.HOTKEY_ACTION_STOP_SPEAKING;
+    case HotkeyAction.SpeakSelection:
+      return TEXT.SPEECH_HOTKEY_SPEAK_SELECTION;
+    case HotkeyAction.PauseSpeaking:
+      return TEXT.SPEECH_HOTKEY_PAUSE_SPEAKING;
+    case HotkeyAction.CaptureScreen:
+      return TEXT.HOTKEY_CAPTURE_SCREEN;
+    case HotkeyAction.CaptureRegion:
+      return TEXT.HOTKEY_CAPTURE_REGION;
+    case HotkeyAction.StartLiveConversation:
+      return TEXT.HOTKEY_ACTION_START_LIVE_CONVERSATION;
+    default:
+      return action;
+  }
+}
+
+/** Refresh built-in hotkey labels from the active locale (accelerators untouched). */
+export function localizeHotkeys(hotkeys: HotkeySettings): HotkeySettings {
+  const next: HotkeySettings = { ...hotkeys };
+  for (const action of Object.keys(next) as HotkeyAction[]) {
+    const entry = next[action];
+    if (entry) {
+      next[action] = { ...entry, label: defaultHotkeyLabel(action) };
+    }
+  }
+  return next;
+}
+
 /** The canonical in-window chord for a label (one registry — surfaces never hardcode chords). */
 export function inWindowShortcutFor(label: string): string | null {
   return fixedInWindowShortcuts().find((entry) => entry.label === label)?.keys ?? null;

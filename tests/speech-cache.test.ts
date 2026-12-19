@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'fs';
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
 import { LLMProviderType } from '@shared/types';
@@ -108,6 +108,16 @@ describe('speech cache round trip', () => {
     expect(hit).toEqual({ url: speechCacheUrl(`${keys[0]}.wav`), mime: 'audio/wav' });
     expect(await cache.lookup(cache.keyOf({ ...KEY_INPUT, text: 'never stored' }))).toBeNull();
     expect(await cache.stats()).toEqual({ enabled: true, available: true, utterances: 1, bytes: 128 });
+  });
+
+  it('creates the cache directory 0700 and its files 0600', async () => {
+    const cacheDir = join(dir, 'nested-cache');
+    const cache = new SpeechCacheService({ dir: cacheDir, log: () => undefined });
+    const key = cache.keyOf(KEY_INPUT);
+    await cache.store(key, audio(32));
+    expect(statSync(cacheDir).mode & 0o777).toBe(0o700);
+    expect(statSync(join(cacheDir, `${key}.wav`)).mode & 0o777).toBe(0o600);
+    expect(statSync(join(cacheDir, SPEECH_CACHE_INDEX_FILE)).mode & 0o777).toBe(0o600);
   });
 
   it('is a no-op when the setting is off, but never blocks playback', async () => {

@@ -13,6 +13,7 @@ import { SPEECH_HUD_STYLES, type SpeechHudStyle } from '@shared/speechHud';
 export class TrayManager extends EventEmitter {
   private tray: Tray | null = null;
   private isInitialized = false;
+  private initializationError: string | null = null;
   private unreadBadge = 0;
   private speechState: SpeechSnapshot | null = null;
   private speechReplayAvailable = false;
@@ -65,10 +66,17 @@ export class TrayManager extends EventEmitter {
       this.setUnreadBadge(this.unreadBadge);
       
       this.isInitialized = true;
+      this.initializationError = null;
       console.log('System tray initialized');
     } catch (error) {
+      this.initializationError = error instanceof Error ? error.message : String(error);
       console.error('Failed to initialize system tray:', error);
     }
+  }
+
+  /** The tray is the app's primary entry point; callers (smoke) surface this rather than swallowing it. */
+  public getInitializationError(): string | null {
+    return this.initializationError;
   }
 
   private getTrayIconPath(): string {

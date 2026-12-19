@@ -142,6 +142,60 @@ describe('persona editor identity, context and prompt', () => {
     expect(harness.api.onSettingsOpen).toHaveBeenCalledWith({ tab: 'api', section: 'tasks' });
   });
 
+  it('renders version history with multiple versions and diffs an older version against the current one', async () => {
+    const details = makeDetailMap();
+    details[MINE.id] = {
+      ...details[MINE.id],
+      currentVersionId: `${MINE.id}-v2`,
+      versions: [
+        {
+          id: `${MINE.id}-v1`,
+          version: 1,
+          promptTemplate: 'Answer briefly.',
+          variablesSchema: {},
+          defaultLocale: 'en',
+          templateEngine: 'restricted',
+          responseLanguage: 'auto',
+          languageNotes: '',
+          contentHash: 'hash-v1',
+          publishedAt: '2026-12-10T10:00:00.000Z',
+          createdAt: '2026-12-10T10:00:00.000Z',
+        },
+        {
+          id: `${MINE.id}-v2`,
+          version: 2,
+          promptTemplate: 'Answer briefly and cite what you used.',
+          variablesSchema: {},
+          defaultLocale: 'en',
+          templateEngine: 'restricted',
+          responseLanguage: 'auto',
+          languageNotes: '',
+          contentHash: 'hash-v2',
+          publishedAt: '2026-12-11T10:00:00.000Z',
+          createdAt: '2026-12-11T10:00:00.000Z',
+        },
+      ],
+    };
+    installSettingsApi({ details });
+    await openEditor('My analyst');
+
+    const history = document.querySelector('[data-as="persona-version-history"]') as HTMLElement;
+    expect(history).toBeTruthy();
+    expect(within(history).getByText(TEXT.PERSONA_HISTORY_TITLE)).toBeTruthy();
+    const rows = history.querySelectorAll('[data-as="persona-version-row"]');
+    expect(rows).toHaveLength(2);
+    expect(rows[1].textContent).toContain(TEXT.PERSONA_HISTORY_CURRENT);
+
+    const compare = within(history).getByRole('button', { name: 'Compare version 1' });
+    fireEvent.click(compare);
+    expect(await screen.findByText(TEXT.PERSONA_DIFF_ORIGINAL)).toBeTruthy();
+    expect(screen.getAllByText(TEXT.PERSONA_DIFF_CURRENT).length).toBeGreaterThanOrEqual(1);
+    const diff = document.querySelector('[data-as="persona-version-diff"]') as HTMLElement;
+    expect(diff.textContent).toContain('Change 1 of 1');
+    fireEvent.click(compare);
+    expect(screen.queryByText(TEXT.PERSONA_DIFF_ORIGINAL)).toBeNull();
+  });
+
   it('compares the unsaved prompt draft with the current version', async () => {
     installSettingsApi();
     await openEditor('My analyst');

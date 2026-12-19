@@ -64,6 +64,17 @@ export default defineConfig({
         'src/shared/**': { lines: 65, branches: 72 },
         'src/packs/**': { lines: 90, branches: 86 },
         'src/preload/**': { lines: 85, branches: 95 },
+        // Plan 86 W5 — per-file floors for the 0.14 release's largest new
+        // services/modules, measured over the full suite and rounded down.
+        'src/main/services/PersonaService.ts': { lines: 78, branches: 72 },
+        'src/main/services/personaMedia.ts': { lines: 84, branches: 76 },
+        'src/main/ai/personas/**': { lines: 85, branches: 74 },
+        'src/main/ai/providers/setup.ts': { lines: 95, branches: 80 },
+        'src/renderer/shared/setup/**': { lines: 82, branches: 72 },
+        'src/renderer/chat-react/desktop/**': { lines: 76, branches: 74 },
+        'src/renderer/chat-react/ModelCombobox.tsx': { lines: 100, branches: 90 },
+        'src/renderer/chat-react/modelOptions.ts': { lines: 100, branches: 80 },
+        'src/renderer/chat-react/useWindowHeaderDrag.ts': { lines: 95, branches: 90 },
       },
     },
   },

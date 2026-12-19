@@ -17,6 +17,7 @@ import { applyTheme } from '@renderer/settings-react/theme';
 import { NotificationService } from '@renderer/services/NotificationService';
 import { applyRendererLocale } from '@renderer/shared/i18nBootstrap';
 import { installSetupOpenBridge } from '@renderer/shared/setup/setupEvents';
+import { markRendererReady } from '@renderer/shared/rendererReady';
 
 const isDesktopMode = new URLSearchParams(window.location.search).get('mode') === 'desktop';
 
@@ -101,6 +102,7 @@ async function bootstrap(): Promise<void> {
       </ErrorBoundary>
     </React.StrictMode>
   );
+  markRendererReady('index.html');
 }
 
 if (document.readyState === 'loading') {

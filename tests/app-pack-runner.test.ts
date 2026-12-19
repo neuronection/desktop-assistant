@@ -827,6 +827,33 @@ describe('audit round 1 — host baseline, truncation, prune, coalescer', () => 
     expect(h.asks.length).toBe(2);
   });
 
+  it('pack-declared sensitiveGlobs are excluded before a content excerpt reaches the decision model', async () => {
+    seedTree();
+    writeFileSync(join(root, 'private.pii'), 'secret customer details');
+    const pack = makePack({
+      privacy: { sendsContent: true, sensitiveGlobs: ['*.pii'], contentCapBytes: 64 },
+      run: {
+        scan: {},
+        classify: { candidate: [{ id: 'everything', when: { signal: 'meta.size', op: 'gte', value: 0 } }] },
+        decide: { questions: [{ id: 'safe', type: 'noul', instructions: 'Safe?' }], readContext: true },
+        compose: {},
+      },
+      configSchema: {
+        type: 'object',
+        properties: { freshDays: { type: 'number', default: 7, minimum: 0, maximum: 3650 }, exceptions: { type: 'array', items: { type: 'string' }, default: [] } },
+      },
+    });
+    const h = await harness(pack, { freshDays: 7, exceptions: [] }, okAsk(0.9));
+    const run = await startAndWait(h);
+    const items = await h.store.itemsOfRun(run.id);
+    expect(items.find((item) => item.relPath === 'private.pii')).toMatchObject({
+      verdict: 'keep',
+      decidedBy: 'rule:host-sensitive',
+    });
+    expect(h.asks.some((ask) => ask.input.includes('private.pii'))).toBe(false);
+    expect(h.asks.some((ask) => ask.input.includes('secret customer details'))).toBe(false);
+  });
+
   it('a truncated scan is surfaced honestly in totals', async () => {
     seedTree();
     const pack = makePack({

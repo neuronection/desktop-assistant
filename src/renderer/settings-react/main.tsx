@@ -15,6 +15,7 @@ import { applyTheme } from './theme';
 import { NotificationService } from '@renderer/services/NotificationService';
 import { applyRendererLocale } from '@renderer/shared/i18nBootstrap';
 import { installSetupOpenBridge } from '@renderer/shared/setup/setupEvents';
+import { markRendererReady } from '@renderer/shared/rendererReady';
 
 /** Deterministic capture override (mirrors the speech-overlay `capTheme`). */
 function captureTheme(): ThemeType | null {
@@ -71,6 +72,7 @@ async function bootstrap(): Promise<void> {
       </ErrorBoundary>
     </React.StrictMode>
   );
+  markRendererReady('settings.html');
 }
 
 if (document.readyState === 'loading') {

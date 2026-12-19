@@ -89,11 +89,23 @@ function fileNameOf(relative: string): string {
   return segments[segments.length - 1] ?? relative;
 }
 
-const SENSITIVE_MATCHERS = PACK_HOST_SENSITIVE_BASELINE.map((glob) => ({ glob, regex: globToRegex(glob), hasSlash: glob.includes('/') }));
+interface SensitiveMatcher {
+  glob: string;
+  regex: RegExp;
+  hasSlash: boolean;
+}
 
-/** Contract `privacy.hostBaseline`: the host union is enforced regardless of pack declaration. */
-function isHostSensitive(relativePath: string): boolean {
-  return SENSITIVE_MATCHERS.some((entry) => matchesGlob(relativePath, entry.regex, entry.hasSlash));
+function buildSensitiveMatchers(extraGlobs: readonly string[] = []): SensitiveMatcher[] {
+  return [...new Set([...PACK_HOST_SENSITIVE_BASELINE, ...extraGlobs])].map((glob) => ({
+    glob,
+    regex: globToRegex(glob),
+    hasSlash: glob.includes('/'),
+  }));
+}
+
+/** Contract `privacy.hostBaseline`: host baseline union pack `sensitiveGlobs`, enforced regardless of pack rules. */
+function isSensitivePath(relativePath: string, matchers: readonly SensitiveMatcher[]): boolean {
+  return matchers.some((entry) => matchesGlob(relativePath, entry.regex, entry.hasSlash));
 }
 
 /**
@@ -112,6 +124,7 @@ export async function runAssessment(
 ): Promise<RunnerOutcome> {
   const manifest = pack.manifest as AssessmentPackManifest;
   const run = manifest.run;
+  const sensitiveMatchers = buildSensitiveMatchers(manifest.privacy.sensitiveGlobs);
   const totals: MiniAppRunTotals = {
     scanned: 0, keep: 0, ask: 0, candidate: 0, ruleDecided: 0, modelDecided: 0, cacheHits: 0, pending: 0,
   };
@@ -190,7 +203,7 @@ export async function runAssessment(
     }
     const fingerprint = runnerFingerprint(deps.rootPath, entry.relative, entry.size, entry.mtimeMs);
     const evidenceMeta = { size: context.meta.size, ageDays: context.meta.ageDays, ext: context.meta.ext };
-    if (isHostSensitive(entry.relative)) {
+    if (isSensitivePath(entry.relative, sensitiveMatchers)) {
       totals.keep += 1;
       totals.ruleDecided += 1;
       await persisted({
@@ -199,7 +212,7 @@ export async function runAssessment(
         verdict: 'keep',
         confidence: null,
         decidedBy: 'rule:host-sensitive',
-        evidence: { list: 'host-sensitive', note: 'matches the host sensitive baseline — never sent, never armed', meta: evidenceMeta },
+        evidence: { list: 'host-sensitive', note: 'matches a sensitive-file glob — never sent, never armed', meta: evidenceMeta },
       });
       continue;
     }
@@ -336,7 +349,7 @@ export async function runAssessment(
       return { index, kind: 'stop', status: 'paused', error: { code: 'budget', detail: { message: 'model-call budget reached', limit: maxModelCalls } } };
     }
     reserved += 1;
-    const examples = buildFeedbackExamples(deps, effectiveConfig, entry.relative);
+    const examples = buildFeedbackExamples(deps, effectiveConfig, entry.relative, sensitiveMatchers);
     const input = buildAskInput(entry.context.meta, excerpt, effectiveConfig, examples);
     const result = await decide.ask(input, run.decide?.questions ?? []);
     reserved -= 1;
@@ -476,7 +489,12 @@ export async function runAssessment(
   return outcome(usage, 'done', totals, items, actualCalls, null, estimate.captured);
 }
 
-function buildFeedbackExamples(deps: RunnerDeps, effectiveConfig: Record<string, unknown>, currentPath: string): { path: string; verdict: string }[] {
+function buildFeedbackExamples(
+  deps: RunnerDeps,
+  effectiveConfig: Record<string, unknown>,
+  currentPath: string,
+  sensitiveMatchers: readonly SensitiveMatcher[]
+): { path: string; verdict: string }[] {
   if (deps.feedback === undefined || deps.feedback.size === 0 || effectiveConfig.learnFromFeedback === false) {
     return [];
   }
@@ -489,7 +507,7 @@ function buildFeedbackExamples(deps: RunnerDeps, effectiveConfig: Record<string,
   }
   const examples: { path: string; verdict: string }[] = [];
   for (const [relPath, entry] of deps.feedback) {
-    if (relPath === currentPath || isHostSensitive(relPath)) {
+    if (relPath === currentPath || isSensitivePath(relPath, sensitiveMatchers)) {
       continue;
     }
     examples.push({ path: relPath, verdict: entry.verdict });

@@ -1,5 +1,8 @@
 ## [Unreleased]
 
+- **0.14.0-rc.1 W5 closure:** `verify:schema` now regenerates the Prisma diff and gates `src/main/resources/schema.sql` (and the regenerated file fixes the `PersonaMediaAsset` index-order drift); a captured `schema-v7.sql` fixture proves the v7 ladder converges with a fresh head boot; per-file coverage floors cover the largest new 0.14 modules; persona version history/diff and a persona/language e2e spec are tested; pack `sensitiveGlobs` are enforced before any content excerpt or feedback example reaches the decision model; the speech cache creates its directory `0700` and files `0600`; version documents are rejected when they belong to another product; tray initialization failures are recorded and surfaced by `--smoke` (`SMOKE_TRAY_OK`/`SMOKE_TRAY_FAILED`); packaged renderer smoke proves every entry executed its bootstrap via a readiness marker; and packaging no longer duplicates `src/main/resources`, packs stale `dist/main` leftovers, or ships the unreferenced `assets/demo/demo.gif`.
+- **i18n gaps closed:** built-in hotkey labels (`defaultHotkeyLabel`/`localizeHotkeys`, refreshed on language switch), funding-card sponsor descriptions and Commands-tab source badges now route through `TEXT` in all six dictionaries (3,176 keys).
+- **Docs and visual tour:** README supported providers, testing counts/coverage floors, STATUS, capabilities and the re-captured visual tour (new scenes: compact model chooser, desktop welcome workspace, setup wizard; approval step in search; corrected persona captions) are brought up to date.
 - **Shortcuts sheet height:** raised the in-flow scroll ceiling (22rem → 26rem) so the fresh-install layout, including the three new desktop in-window chords, fits without an internal scrollbar.
 
 - **Unified model search:** the compact model chooser, expanded launcher and desktop context bar now share one provider projection, fuzzy filter and localized search labels (`ModelCombobox` wraps the library Combobox for desktop/expanded) — matching by model or provider name with identical no-match states. The compact chooser gained `↑`/`↓`/`Home`/`End`/`Enter` keyboard navigation with `aria-activedescendant`, focus return to the chip on select/`Escape`, scroll-into-view for the active option, correct non-popup ARIA when it opens the setup guide, and auto-closes if provider config disappears.
@@ -578,14 +581,14 @@
 ### Interface language switching (plan 73 P7)
 
 - The English dictionary is now generated from `TEXT` by a static
-  TypeScript-AST extractor (`2,783` keys; `npm run i18n` fails when stale).
+  TypeScript-AST extractor (`3,176` keys; `npm run i18n` fails when stale).
 - A runtime resolver (`setLocale`/`t`/`pluralize`) makes every `TEXT.KEY`
   read locale-aware with English fallback; `app.language` persists through
   configuration and General → Appearance switches it. Main rebuilds the tray
   and speech HUD menus after the switch and reloads every renderer.
 - Mini-app pack titles, descriptions and config/rule/live labels resolve in
   the active locale over the pack's declared default.
-- All six dictionaries are complete at 2,783 keys: `el`, `es`, `de`, `fr`
+- All six dictionaries are complete at 3,176 keys: `el`, `es`, `de`, `fr`
   and `zh-Hans` were drafted with `gpt-6-luna`; `zh-Hans` also passed the
   luna `--review --apply` second pass. The `check:zh-hans` gate now rejects an
   absent or empty catalogue and keeps its offline self-test.

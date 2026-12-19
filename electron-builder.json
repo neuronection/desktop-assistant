@@ -10,8 +10,7 @@
     "dist/**/*",
     "node_modules",
     "package.json",
-    "prisma",
-    "src/main/resources/**/*"
+    "prisma"
   ],
   "directories": {
     "output": "release",
@@ -40,9 +39,9 @@
     {
       "from": "assets",
       "to": "assets",
-     "filter": [
-      "**/*"
-    ]
+      "filter": [
+        "**/*"
+      ]
     }
   ],
   "win": {
@@ -51,7 +50,10 @@
     "artifactName": "Desktop-Assistant-${version}-setup.${ext}"
   },
   "mac": {
-    "target": ["dmg", "zip"],
+    "target": [
+      "dmg",
+      "zip"
+    ],
     "icon": "assets/icons/icon.icns",
     "artifactName": "Desktop-Assistant-${version}-${arch}.${ext}"
   },

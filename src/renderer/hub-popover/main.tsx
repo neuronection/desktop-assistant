@@ -22,6 +22,7 @@ import { ThemeType } from '@shared/constants/themes';
 import type { AppConfig } from '@shared/config/AppConfig';
 import { TEXT, interpolate } from '@shared/constants/text';
 import { applyRendererLocale } from '@renderer/shared/i18nBootstrap';
+import { markRendererReady } from '@renderer/shared/rendererReady';
 import { HUB_PAGE_SIZE } from '@shared/hubControls';
 import type { HubActionView, HubBusy, HubResult } from '@shared/hub';
 import './hub-popover.css';
@@ -357,6 +358,7 @@ async function bootstrap(): Promise<void> {
       <HubPopover />
     </React.StrictMode>
   );
+  markRendererReady('hub-popover.html');
 }
 
 void bootstrap();

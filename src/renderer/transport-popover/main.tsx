@@ -7,6 +7,7 @@ import { ThemeType } from '@shared/constants/themes';
 import type { AppConfig } from '@shared/config/AppConfig';
 import { TEXT } from '@shared/constants/text';
 import { applyRendererLocale } from '@renderer/shared/i18nBootstrap';
+import { markRendererReady } from '@renderer/shared/rendererReady';
 import { SPEECH_INITIAL, type SpeechSnapshot } from '@shared/speech';
 import { LIVE_INITIAL, type LiveSnapshot } from '@shared/live';
 import './transport-popover.css';
@@ -105,6 +106,7 @@ async function bootstrap(): Promise<void> {
       <TransportPopover />
     </React.StrictMode>
   );
+  markRendererReady('transport-popover.html');
 }
 
 void bootstrap();

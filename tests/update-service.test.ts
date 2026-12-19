@@ -86,6 +86,17 @@ describe('version doc validation (vendored contract)', () => {
     expect(validateVersionDoc(missing).ok).toBe(false);
   });
 
+  it("rejects a shape-valid document that belongs to another product", () => {
+    const foreign = doc({ project: 'health-assistant', repo: 'health-assistant-io/health-assistant' });
+    const result = validateVersionDoc(foreign);
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.reason).toContain("health-assistant");
+      expect(result.reason).toContain('desktop-assistant');
+    }
+    expect(validateVersionDoc(doc())).toEqual({ ok: true });
+  });
+
   it('rejects a stable version carrying a prerelease suffix on the stable channel', () => {
     const bad = doc({ latestStable: release('0.11.0-rc.1', 'stable') });
     expect(validateVersionDoc(bad).ok).toBe(false);

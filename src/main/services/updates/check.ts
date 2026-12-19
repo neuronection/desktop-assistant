@@ -20,18 +20,30 @@ export interface VersionDoc {
 
 export type VersionDocValidation = { ok: true } | { ok: false; reason: string };
 
-export function validateVersionDoc(doc: unknown): VersionDocValidation {
+export function validateVersionDoc(
+  doc: unknown,
+  expectedProduct: string = UPDATE_PRODUCT,
+): VersionDocValidation {
   const defs = (VERSION_API_SCHEMA as { $defs?: Record<string, unknown> }).$defs;
   const productVersions = defs?.productVersions;
   if (!productVersions) {
     return { ok: false, reason: 'vendored schema is missing $defs.productVersions' };
   }
   const result = checkSchema(productVersions, doc, VERSION_API_SCHEMA);
-  if (result.ok) return { ok: true };
-  return {
-    ok: false,
-    reason: result.issues.map((issue) => `${issue.path} ${issue.message}`).join('; '),
-  };
+  if (!result.ok) {
+    return {
+      ok: false,
+      reason: result.issues.map((issue) => `${issue.path} ${issue.message}`).join('; '),
+    };
+  }
+  const project = (doc as { project?: unknown }).project;
+  if (project !== expectedProduct) {
+    return {
+      ok: false,
+      reason: `version document belongs to '${String(project)}', expected '${expectedProduct}'`,
+    };
+  }
+  return { ok: true };
 }
 
 export async function fetchVersionDoc(
