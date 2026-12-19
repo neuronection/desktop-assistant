@@ -102,6 +102,15 @@ while one is running, it is queued — a conversation never streams two
 turns at once. Editing while an approval is open completes the approval
 on the old branch, then runs the edited branch fresh.
 
+## Selected text actions
+
+Select text in a conversation and right-click it to open the themed context
+menu: **Copy** puts it on the clipboard, **Translate** opens a compact
+translation result panel (with its own Copy button), **Insert** appends it to
+the message draft and focuses the composer, and **Speak selection** sends it
+to the speech bus. Editable fields keep the native edit menu (cut/copy/paste/
+select all). The same selected-text menu is available in the settings window.
+
 ## Export
 
 From the desktop inspector, **Export** writes the whole conversation tree

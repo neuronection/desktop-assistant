@@ -289,6 +289,13 @@ export function DesktopApp(): JSX.Element {
   const openSetup = useCallback((): void => {
     openSetupWizardLocal(hasProvider ? 'welcome' : 'provider');
   }, [hasProvider]);
+  const insertSelectionText = useCallback(
+    (text: string): void => {
+      setInput((prev) => (prev ? `${prev}\n${text}` : text));
+      window.setTimeout(() => composerRef.current?.focus(), 0);
+    },
+    [composerRef, setInput]
+  );
   const insertSuggestion = useCallback(
     (prefix?: string): void => {
       if (prefix && input.trim() === '') {
@@ -539,6 +546,8 @@ export function DesktopApp(): JSX.Element {
       }}
       onDrop={onDrop}
       onPointerDown={onHeaderPointerDown}
+      selectionTranslationTarget={config?.translation?.defaultTarget ?? null}
+      onInsertSelectionText={insertSelectionText}
       onDoubleClick={(event) => {
         const target = event.target as HTMLElement;
         if (!target.closest("[data-as='chat-panel-header']") || target.closest('button')) {

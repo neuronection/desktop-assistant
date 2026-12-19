@@ -1,6 +1,7 @@
 import type { CSSProperties, DragEvent, JSX, MouseEvent, PointerEventHandler, ReactNode } from 'react';
 import { ChatPanel } from '@neuronection/assistant-ui/chat-panel';
 import { TEXT } from '@shared/constants/text';
+import { SelectionContextMenu } from '@renderer/shared/SelectionContextMenu';
 
 export type ChatWorkspaceVariant = 'desktop' | 'expanded';
 
@@ -22,6 +23,8 @@ export interface ChatWorkspaceProps {
   onPointerDown?: PointerEventHandler<HTMLElement>;
   onDoubleClick?: (event: MouseEvent<HTMLElement>) => void;
   overlays?: ReactNode;
+  selectionTranslationTarget?: string | null;
+  onInsertSelectionText?: (text: string) => void;
 }
 
 export function ChatWorkspace({
@@ -42,6 +45,8 @@ export function ChatWorkspace({
   onPointerDown,
   onDoubleClick,
   overlays,
+  selectionTranslationTarget,
+  onInsertSelectionText,
 }: ChatWorkspaceProps): JSX.Element {
   const isDesktop = variant === 'desktop';
   return (
@@ -102,6 +107,10 @@ export function ChatWorkspace({
           </div>
         </div>
       )}
+      <SelectionContextMenu
+        translationTarget={selectionTranslationTarget}
+        onInsertText={onInsertSelectionText}
+      />
       {overlays}
     </div>
   );

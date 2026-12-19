@@ -55,6 +55,7 @@ import { inWindowShortcutFor } from '@shared/shortcuts';
 import { ConversationSidebar } from '@renderer/shared/ConversationSidebar';
 import { WorkspaceTopbar } from '@renderer/shared/WorkspaceTopbar';
 import { useWorkspaceModel } from './useWorkspaceModel';
+import { SelectionContextMenu } from '@renderer/shared/SelectionContextMenu';
 
 interface ChatAppProps {
   onThemeChange: (theme: ThemeType) => void;
@@ -1513,6 +1514,8 @@ export function ChatApp(_props: ChatAppProps): JSX.Element {
         />
       )}
       onPointerDown={onHeaderPointerDown}
+      selectionTranslationTarget={config?.translation?.defaultTarget ?? null}
+      onInsertSelectionText={insertContext}
       overlays={(
         <>
           <ResizeHandle corner="bottom-right" onResizeStart={enterManualResize} />
@@ -1674,6 +1677,10 @@ export function ChatApp(_props: ChatAppProps): JSX.Element {
         onConfirm={() => { if (deletingSession) { void deleteSession(deletingSession); } }}
       />
       {reportRunId !== null && <RunReportModal runId={reportRunId} onClose={() => setReportRunId(null)} />}
+      <SelectionContextMenu
+        translationTarget={config?.translation?.defaultTarget ?? null}
+        onInsertText={insertContext}
+      />
     </div>
   );
 }
