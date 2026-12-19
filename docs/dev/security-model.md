@@ -182,8 +182,7 @@ Updates: the E2E feed override is disabled in packaged builds; version
 documents must match the desktop-assistant project and repository, release
 URLs must be project GitHub release pages, and wizard downloads refuse asset
 URLs outside that release origin.
-This is the enforcement behind the launcher-verbs trust moats (internal plan 79);
-the per-turn receipt reads the same log filtered by turn id.
+The per-turn receipt reads the same log filtered by turn id.
 
 File snapshots (`FileSnapshot` + content-addressed blobs under
 `userData/file-snapshots`) are plaintext local copies of the files the file
