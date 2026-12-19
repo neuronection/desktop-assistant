@@ -68,16 +68,16 @@ Use the folder containing your download. If the filename includes a version, use
 
 ### Agentic tools & permissions
 
-The default **Trusted workspace** preset allows some tools to change your computer without asking first.
+The default **Cautious** preset asks before tools make changes, access the network or capture content.
 
 | Tool action | Default behavior |
 | --- | --- |
-| Read information | Usually runs automatically |
-| Make a change with a built-in tool | Can run automatically |
+| Read local information | Usually runs automatically |
+| Make a change, use the network or capture content | Asks until approved |
 | Read the clipboard | Asks first |
 | Perform a destructive action | Always asks, even after a previous approval |
 
-Choose **Settings → Tools → Default verification** to switch to Cautious or Fully manual. [Review tool activity](docs/user/tools-and-approvals.md#usage-dashboard) to see what ran.
+**Settings → Tools → Default verification** also offers Fully manual and Trusted workspace. Trusted workspace lets built-in tools make changes without asking. Shell commands always require confirmation and can access files outside the selected working directory. [Review tool activity](docs/user/tools-and-approvals.md#usage-dashboard) to see what ran.
 
 ### Keyboard shortcuts
 
@@ -112,7 +112,7 @@ Choose **Settings → API Settings → Set up AI**. Connect a hosted provider wi
 </table>
 <!-- NEURONECTION:PROVIDERS:END -->
 
-Use **Custom** for another OpenAI-compatible endpoint. Check which models support the tasks you enable.
+The TypeSafe decision model uses OpenRouter. Use **Custom** for another OpenAI-compatible endpoint. Check which models support the tasks you enable.
 
 <!-- NEURONECTION:LANGUAGES:START -->
 ## Languages
@@ -134,7 +134,7 @@ English · Ελληνικά · español · Deutsch · français · 简体中文
 
 ## Privacy & data
 
-History is stored locally in SQLite. Provider keys use the operating system keyring. A model request can include attachments, screenshots and tool results. Check [privacy settings](docs/user/privacy-and-security.md) before sharing sensitive material.
+History is stored locally in SQLite. Provider keys use the operating system keyring. Configured services and manual update checks can contact external servers. A model request can include attachments, screenshots and tool results. Check [privacy settings](docs/user/privacy-and-security.md) before sharing sensitive material.
 
 <!-- NEURONECTION:SECURITY:START -->
 ## Security

@@ -83,25 +83,36 @@ function normalizeLegend(legend: Record<string, unknown>): Record<string, string
   );
 }
 
+interface RawSystemOneAnswer {
+  type: string;
+  choice?: string;
+  probabilities?: Record<string, number>;
+  confidence?: number;
+  noul?: number;
+  score?: number;
+  legend?: Record<string, unknown>;
+}
+
 function toResult(result: SystemOneResult<Questions>): TypeSafeResult {
   const answers: Record<string, TypeSafeAnswer> = {};
-  for (const [id, answer] of Object.entries(result.answers)) {
+  const rawAnswers = result.answers as unknown as Record<string, RawSystemOneAnswer>;
+  for (const [id, answer] of Object.entries(rawAnswers)) {
     if (answer.type === 'choice') {
       answers[id] = {
         type: 'choice',
-        choice: answer.choice,
-        probabilities: { ...answer.probabilities },
-        confidence: answer.confidence,
+        choice: answer.choice ?? '',
+        probabilities: { ...(answer.probabilities ?? {}) },
+        confidence: answer.confidence ?? 0,
       };
     } else if (answer.type === 'noul') {
-      answers[id] = { type: 'noul', noul: answer.noul };
+      answers[id] = { type: 'noul', noul: answer.noul ?? 0 };
     } else if (answer.type === 'score') {
       answers[id] = {
         type: 'score',
-        score: answer.score,
-        legend: normalizeLegend(answer.legend as Record<string, unknown>),
-        probabilities: { ...answer.probabilities },
-        confidence: answer.confidence,
+        score: answer.score ?? 0,
+        legend: normalizeLegend(answer.legend ?? {}),
+        probabilities: { ...(answer.probabilities ?? {}) },
+        confidence: answer.confidence ?? 0,
       };
     }
   }
@@ -109,8 +120,8 @@ function toResult(result: SystemOneResult<Questions>): TypeSafeResult {
     model: result.model,
     answers,
     usage: {
-      inputTokens: result.usage.input_tokens,
-      outputTokens: result.usage.output_tokens,
+      inputTokens: result.usage.input_tokens ?? 0,
+      outputTokens: result.usage.output_tokens ?? 0,
     },
   };
 }

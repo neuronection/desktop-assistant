@@ -669,10 +669,10 @@ CREATE UNIQUE INDEX "PersonaToolRule_versionId_toolKey_key" ON "PersonaToolRule"
 CREATE UNIQUE INDEX "PersonaSkillDefault_versionId_skillKey_key" ON "PersonaSkillDefault"("versionId", "skillKey");
 
 -- CreateIndex
-CREATE UNIQUE INDEX "PersonaMediaAsset_sha256_kind_key" ON "PersonaMediaAsset"("sha256", "kind");
+CREATE INDEX "PersonaMediaAsset_kind_createdAt_idx" ON "PersonaMediaAsset"("kind", "createdAt");
 
 -- CreateIndex
-CREATE INDEX "PersonaMediaAsset_kind_createdAt_idx" ON "PersonaMediaAsset"("kind", "createdAt");
+CREATE UNIQUE INDEX "PersonaMediaAsset_sha256_kind_key" ON "PersonaMediaAsset"("sha256", "kind");
 
 -- Plan 87d: partial uniques (Prisma @@unique cannot express the scope filter).
 -- SQLite allows multiple NULLs in a unique index, so seedKey/legacySource...

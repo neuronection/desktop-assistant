@@ -41,6 +41,7 @@ import {
   type SpeechHudStyle,
 } from '@shared/speechHud';
 import type { AppConfig } from '@shared/config/AppConfig';
+import type { SetupWizardStepId } from '@shared/onboarding';
 import { buildSpeechHudMenuTemplate } from '@main/speechHudMenu';
 import { resizeTargetChanged } from '@main/windowResize';
 import { attachRenderCrashRecovery } from '@main/windowCrash';
@@ -65,6 +66,11 @@ const RESULT_WINDOW_SIZE = {
   MIN_WIDTH: 520,
   MIN_HEIGHT: 400,
 };
+
+/** Brand icon used by the launcher and every content window (taskbar/dock/alt-tab). */
+function appWindowIcon(): Electron.NativeImage {
+  return nativeImage.createFromPath(join(getAssetsPath(), 'icons', 'icon.png'));
+}
 
 // Transparency is a progressive enhancement (family window-look contract):
 // Cinnamon/Mint auto-minimizes always-on-top transparent frameless windows
@@ -168,6 +174,17 @@ export class WindowManager extends EventEmitter {
   private saveBoundsDebounce: NodeJS.Timeout | null = null;
   private saveDesktopBoundsDebounce: NodeJS.Timeout | null = null;
   private cornerResize: ({ corner: ResizeCorner } & { x: number; y: number; width: number; height: number }) | null = null;
+  private windowMove: {
+    window: BrowserWindow;
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+    lastX: number;
+    lastY: number;
+    startCursor: { x: number; y: number };
+    restore: { grabX: number; grabY: number; width: number; height: number } | null;
+  } | null = null;
 
   constructor() {
     super();
@@ -221,8 +238,7 @@ export class WindowManager extends EventEmitter {
       y = clampedRestore.y;
     }
 
-    const iconPath = join(getAssetsPath(), 'icons', 'icon.png');
-    const icon = nativeImage.createFromPath(iconPath);
+    const icon = appWindowIcon();
     const preloadMainPath = join(__dirname, '../preload/preload.generated.js');
 
     this.mainWindow = new BrowserWindow({
@@ -261,6 +277,7 @@ export class WindowManager extends EventEmitter {
         }
         this.mainWindow = null;
         await this.createMainWindow(false);
+        await this.loadApp();
       },
     });
 
@@ -344,6 +361,7 @@ export class WindowManager extends EventEmitter {
       minimizable: true,
       modal: false,
       hasShadow: !settingsLook.transparent,
+      icon: appWindowIcon(),
       webPreferences: getWebPreferences(isDev, preloadSettingsPath),
       title: 'Desktop Assistant Settings',
     });
@@ -1473,6 +1491,9 @@ export class WindowManager extends EventEmitter {
     });
 
     window.on('closed', () => {
+      if (this.windowMove?.window === window) {
+        this.windowMove = null;
+      }
       if (windowType === 'main') {
         this.debouncedSaveWindowPosition();
         this.mainWindow = null;
@@ -1580,7 +1601,9 @@ export class WindowManager extends EventEmitter {
 
   public showMainWindow(): void {
     if (!this.mainWindow || this.mainWindow.isDestroyed()) {
-      this.createMainWindow();
+      void this.createMainWindow()
+        .then(() => this.loadApp())
+        .catch((error) => console.error('Failed to recreate the launcher window:', error));
       return;
     }
 
@@ -1684,6 +1707,7 @@ export class WindowManager extends EventEmitter {
       maximizable: true,
       minimizable: true,
       hasShadow: !look.transparent,
+      icon: appWindowIcon(),
       webPreferences: getWebPreferences(isDev, preloadDesktopPath),
       title: 'Desktop Assistant',
     });
@@ -1747,6 +1771,27 @@ export class WindowManager extends EventEmitter {
 
   public getDesktopWindow(): BrowserWindow | null {
     return this.desktopWindow;
+  }
+
+  /** Show the desktop window and launch the setup guide there (tray/launcher entry points). */
+  public async openSetupWizard(step?: SetupWizardStepId): Promise<void> {
+    await this.showDesktopWindow();
+    const win = this.desktopWindow;
+    if (!win || win.isDestroyed()) {
+      return;
+    }
+    const payload = step ? { step } : {};
+    const send = (): void => {
+      if (!win.isDestroyed()) {
+        win.webContents.send('setup:open', payload);
+      }
+    };
+    if (win.webContents.isLoading()) {
+      win.webContents.once('did-finish-load', send);
+    } else {
+      send();
+    }
+    win.focus();
   }
 
   /**
@@ -1814,6 +1859,7 @@ export class WindowManager extends EventEmitter {
       maximizable: true,
       minimizable: true,
       hasShadow: !look.transparent,
+      icon: appWindowIcon(),
       webPreferences: getWebPreferences(isDev, preloadPath),
       title,
     });
@@ -1896,7 +1942,9 @@ export class WindowManager extends EventEmitter {
         void this.showDesktopWindow();
         return;
       }
-      this.createMainWindow();
+      void this.createMainWindow()
+        .then(() => this.loadApp())
+        .catch((error) => console.error('Failed to recreate the launcher window:', error));
       return;
     }
 
@@ -2108,17 +2156,62 @@ export class WindowManager extends EventEmitter {
     this.cornerResize = null;
   }
 
-  moveMainWindowBy(dx: number, dy: number): void {
-    if (!this.mainWindow || this.mainWindow.isDestroyed()) {
+  beginWindowMove(window: BrowserWindow | null): void {
+    if (!window || window.isDestroyed()) {
       return;
     }
-    const [x, y] = this.mainWindow.getPosition();
-    const [width, height] = this.mainWindow.getSize();
-    const workArea = screen.getDisplayMatching({ x, y, width, height }).workArea;
-    const moved = computeMovedPosition(x, y, dx, dy, width, height, workArea);
-    if (moved.x !== x || moved.y !== y) {
-      this.mainWindow.setPosition(moved.x, moved.y);
+    const [x, y] = window.getPosition();
+    const [width, height] = window.getSize();
+    const startCursor = screen.getCursorScreenPoint();
+    let restore: { grabX: number; grabY: number; width: number; height: number } | null = null;
+    if (typeof window.isMaximized === 'function' && window.isMaximized()) {
+      const normal = window.getNormalBounds();
+      const horizontal = width > 0 ? Math.min(1, Math.max(0, (startCursor.x - x) / width)) : 0;
+      restore = {
+        grabX: Math.round(horizontal * normal.width),
+        grabY: Math.max(0, startCursor.y - y),
+        width: normal.width,
+        height: normal.height,
+      };
     }
+    this.windowMove = { window, x, y, width, height, lastX: x, lastY: y, startCursor, restore };
+  }
+
+  updateWindowMove(dx: number, dy: number): void {
+    const move = this.windowMove;
+    if (!move || move.window.isDestroyed()) {
+      return;
+    }
+    if (move.restore) {
+      const normal = move.restore;
+      const restoredX = Math.round(move.startCursor.x - normal.grabX);
+      const restoredY = Math.round(move.startCursor.y - normal.grabY);
+      move.window.unmaximize();
+      move.window.setBounds({ x: restoredX, y: restoredY, width: normal.width, height: normal.height });
+      move.x = restoredX;
+      move.y = restoredY;
+      move.width = normal.width;
+      move.height = normal.height;
+      move.lastX = restoredX;
+      move.lastY = restoredY;
+      move.restore = null;
+    }
+    const targetX = move.x + dx;
+    const targetY = move.y + dy;
+    const display = screen.getDisplayNearestPoint({
+      x: Math.round(targetX + move.width / 2),
+      y: Math.round(targetY + move.height / 2),
+    });
+    const moved = computeMovedPosition(move.x, move.y, dx, dy, move.width, move.height, display.workArea);
+    if (moved.x !== move.lastX || moved.y !== move.lastY) {
+      move.lastX = moved.x;
+      move.lastY = moved.y;
+      move.window.setPosition(moved.x, moved.y);
+    }
+  }
+
+  endWindowMove(): void {
+    this.windowMove = null;
   }
 
   public centerWindow(window: BrowserWindow | null): void {

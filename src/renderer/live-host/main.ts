@@ -5,6 +5,7 @@ import { splitSpeechChunks } from '@shared/text/speech-chunks';
 import { LIVE_SPOKEN_MAX_CHARS, type LiveState } from '@shared/live';
 import { TEXT } from '@shared/constants/text';
 import { applyRendererLocale } from '@renderer/shared/i18nBootstrap';
+import { markRendererReady } from '@renderer/shared/rendererReady';
 
 interface StartPayload {
   bargeInOnSpeakers: boolean;
@@ -269,3 +270,4 @@ subscribeRecorder();
 watchDevices();
 
 window.electronAPI.liveHostReady();
+markRendererReady('live-host.html');

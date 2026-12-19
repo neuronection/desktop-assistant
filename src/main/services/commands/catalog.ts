@@ -260,6 +260,15 @@ export function builtinEntries(): CommandEntry[] {
       'preferences'
     ),
     nav(
+      'nav:open-setup',
+      'nav:open-setup',
+      TEXT.COMMAND_OPEN_SETUP,
+      TEXT.COMMAND_OPEN_SETUP_SUBTITLE,
+      'book-open',
+      ['setup', 'wizard'],
+      'guide onboarding configure'
+    ),
+    nav(
       'nav:hide-launcher',
       'nav:hide-launcher',
       TEXT.COMMAND_HIDE,

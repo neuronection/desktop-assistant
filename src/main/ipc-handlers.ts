@@ -98,6 +98,7 @@ import { registerUsageIpc } from '@main/ipc/usage';
 import { registerEgressIpc } from '@main/ipc/egress';
 import { registerClipboardIpc } from '@main/ipc/clipboard';
 import { registerOnboardingIpc } from '@main/ipc/onboarding';
+import { registerSetupIpc } from '@main/ipc/setup';
 import { OnboardingService } from '@main/services/OnboardingService';
 import { ClipboardService } from '@main/services/ClipboardService';
 import { registerTranslationIpc } from '@main/ipc/translation';
@@ -117,7 +118,7 @@ import { setCaptureService } from '@main/ai/tools/capture-bridge';
 import { CaptureService } from '@main/services/capture/CaptureService';
 import { CaptureSources } from '@main/services/capture/sources';
 import { createWindowGeometryProvider } from '@main/services/capture/geometry';
-import { RegionCapture } from '@main/services/capture/region';
+import { RegionCapture, clipboardImageReader } from '@main/services/capture/region';
 import { captureTempDir, ensureCaptureTempDir, sweepCaptureTemp } from '@main/services/capture/temp';
 import { CAPTURE_HIDE_SETTLE_MS, intentForCaptureStyle } from '@shared/capture';
 import { registerUpdatesIpc } from '@main/ipc/updates';
@@ -523,6 +524,9 @@ export function setupIpcHandlers(
     },
     openSettings: () => {
       void windowManager.showSettingsWindow();
+    },
+    openSetupWizard: () => {
+      void windowManager.openSetupWizard();
     },
     hideLauncher: () => {
       windowManager.hideMainWindow();
@@ -1423,6 +1427,7 @@ export function setupIpcHandlers(
   registerEgressIpc();
   registerClipboardIpc({ clipboardService });
   registerOnboardingIpc({ onboardingService });
+  registerSetupIpc({ configService, windowManager, hotkeyService, trayManager });
   registerDocsIpc({ configService });
   registerAppsIpc({ configService, appService, mcpManager, contextDigests });
   registerSchedulesIpc({ scheduleService });
@@ -1465,7 +1470,10 @@ export function setupIpcHandlers(
       getSources: (options) => desktopCapturer.getSources(options),
     }),
     geometry: createWindowGeometryProvider(),
-    region: new RegionCapture({ directory: () => captureTemp }),
+    region: new RegionCapture({
+      directory: () => captureTemp,
+      readClipboardImage: clipboardImageReader(clipboard),
+    }),
     displays: () => screen.getAllDisplays(),
     cursorPoint: () => screen.getCursorScreenPoint(),
     ownWindowTitles: () =>

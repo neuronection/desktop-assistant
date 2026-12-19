@@ -1,5 +1,86 @@
 ## [Unreleased]
 
+- **0.14.0-rc.1 W5 closure:** `verify:schema` now regenerates the Prisma diff and gates `src/main/resources/schema.sql` (and the regenerated file fixes the `PersonaMediaAsset` index-order drift); a captured `schema-v7.sql` fixture proves the v7 ladder converges with a fresh head boot; per-file coverage floors cover the largest new 0.14 modules; persona version history/diff and a persona/language e2e spec are tested; pack `sensitiveGlobs` are enforced before any content excerpt or feedback example reaches the decision model; the speech cache creates its directory `0700` and files `0600`; version documents are rejected when they belong to another product; tray initialization failures are recorded and surfaced by `--smoke` (`SMOKE_TRAY_OK`/`SMOKE_TRAY_FAILED`); packaged renderer smoke proves every entry executed its bootstrap via a readiness marker; and packaging no longer duplicates `src/main/resources`, packs stale `dist/main` leftovers, or ships the unreferenced `assets/demo/demo.gif`.
+- **i18n gaps closed:** built-in hotkey labels (`defaultHotkeyLabel`/`localizeHotkeys`, refreshed on language switch), funding-card sponsor descriptions and Commands-tab source badges now route through `TEXT` in all six dictionaries (3,176 keys).
+- **Docs and visual tour:** README supported providers, testing counts/coverage floors, STATUS, capabilities and the re-captured visual tour (new scenes: compact model chooser, desktop welcome workspace, setup wizard; approval step in search; corrected persona captions) are brought up to date.
+- **Shortcuts sheet height:** raised the in-flow scroll ceiling (22rem → 26rem) so the fresh-install layout, including the three new desktop in-window chords, fits without an internal scrollbar.
+
+- **Unified model search:** the compact model chooser, expanded launcher and desktop context bar now share one provider projection, fuzzy filter and localized search labels (`ModelCombobox` wraps the library Combobox for desktop/expanded) — matching by model or provider name with identical no-match states. The compact chooser gained `↑`/`↓`/`Home`/`End`/`Enter` keyboard navigation with `aria-activedescendant`, focus return to the chip on select/`Escape`, scroll-into-view for the active option, correct non-popup ARIA when it opens the setup guide, and auto-closes if provider config disappears.
+- **Smooth window dragging:** frameless launcher/desktop dragging now runs through a screen-coordinate drag session captured in main (`window:move-start`/`update`/`end`, fire-and-forget send channels so there is no per-frame invoke roundtrip). Updates carry the absolute delta from the drag origin (no client-coordinate feedback loop or relative-delta drift), dedupe unchanged frames, ignore duplicate starts, finish on pointer cancel/blur/unmount, exclude dialogs/menus/listboxes/no-drag regions, and work consistently in compact launcher, expanded launcher and desktop windows (including multi-monitor clamping). Dragging a maximized desktop window restores it under the cursor on the first drag frame. The old CSS `-webkit-app-region` drag regions were removed from the chat surfaces so there is one drag path.
+
+- **Compact launcher model selection:** the compact launcher composer toolbar now has a discreet active-model chip that opens an in-flow scrollable chooser (per provider, with **Use default model** when an override is set), or launches the setup guide when no provider is configured. Chooses per-conversation model overrides through the existing metadata path.
+
+- **Desktop window brand icon:** the desktop window (plus Settings and the result viewer) now passes the approved `assets/icons/icon.png` (verbatim `square-512.png` from the brand kit) to `BrowserWindow`, matching the launcher and pack windows in the taskbar/dock/window switcher.
+
+### Desktop mode redesign and setup guide (plan 89)
+
+- **Three-zone desktop workspace:** the desktop window now renders a
+  collapsible sidebar (256 px expanded / 64 px icon rail, brand + **Local**
+  identity, one unified search over conversation titles and message content
+  with grouped results and keyboard navigation, compact nav group for
+  Chats/Commands/Mini-apps/Memory, Setup guide entry, themed/labelled
+  session list), a centered `ChatPanel variant="page"` column with the
+  integrated top bar and a composer context bar (model picker, persona
+  picker, per-conversation Speak toggle), and the tabbed **Context** panel
+  (Session / Activity / Tools) that docks at ≥1240 px and overlays below,
+  with persisted `desktopSidebarCollapsed` and `inspectorTab` UI state.
+- **Welcome hero and composer polish:** `ChatWelcome` hero with active
+  model/persona/Local context and capability-backed suggestion cards
+  (inserts real slash commands without sending), setup CTA/run-setup-guide
+  button, onboarding card placement, raised composer styling and desktop
+  shortcuts `Ctrl+F` / `Ctrl+N` / `Ctrl+B` (documented in the shortcuts
+  sheet).
+- **Complete re-runnable setup guide:** library `Wizard` shell with seven
+  steps (Welcome & language, AI provider, Models & tasks, Voice & speech,
+  Safety/permissions/privacy, Optional integrations, Review & finish),
+  staged draft applied atomically on Finish via main-validated
+  `setup:complete` (provider connect persists immediately), versioned
+  `onboarding.setupWizard` metadata, `setup:dismiss`/`setup:open`/
+  `setup:request-open` plumbing, once-per-version first-desktop auto-open,
+  `/setup` command, and entry points in the desktop hero/sidebar, palette,
+  tray, Settings → General and Settings → API (extracted shared
+  `ProviderSetupFlow`; no duplicated provider wizard code).
+- **Docs:** updated launcher/desktop, getting-started, settings and
+  renderer/windows guides; IPC docs/preload regenerated.
+- **Auto-expanded launcher on longer conversations:** summoning the launcher
+  on an active conversation with more than one user or assistant message now
+  opens expanded mode so the full exchange is visible; single-exchange
+  conversations stay compact. The desktop sidebar's Chats/Commands/
+  Mini-apps/Memory/Setup guide navigation moved to a single compact header
+  row, freeing the history list.
+- **Desktop composer and history polish:** model and persona pickers (plus the
+  Speak toggle) moved from the row above the composer into the composer's
+  bottom toolbar beside attach, capture, dictation, live and send. History
+  rows were rebuilt with a two-line title/time layout and a single ⋯ actions
+  menu (Rename / Export / Delete) instead of always-rendered inline controls;
+  **New chat** moved next to the search field, footer controls were tightened,
+  and desktop scrollbars are slim and arrow-less with no right-side padding.
+- **Expanded launcher parity and view switcher fix:** expanded launcher mode
+  now also carries the model picker, persona picker and Speak toggle in the
+  composer footer (removed from the header), and the header's ViewSwitcher
+  popover is no longer clipped by the scrollable actions strip.
+- **Follow-up sends expand the launcher:** submitting a second or later user
+  message from compact launcher mode auto-expands to the full transcript so
+  earlier exchanges remain visible while the new reply streams; the first
+  message still stays compact.
+- **Discreet composer context controls:** the model and persona triggers are
+  borderless until hovered/focused/opened, use a compact 12px height-30px
+  pill, size to their label up to 200px with tooltip, and the redundant clear
+  "×" button is gone ("Use default model" stays in the menu).
+
+### Audit remediation wave 1 — default approvals, BYO calendar truth, shell-confinement honesty, hotkey/launcher fixes
+
+- **Default tool verification is now Cautious.** The shipped `tools.classDefaults.stateChanging` default moves from the old Trusted-workspace `never` to `standard`: state-changing, network and capture tools ask until approved, and destructive tools keep every-call confirmation. Config schema v4 flips the old persisted `never` default once; an explicit v4 Trusted-workspace choice is preserved and remains an opt-in preset. Read-only network/capture tools — `web_fetch`, `web_search`, `translate`, `mcp_resource`, `screen_capture`, `recall_screenshot` — plus `clipboard_read` have built-in always-ask defaults unless overridden per tool. Settings copy, six dictionaries, user/dev guides, README and `docs/capabilities.json` now state the Cautious default and the opt-in Trusted-workspace behavior truthfully.
+- **Calendar OAuth is documented as BYO by design.** `.env.example`, `bundledClientIds.ts`/`ProviderCatalog.ts` comments, `docs/user/calendar.md`, `docs/dev/cloud-connectors.md` and `docs/dev/packaging.md` now say this release ships no bundled OAuth client ids: supply `DESKTOP_GOOGLE_CLIENT_ID` / `DESKTOP_GOOGLE_CLIENT_SECRET` / `DESKTOP_MICROSOFT_CLIENT_ID` in the repo-root `.env` (dev) or `<userData>/.env` (packaged), or the real environment.
+- **Shell confinement claims corrected.** Docs now say file tools are confined to granted roots while `run_shell` only confines its working directory — the command runs with OS-user access and confirms every call; `docs/capabilities.json` proof updated.
+- **`Start Voice Recording` hotkey wired again.** It shows the launcher and calls the existing dictation path (`launcher:start-dictation` / HUD when active) instead of sending an unbridged dead event; the unused `hotkey:start-recording` event descriptor was removed and IPC docs/preload regenerated.
+- **Provider setup honors `bindDecision`.** `provider:setup-preset` now forwards `bindDecision` (and the rest of the review options) through the IPC whitelist, so connect-phase setup no longer auto-binds a decision model the reviewer deselected.
+- **Launcher crash/show recovery loads the page.** Recreating the launcher after a renderer crash or destroy (and `showMainWindow`/`toggleMainWindow` after destroy) now awaits `loadApp()` so the window never opens blank.
+- **Windows region capture reads the snipping result.** The production `RegionCapture` now gets the Electron clipboard image reader it needs; shared `clipboardImageReader` adapter documented/tested.
+- **Renderer crash diagnostics reach `logs/main.log`.** `system:renderer-error` and default `windowCrash` logging now write bounded log lines through `logLine` in addition to console.
+- **`open_app` input hardened.** Model-supplied app names are restricted to plain application-name characters (no paths/shell metacharacters) and the Windows `cmd /c start` invocation quotes the validated name.
+- **Docs:** fixed the README "only traffic" claim (full destination list linked), README MCP-preset wording, README shell-confinement wording, and the user-guide index now lists the 7 previously missing guide pages; privacy page lists embeddings/calendar traffic.
+
 ### Fixed
 
 - **AI provider/model conflicts and multimodal embeddings slots.** Duplicate provider names and duplicate model ids/labels now raise specific errors instead of generic failures; embeddings models can carry `text`/`vision` input modalities while remaining slot-exclusive to the embeddings task.
@@ -500,14 +581,14 @@
 ### Interface language switching (plan 73 P7)
 
 - The English dictionary is now generated from `TEXT` by a static
-  TypeScript-AST extractor (`2,783` keys; `npm run i18n` fails when stale).
+  TypeScript-AST extractor (`3,176` keys; `npm run i18n` fails when stale).
 - A runtime resolver (`setLocale`/`t`/`pluralize`) makes every `TEXT.KEY`
   read locale-aware with English fallback; `app.language` persists through
   configuration and General → Appearance switches it. Main rebuilds the tray
   and speech HUD menus after the switch and reloads every renderer.
 - Mini-app pack titles, descriptions and config/rule/live labels resolve in
   the active locale over the pack's declared default.
-- All six dictionaries are complete at 2,783 keys: `el`, `es`, `de`, `fr`
+- All six dictionaries are complete at 3,176 keys: `el`, `es`, `de`, `fr`
   and `zh-Hans` were drafted with `gpt-6-luna`; `zh-Hans` also passed the
   luna `--review --apply` second pass. The `check:zh-hans` gate now rejects an
   absent or empty catalogue and keeps its offline self-test.

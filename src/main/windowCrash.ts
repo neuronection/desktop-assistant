@@ -1,6 +1,7 @@
 import type { BrowserWindow } from 'electron';
 import { TEXT } from '@shared/constants/text';
 import { notifyUser } from '@main/services/NotificationService';
+import { logLine } from '@main/log';
 
 export type CrashRecoveryRole = 'launcher' | 'settings' | 'desktop' | 'result' | 'pack' | 'overlay';
 
@@ -16,7 +17,15 @@ export interface RenderCrashRecoveryOptions {
  * user gets one deduped notice, and persistent windows are recreated.
  * The handler is inert once the window object is already destroyed. */
 export function attachRenderCrashRecovery(window: BrowserWindow, options: RenderCrashRecoveryOptions): void {
-  const log = options.log ?? console;
+  const log = options.log ?? {
+    error: (...args: unknown[]) => {
+      const line = args
+        .map((arg) => (arg instanceof Error ? (arg.stack ?? arg.message) : String(arg)))
+        .join(' ');
+      console.error(line);
+      logLine('error', line.slice(0, 8000));
+    },
+  };
   window.webContents.on('render-process-gone', (_event, details) => {
     if (window.isDestroyed()) {
       return;

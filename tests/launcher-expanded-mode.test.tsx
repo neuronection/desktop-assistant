@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, it, expect, afterEach, beforeAll, vi } from 'vitest';
 import { StrictMode } from 'react';
-import { act, cleanup, render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { act, cleanup, render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { ChatApp } from '@renderer/chat-react/ChatApp';
 import { AppConfig, DEFAULT_CONFIG } from '@shared/config/AppConfig';
 import { TEXT } from '@shared/constants/text';
@@ -116,6 +116,16 @@ describe('launcher expanded mode', () => {
     fireEvent.click(screen.getByRole('menuitemradio', { name: new RegExp(TEXT.VIEW_COMPACT) }));
     await waitFor(() => expect(container.querySelector('[data-as="chat-panel-header"]')).toBeNull());
     expect(container.querySelector('aside')).toBeNull();
+  });
+
+  it('puts model and persona controls in the composer footer instead of the header', async () => {
+    const container = await renderExpanded();
+    const header = container.querySelector('[data-as="chat-panel-header"]') as HTMLElement;
+    expect(header.querySelector('[data-as="persona-header-identity"]')).toBeNull();
+    const group = screen.getByRole('group', { name: TEXT.DESKTOP_CONTEXT_BAR_LABEL });
+    const composer = container.querySelector('[data-as="chat-composer"]') as HTMLElement;
+    expect(composer.contains(group)).toBe(true);
+    expect(within(group).getByRole('button', { name: TEXT.INSPECTOR_SPEAK })).toBeTruthy();
   });
 
   it('keeps Clear out of the panel header and at the foot of the history rail', async () => {

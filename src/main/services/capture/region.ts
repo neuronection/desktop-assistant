@@ -44,6 +44,37 @@ const MACOS_TOOL: RegionTool = {
 const PROBE_TIMEOUT_MS = 2_500;
 const CAPTURE_TIMEOUT_MS = 180_000;
 
+/** Adapt Electron's async ClipboardItem API (Electron 44+) to the byte reader
+ * RegionCapture expects on Windows: the snipping overlay writes an image/png
+ * item to the system clipboard. */
+export interface ClipboardImageItemLike {
+  readonly types: readonly string[];
+  getType(type: string): Promise<unknown>;
+}
+
+export function clipboardImageReader(clipboardApi: {
+  read(): Promise<readonly ClipboardImageItemLike[]>;
+}): () => Promise<Buffer | null> {
+  return async () => {
+    const items = await clipboardApi.read();
+    for (const item of items) {
+      const type = item.types.find((candidate) => candidate.startsWith('image/'));
+      if (!type) {
+        continue;
+      }
+      const payload = await item.getType(type);
+      if (!(payload instanceof Blob)) {
+        continue;
+      }
+      const bytes = Buffer.from(await payload.arrayBuffer());
+      if (bytes.length > 0) {
+        return bytes;
+      }
+    }
+    return null;
+  };
+}
+
 export interface RegionCaptureDeps {
   platform?: NodeJS.Platform;
   exec?: CaptureExec;

@@ -14,6 +14,7 @@ import { AppConfig } from '@shared/config/AppConfig';
 import { applyTheme } from '@renderer/settings-react/theme';
 import { applyRendererLocale } from '@renderer/shared/i18nBootstrap';
 import type { SpeechHudStyle } from '@shared/speechHud';
+import { markRendererReady } from '@renderer/shared/rendererReady';
 
 function themeFromParam(value: string | null): ThemeType | null {
   if (!value) {
@@ -40,6 +41,7 @@ async function bootstrap(): Promise<void> {
         <SpeechHudCapture capture={capture} />
       </React.StrictMode>
     );
+    markRendererReady('speech-overlay.html');
     return;
   }
 
@@ -76,6 +78,7 @@ async function bootstrap(): Promise<void> {
       </ErrorBoundary>
     </React.StrictMode>
   );
+  markRendererReady('speech-overlay.html');
 }
 
 void bootstrap();

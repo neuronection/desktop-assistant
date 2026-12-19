@@ -168,7 +168,7 @@ describe('MainConfigService', () => {
       { model: 'legacy', inputMicrosPerMillion: 1_250_000, outputMicrosPerMillion: 10_000_000 },
     ]);
     const onDisk = JSON.parse(readFileSync(join(dataDir, 'config.json'), 'utf-8'));
-    expect(onDisk.schemaVersion).toBe(3);
+    expect(onDisk.schemaVersion).toBe(4);
     expect(onDisk.usage.pricing[0].inputPerMillion).toBeUndefined();
   });
 
@@ -200,7 +200,7 @@ describe('MainConfigService', () => {
     const svc = await freshConfigService();
     await svc.loadConfig();
     const cfg = svc.getConfig();
-    expect(cfg.schemaVersion).toBe(3);
+    expect(cfg.schemaVersion).toBe(4);
     expect(cfg.theme).toBe('light');
     expect(cfg.behavior.autoScroll).toBe(true);
     expect((cfg as unknown as Record<string, unknown>).junk).toBeUndefined();
@@ -208,7 +208,7 @@ describe('MainConfigService', () => {
     expect((cfg.tools as unknown as Record<string, unknown>).junkTool).toBeUndefined();
 
     const onDisk = JSON.parse(readFileSync(join(dataDir, 'config.json'), 'utf-8'));
-    expect(onDisk.schemaVersion).toBe(3);
+    expect(onDisk.schemaVersion).toBe(4);
   });
 
   it('writes strict config output only (unknown keys never reach disk)', async () => {
@@ -217,7 +217,7 @@ describe('MainConfigService', () => {
     await svc.updateConfig({ junkTop: true } as never);
     const onDisk = JSON.parse(readFileSync(join(dataDir, 'config.json'), 'utf-8'));
     expect(onDisk.junkTop).toBeUndefined();
-    expect(onDisk.schemaVersion).toBe(3);
+    expect(onDisk.schemaVersion).toBe(4);
   });
 
   it('round-trips window state', async () => {

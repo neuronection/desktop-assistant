@@ -35,20 +35,39 @@ If you enabled "Launch on system startup", the app starts hidden in the
 tray (on macOS the window opens at login instead). You can turn autostart
 off in **Settings → General**.
 
-## 3. Connect an AI provider
+## 3. Run the setup guide
 
-Chat needs at least one AI model. The fastest path:
+Chat needs at least one AI model. The guided setup walks through the main
+components in seven steps: **Welcome & language**, **AI provider**,
+**Models & tasks**, **Voice & speech**, **Safety, permissions & privacy**,
+**Optional integrations**, and **Review & finish**.
 
-1. Open **Settings** — from the tray menu, or press the
-   **Open Settings** hotkey (default `Ctrl+,` / `Cmd+,`).
-2. Go to the **API Settings** tab. A **Set up AI** card appears on first
-   run (it is also offered from the chat empty state and the tray menu).
-3. Pick a provider card — OpenAI, Google Gemini, OpenRouter, Anthropic,
-   Groq, Mistral, DeepSeek, or local **Ollama** (detected automatically
-   when it is running).
-4. Paste your API key and press **Set up automatically**. The key is
-   validated against the vendor, the curated models are added, and the
-   default text, vision and transcription models are bound.
+- On a first desktop launch the guide opens automatically once. You can
+  also open it from the desktop hero (**Set up Desktop Assistant** / **Run
+  setup guide**), the desktop sidebar **Setup guide**, the command palette
+  (`/setup`), the tray **Set up AI…** entry, **Settings → General → Run
+  setup guide**, or **Settings → API Settings → Set up AI** (which opens at
+  the AI provider step).
+- In **AI provider**, pick a provider card — OpenAI, Google Gemini,
+  OpenRouter, Anthropic, Groq, Mistral, DeepSeek, or local **Ollama**
+  (detected automatically when it is running) — paste your API key and
+  press **Set up automatically**. The key is validated against the vendor,
+  the curated models are added to your list, and the review step lets you
+  choose which defaults to fill. The key is stored in the OS keyring
+  immediately; the provider connection is kept even if you close the guide
+  afterwards.
+- **Models & tasks** assigns the main tasks (chat, vision, transcription,
+  speech, OCR, embeddings, decision). Only Chat is required to start a
+  conversation; you can explicitly continue without a chat model.
+- **Voice & speech**, **Safety, permissions & privacy**, and **Optional
+  integrations** cover dictation/spoken replies, microphone access, tool
+  approval presets, network egress, clipboard history, granted folders and
+  deep links to search, translation, calendar, MCP apps, mini-apps and
+  personas. Changes on these steps are staged and applied atomically when
+  you press **Finish**; **Skip for now** or closing discards the staged
+  changes.
+- Re-running the guide pre-fills your current setup and never deletes
+  providers, models, conversations, personas or other data.
 
 Your API key is stored in your operating system's keyring (via Electron
 `safeStorage`), never in a config file. If a Linux session has no keyring
@@ -86,7 +105,9 @@ The first launch shows a small welcome card in the empty transcript. It names
 the summon hotkey, lists the OS permissions the assistant can use (microphone
 for dictation, screen recording for screen questions, accessibility for
 selection capture) and links to **Settings → General**, where a row offers **Request** when the OS can still prompt and **Open
-settings** when it cannot (for example after a denial). **Got it** hides the card; **Show
+settings** when it cannot (for example after a denial). The setup guide's
+**Safety, permissions & privacy** and **Voice & speech** steps offer the same
+permission actions. **Got it** hides the card; **Show
 the welcome card again** in General brings it back.
 
 Linux manages these permissions in the desktop environment, so the rows read

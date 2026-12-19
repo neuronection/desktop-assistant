@@ -1,7 +1,7 @@
 import { BrowserWindow } from 'electron';
 import type { AppConfig } from '@shared/config/AppConfig';
 import { AiTask, type IPCResponse, type LLMProvider, type SetupProviderResult } from '@shared/types';
-import { setDefaultModel, setupProviderFromPreset } from '@main/ai/providers/setup';
+import { sanitizeSetupOptions, setDefaultModel, setupProviderFromPreset } from '@main/ai/providers/setup';
 import { SecretService, providerSecretKey } from '@main/services/SecretService';
 import type { MainConfigService } from '@main/services/ConfigService';
 import { register } from './register';
@@ -52,18 +52,10 @@ export function registerProviderIpc(deps: ProviderIpcDeps): void {
     }
   });
 
-  register(IPC['provider:setup-preset'], async (_event, presetKey: string, apiKey: string, name?: string, options?: { curatedIds?: string[]; bindChat?: boolean; bindVision?: boolean; bindStt?: boolean; bindEmbeddings?: boolean }): Promise<SetupProviderResult> => {
+  register(IPC['provider:setup-preset'], async (_event, presetKey: string, apiKey: string, name?: string, options?: { curatedIds?: string[]; bindChat?: boolean; bindVision?: boolean; bindStt?: boolean; bindEmbeddings?: boolean; bindDecision?: boolean }): Promise<SetupProviderResult> => {
     try {
       const safeName = name?.trim() ? name.trim().slice(0, 80) : undefined;
-      const safeOptions = options
-        ? {
-            ...(options.curatedIds ? { curatedIds: options.curatedIds.slice(0, 30) } : {}),
-            ...(options.bindChat !== undefined ? { bindChat: options.bindChat } : {}),
-            ...(options.bindVision !== undefined ? { bindVision: options.bindVision } : {}),
-            ...(options.bindStt !== undefined ? { bindStt: options.bindStt } : {}),
-            ...(options.bindEmbeddings !== undefined ? { bindEmbeddings: options.bindEmbeddings } : {}),
-          }
-        : undefined;
+      const safeOptions = sanitizeSetupOptions(options);
       const setupStore = {
         getConfig: () => configService.getConfig(),
         addLLMProvider: (provider: Omit<LLMProvider, 'id'>) => configService.addLLMProvider(provider),

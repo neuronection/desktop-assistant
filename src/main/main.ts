@@ -79,6 +79,13 @@ app.whenReady().then(async () => {
       return;
     }
     await reportSmoke('SMOKE_CATALOG_OK');
+    const trayError = desktopAssistant.getTrayError();
+    if (trayError) {
+      await reportSmoke(`SMOKE_TRAY_FAILED: ${trayError}`, process.stderr);
+      app.exit(1);
+      return;
+    }
+    await reportSmoke('SMOKE_TRAY_OK');
     if (app.isPackaged) {
       const bridge = await verifyRendererBridge();
       if (bridge !== 'ok') {

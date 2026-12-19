@@ -26,10 +26,13 @@ Configuration: `electron-builder.json` — appId
 - `prisma/schema.prisma` (extraResources; nothing reads it at runtime —
   boot uses `resources/schema.sql`)
 - the runtime contracts (extraResources): `contracts/cloud-providers.json`
-  plus `src/main/resources/**` (SQL bootstrap + the sandbox child)
+  plus `src/main/resources/**` (SQL bootstrap + the sandbox child) — shipped
+  once under `resources/`, never duplicated inside the asar
+- the build removes `dist/main`/`dist/preload` before compiling so stale
+  artifacts from older layouts cannot be packed into the asar
 - `src/packs/*/docs` + their `docs-tree.json` (pack documentation the
   renderer reads)
-- `assets/**` (icons, demo assets) — including the packaged app icons
+- `assets/**` (icons) — including the packaged app icons
   (`icon.png`, `icon.ico`, `icon.icns`, `icon-64.png`, `icon-32.ico`)
   and the per-platform tray icons (`tray-icon.ico` on Windows,
   `tray-icon.png` on Linux and macOS fallback, and
@@ -56,7 +59,7 @@ tray masks and SVG absence with
 
 | Runtime asset | Source | Format / sizes | Consumer |
 |---|---|---|---|
-| `assets/icons/icon.png` | `sources/square-512.png` (verbatim) | 512×512 PNG | README logo, Linux electron-builder icon, main/pack window icon (`src/main/window.ts`, `src/main/apps/windows.ts`) |
+| `assets/icons/icon.png` | `sources/square-512.png` (verbatim) | 512×512 PNG | README logo, Linux electron-builder icon, launcher/desktop/settings/result/pack window icon (`src/main/window.ts`, `src/main/apps/windows.ts`) |
 | `assets/icons/icon-64.png` | `square-512.png` (derived) | 64×64 PNG | small runtime raster icon |
 | `assets/icons/icon.ico` | `square-512.png` (derived) | multi-size ICO: 16, 24, 32, 48, 64, 128, 256 | Windows NSIS icon (`electron-builder.json`) |
 | `assets/icons/icon-32.ico` | `square-512.png` (derived) | multi-size ICO: 16, 32, 48 | legacy Windows icon path |
@@ -113,7 +116,7 @@ test.
    the updater reads) → native-module assertion per artifact →
    **packaged smoke test on every platform** (frozen bundle + `--smoke`
    readiness flag + throwaway `DESKTOP_ASSISTANT_DATA_DIR`, must print
-   `SMOKE_OK`, `SMOKE_CATALOG_OK`, `SMOKE_BRIDGE_OK` and
+   `SMOKE_OK`, `SMOKE_CATALOG_OK`, `SMOKE_TRAY_OK`, `SMOKE_BRIDGE_OK` and
    `SMOKE_RENDERERS_OK` — the last one loads every renderer entry from
    the bundle, so a page that failed to ship fails the release instead
    of printing one console line; Windows uses `--enable-logging`
@@ -162,4 +165,7 @@ Releases run only in CI; local `npm run dist` is for testing packaging.
   release so signed silent updates remain a config flip. A loopback
   E2E feed is available behind `DESKTOP_UPDATE_E2E=1` +
   `DESKTOP_UPDATE_E2E_URL` and never activates in production builds.
-- The `.env` file is dev/CLI-only; packaged builds never read it.
+- Packaged builds read `<userData>/.env` (dev/source runs read the repo-root
+  `.env`) through `src/main/loadEnv.ts`; a real shell environment variable
+  wins. Use it for BYO calendar OAuth client values (see
+  `docs/user/calendar.md`); values are never logged.

@@ -1,9 +1,11 @@
 import { z } from 'zod';
 import { AiTask, ConversationSettings, BehaviorSettings, HotkeyAction, HotkeySettings, LLMProvider, LLMProviderType, ModelCapability, Preferences, UpdateSettings, VoiceSettings, WindowSettings, TaskAssignmentMap, TaskFallbackMap } from '../types';
+import { defaultHotkeyLabel, localizeHotkeys } from '../shortcuts';
 import { CONFIG_SCHEMA_VERSION, stripUnknownKeys } from './configVersion';
 import type { UsageSettings } from '@shared/usage';
 import type { EgressSettings } from '@shared/egress';
 import type { ClipboardSettings } from '@shared/clipboard';
+import { DEFAULT_SETUP_WIZARD_STATE, SETUP_WIZARD_VERSION } from '@shared/onboarding';
 import type { OnboardingSettings } from '@shared/onboarding';
 import type { ToolAppsSettings } from '../apps';
 import type { InstalledMiniApp, MiniAppsSettings, MiniAppSourceRecord, SourceInstallRecord } from '../app-pack';
@@ -412,73 +414,73 @@ export const DEFAULT_CONFIG: AppConfig = {
     [HotkeyAction.ToggleWindow]: {
       action: HotkeyAction.ToggleWindow,
       accelerator: 'Control+Space',
-      label: 'Toggle App Window',
+      label: defaultHotkeyLabel(HotkeyAction.ToggleWindow),
       isEditable: true,
     },
     [HotkeyAction.OpenSettings]: {
       action: HotkeyAction.OpenSettings,
       accelerator: 'CommandOrControl+,',
-      label: 'Open Settings',
+      label: defaultHotkeyLabel(HotkeyAction.OpenSettings),
       isEditable: true,
     },
     [HotkeyAction.StartRecording]: {
       action: HotkeyAction.StartRecording,
       accelerator: null,
-      label: 'Start Voice Recording',
+      label: defaultHotkeyLabel(HotkeyAction.StartRecording),
       isEditable: true,
     },
     [HotkeyAction.ToggleExpand]: {
       action: HotkeyAction.ToggleExpand,
       accelerator: null,
-      label: 'Expand/Collapse Launcher',
+      label: defaultHotkeyLabel(HotkeyAction.ToggleExpand),
       isEditable: true,
     },
     [HotkeyAction.OpenDesktop]: {
       action: HotkeyAction.OpenDesktop,
       accelerator: null,
-      label: 'Open Desktop Mode',
+      label: defaultHotkeyLabel(HotkeyAction.OpenDesktop),
       isEditable: true,
     },
     [HotkeyAction.OpenCommandPalette]: {
       action: HotkeyAction.OpenCommandPalette,
       accelerator: null,
-      label: 'Open Command Palette',
+      label: defaultHotkeyLabel(HotkeyAction.OpenCommandPalette),
       isEditable: true,
     },
     [HotkeyAction.StopSpeaking]: {
       action: HotkeyAction.StopSpeaking,
       accelerator: 'CommandOrControl+Shift+Space',
-      label: 'Stop Speaking / Interrupt',
+      label: defaultHotkeyLabel(HotkeyAction.StopSpeaking),
       isEditable: true,
     },
     [HotkeyAction.SpeakSelection]: {
       action: HotkeyAction.SpeakSelection,
       accelerator: 'CommandOrControl+Shift+S',
-      label: TEXT.SPEECH_HOTKEY_SPEAK_SELECTION,
+      label: defaultHotkeyLabel(HotkeyAction.SpeakSelection),
       isEditable: true,
     },
     [HotkeyAction.PauseSpeaking]: {
       action: HotkeyAction.PauseSpeaking,
       accelerator: null,
-      label: TEXT.SPEECH_HOTKEY_PAUSE_SPEAKING,
+      label: defaultHotkeyLabel(HotkeyAction.PauseSpeaking),
       isEditable: true,
     },
     [HotkeyAction.CaptureScreen]: {
       action: HotkeyAction.CaptureScreen,
       accelerator: null,
-      label: 'Capture Screen',
+      label: defaultHotkeyLabel(HotkeyAction.CaptureScreen),
       isEditable: true,
     },
     [HotkeyAction.CaptureRegion]: {
       action: HotkeyAction.CaptureRegion,
       accelerator: null,
-      label: 'Capture Screen Region',
+      label: defaultHotkeyLabel(HotkeyAction.CaptureRegion),
       isEditable: true,
     },
     [HotkeyAction.StartLiveConversation]: {
       action: HotkeyAction.StartLiveConversation,
       accelerator: 'CommandOrControl+Alt+Space',
-      label: 'Start Live Conversation',
+      label: defaultHotkeyLabel(HotkeyAction.StartLiveConversation),
       isEditable: true,
     },
   },
@@ -487,7 +489,7 @@ export const DEFAULT_CONFIG: AppConfig = {
     disabledTools: [],
     grantedRoots: [],
     toolSettings: {},
-    classDefaults: { stateChanging: 'never' },
+    classDefaults: { stateChanging: 'standard' },
     indexedRoots: [],
   },
   toolApps: {
@@ -509,7 +511,7 @@ export const DEFAULT_CONFIG: AppConfig = {
   usage: { pricing: [], budget: { dailyMicros: null, monthlyMicros: null } },
   egress: { mode: 'off' },
   clipboard: { enabled: false, paused: false, retentionHours: 24, maxEntries: 200 },
-  onboarding: { completed: false, completedAt: null },
+  onboarding: { completed: false, completedAt: null, setupWizard: { ...DEFAULT_SETUP_WIZARD_STATE } },
   updates: {
     channel: 'stable',
   },
@@ -998,8 +1000,15 @@ const appConfigEnvelopeSchema = z.object({
     .object({
       completed: z.boolean().catch(false),
       completedAt: z.string().max(40).nullable().catch(null),
+      setupWizard: z
+        .object({
+          completedAt: z.string().max(40).nullable().catch(null),
+          dismissedAt: z.string().max(40).nullable().catch(null),
+          version: z.number().int().min(1).max(1000).catch(SETUP_WIZARD_VERSION),
+        })
+        .optional(),
     })
-    .catch({ completed: false, completedAt: null }),
+    .catch({ completed: false, completedAt: null, setupWizard: { ...DEFAULT_SETUP_WIZARD_STATE } }),
   clipboard: z
     .object({
       enabled: z.boolean().catch(false),
@@ -1088,13 +1097,23 @@ export function mergeWithDefaults(rawConfig: Partial<AppConfig>): AppConfig {  /
     usage: usageSettingsSchema.parse(config.usage),
     egress: appConfigEnvelopeSchema.shape.egress.parse(config.egress),
     clipboard: appConfigEnvelopeSchema.shape.clipboard.parse(config.clipboard),
-    onboarding: appConfigEnvelopeSchema.shape.onboarding.parse(config.onboarding),
+    onboarding: (() => {
+      const parsed = appConfigEnvelopeSchema.shape.onboarding.parse(config.onboarding);
+      return {
+        completed: parsed.completed,
+        completedAt: parsed.completedAt,
+        setupWizard: {
+          ...DEFAULT_SETUP_WIZARD_STATE,
+          ...(parsed.setupWizard ?? {}),
+        },
+      };
+    })(),
     preferences: { ...DEFAULT_CONFIG.preferences, ...config.preferences },
     window,
     conversation: { ...DEFAULT_CONFIG.conversation, ...config.conversation },
     voice: { ...DEFAULT_CONFIG.voice, ...config.voice, ...sanitizeSpeechSettings(config.voice) },
     behavior: { ...DEFAULT_CONFIG.behavior, ...config.behavior },
-    hotkeys: { ...DEFAULT_CONFIG.hotkeys, ...config.hotkeys },
+    hotkeys: localizeHotkeys({ ...DEFAULT_CONFIG.hotkeys, ...config.hotkeys }),
     tools: {
       toolGrants: { ...DEFAULT_CONFIG.tools.toolGrants, ...config.tools?.toolGrants },
       disabledTools: config.tools?.disabledTools ?? DEFAULT_CONFIG.tools.disabledTools,

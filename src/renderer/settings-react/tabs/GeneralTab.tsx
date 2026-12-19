@@ -3,6 +3,7 @@ import { ThemeType } from '@shared/constants/themes';
 import { AppConfig } from '@shared/config/AppConfig';
 import { TEXT } from '@shared/constants/text';
 import { localeOptions } from '@neuronection/assistant-ui/languages';
+import { Button } from '@neuronection/assistant-ui/button';
 import { SelectField } from './fields';
 import { OnboardingSection } from './OnboardingSection';
 import { DEFAULT_LOCALE, SHIPPED_LOCALES, normalizeLocale } from '@shared/i18n';
@@ -11,9 +12,11 @@ export interface GeneralTabProps {
   config: AppConfig;
   onChange: (updates: Partial<AppConfig>) => void;
   onThemeChange: (theme: ThemeType) => void;
+  setupCompletedAt?: string | null;
+  onRunSetupGuide?: () => void;
 }
 
-export function GeneralTab({ config, onChange, onThemeChange }: GeneralTabProps): JSX.Element {
+export function GeneralTab({ config, onChange, onThemeChange, setupCompletedAt = null, onRunSetupGuide }: GeneralTabProps): JSX.Element {
   const theme = config.theme || ThemeType.CLASSIC;
   const autostart = config.preferences?.autostart ?? false;
   const [autostartSupported, setAutostartSupported] = useState(true);
@@ -64,6 +67,22 @@ export function GeneralTab({ config, onChange, onThemeChange }: GeneralTabProps)
         <p className="text-sm opacity-60">{TEXT.GENERAL_SUBTITLE}</p>
       </section>
       <OnboardingSection config={config} onChange={onChange} />
+      <section className="space-y-2 rounded-xl border border-[var(--as-border)] p-3">
+        <div className="space-y-1">
+          <h4 className="text-sm font-semibold">{TEXT.DESKTOP_SETUP_GUIDE}</h4>
+          <p className="text-xs text-[var(--as-muted-fg)]">{TEXT.SETUP_GUIDE_CARD_BODY}</p>
+          <p className="text-xs text-[var(--as-muted-fg)]">
+            {setupCompletedAt
+              ? TEXT.SETUP_GUIDE_LAST_COMPLETED.replace('{date}', new Date(setupCompletedAt).toLocaleDateString())
+              : TEXT.SETUP_GUIDE_NEVER_COMPLETED}
+          </p>
+        </div>
+        {onRunSetupGuide && (
+          <Button type="button" variant="outline" size="sm" onClick={onRunSetupGuide}>
+            {TEXT.SETUP_GUIDE_RUN}
+          </Button>
+        )}
+      </section>
       <SelectField
         id="theme-select"
         label={TEXT.GENERAL_THEME}

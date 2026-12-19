@@ -3,7 +3,6 @@ import { join } from 'path';
 import { EventEmitter } from 'events';
 import { TEXT, interpolate } from '@shared/constants/index';
 import { trayBadgeSupport } from '@shared/notifications';
-import { hasConfiguredProvider } from '@shared/ai/providerPresets';
 import { MainConfigService } from '@main/services/ConfigService';
 import { getAssetsPath } from '@main/utils/config';
 import { trayIconPathFor } from '@main/utils/trayIcon';
@@ -14,6 +13,7 @@ import { SPEECH_HUD_STYLES, type SpeechHudStyle } from '@shared/speechHud';
 export class TrayManager extends EventEmitter {
   private tray: Tray | null = null;
   private isInitialized = false;
+  private initializationError: string | null = null;
   private unreadBadge = 0;
   private speechState: SpeechSnapshot | null = null;
   private speechReplayAvailable = false;
@@ -66,10 +66,17 @@ export class TrayManager extends EventEmitter {
       this.setUnreadBadge(this.unreadBadge);
       
       this.isInitialized = true;
+      this.initializationError = null;
       console.log('System tray initialized');
     } catch (error) {
+      this.initializationError = error instanceof Error ? error.message : String(error);
       console.error('Failed to initialize system tray:', error);
     }
+  }
+
+  /** The tray is the app's primary entry point; callers (smoke) surface this rather than swallowing it. */
+  public getInitializationError(): string | null {
+    return this.initializationError;
   }
 
   private getTrayIconPath(): string {
@@ -152,25 +159,19 @@ export class TrayManager extends EventEmitter {
     return this.speechState !== null && this.speechState.state !== 'idle';
   }
 
-  private hasNoProviders(): boolean {
-    return !hasConfiguredProvider(MainConfigService.getInstance().getLLMProviders());
-  }
-
   private updateVersion: string | null = null;
 
   private updateTrayMenu(): void {
     if (!this.tray) return;
 
-    const setupEntry = this.hasNoProviders()
-      ? [
-          {
-            label: TEXT.SETUP_TRAY_ITEM,
-            click: () => {
-              this.emit('open-setup');
-            }
-          },
-        ]
-      : [];
+    const setupEntry = [
+      {
+        label: TEXT.SETUP_TRAY_ITEM,
+        click: () => {
+          this.emit('open-setup');
+        }
+      },
+    ];
 
     const updateEntry =
       this.updateVersion !== null

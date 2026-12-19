@@ -620,3 +620,21 @@ describe('ApiTab setup card (plan 21 Stage B)', () => {
     }
   });
 });
+
+describe('ApiTab host master setup wizard wiring', () => {
+  it('routes the first-run Set up AI card to the host wizard when provided', () => {
+    mockApi();
+    const onOpenSetupWizard = vi.fn();
+    render(
+      <ApiTab
+        config={config({ providers: [{ ...provider, apiKeyHint: '' }] })}
+        onChange={vi.fn()}
+        onOpenSetupWizard={onOpenSetupWizard}
+      />
+    );
+    expect(screen.getByText('Set up AI')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Get started' }));
+    expect(onOpenSetupWizard).toHaveBeenCalledWith(undefined);
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+});

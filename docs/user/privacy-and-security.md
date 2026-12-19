@@ -50,8 +50,14 @@ discarded and an error is logged, by design.
 - **MCP output is untrusted input.** Server tools are namespaced, default
   to the state-changing risk class (they ask by default), and their results
   are treated as observations, never as instructions.
-- **Filesystem confinement.** File and shell tools resolve every path
-  against folders you granted; traversal is rejected.
+- **Network and capture tools ask by default.** `web_fetch`, `web_search`,
+  `translate`, `mcp_resource`, `screen_capture` and `recall_screenshot` start
+  as Always ask even though their risk class is read-only.
+- **File confinement.** File tools resolve every path against folders you
+  granted; traversal is rejected. Shell commands run with their working
+  directory inside granted folders, but the command itself is not
+  filesystem-sandboxed — it runs with your OS account's access and confirms
+  before every call.
 - **SSRF protection.** Web fetch and download validate DNS-resolved
   targets and every redirect hop.
 
@@ -59,10 +65,12 @@ discarded and an error is logged, by design.
 
 Unanswered approval requests auto-deny after 60 seconds. Cancelling a turn
 during an approval counts as a denial. Destructive tools confirm every
-single call, with no setting to bypass it. The default verification preset
-is **Trusted workspace** (built-in state-changing tools run without
-asking) — set **Settings → Tools → Default verification** to **Cautious**
-or **Fully manual** to ask before changes.
+single call, with no setting to bypass it. By default the verification
+preset is **Cautious**: local read-only tools run silently; state-changing,
+network and capture tools ask until approved. **Trusted workspace** is an
+opt-in preset that runs built-in state-changing tools without asking
+(network, capture and destructive tools still ask unless you override them).
+Change the preset under **Settings → Tools → Default verification**.
 
 ## Audit
 
@@ -78,7 +86,11 @@ Only the requests you cause:
 - Chat/agent calls to the provider(s) you configured.
 - Speech-to-text and text-to-speech calls to the assigned models.
 - Search, translation, and decision-model calls, when configured.
+- Embedding calls to the assigned embeddings model when semantic ranking is
+  used (query/profile text can be sent).
 - MCP server calls, to the servers you added.
+- Calendar account calls (Google/Microsoft) — token refresh, event reads and
+  approved event writes — once you bind an account.
 - With decision models assigned, the command and candidate tool list
   are sent to the assigned decision provider (the assignment surface
   states this plainly; your API key stays on this device).

@@ -164,6 +164,10 @@ export class DesktopAssistant {
     return this.initializationError;
   }
 
+  public getTrayError(): string | null {
+    return this.trayManager.getInitializationError();
+  }
+
   private showStartupNotification(): void {
     this.trayManager.showNotification(
       'Desktop Assistant',
@@ -205,7 +209,7 @@ export class DesktopAssistant {
         }
       });
     });
-    this.trayManager.on('open-setup', () => this.windowManager.showSettingsWindow({ tab: 'api' }));
+    this.trayManager.on('open-setup', () => void this.windowManager.openSetupWizard('provider'));
     this.trayManager.on('stop-speaking', () => this.hotkeyService.triggerStopSpeaking());
     this.trayManager.on('speak-clipboard', () => this.hotkeyService.triggerSpeakClipboard());
     this.trayManager.on('pause-speaking', () => this.hotkeyService.triggerPauseSpeaking());

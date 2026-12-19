@@ -33,10 +33,11 @@ and shaping image blocks for the wire (`toWireBlocks`).
 
 1. Create `native/<name>.ts` exporting the definition.
 2. Add it to `NATIVE_TOOL_CATALOG` in `native/index.ts`.
-3. Pick the risk class carefully — read-only runs silently,
-   state-changing follows the class default (the default preset is Trusted
-   workspace, so it runs unless the user changes it), destructive confirms
-   every call.
+3. Pick the risk class carefully — local read-only runs silently;
+   network/egress and capture tools belong in `BUILT_IN_TOOL_DEFAULTS`
+   (always ask by default) even when their risk class is read-only;
+   state-changing follows the class default (Cautious: ask until approved;
+   Trusted workspace is an opt-in preset); destructive confirms every call.
 4. Use `pathArgs` for filesystem paths so the policy engine can raise a
    HITL access request for out-of-root paths.
 5. Add tests (exec behavior + policy/risk expectations).
@@ -64,8 +65,13 @@ and shaping image blocks for the wire (`toWireBlocks`).
 
 ### Risk classes and grants
 
-- Read-only tools run by default.
-- State-changing tools ask unless granted (`always`, `session`, `once`).
+- Default preset is **Cautious** (`classDefaults.stateChanging = 'standard'`).
+- Local read-only tools run by default; network/capture read-only tools
+  (`web_fetch`, `web_search`, `translate`, `mcp_resource`, `screen_capture`,
+  `recall_screenshot`) and `clipboard_read` have built-in always-ask defaults
+  unless overridden per tool.
+- State-changing tools ask unless granted (`always`, `session`, `once`);
+  Trusted workspace (`stateChanging: 'never'`) is an explicit opt-in.
 - Destructive tools confirm every call — grants never bypass the class.
 - The per-tool kill switch (`disabledTools`) removes a tool from the
   model's toolset entirely.
@@ -104,11 +110,13 @@ see [the user's notifications guide](../user/notifications.md).
 
 ## Granted roots
 
-File and shell tools resolve every path against user-granted roots. When
-the model asks for a path outside them, the policy engine raises an access
-request naming the folder; allowing it once/session/always adds the root.
-Shell commands are batch-only, with a working directory confined to
-granted roots, a scrubbed environment, a hard timeout and output caps.
+File tools resolve every path against user-granted roots. When the model
+asks for a path outside them, the policy engine raises an access request
+naming the folder; allowing it once/session/always adds the root. Shell
+commands are batch-only, with a working directory confined to granted
+roots, a scrubbed environment, a hard timeout and output caps; the command
+contents are **not** filesystem-confined — they run with the OS user's
+access and confirm every call.
 
 ## Downloads and artifacts
 

@@ -63,17 +63,35 @@ export function verifyRendererFiles(): string {
   return missing.length === 0 ? 'ok' : `missing renderer entries: ${missing.join(', ')}`;
 }
 
+async function waitForRendererExecuted(
+  webContents: BrowserWindow['webContents'],
+  entry: string,
+  timeoutMs: number
+): Promise<boolean> {
+  const deadline = Date.now() + timeoutMs;
+  const probe = `document.documentElement.dataset.daRenderer === ${JSON.stringify(entry)}`;
+  while (Date.now() < deadline) {
+    const executed = await webContents.executeJavaScript(probe).catch(() => false);
+    if (executed === true) {
+      return true;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+  return false;
+}
+
 /**
- * Each entry loads from the bundle (a missing file surfaces as
- * `did-fail-load`, not as a blank window). One hidden window is reused; a
- * page that throws after load still counts as loaded — the check is about
- * the package, not about app state.
+ * Each entry loads from the bundle AND proves its bootstrap executed (the
+ * entry script marks `<html data-da-renderer>` after mounting). The hidden
+ * probe gets the real preload so modules that touch window.electronAPI run
+ * their normal path instead of throwing before the marker.
  */
 export async function verifyRendererPages(timeoutMs = LOAD_TIMEOUT_MS): Promise<string> {
   const root = rendererRoot();
+  const preload = join(__dirname, '../preload/preload.generated.js');
   const probe = new BrowserWindow({
     show: false,
-    webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false },
+    webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false, preload },
   });
   try {
     for (const entry of RENDERER_ENTRIES) {
@@ -104,6 +122,10 @@ export async function verifyRendererPages(timeoutMs = LOAD_TIMEOUT_MS): Promise<
       });
       if (failure) {
         return failure;
+      }
+      const executed = await waitForRendererExecuted(probe.webContents, entry, timeoutMs);
+      if (!executed) {
+        return `${entry} loaded but did not execute`;
       }
     }
     return 'ok';

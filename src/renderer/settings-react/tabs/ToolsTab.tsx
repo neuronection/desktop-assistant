@@ -70,7 +70,7 @@ const CATEGORY_FILTERS: (CategoryFilter | 'all')[] = ['all', 'files', 'system', 
 
 export function toolPresets(): Record<string, { label: string; hint: string; defaults: ToolClassDefaults }> {
   return {
-    cautious: { label: TEXT.TOOLS_PRESET_CAUTIOUS, hint: TEXT.TOOLS_PRESET_CAUTIOUS_HINT, defaults: {} },
+    cautious: { label: TEXT.TOOLS_PRESET_CAUTIOUS, hint: TEXT.TOOLS_PRESET_CAUTIOUS_HINT, defaults: { stateChanging: 'standard' } },
     trusted: { label: TEXT.TOOLS_PRESET_TRUSTED, hint: TEXT.TOOLS_PRESET_TRUSTED_HINT, defaults: { stateChanging: 'never' } },
     manual: { label: TEXT.TOOLS_PRESET_MANUAL, hint: TEXT.TOOLS_PRESET_MANUAL_HINT, defaults: { readOnly: 'always_ask', stateChanging: 'always_ask' } },
   };
@@ -95,6 +95,9 @@ export interface ToolsTabProps {
 
 export function ToolsTab({ initialSection = 'tools', config, updateConfig }: ToolsTabProps = {}): JSX.Element {
   const [section, setSection] = useState<ToolSection>(initialSection);
+  useEffect(() => {
+    setSection(initialSection);
+  }, [initialSection]);
   const [catalog, setCatalog] = useState<ToolCatalogEntry[]>([]);
   const [classDefaults, setClassDefaults] = useState<ToolClassDefaults>({});
   const [roots, setRoots] = useState<string[]>([]);

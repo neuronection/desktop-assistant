@@ -3,8 +3,9 @@ import { existsSync } from 'fs';
 import { join, dirname } from 'path';
 import { getAppDataPath } from '@main/utils/config';
 import { AppConfig, DEFAULT_CONFIG, mergeWithDefaults, sanitizeConfigForSave } from '@shared/config/AppConfig';
+import { localizeHotkeys } from '@shared/shortcuts';
 import { upgradeConfig } from '@shared/config/configVersion';
-import { LLMProvider, Settings, WindowStateData } from '@shared/types';
+import { LLMProvider, Settings, UiState, WindowStateData } from '@shared/types';
 import { v4 as uuidv4 } from 'uuid';
 import { isDemoLaunch } from '@main/demo';
 import { SecretService, providerSecretKey } from '@main/services/SecretService';
@@ -179,6 +180,11 @@ export class MainConfigService {
     return { ...this.config };
   }
 
+  /** Re-derive built-in hotkey labels from the active locale without touching accelerators. */
+  localizeHotkeyLabels(): void {
+    this.config = { ...this.config, hotkeys: localizeHotkeys(this.config.hotkeys) };
+  }
+
   /** Monotonic config revision — changes only on persisted mutations. */
   getRevision(): number {
     return this.revision;
@@ -299,7 +305,7 @@ export class MainConfigService {
   }
 
   /** Chrome visibility (plan 78): a window-state read, never a config knob. */
-  uiState(): { launcherHistoryVisible?: boolean; desktopHistoryVisible?: boolean; inspectorVisible?: boolean } {
+  uiState(): UiState {
     return {
       ...(this.windowState.launcherHistoryVisible !== undefined
         ? { launcherHistoryVisible: this.windowState.launcherHistoryVisible }
@@ -307,7 +313,11 @@ export class MainConfigService {
       ...(this.windowState.desktopHistoryVisible !== undefined
         ? { desktopHistoryVisible: this.windowState.desktopHistoryVisible }
         : {}),
+      ...(this.windowState.desktopSidebarCollapsed !== undefined
+        ? { desktopSidebarCollapsed: this.windowState.desktopSidebarCollapsed }
+        : {}),
       ...(this.windowState.inspectorVisible !== undefined ? { inspectorVisible: this.windowState.inspectorVisible } : {}),
+      ...(this.windowState.inspectorTab !== undefined ? { inspectorTab: this.windowState.inspectorTab } : {}),
     };
   }
 

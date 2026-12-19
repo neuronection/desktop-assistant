@@ -3,23 +3,25 @@
 Single source of truth for what exists and what phase we are in. Update in the
 same commit as any behavior change (see `AGENTS.md`).
 
-**Current phase: 0.14.0 release candidate.** Latest release: **v0.13.1-rc.1
-(2026-11-06)**, published on GitHub. The previous public release was
-**v0.9.0** — v0.10.0 was tagged locally and never published, so the public
-upgrade path is **v0.9.0 → v0.11.0 → 0.12.0**. Plans 26–81 and 83 landed
-(47 W1+ gated on D-39; 48 is design-gated; 64 is proposed/gated). The
-automated gate is green with **4,115 tests** across 422 files (`npm run
-verify`: prisma generate, lint, typecheck, contract gates incl.
-`verify:capabilities`, **coverage floors**, vitest,
-`verify:extension-conformance`, build, preload sandbox) plus the strict
-AI-alignment gate. The 0.12.0 cycle added the capture stack, the viewer editor with
-freeform masking, the one dictation session, the pre-branching message-chain
-backfill, the pre-lift backup, a visible
-boot failure with `logs/main.log`, the mac tray template and both darwin
-SQLite binaries. The version-API feed is live (`latestStable 0.11.0`,
-verified 2026-11-15); the per-OS update-wizard smoke is still owed.
+**Current phase: 0.14.0 release candidate.** Latest release: **v0.14.0-rc.1
+(2026-12-14)**, published on GitHub as a prerelease with 21 assets (both mac
+arches, stable aliases, `SHA256SUMS.txt`). The previous public stable release
+was **v0.12.0**; the public upgrade path is **v0.9.0 → v0.11.0 → 0.12.0 →
+0.14.0**. Plans 26–86 and 89 landed (47 W1+ gated on D-39; 48 is
+design-gated; 64 is proposed/gated; 87/88 continue in their own waves —
+88 W1/W5 closed). The automated gate is green with **4,362 tests** across 449
+files (`npm run verify`: prisma generate, lint, typecheck, contract gates incl.
+`verify:capabilities`, `verify:schema`, **per-directory + per-file coverage
+floors**, vitest, `verify:extension-conformance`, build, preload sandbox) plus
+the strict AI-alignment gate. The 0.14 cycle added the desktop redesign
+(three-zone workspace, compact history/sidebar, composer context controls,
+re-runnable seven-step setup guide, compact launcher model chooser), the
+persona data/media/localization stack, the capture stack and the one dictation
+session. The version-API feed is live (`latestStable 0.11.0`, verified
+2026-11-15); the per-OS update-wizard smoke and the real-provider/calendar
+manual matrix are still owed.
 
-## Plan status (26–83)
+## Plan status (26–89)
 
 | Plan | What it is | Status |
 |---|---|---|
@@ -76,19 +78,21 @@ verified 2026-11-15); the per-OS update-wizard smoke is still owed.
 | 80 | Screen capture: one gesture, one glance (capture stack, modes, sources, temp hygiene) | done |
 | 81 | Crop and redact in the image viewer (+ freeform lasso mask) | done |
 | 83 | One dictation session (HUD ⇄ launcher ⇄ desktop), resumable dictation | done |
+| 84 | Release readiness 0.12.0: upgrade path, update integrity/consent, calendar and HUD robustness | done (v0.12.0-rc.1 published; soak/manual matrix owed) |
+| 85 | Speech audio integrity, transport and family convergence | in progress (cache integrity/modes closed; remaining T-items tracked) |
+| 86 | Release readiness 0.14.0 closure | done (v0.14.0-rc.1 published; W5 test/release gates closed) |
+| 87 | Desktop context operations and integrations | in progress (tracked in its plan) |
+| 88 | Audit remediation | W1 + W5 closed; W2–W4/W6 open |
+| 89 | Desktop mode redesign + re-runnable setup wizard | done (merged #92; visual tour recaptured) |
 
 ### Known i18n gaps
 
 - Native `datetime` tool output (relative spans, countdown units) stays
   English: it is model-facing time arithmetic, not UI chrome. Memory tool
   outputs now use `TEXT`/`pluralize`.
-- The funding-card sponsor descriptions (`renderer/shared/funding.tsx`) and
-  the Commands-tab source badges (`Native`, `MCP`, …) remain English
-  literals; they are user-visible but outside the `TEXT` surface this phase
-  claimed. Tracked for the next pass.
-- `HotkeyService` default labels that predate `TEXT` (e.g. "Toggle App
-  Window") also remain English; the interface-language scope covered
-  menus/tray.
+- The former funding-card, Commands-tab source-badge and built-in hotkey
+  label gaps are closed (all route through `TEXT`; 3,176 keys in six
+  dictionaries).
 
 ## What exists
 

@@ -112,6 +112,7 @@ export function useChatSession(options: UseChatSessionOptions = {}) {
 
   const [conversations, setConversations] = useState<{ id: string; title: string; updatedAt?: string }[]>([]);
   const [activeId, setActiveId] = useState<string | null>(null);
+  const [ready, setReady] = useState(false);
   const [messages, setMessages] = useState<ChatMessageView[]>([]);
   const [branchTree, setBranchTree] = useState<BranchTree | null>(null);
   const [config, setConfig] = useState<AppConfig | null>(null);
@@ -280,10 +281,14 @@ export function useChatSession(options: UseChatSessionOptions = {}) {
 
   useEffect(() => {
     (async () => {
-      const loaded: AppConfig = await window.electronAPI.loadConfig();
-      setConfig(loaded);
-      await manager.loadOrCreateConversation();
-      await Promise.all([refreshConversations(), refreshMessages(), refreshBranchTree()]);
+      try {
+        const loaded: AppConfig = await window.electronAPI.loadConfig();
+        setConfig(loaded);
+        await manager.loadOrCreateConversation();
+        await Promise.all([refreshConversations(), refreshMessages(), refreshBranchTree()]);
+      } finally {
+        setReady(true);
+      }
     })();
   }, [manager, refreshConversations, refreshMessages, refreshBranchTree]);
 
@@ -2179,6 +2184,7 @@ export function useChatSession(options: UseChatSessionOptions = {}) {
   }, []);
 
   return {
+    ready,
     manager,
     conversations,
     activeId,

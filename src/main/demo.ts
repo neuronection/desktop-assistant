@@ -320,9 +320,10 @@ export async function applyDemoConfig(config: DemoConfigService): Promise<void> 
     console.log('Demo config: local translate provider provisioned (:8333)');
   }
 
-  // The demo shows the full HITL flow: state-changing tools ask first
-  // (the shipped default is 'never'; this is a demo-scoped config choice,
-  // the policy engine itself is untouched). The smoke path relies on it.
+  // The demo shows the full HITL flow: state-changing tools ask every time
+  // (the shipped Cautious default asks until approved; always_ask is a
+  // demo-scoped config choice, the policy engine itself is untouched). The
+  // smoke path relies on it.
   if (current.tools?.classDefaults?.stateChanging !== 'always_ask') {
     updates.tools = {
       ...(current.tools ?? {}),
