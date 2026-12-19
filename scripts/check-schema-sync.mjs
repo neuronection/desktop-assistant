@@ -24,8 +24,18 @@ const schemaPath = join(root, 'src', 'main', 'resources', 'schema.sql');
 const diff = execFileSync(
   process.execPath,
   [prismaEntry, 'migrate', 'diff', '--from-empty', '--to-schema', 'prisma/schema.prisma', '--script'],
-  { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 20 * 1024 * 1024 }
+  {
+    cwd: root,
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'pipe'],
+    maxBuffer: 20 * 1024 * 1024,
+    env: { ...process.env, DATABASE_URL: process.env.DATABASE_URL ?? 'file:./dev.db' },
+  }
 );
+if (!diff.includes('CREATE TABLE')) {
+  console.error('prisma migrate diff produced no SQL — check DATABASE_URL / prisma.config.ts');
+  process.exit(1);
+}
 const generated = execFileSync(process.execPath, [join(root, 'scripts', 'generate-schema.mjs')], {
   cwd: root,
   input: diff,
