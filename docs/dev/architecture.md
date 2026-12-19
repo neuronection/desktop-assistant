@@ -1537,7 +1537,12 @@ caps the cost of a mis-aimed select-all.
   Ctrl+K) is available here too, rendered in the composer slot like the
   other in-flow chrome. Entering expanded mode scrolls to the start of
   the latest reply (the streaming live row when a turn is in flight),
-  not the start of the conversation. `Ctrl+E` toggles expansion; Escape walks
+  not the start of the conversation. In the expanded launcher and desktop
+  transcript a new turn first starts at the latest user message; once
+  generation begins, `useTranscriptResponseAnchor` reserves a viewport of
+  space under the reply and scrolls its first line to the top, preserving
+  the anchor through the saved-message handoff; opt-in auto-scroll engages
+  once the reply is taller than the viewport. `Ctrl+E` toggles expansion; Escape walks
   expanded → compact → hide; hiding dismisses a finished response but
   never kills an in-flight turn (main-owned streaming). The compact
   chrome wrapper carries a uniform 12 px inset (`p-3` in ChatApp) —

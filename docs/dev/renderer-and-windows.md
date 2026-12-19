@@ -97,7 +97,13 @@ windows).
   Entering expanded mode calls `scrollTranscriptToResponseStart`
   (`transcriptScroll.ts`) so the transcript starts at the latest reply
   (live row first, then the last assistant message), not at the top of
-  the conversation.
+  the conversation. `useTranscriptResponseAnchor` reserves one viewport
+  of transcript space (`--da-transcript-response-space`) in the expanded
+  launcher or desktop window: a new turn starts at the latest user message,
+  then once generation begins the reply's first line is scrolled to the
+  top and the slot is kept through the live-to-saved handoff so the answer
+  fills downward without a jump. Auto-scroll stays off until the streaming
+  text fills the viewport, then follows the tail when enabled.
 - **Desktop** — full three-zone shell: a collapsible sidebar (expanded
   256 px / 64 px icon rail; refactor state in `useDesktopShellState`),
   `ChatPanel variant="page"` centered conversation column with the

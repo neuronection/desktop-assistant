@@ -97,7 +97,12 @@ was long. When a reply is too long for the compact panel, the existing
 the reply header gets an accent highlight instead of switching to the
 full conversation view while you are reading. Expanding starts at the
 beginning of the latest reply, not at the beginning of the whole
-conversation. The composer caps
+conversation. In the expanded launcher and desktop window a new turn
+starts at your latest message; once the reply begins generating, the
+transcript reserves room below it and scrolls its first line to the top,
+so the answer fills downward without pushing the beginning out of view.
+With **Auto-scroll to the latest message** on, it follows the tail once
+the answer is taller than the viewport. The composer caps
 its own height and scrolls internally. You can also resize the launcher
 manually with the invisible handles in the bottom-left and bottom-right
 corners; a manual resize suspends the auto-fit until the next message or

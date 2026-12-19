@@ -1,6 +1,10 @@
 // @vitest-environment jsdom
 import { describe, it, expect, afterEach, vi } from 'vitest';
-import { scrollTranscriptToResponseStart } from '@renderer/chat-react/transcriptScroll';
+import {
+  findTranscriptScrollContainer,
+  reserveTranscriptResponseSpace,
+  scrollTranscriptToResponseStart,
+} from '@renderer/chat-react/transcriptScroll';
 
 function transcript(): HTMLElement {
   const root = document.createElement('div');
@@ -18,6 +22,24 @@ function transcript(): HTMLElement {
 afterEach(() => {
   Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
   vi.restoreAllMocks();
+});
+
+describe('reserveTranscriptResponseSpace', () => {
+  it('reserves the scroll viewport minus its bottom padding as response space', () => {
+    const root = transcript();
+    const scroller = root.querySelector<HTMLElement>('[role="log"]')!;
+    Object.defineProperty(scroller, 'clientHeight', { configurable: true, value: 420 });
+    vi.spyOn(window, 'getComputedStyle').mockReturnValue({ paddingBottom: '16px' } as CSSStyleDeclaration);
+
+    expect(findTranscriptScrollContainer(root)).toBe(scroller);
+    expect(reserveTranscriptResponseSpace(root)).toBe(404);
+    expect(root.style.getPropertyValue('--da-transcript-response-space')).toBe('404px');
+  });
+
+  it('returns zero when there is no transcript scroller', () => {
+    expect(findTranscriptScrollContainer(null)).toBeNull();
+    expect(reserveTranscriptResponseSpace(document.createElement('div'))).toBe(0);
+  });
 });
 
 describe('scrollTranscriptToResponseStart', () => {

@@ -27,6 +27,7 @@ import { PersonaHeaderIdentity, PersonaTurnChip } from './PersonaHeaderIdentity'
 import { PersonaPickerDialog } from './PersonaSwitcher';
 import { PersonaSwitchStrip } from './PersonaSwitchStrip';
 import { SCROLL_STICK_THRESHOLD_PX } from './launcherLayout';
+import { useTranscriptResponseAnchor } from './useTranscriptResponseAnchor';
 import { ApprovalCard } from './ApprovalCard';
 import { DownloadCard, findActiveDownload } from './DownloadCard';
 import { ArtifactChips } from './ArtifactChips';
@@ -74,6 +75,7 @@ export function DesktopApp(): JSX.Element {
   });
   const onHeaderPointerDown = useWindowHeaderDrag();
   const searchInputRef = useRef<HTMLInputElement | null>(null);
+  const transcriptRef = useRef<HTMLDivElement | null>(null);
 
   const {
     sessionsVisible,
@@ -179,6 +181,23 @@ export function DesktopApp(): JSX.Element {
     regenerateMessage,
     selectVariant,
   } = session;
+
+  let latestUserId: string | null = null;
+  for (let index = messages.length - 1; index >= 0; index -= 1) {
+    if (messages[index].role === 'user') {
+      latestUserId = messages[index].id ?? null;
+      break;
+    }
+  }
+  const transcriptAnchor = useTranscriptResponseAnchor({
+    transcriptRef,
+    live: liveView !== null,
+    generating: live.live?.status === 'streaming',
+    latestAssistantId: lastAssistant?.id ?? null,
+    latestUserId,
+    scopeKey: activeId,
+    autoScroll: config?.behavior?.autoScroll ?? false,
+  });
 
   const activeDownload = useMemo(() => findActiveDownload(trace.steps), [trace]);
   const selection = useWindowSelection(true);
@@ -472,88 +491,93 @@ export function DesktopApp(): JSX.Element {
           transcript={
             <div data-no-drag className="contents">
               <ChatTranscript
-                autoScroll={config?.behavior?.autoScroll ?? false}
+                ref={transcriptRef}
+                autoScroll={transcriptAnchor.autoScrollActive}
                 labels={{ scrollToBottom: TEXT.TRANSCRIPT_SCROLL_LATEST }}
                 scrollThresholdPx={SCROLL_STICK_THRESHOLD_PX}
                 items={messages}
                 renderItem={(message, index) => {
                   const runMeta = (message.meta as unknown as TurnMetadata | undefined)?.miniAppRun;
+                  const anchored = message.id !== undefined && message.id === transcriptAnchor.anchorMessageId;
                   return (
-                    <MessageBubble
-                      key={message.id ?? index}
-                      message={message}
-                      compact={false}
-                      content={
-                        runMeta ? (
-                          <MiniAppRunCard
-                            run={runMeta}
-                            onOpenDetails={(runId, packId) => {
-                              void openRunReportWindow(packId, runId).then((opened) => {
-                                if (!opened) {
-                                  setReportRunId(runId);
-                                }
-                              });
-                            }}
-                            className="mt-0.5"
-                          />
-                        ) : (
-                          <MarkdownSurface value={message.content} />
-                        )
-                      }
-                      attachments={message.attachments?.length ? <MessageAttachments attachments={message.attachments} /> : undefined}
-                      onEdit={editMessage}
-                      onRegenerate={regenerateMessage}
-                      onSelectVariant={selectVariant}
-                    >
-                      {message.role === 'assistant' ? (
-                        <>
-                          {personaEnabled && (
-                            <PersonaTurnChip
-                              attribution={(message.meta as unknown as TurnMetadata | undefined)?.persona}
-                              currentId={personaCurrentId}
-                              className="mt-1"
+                    <div key={message.id ?? index} className={anchored ? 'da-transcript-response-anchor' : undefined}>
+                      <MessageBubble
+                        message={message}
+                        compact={false}
+                        content={
+                          runMeta ? (
+                            <MiniAppRunCard
+                              run={runMeta}
+                              onOpenDetails={(runId, packId) => {
+                                void openRunReportWindow(packId, runId).then((opened) => {
+                                  if (!opened) {
+                                    setReportRunId(runId);
+                                  }
+                                });
+                              }}
+                              className="mt-0.5"
                             />
-                          )}
-                          {config?.behavior?.traceDetails ? (
-                            <TraceTimeline meta={message.meta as unknown as TurnMetadata | undefined} className="mt-1" />
                           ) : (
-                            <ExpandableTraceMeta meta={message.meta as unknown as TurnMetadata | undefined} className="mt-1" />
-                          )}
-                          {!runMeta && (
-                            <ArtifactChips
-                              artifacts={(message.meta as unknown as TurnMetadata | undefined)?.artifacts ?? []}
-                              className="mt-1"
-                            />
-                          )}
-                          {message.content && (
-                          <button
-                            type="button"
-                            className="mt-1 flex w-fit items-center gap-1 rounded px-1 py-0.5 text-[11px] text-[var(--as-muted-fg)] transition-colors hover:text-[var(--as-fg)] disabled:text-[var(--as-muted-fg)]"
-                            aria-label={TEXT.SPEECH_SPEAK_REPLY}
-                            disabled={speechState === 'loading'}
-                            onClick={() => void speakText(message.content)}
-                          >
-                            {speechState === 'loading' ? (
-                              <Loader2 className="h-3 w-3 animate-spin" aria-hidden />
-                            ) : (
-                              <Volume2 className="h-3 w-3" aria-hidden />
+                            <MarkdownSurface value={message.content} />
+                          )
+                        }
+                        attachments={message.attachments?.length ? <MessageAttachments attachments={message.attachments} /> : undefined}
+                        onEdit={editMessage}
+                        onRegenerate={regenerateMessage}
+                        onSelectVariant={selectVariant}
+                      >
+                        {message.role === 'assistant' ? (
+                          <>
+                            {personaEnabled && (
+                              <PersonaTurnChip
+                                attribution={(message.meta as unknown as TurnMetadata | undefined)?.persona}
+                                currentId={personaCurrentId}
+                                className="mt-1"
+                              />
                             )}
-                            {TEXT.SPEECH_SPEAK_REPLY}
-                          </button>
-                        )}
-                      </>
-                    ) : undefined}
-                  </MessageBubble>
+                            {config?.behavior?.traceDetails ? (
+                              <TraceTimeline meta={message.meta as unknown as TurnMetadata | undefined} className="mt-1" />
+                            ) : (
+                              <ExpandableTraceMeta meta={message.meta as unknown as TurnMetadata | undefined} className="mt-1" />
+                            )}
+                            {!runMeta && (
+                              <ArtifactChips
+                                artifacts={(message.meta as unknown as TurnMetadata | undefined)?.artifacts ?? []}
+                                className="mt-1"
+                              />
+                            )}
+                            {message.content && (
+                            <button
+                              type="button"
+                              className="mt-1 flex w-fit items-center gap-1 rounded px-1 py-0.5 text-[11px] text-[var(--as-muted-fg)] transition-colors hover:text-[var(--as-fg)] disabled:text-[var(--as-muted-fg)]"
+                              aria-label={TEXT.SPEECH_SPEAK_REPLY}
+                              disabled={speechState === 'loading'}
+                              onClick={() => void speakText(message.content)}
+                            >
+                              {speechState === 'loading' ? (
+                                <Loader2 className="h-3 w-3 animate-spin" aria-hidden />
+                              ) : (
+                                <Volume2 className="h-3 w-3" aria-hidden />
+                              )}
+                              {TEXT.SPEECH_SPEAK_REPLY}
+                            </button>
+                          )}
+                        </>
+                      ) : undefined}
+                    </MessageBubble>
+                    </div>
                   );
                 }}
                 live={
                   liveView ? (
-                    <ChatMessage role="assistant" content={<StreamedContent value={liveView.content} streaming={true} />} status="streaming" compact={false}>
-                      {config?.behavior?.traceDetails ? (
-                        <TraceTimeline meta={{ outcome: 'ok', steps: trace.steps }} startedAt={trace.startedAt} className="mt-1" />
-                      ) : undefined}
-                      <ArtifactChips artifacts={trace.artifacts} className="mt-1" />
-                    </ChatMessage>
+                    <div className="da-transcript-response-anchor">
+                      <ChatMessage role="assistant" content={<StreamedContent value={liveView.content} streaming={true} />} status="streaming" compact={false}>
+                        {config?.behavior?.traceDetails ? (
+                          <TraceTimeline meta={{ outcome: 'ok', steps: trace.steps }} startedAt={trace.startedAt} className="mt-1" />
+                        ) : undefined}
+                        <ArtifactChips artifacts={trace.artifacts} className="mt-1" />
+                      </ChatMessage>
+                    </div>
                   ) : undefined
                 }
                 emptyState={

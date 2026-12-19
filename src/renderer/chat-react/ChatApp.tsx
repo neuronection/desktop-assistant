@@ -1684,8 +1684,10 @@ export function ChatApp(_props: ChatAppProps): JSX.Element {
                   transcriptRef={transcriptRef}
                   messages={messages}
                   autoScroll={config?.behavior?.autoScroll ?? false}
+                  scopeKey={activeId}
                   providers={config?.providers}
                   liveView={liveView}
+                  generating={liveStatus === 'streaming'}
                   trace={trace}
                   traceDetails={config?.behavior?.traceDetails}
                   onEdit={session.editMessage}

@@ -151,6 +151,10 @@ body {
   }
 }
 
+.da-transcript-response-anchor {
+  min-height: var(--da-transcript-response-space, 0px);
+}
+
 /* Transcript reply actions reuse the HUD rail one step smaller: 22 px
    segments inside a 24 px hit target, with hairline separators. */
 [data-as="chat-message-actions"] {
