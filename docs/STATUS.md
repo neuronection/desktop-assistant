@@ -3,13 +3,14 @@
 Single source of truth for what exists and what phase we are in. Update in the
 same commit as any behavior change (see `AGENTS.md`).
 
-**Current phase: 0.14.0 release candidate.** Latest release: **v0.14.0-rc.1
-(2026-12-14)**, published on GitHub as a prerelease with 21 assets (both mac
-arches, stable aliases, `SHA256SUMS.txt`). The previous public stable release
+**Current phase: 0.14.0 release candidate.** Latest release: **v0.14.0-rc.2
+(2026-12-19)**, published on GitHub as a prerelease with both mac arches,
+stable aliases, `SHA256SUMS.txt`, `LICENSE`, `THIRD-PARTY-NOTICES.md` and
+`sbom.cdx.json`. The previous public stable release
 was **v0.12.0** (v0.13.0 followed; see the checked upgrade path below).
 Plans 26–86 and 89 landed (47 W1+ gated on D-39; 48 is
 design-gated; 64 is proposed/gated; 87/88 continue in their own waves —
-88 W1–W5 closed, W6 open). The automated gate is green with **4,433 tests** across
+88 W1–W5 closed, W6 open). The automated gate is green with **4,434 tests** across
 458 files (`npm run verify`: prisma generate, lint, typecheck, contract gates incl.
 `verify:capabilities`, `verify:schema`, **per-directory + per-file coverage
 floors**, vitest, `verify:extension-conformance`, build, workflow pinning,
@@ -19,10 +20,11 @@ AI-alignment gate, `npm run i18n` and the zh-Hans gate. The 0.14 cycle added the
 re-runnable seven-step setup guide, compact launcher model chooser), the
 persona data/media/localization stack, the capture stack and the one dictation
 session. The version-API feed is live (`latestStable 0.13.0` and prerelease
-`0.14.0-rc.1`, verified 2026-12-14); the per-OS update-wizard smoke and the
-real-provider/calendar manual matrix are still owed (release notes carry a
-generated **Verification status / known unverified paths** section). The
-public upgrade path is **v0.9.0 → v0.11.0 → v0.12.0 → v0.13.0 → 0.14.0-rc.1**;
+`0.14.0-rc.1`, verified 2026-12-14; the rc.2 feed sync follows publish); the
+per-OS update-wizard smoke and the real-provider/calendar manual matrix are
+still owed (release notes carry a generated **Verification status / known
+unverified paths** section). The public upgrade path is **v0.9.0 → v0.11.0 →
+v0.12.0 → v0.13.0 → 0.14.0-rc.2**;
 builds are currently unsigned/notarization-absent and the README carries
 unsigned-install guidance.
 
