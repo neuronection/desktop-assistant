@@ -208,6 +208,55 @@ body {
   }
 }
 
+[data-as="chat-message-bubble"]:has([data-as="chat-message-editor"]) {
+  background: var(--as-surface-raised);
+  color: var(--as-fg);
+  box-shadow: inset 0 0 0 1px var(--as-border);
+}
+
+[data-as="chat-message-editor"] > div:last-child {
+  flex-wrap: wrap;
+}
+
+[data-as="chat-message-editor"] textarea {
+  border-color: var(--as-border);
+  background: var(--settings-input-bg, var(--as-surface));
+  color: var(--as-fg);
+  caret-color: var(--as-primary);
+}
+
+[data-as="chat-message-editor"] textarea::placeholder {
+  color: var(--as-muted-fg);
+}
+
+[data-as="chat-message-editor"] textarea:focus-visible {
+  border-color: var(--as-primary);
+}
+
+[data-as="chat-message-editor"] > div:last-child > button {
+  border: 1px solid var(--as-border);
+  padding-inline: 0.75rem;
+}
+
+[data-as="chat-message-editor"] > div:last-child > button:first-child {
+  background: var(--as-surface);
+  color: var(--as-fg);
+}
+
+[data-as="chat-message-editor"] > div:last-child > button:first-child:hover {
+  background: var(--as-secondary);
+}
+
+[data-as="chat-message-editor"] > div:last-child > button:last-child {
+  border-color: var(--as-fg);
+  background: var(--as-fg);
+  color: var(--as-surface-raised);
+}
+
+[data-as="chat-message-editor"] > div:last-child > button:last-child:hover:not(:disabled) {
+  opacity: 0.88;
+}
+
 /* Transcript reply actions reuse the HUD rail one step smaller: 22 px
    segments inside a 24 px hit target, with hairline separators. */
 [data-as="chat-message-actions"] {
