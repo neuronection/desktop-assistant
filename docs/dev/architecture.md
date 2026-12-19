@@ -1539,7 +1539,13 @@ caps the cost of a mis-aimed select-all.
   roundtrip; `expanded` shows the full
   transcript + history sidebar — the command palette (slash input /
   Ctrl+K) is available here too, rendered in the composer slot like the
-  other in-flow chrome. Entering expanded mode scrolls to the start of
+  other in-flow chrome. Expanded launcher and desktop render the same
+  `ChatWorkspace` implementation (`ChatWorkspace` + `ChatComposer` +
+  `ComposerStack` + `TranscriptArea` + `WorkspaceTopbar` +
+  `ConversationSidebar`) and differ only by the `expanded`/`desktop` UX
+  variant; window behavior, shortcuts and desktop-only inspector/drag-drop
+  stay in the host (`ChatApp` / `DesktopApp`), and shared chat-model
+  resolution lives in `useWorkspaceModel`. Entering expanded mode scrolls to the start of
   the latest reply (the streaming live row when a turn is in flight),
   not the start of the conversation. In the expanded launcher and desktop
   transcript a new turn first starts at the latest user message; once

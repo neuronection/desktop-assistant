@@ -2431,3 +2431,5 @@ function liveNoticeText(code: LiveNoticeCode): string {
       return '';
   }
 }
+
+export type ChatSessionController = ReturnType<typeof useChatSession>;

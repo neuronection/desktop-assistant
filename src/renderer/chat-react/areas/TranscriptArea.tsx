@@ -1,17 +1,15 @@
-import type { JSX, RefObject } from 'react';
+import type { JSX, ReactNode, RefObject } from 'react';
 import { ChatMessage } from '@neuronection/assistant-ui/chat-message';
 import { ChatTranscript } from '@neuronection/assistant-ui/chat-transcript';
 import { MarkdownSurface } from '@neuronection/assistant-ui/chat-markdown';
 import type { ChatMessageView } from '@neuronection/assistant-ui/chat-core';
-import type { LLMProvider } from '@shared/types';
+import { Loader2, Volume2 } from 'lucide-react';
 import { ArtifactChips } from '../ArtifactChips';
 import { MessageAttachments } from '../MessageAttachments';
 import { StreamedContent } from '../StreamedContent';
 import { MessageBubble } from '../MessageBubble';
 import { PersonaTurnChip } from '../PersonaHeaderIdentity';
 import { MiniAppRunCard } from '../MiniAppRunCard';
-import { SetupEmptyStateCta } from '../SetupEmptyStateCta';
-import { OnboardingCard } from '../OnboardingCard';
 import { TraceTimeline, ExpandableTraceMeta } from '../TraceTimeline';
 import { SCROLL_STICK_THRESHOLD_PX } from '../launcherLayout';
 import { useTranscriptResponseAnchor } from '../useTranscriptResponseAnchor';
@@ -19,12 +17,14 @@ import type { TurnTraceSnapshot } from '../turnTraceStore';
 import type { TurnMetadata } from '@shared/schema/turnMetadata';
 import { TEXT } from '@shared/constants/text';
 
-interface TranscriptAreaProps {
+export type TranscriptAreaVariant = 'expanded' | 'desktop';
+
+export interface TranscriptAreaProps {
+  variant?: TranscriptAreaVariant;
   transcriptRef: RefObject<HTMLDivElement | null>;
   messages: ChatMessageView[];
   autoScroll: boolean;
   scopeKey?: string | null;
-  providers: LLMProvider[] | undefined;
   liveView: ChatMessageView | null;
   generating?: boolean;
   trace: TurnTraceSnapshot;
@@ -32,21 +32,20 @@ interface TranscriptAreaProps {
   onEdit: (messageId: string, content: string) => void;
   onRegenerate: (userMessageId: string) => void;
   onSelectVariant: (messageId: string) => void;
-  /** Persona attribution chips for historical turns (plan 87d). */
   personaEnabled?: boolean;
   personaCurrentId?: string | null;
-  /** Opens a run's report — the host picks the window host or the settings deep-link (plan 53 follow-up). */
   onOpenRunReport?: (packId: string, runId: string) => void;
+  speechState?: 'idle' | 'loading' | 'speaking' | 'paused';
+  onSpeak?: (text: string) => void;
+  emptyState?: ReactNode;
 }
 
-/** Expanded-mode transcript: history bubbles, the streaming live row and
- * the empty state, rendered through the library transcript. */
 export function TranscriptArea({
+  variant = 'expanded',
   transcriptRef,
   messages,
   autoScroll,
   scopeKey,
-  providers,
   liveView,
   generating = false,
   trace,
@@ -57,7 +56,11 @@ export function TranscriptArea({
   personaEnabled,
   personaCurrentId,
   onOpenRunReport,
+  speechState = 'idle',
+  onSpeak,
+  emptyState,
 }: TranscriptAreaProps): JSX.Element {
+  const isExpanded = variant === 'expanded';
   let latestAssistantId: string | null = null;
   let latestUserId: string | null = null;
   for (let index = messages.length - 1; index >= 0; index -= 1) {
@@ -95,7 +98,7 @@ export function TranscriptArea({
             <div key={message.id ?? index} className={anchored ? 'da-transcript-response-anchor' : undefined}>
               <MessageBubble
                 message={message}
-                compact={true}
+                compact={isExpanded}
                 content={
                   runMeta ? (
                     <MiniAppRunCard
@@ -136,6 +139,22 @@ export function TranscriptArea({
                         className="mt-1"
                       />
                     )}
+                    {!isExpanded && message.content && onSpeak && (
+                      <button
+                        type="button"
+                        className="mt-1 flex w-fit items-center gap-1 rounded px-1 py-0.5 text-[11px] text-[var(--as-muted-fg)] transition-colors hover:text-[var(--as-fg)] disabled:text-[var(--as-muted-fg)]"
+                        aria-label={TEXT.SPEECH_SPEAK_REPLY}
+                        disabled={speechState === 'loading'}
+                        onClick={() => onSpeak(message.content)}
+                      >
+                        {speechState === 'loading' ? (
+                          <Loader2 className="h-3 w-3 animate-spin" aria-hidden />
+                        ) : (
+                          <Volume2 className="h-3 w-3" aria-hidden />
+                        )}
+                        {TEXT.SPEECH_SPEAK_REPLY}
+                      </button>
+                    )}
                   </>
                 ) : undefined}
               </MessageBubble>
@@ -145,7 +164,7 @@ export function TranscriptArea({
         live={
           liveView ? (
             <div className="da-transcript-response-anchor">
-              <ChatMessage role="assistant" content={<StreamedContent value={liveView.content} streaming={true} />} status="streaming" compact={true}>
+              <ChatMessage role="assistant" content={<StreamedContent value={liveView.content} streaming={true} />} status="streaming" compact={isExpanded}>
                 {traceDetails ? (
                   <TraceTimeline meta={{ outcome: 'ok', steps: trace.steps }} startedAt={trace.startedAt} className="mt-1" />
                 ) : undefined}
@@ -154,15 +173,7 @@ export function TranscriptArea({
             </div>
           ) : undefined
         }
-        emptyState={
-          <div>
-            <OnboardingCard />
-            <div className="p-6 text-center text-sm opacity-50">
-              {TEXT.LAUNCHER_EMPTY_STATE}
-              <SetupEmptyStateCta providers={providers} />
-            </div>
-          </div>
-        }
+        emptyState={emptyState}
       />
     </div>
   );

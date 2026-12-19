@@ -44,8 +44,9 @@ Key chat-react modules:
 |---|---|
 | `ChatApp.tsx` | Launcher; Escape ladder, `Ctrl+E`/`Ctrl+D`/`Ctrl+K`, window resize budget |
 | `DesktopApp.tsx` | Desktop window composition root (`?mode=desktop` branch in `main.tsx`) |
-| `desktop/*` | Desktop shell (`DesktopShell`, `DesktopTopbar`, `DesktopSidebar`, `DesktopWelcome`, `DesktopContextBar`, `useDesktopShellState`) — layout state; turn/session logic stays in `useChatSession` |
-| `shared/Conversation*` | Sidebar primitives shared by the desktop sidebar and the expanded launcher history rail: `ConversationSearch` (title fuzzy search, full-text message search opt-in per window), `ConversationSessionList` (date-grouped rows, inline rename/export/delete actions) and `ConversationRailFooter` (Duplicate/Clear) |
+| `desktop/*` | Desktop-only experience pieces (`DesktopWelcome`, `DesktopContextBar`, `useDesktopShellState`) — sidebar/inspector persistence and shell state |
+| `areas/ChatWorkspace.tsx` + `areas/ChatComposer.tsx` + `areas/ComposerStack.tsx` + `areas/TranscriptArea.tsx` + `areas/WorkspaceContextBar.tsx` | One chat-workspace implementation shared by expanded launcher and desktop: shell layout (`ChatWorkspace`), transcript anchor + saved/live handoff, composer stack/context bar, and window-chrome-free composition. Hosts own window behavior (`ChatApp` compact/expanded state, desktop shortcuts/window controls) and pass a `variant` (`expanded`/`desktop`) for compact vs page sizing, desktop inspector, welcome hero, drag/drop and fullscreen/minimize controls. `useWorkspaceModel` centralizes chat-model resolution and provider picker projection. |
+| `shared/Conversation*` + `shared/WorkspaceTopbar.tsx` | Sidebar and topbar primitives shared by desktop and the expanded launcher: `ConversationSidebar` (desktop nav/rail or launcher history header), `ConversationSearch` (title fuzzy search, full-text message search opt-in per window), `ConversationSessionList` (date-grouped rows, inline rename/export/delete actions), `ConversationRailFooter` (Duplicate/Clear) and `WorkspaceTopbar` (view switcher, window controls, history/new-chat toggle) |
 | `shared/setup/*` | Shared setup guide: `SetupWizardHost` + `useSetupWizardState` + `steps/*`; `providerSetup/*` is the single extracted provider setup flow reused by the guide and Settings → API Settings (`SetupWizard.tsx` is a thin Modal wrapper) |
 | `styles/desktop.css` | Desktop tokens/layout under `.da-desktop-shell` plus the shared sidebar search/session-row primitives used by both sidebars (container queries) |
 | `useChatSession.ts` | Shared session/turn wiring — never fork turn logic per window |
@@ -110,12 +111,17 @@ windows).
   top and the slot is kept through the live-to-saved handoff so the answer
   fills downward without a jump. Auto-scroll stays off until the streaming
   text fills the viewport, then follows the tail when enabled.
-- **Desktop** — full three-zone shell: a collapsible sidebar (expanded
-  256 px / 64 px icon rail; refactor state in `useDesktopShellState`),
-  `ChatPanel variant="page"` centered conversation column with the
-  library top bar, a composer context bar (model picker, persona chip,
-  per-conversation Speak toggle) and the tabbed Context panel (Session /
-  Activity / Tools). `desktop.css` scopes tokens and container queries to
+- **Desktop** — full three-zone shell rendered from the same
+  `ChatWorkspace` as expanded launcher, with the `desktop` UX variant: a
+  collapsible sidebar (expanded 256 px / 64 px icon rail; refactor state
+  in `useDesktopShellState`), `ChatPanel variant="page"` centered
+  conversation column with the shared `WorkspaceTopbar`, a composer
+  context bar (model picker, persona chip, per-conversation Speak
+  toggle), drag/drop and the tabbed Context panel (Session / Activity /
+  Tools). Expanded launcher uses the same workspace primitives with the
+  `expanded` variant (bubble panel, history-only sidebar, no inspector or
+  minimize/fullscreen), so transcript, composer stack, topbar actions and
+  sidebar rows stay one implementation. `desktop.css` scopes tokens and container queries to
   `.da-desktop-shell`: the Context panel docks only at shell widths
   ≥1240 px and becomes an overlay sheet with scrim below that (Escape
   closes it and returns focus to the toggle); the sidebar collapses to a
