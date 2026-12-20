@@ -161,7 +161,13 @@ Report vulnerabilities privately using the [security policy](SECURITY.md).
 
 ## Scope & limitations
 
-Desktop Assistant uses one local profile. There is no account sync. Built-in commands work without an AI provider. Chat needs a model. Choose one with tool calling for actions and vision for screenshots. Decision routing stays off until you assign a decision model.
+Desktop Assistant uses one local profile. There is no account sync, and AI
+settings are one local owner surface — providers, models and task assignments
+have no personal/system/admin split (class-L single local AI surface
+exception). Built-in
+commands work without an AI provider. Chat needs a model. Choose one with tool
+calling for actions and vision for screenshots. Decision routing stays off
+until you assign a decision model.
 
 <!-- NEURONECTION:COMMUNITY:START -->
 ## Community & support

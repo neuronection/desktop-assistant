@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import { AiTask, LLMProviderType } from '@shared/types';
+import { AiTask, ASSIGNABLE_AI_TASKS, AUDIT_ONLY_AI_TASKS, LLMProviderType, TASK_SCOPE_POLICIES } from '@shared/types';
 import { AppConfig, DEFAULT_CONFIG, mergeWithDefaults } from '@shared/config/AppConfig';
-import { hasCap, inferModelCaps, modelTuning, resolveTaskModel } from '@shared/ai/tasks';
+import { hasCap, inferModelCaps, modelSelectionKey, modelTuning, resolveTaskModel } from '@shared/ai/tasks';
 
 const provider = (overrides: Partial<AppConfig['providers'][number]> = {}): AppConfig['providers'][number] => ({
   id: 'p1',
@@ -146,6 +146,59 @@ describe('persona_localize task assignment (plan 250)', () => {
       taskAssignments: { [AiTask.PERSONA_LOCALIZE]: 'm-localize' },
     });
     expect(merged.taskAssignments[AiTask.PERSONA_LOCALIZE]).toBe('m-localize');
+  });
+});
+
+describe('class-L single local task surface (plan 260 T5)', () => {
+  it('declares local_owner policy for every assignable task and keeps intent audit-only', () => {
+    expect(AUDIT_ONLY_AI_TASKS).toEqual([AiTask.INTENT]);
+    expect(Object.keys(TASK_SCOPE_POLICIES).sort()).toEqual([...ASSIGNABLE_AI_TASKS].sort());
+    expect(Object.values(TASK_SCOPE_POLICIES).every((policy) => policy === 'local_owner')).toBe(true);
+    expect(Object.keys(TASK_SCOPE_POLICIES)).not.toContain(AiTask.INTENT);
+    expect(ASSIGNABLE_AI_TASKS).toEqual(expect.arrayContaining([AiTask.EMBED, AiTask.PLUMBING]));
+  });
+
+  it('defaults every assignable task to one local assignment map with no intent slot', () => {
+    const keys = Object.keys(DEFAULT_CONFIG.taskAssignments).sort();
+    expect(keys).toEqual([...ASSIGNABLE_AI_TASKS].sort());
+    expect(keys).not.toContain(AiTask.INTENT);
+  });
+
+  it('sanitizes stray intent and keeps embed/plumbing assignable on the local surface', () => {
+    const merged = mergeWithDefaults({
+      providers: [
+        provider({
+          availableModels: [
+            { id: 'm-embed', name: 'Embed', providerType: LLMProviderType.OPENAI, providerId: 'p1' },
+            { id: 'm-plumb', name: 'Plumbing', providerType: LLMProviderType.OPENAI, providerId: 'p1' },
+          ],
+        }),
+      ],
+      taskAssignments: {
+        ...DEFAULT_CONFIG.taskAssignments,
+        [AiTask.EMBED]: 'm-embed',
+        [AiTask.PLUMBING]: 'm-plumb',
+        [AiTask.INTENT]: 'm-ghost',
+      } as unknown as AppConfig['taskAssignments'],
+    });
+    expect(merged.taskAssignments[AiTask.EMBED]).toBe(modelSelectionKey('p1', 'm-embed'));
+    expect(merged.taskAssignments[AiTask.PLUMBING]).toBe(modelSelectionKey('p1', 'm-plumb'));
+    expect((merged.taskAssignments as Record<string, string | null>)[AiTask.INTENT]).toBeUndefined();
+  });
+
+  it('resolves every assignable task from the same local config surface', () => {
+    const localModel = { id: 'm-local', name: 'Local', providerType: LLMProviderType.OPENAI, providerId: 'p1' };
+    const assignments = Object.fromEntries(
+      ASSIGNABLE_AI_TASKS.map((task) => [task, 'm-local'])
+    ) as unknown as AppConfig['taskAssignments'];
+    const cfg = config({
+      providers: [provider({ availableModels: [localModel] })],
+      taskAssignments: assignments,
+    });
+    for (const task of ASSIGNABLE_AI_TASKS) {
+      expect(resolveTaskModel(cfg, task, null)?.modelId).toBe('m-local');
+    }
+    expect(resolveTaskModel(cfg, AiTask.INTENT, null)).toBeNull();
   });
 });
 

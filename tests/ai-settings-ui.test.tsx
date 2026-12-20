@@ -78,6 +78,22 @@ describe('ApiTab family ai-settings surface', () => {
     expect(screen.getByText('Transcription')).toBeTruthy();
   });
 
+  it('keeps one local AI surface with embeddings and plumbing assignable and no account/system split', () => {
+    mockApi();
+    render(<ApiTab config={config()} onChange={vi.fn()} />);
+    expect(screen.getAllByRole('tab').map((tab) => tab.textContent?.trim())).toEqual([
+      TEXT.API_PROVIDERS_SECTION,
+      TEXT.API_MODELS_TITLE,
+      TEXT.API_TASKS_TITLE,
+    ]);
+    expect(screen.queryByRole('tab', { name: /admin|personal|system/i })).toBeNull();
+    fireEvent.click(screen.getByRole('tab', { name: TEXT.API_TASKS_TITLE }));
+    expect(screen.getByText(TEXT.API_TASK_EMBED)).toBeTruthy();
+    expect(screen.getByText(TEXT.API_TASK_PLUMBING)).toBeTruthy();
+    expect(screen.queryByText('Intent')).toBeNull();
+    expect(screen.queryByText(/\b(admin|personal|system)\b/i)).toBeNull();
+  });
+
   it('shows the effective price and origin on an assigned task row', () => {
     mockApi();
     render(
