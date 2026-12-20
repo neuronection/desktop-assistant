@@ -301,7 +301,8 @@ hide-on-blur closes the window mid-dialog.
 - Layout is the shared `DesktopWindowFrame` (`shared/DesktopWindowFrame.tsx`)
   with the desktop shell/sidebar primitives from `styles/desktop.css`, a
   grouped icon nav rail (Core / Personalization / System) and a pinned
-  header/footer. Two independent scroll contexts live in
+  header/footer (the page icon badge centers against the title + description
+  column). Two independent scroll contexts live in
   `styles/settings.css`: `.da-settings-nav-scroll` (the rail) and
   `.da-settings-content` (the centered content column with
   `.da-settings-content-inner`) each own `overflow-y: auto`, while the root

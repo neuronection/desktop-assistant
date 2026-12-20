@@ -602,17 +602,17 @@ export function SettingsApp({ onThemeChange }: SettingsAppProps): JSX.Element {
       >
         <h1 className="da-sr-only">{TEXT.SETTINGS_WINDOW_TITLE}</h1>
         <div className="da-settings-topbar-heading min-w-0 flex-1">
-          <div className="da-settings-topbar-title-row">
-            {ActiveIcon && (
-              <span className="da-settings-topbar-icon" aria-hidden>
-                <ActiveIcon className="h-4 w-4" />
-              </span>
-            )}
-            <h2 className="da-settings-topbar-title truncate">{activeNav?.label ?? TEXT.SETTINGS_WINDOW_TITLE}</h2>
-          </div>
-          {activeNav?.description && (
-            <p className="da-settings-topbar-description truncate">{activeNav.description}</p>
+          {ActiveIcon && (
+            <span className="da-settings-topbar-icon" aria-hidden>
+              <ActiveIcon className="h-4 w-4" />
+            </span>
           )}
+          <div className="da-settings-topbar-text min-w-0">
+            <h2 className="da-settings-topbar-title truncate">{activeNav?.label ?? TEXT.SETTINGS_WINDOW_TITLE}</h2>
+            {activeNav?.description && (
+              <p className="da-settings-topbar-description truncate">{activeNav.description}</p>
+            )}
+          </div>
         </div>
         <div className="da-desktop-topbar-actions flex shrink-0 items-center gap-1">
           <Button

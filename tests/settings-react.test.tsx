@@ -289,6 +289,8 @@ describe('SettingsApp', () => {
     const css = readFileSync(resolve(__dirname, '../src/renderer/styles/settings.css'), 'utf8');
     expect(css).toMatch(/\.da-settings-shell \.da-settings-topbar\s*\{[^}]*-webkit-app-region:\s*drag/s);
     expect(css).toMatch(/\.da-settings-shell \.da-settings-topbar button[^{]*\{[^}]*-webkit-app-region:\s*no-drag/s);
+    expect(css).toMatch(/\.da-settings-topbar-heading\s*\{[^}]*align-items:\s*center[^}]*\}/s);
+    expect(css).not.toMatch(/\.da-settings-topbar-description\s*\{[^}]*padding-inline-start:\s*38px/s);
   });
 
   it('keeps settings notifications clear of the footer actions', () => {
