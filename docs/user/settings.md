@@ -2,7 +2,8 @@
 
 Open Settings from the tray menu, the **⋯ → Settings** launcher menu, the
 `Ctrl+,` / `Cmd+,` hotkey, or the palette. Settings opens in a larger
-resizable window (1120×800 by default, minimum 800×560) that behaves like a
+resizable window (larger 1440×960 default, always clamped to fit inside the
+active monitor's work area, minimum 800×560) that behaves like a
 normal desktop window: drag the title strip to move it, snap or tile it at
 the screen edges, resize from the native edges, double-click the title strip
 or use the header **Maximize** button to maximize/restore, and use
@@ -308,12 +309,14 @@ at run time:
   **Add app** catalog (bundled preset or custom MCP server). Each app card
   shows its icon, description, status, conditions, source, tool count and
   exposure, with a quick enable switch and an actions menu for **Edit**,
-  **Test** and **Remove**. **App usage** and **Settings** live behind toolbar
+  **Test** and **Remove**; clicking anywhere on the card also opens the
+  app's **Edit** page. **App usage** and **Settings** live behind toolbar
   buttons: Settings holds the master switch, tool budget and matching help.
 - **Packs** — mini-app packs rendered as cards in a two-column grid, each
   with a quick enable switch and an actions menu (**Configure**, **Runs**
-  where the pack supports them, **Remove**), plus the Sources block, master
-  switch and **Import pack…**.
+  where the pack supports them, **Remove**); clicking anywhere on the card
+  also opens the pack's **Configure** page. The tab also has the Sources
+  block, master switch and **Import pack…**.
 - **Commands** — the palette, applications, web search, history,
   integrations and **My commands**.
 

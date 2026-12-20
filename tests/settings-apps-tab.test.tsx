@@ -164,6 +164,13 @@ describe('AppsTab (plan 15 S5)', () => {
     expect((await screen.findByRole('alert')).textContent).toContain('invalid manifest');
   });
 
+  it('opens app details when the card body is clicked', async () => {
+    mockApi();
+    render(<AppsTab />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Open Home Assistant' }));
+    expect(await screen.findByRole('region', { name: 'App settings — Home Assistant' })).toBeTruthy();
+  });
+
   it('toggles a tool in the detail modal and offers undo', async () => {
     const api = mockApi();
     render(<AppsTab />);

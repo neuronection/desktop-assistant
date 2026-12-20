@@ -23,6 +23,7 @@ import {
   buildTransportPopoverWindowOptions,
   HUB_POPOVER_SIZE,
   getCenterPosition,
+  computeSettingsWindowBounds,
   getWebPreferences,
   SPEECH_OVERLAY_ALWAYS_ON_TOP_LEVEL
 } from '@shared/constants/index';
@@ -48,13 +49,6 @@ import { buildSpeechHudMenuTemplate } from '@main/speechHudMenu';
 import { resizeTargetChanged } from '@main/windowResize';
 import { attachRenderCrashRecovery } from '@main/windowCrash';
 import { HudPointerTracker, type HudPointerPoint } from '@main/hudPointerTracker';
-
-const SETTINGS_WINDOW_SIZE = {
-  WIDTH: 1120,
-  HEIGHT: 800,
-  MIN_WIDTH: 800,
-  MIN_HEIGHT: 560,
-};
 
 const DESKTOP_WINDOW_SIZE = {
   WIDTH: 1080,
@@ -337,32 +331,18 @@ export class WindowManager extends EventEmitter {
     // Find the display where the cursor is currently located (Active Screen)
     const cursorPoint = screen.getCursorScreenPoint();
     const activeDisplay = screen.getDisplayNearestPoint(cursorPoint);
-    const { width: screenWidth, height: screenHeight, x: screenX, y: screenY } = activeDisplay.workArea;
-
-    const width = Math.min(SETTINGS_WINDOW_SIZE.WIDTH, screenWidth);
-    const height = Math.min(SETTINGS_WINDOW_SIZE.HEIGHT, screenHeight);
-
-    const centerPos = getCenterPosition(
-      width,
-      height,
-      screenWidth,
-      screenHeight
-    );
-
-    // Add offset to position correctly on the active monitor
-    const x = screenX + centerPos.x;
-    const y = screenY + centerPos.y;
+    const bounds = computeSettingsWindowBounds(activeDisplay.workArea);
 
     const preloadSettingsPath = join(__dirname, '../preload/preload.generated.js');
     const settingsLook = resolveTransparent(this.configService.getConfig().window?.transparent);
 
     this.settingsWindow = new BrowserWindow({
-      width: width,
-      height: height,
-      minWidth: SETTINGS_WINDOW_SIZE.MIN_WIDTH,
-      minHeight: SETTINGS_WINDOW_SIZE.MIN_HEIGHT,
-      x: x,
-      y: y,
+      width: bounds.width,
+      height: bounds.height,
+      minWidth: bounds.minWidth,
+      minHeight: bounds.minHeight,
+      x: bounds.x,
+      y: bounds.y,
       show: false,
       frame: false,
       transparent: settingsLook.transparent,

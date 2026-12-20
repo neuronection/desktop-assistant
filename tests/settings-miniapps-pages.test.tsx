@@ -126,6 +126,13 @@ describe('mini-apps detail pages (plan 49 phase 1)', () => {
     expect(screen.queryByRole('button', { name: 'Run…' })).toBeNull();
   });
 
+  it('opens the pack config page when the card body is clicked', async () => {
+    mockApi(() => ({ masterEnabled: true, packs: [packView()], removedBundled: [] }));
+    await openPacksHub();
+    fireEvent.click(await screen.findByRole('button', { name: 'Open Sample review' }));
+    expect(await screen.findByRole('region', { name: 'Pack settings — Sample review' })).toBeTruthy();
+  });
+
   it('toggles a pack from the card header switch', async () => {
     const api = mockApi(() => ({ masterEnabled: true, packs: [packView()], removedBundled: [] }));
     await openPacksHub();

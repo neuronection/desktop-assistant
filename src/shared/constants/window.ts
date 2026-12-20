@@ -208,6 +208,51 @@ export function getCenterPosition(
   };
 }
 
+export const SETTINGS_WINDOW_SIZE = {
+  WIDTH: 1440,
+  HEIGHT: 960,
+  MIN_WIDTH: 800,
+  MIN_HEIGHT: 560,
+  EDGE_INSET: 24,
+} as const;
+
+/**
+ * Default Settings window bounds: large enough for the two-column workspace,
+ * centered on the active display's work area and always clamped inside it
+ * (with an edge inset) so the window never exceeds the monitor. The minimum
+ * constraints also collapse on very small displays instead of forcing a
+ * window larger than the available work area.
+ */
+export function computeSettingsWindowBounds(workArea: {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}): {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  minWidth: number;
+  minHeight: number;
+} {
+  const inset = SETTINGS_WINDOW_SIZE.EDGE_INSET;
+  const availableWidth = Math.max(1, Math.min(workArea.width, workArea.width - inset * 2));
+  const availableHeight = Math.max(1, Math.min(workArea.height, workArea.height - inset * 2));
+  const width = Math.min(SETTINGS_WINDOW_SIZE.WIDTH, availableWidth);
+  const height = Math.min(SETTINGS_WINDOW_SIZE.HEIGHT, availableHeight);
+  const minWidth = Math.min(SETTINGS_WINDOW_SIZE.MIN_WIDTH, width);
+  const minHeight = Math.min(SETTINGS_WINDOW_SIZE.MIN_HEIGHT, height);
+  return {
+    x: workArea.x + Math.round((workArea.width - width) / 2),
+    y: workArea.y + Math.round((workArea.height - height) / 2),
+    width,
+    height,
+    minWidth,
+    minHeight,
+  };
+}
+
 /**
  * Bounds for a manual corner resize: `start` is the snapshot taken at
  * pointer-down, `dx`/`dy` are the pointer deltas since then. Bottom-right

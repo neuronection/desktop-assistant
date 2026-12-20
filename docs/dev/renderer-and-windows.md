@@ -208,8 +208,8 @@ windows).
   deliver pointer events to the renderer in Electron, so it does not
   double-toggle with the WM.
 - Settings uses the same native pattern: its window is
-  `resizable: true` + `maximizable: true` (1120×800 default, 800×560
-  minimum), the top strip (`.da-settings-topbar`) and sidebar brand row
+  `resizable: true` + `maximizable: true` (1440×960 default, 800×560
+  minimum; `computeSettingsWindowBounds` centers on the active display's work area and always clamps inside it with a 24 px inset, collapsing the minimums on tiny displays), the top strip (`.da-settings-topbar`) and sidebar brand row
   (`.da-sidebar-header`) are native drag regions, and its header buttons
   (minimize, maximize/restore, close) opt out as `no-drag`. It imports
   `styles/desktop.css` so the shared shell/sidebar primitives and tokens
@@ -298,12 +298,13 @@ hide-on-blur closes the window mid-dialog.
   search labels reused by Settings, the wizard and the pack surface
   renderer. MCP apps render as a two-column `IntegrationCard` grid (status
   chips and tool count/exposure in the body; enable switch and the
-  `ActionMenu` for Edit/Test/Remove in `headerActions` at the top-right); the
-  master switch, budget, matching help and App usage sit in toolbar popovers
-  instead of stacked cards below the list. Packs use the same two-column
-  `IntegrationCard` grid with an enable switch and an `ActionMenu`
-  (Configure, Runs, Remove) in `headerActions` instead of inline footer
-  buttons. Scrollable popup
+  `ActionMenu` for Edit/Test/Remove in `headerActions` at the top-right) and
+  pass `onOpen` so the whole card opens the app's Edit page through the
+  stretched overlay button; the master switch, budget, matching help and App
+  usage sit in toolbar popovers instead of stacked cards below the list.
+  Packs use the same two-column `IntegrationCard` grid with an enable switch
+  and an `ActionMenu` (Configure, Runs, Remove) in `headerActions` and the
+  same whole-card `onOpen` into the Configure page. Scrollable popup
   lists carry the shared top/bottom edge fade
   (`scroll-fade-top`/`scroll-fade-bottom`, decorative only) when they can
   scroll. Desktop consumes unreleased `@neuronection/assistant-ui` 0.101.0

@@ -1991,6 +1991,7 @@ const TEXT_EN = {
   APPS_CAT_LEARNING: 'Learning',
   APPS_SETTINGS_SECTION: 'MCP app settings',
   APPS_CARD_ACTIONS_ARIA: 'Actions for {name}',
+  INTEGRATION_CARD_OPEN_ARIA: 'Open {name}',
   APPS_LOADING: 'Loading integrations…',
   APPS_REMOVE: 'Remove',
   APPS_DETAILS: 'Edit',

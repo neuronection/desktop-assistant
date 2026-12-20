@@ -28,6 +28,8 @@ export {
 export {
   getWindowSize,
   getCenterPosition,
+  computeSettingsWindowBounds,
+  SETTINGS_WINDOW_SIZE,
   validateDimensions,
   validatePosition
 } from './window';

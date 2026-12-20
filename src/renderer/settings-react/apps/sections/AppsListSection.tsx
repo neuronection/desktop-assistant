@@ -116,6 +116,12 @@ function McpAppCard({
     <IntegrationCard
       className="h-full"
       extension={{ ...toolAppCardView(view), capabilities: [] }}
+      labels={{
+        openLabel: interpolate(TEXT.INTEGRATION_CARD_OPEN_ARIA, {
+          name: view.app.name,
+        }),
+      }}
+      onOpen={() => onConfigure(view.app.id)}
       icon={appIconFor(view)}
       headerActions={
         <>

@@ -1324,6 +1324,7 @@
   "INTEGRATIONS_COMMANDS": "Commands",
   "INTEGRATIONS_MCP_APPS": "MCP apps",
   "INTEGRATIONS_PACKS": "Packs",
+  "INTEGRATION_CARD_OPEN_ARIA": "Open {name}",
   "LANGUAGE_PICKER_ADD_FAILED": "Could not save “{code}” as a custom language.",
   "LANGUAGE_PICKER_AUTO": "Automatic — detect the language",
   "LANGUAGE_PICKER_AUTO_SHORT": "Automatic",

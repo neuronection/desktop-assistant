@@ -1234,6 +1234,7 @@
   "INTEGRATIONS_COMMANDS": "Εντολές",
   "INTEGRATIONS_MCP_APPS": "Εφαρμογές MCP",
   "INTEGRATIONS_PACKS": "Πακέτα",
+  "INTEGRATION_CARD_OPEN_ARIA": "Άνοιγμα {name}",
   "LANGUAGE_PICKER_ADD_FAILED": "Δεν ήταν δυνατή η αποθήκευση του «{code}» ως προσαρμοσμένης γλώσσας.",
   "LANGUAGE_PICKER_AUTO": "Αυτόματα — εντοπισμός γλώσσας",
   "LANGUAGE_PICKER_AUTO_SHORT": "Αυτόματα",

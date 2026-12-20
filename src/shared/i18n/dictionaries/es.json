@@ -1234,6 +1234,7 @@
   "INTEGRATIONS_COMMANDS": "Comandos",
   "INTEGRATIONS_MCP_APPS": "Aplicaciones MCP",
   "INTEGRATIONS_PACKS": "Paquetes",
+  "INTEGRATION_CARD_OPEN_ARIA": "Abrir {name}",
   "LANGUAGE_PICKER_ADD_FAILED": "No se pudo guardar “{code}” como idioma personalizado.",
   "LANGUAGE_PICKER_AUTO": "Automático: detectar el idioma",
   "LANGUAGE_PICKER_AUTO_SHORT": "Automático",

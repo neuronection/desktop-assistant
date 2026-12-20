@@ -61,7 +61,13 @@ function PackCard({
     <IntegrationCard
       className="h-full"
       extension={cardView}
-      labels={{ capabilitiesLabel: TEXT.MINIAPPS_CAPABILITIES }}
+      labels={{
+        capabilitiesLabel: TEXT.MINIAPPS_CAPABILITIES,
+        openLabel: interpolate(TEXT.INTEGRATION_CARD_OPEN_ARIA, {
+          name: view.title,
+        }),
+      }}
+      onOpen={onConfigure}
       headerActions={
         <>
           <Switch
