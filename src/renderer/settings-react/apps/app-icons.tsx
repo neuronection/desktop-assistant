@@ -1,4 +1,4 @@
-import type { ReactElement } from 'react';
+import { useState, type ReactElement } from 'react';
 import type { LucideIcon } from 'lucide-react';
 import {
   Activity,
@@ -10,6 +10,7 @@ import {
   Camera,
   Car,
   Check,
+  ChevronDown,
   Cloud,
   CreditCard,
   Database,
@@ -55,6 +56,7 @@ import {
   Wrench,
   Zap,
 } from 'lucide-react';
+import { PopoverButton } from '@neuronection/assistant-ui/popover-button';
 import { TEXT } from '@shared/constants/text';
 import type { ToolAppView } from '@shared/apps';
 
@@ -154,33 +156,73 @@ export interface IconPickerProps {
 }
 
 export function IconPicker({ current, onPick }: IconPickerProps): ReactElement {
+  const [open, setOpen] = useState(false);
+  const CurrentIcon = ICON_MAP[current ?? ''] ?? Plug;
   return (
-    <div role="group" aria-label={TEXT.APPS_ICON_PICKER_LABEL} className="flex flex-wrap items-center gap-1">
-      {APP_ICON_CHOICES.map((choice) => {
-        const IconComponent = ICON_MAP[choice];
-        return (
-          <button
-            key={choice}
-            type="button"
-            aria-pressed={choice === current}
-            aria-label={choice}
-            onClick={() => onPick(choice === current ? undefined : choice)}
-            className={`flex h-8 w-8 items-center justify-center rounded-lg border ${
-              choice === current ? 'border-[var(--as-primary)] bg-[var(--as-primary)]/10' : 'border-[var(--as-border)]'
-            }`}
-          >
-            <IconComponent aria-hidden="true" className="size-4" />
-          </button>
-        );
-      })}
-      <button
-        type="button"
-        aria-pressed={current === undefined}
-        onClick={() => onPick(undefined)}
-        className="h-8 rounded-lg border border-[var(--as-border)] px-2 text-xs"
-      >
-        {TEXT.APPS_ICON_PICKER_CLEAR}
-      </button>
-    </div>
+    <PopoverButton
+      label={TEXT.APPS_ICON_PICKER_LABEL}
+      open={open}
+      onOpenChange={setOpen}
+      align="start"
+      collisionPadding={20}
+      trigger={
+        <>
+          <CurrentIcon aria-hidden="true" className="size-4" />
+          <ChevronDown aria-hidden="true" className="size-3 text-[var(--as-muted-fg)]" />
+        </>
+      }
+      triggerClassName="h-9 rounded-[var(--as-radius)] border border-[var(--as-border)] bg-[var(--as-surface)] px-2.5 text-[var(--as-fg)] hover:bg-[var(--as-secondary)]"
+      panelClassName="flex max-h-[min(21rem,calc(100vh-2.5rem))] w-72 max-w-[calc(100vw-2.5rem)] flex-col overflow-hidden p-0"
+    >
+      {() => (
+        <div role="group" aria-label={TEXT.APPS_ICON_PICKER_LABEL} className="flex min-h-0 flex-1 flex-col">
+          <div className="shrink-0 border-b border-[var(--as-border)] px-3 py-2 text-xs font-semibold uppercase tracking-wide text-[var(--as-muted-fg)]">
+            {TEXT.APPS_ICON_PICKER_LABEL}
+          </div>
+          <div className="grid min-h-0 flex-1 grid-cols-6 gap-1.5 overflow-y-auto p-3">
+            {APP_ICON_CHOICES.map((choice) => {
+              const IconComponent = ICON_MAP[choice];
+              return (
+                <button
+                  key={choice}
+                  type="button"
+                  aria-pressed={choice === current}
+                  aria-label={choice}
+                  title={choice}
+                  onClick={() => {
+                    onPick(choice === current ? undefined : choice);
+                    setOpen(false);
+                  }}
+                  className={`flex h-9 w-9 items-center justify-center rounded-lg border ${
+                    choice === current
+                      ? 'border-[var(--as-primary)] bg-[var(--as-primary)]/10 text-[var(--as-primary)]'
+                      : 'border-[var(--as-border)] hover:bg-[var(--as-secondary)]'
+                  }`}
+                >
+                  <IconComponent aria-hidden="true" className="size-4" />
+                </button>
+              );
+            })}
+          </div>
+          <div className="flex shrink-0 items-center justify-end border-t border-[var(--as-border)] px-3 py-2">
+            <button
+              type="button"
+              aria-pressed={current === undefined}
+              onClick={() => {
+                onPick(undefined);
+                setOpen(false);
+              }}
+              className={`rounded-lg border px-2 py-1 text-xs ${
+                current === undefined
+                  ? 'border-[var(--as-primary)] bg-[var(--as-primary)]/10'
+                  : 'border-[var(--as-border)] hover:bg-[var(--as-secondary)]'
+              }`}
+            >
+              {TEXT.APPS_ICON_PICKER_CLEAR}
+            </button>
+          </div>
+        </div>
+      )}
+    </PopoverButton>
   );
 }

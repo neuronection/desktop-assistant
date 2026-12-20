@@ -104,12 +104,21 @@ export function ChatApp(_props: ChatAppProps): JSX.Element {
   const launcherUiRef = useRef(launcher.ui);
   launcherUiRef.current = launcher.ui;
   const bootExpandPendingRef = useRef(true);
+  const openHistoryOnExpandRef = useRef(false);
   const latestMessagesRef = useRef<Array<{ role?: string }>>([]);
 
   const applyHistoryVisible = useCallback((visible: boolean): void => {
     setHistoryVisible(visible);
     setShowSessions(visible);
   }, []);
+
+  const openLauncherHistory = useCallback((): void => {
+    if (launcherUiRef.current !== 'expanded') {
+      openHistoryOnExpandRef.current = true;
+      dispatch({ type: 'toggle_expand' });
+    }
+    applyHistoryVisible(true);
+  }, [applyHistoryVisible]);
 
   const session = useChatSession({
     onSessionChanged: () => {
@@ -828,7 +837,10 @@ export function ChatApp(_props: ChatAppProps): JSX.Element {
     const isExpanded = launcher.ui === 'expanded';
     const enteredExpanded = !wasExpanded && isExpanded;
     previousLauncherUiRef.current = launcher.ui;
-    if (enteredExpanded || (wasExpanded && !isExpanded)) {
+    if (enteredExpanded && openHistoryOnExpandRef.current) {
+      openHistoryOnExpandRef.current = false;
+    } else if (enteredExpanded || (wasExpanded && !isExpanded)) {
+      openHistoryOnExpandRef.current = false;
       setHistoryVisible(false);
       setShowSessions(false);
     }
@@ -1623,11 +1635,10 @@ export function ChatApp(_props: ChatAppProps): JSX.Element {
                 void window.electronAPI.onSettingsOpen({ tab: 'about' });
                 void window.electronAPI.hideWindow();
               }}
-              onMenuOpenConversation={(id) => {
+              onMenuOpenHistory={() => {
                 setMenuOpen(false);
-                void openConversationExpanded(id);
+                openLauncherHistory();
               }}
-              onMenuOpenConversationDesktop={openConversationDesktop}
               onMenuOpenSpeechHistory={() => setSpeechHistoryOpen(true)}
               onMenuOpenShortcuts={() => setShortcutsOpen(true)}
               onMenuClose={() => setMenuOpen(false)}

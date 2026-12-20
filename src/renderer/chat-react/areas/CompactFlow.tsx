@@ -34,8 +34,7 @@ interface CompactFlowProps {
   onMenuOpenSettings: () => void;
   onMenuHide: () => void;
   onMenuOpenAbout: () => void;
-  onMenuOpenConversation: (id: string) => void;
-  onMenuOpenConversationDesktop: (id: string) => void;
+  onMenuOpenHistory: () => void;
   onMenuOpenSpeechHistory: () => void;
   onMenuOpenShortcuts: () => void;
   onMenuClose: () => void;
@@ -74,8 +73,7 @@ export function CompactFlow({
   onMenuOpenSettings,
   onMenuHide,
   onMenuOpenAbout,
-  onMenuOpenConversation,
-  onMenuOpenConversationDesktop,
+  onMenuOpenHistory,
   onMenuOpenSpeechHistory,
   onMenuOpenShortcuts,
   onMenuClose,
@@ -138,8 +136,7 @@ export function CompactFlow({
           onOpenSettings={onMenuOpenSettings}
           onHide={onMenuHide}
           onOpenAbout={onMenuOpenAbout}
-          onOpenConversation={onMenuOpenConversation}
-          onOpenConversationDesktop={onMenuOpenConversationDesktop}
+          onOpenHistory={onMenuOpenHistory}
           onOpenSpeechHistory={onMenuOpenSpeechHistory}
           onOpenShortcuts={onMenuOpenShortcuts}
           onClose={onMenuClose}

@@ -6,6 +6,7 @@ import { cleanup, render, screen, fireEvent, waitFor } from '@testing-library/re
 import { AppsTab } from '@renderer/settings-react/tabs/AppsTab';
 import type { SettingsDetailRoute } from '@renderer/settings-react/apps/route';
 import type { MiniAppView, MiniAppsState } from '@shared/app-pack';
+import { TEXT } from '@shared/constants/text';
 
 const PACK_ID = 'sample-review';
 
@@ -100,38 +101,58 @@ async function openPacksHub() {
   await screen.findByRole('tabpanel', { name: 'Mini-apps' });
 }
 
+async function openPackAction(title: string, action: string): Promise<void> {
+  const trigger = await screen.findByRole('button', { name: `Actions for ${title}` });
+  fireEvent.pointerDown(trigger, { button: 0 });
+  fireEvent.click(await screen.findByRole('menuitem', { name: action }));
+}
+
 afterEach(cleanup);
 
 describe('mini-apps detail pages (plan 49 phase 1)', () => {
   it('keeps runs and configuration off the hub cards', async () => {
     mockApi(() => ({ masterEnabled: true, packs: [packView()], removedBundled: [] }));
     await openPacksHub();
-    expect(await screen.findByRole('button', { name: 'Configure Sample review' })).toBeTruthy();
+    const trigger = await screen.findByRole('button', { name: 'Actions for Sample review' });
+    expect(trigger).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Configure' })).toBeNull();
+    fireEvent.pointerDown(trigger, { button: 0 });
+    expect(await screen.findByRole('menuitem', { name: 'Configure' })).toBeTruthy();
+    expect(screen.getByRole('menuitem', { name: TEXT.MINIAPPS_RUNS_TITLE })).toBeTruthy();
+    expect(screen.getByRole('menuitem', { name: TEXT.MINIAPPS_REMOVE })).toBeTruthy();
+    fireEvent.keyDown(document, { key: 'Escape' });
     expect(screen.queryByLabelText('Keep files modified within (days)')).toBeNull();
     expect(screen.queryByText(/Resume run/)).toBeNull();
     expect(screen.queryByRole('button', { name: 'Run…' })).toBeNull();
   });
 
+  it('toggles a pack from the card header switch', async () => {
+    const api = mockApi(() => ({ masterEnabled: true, packs: [packView()], removedBundled: [] }));
+    await openPacksHub();
+    fireEvent.click(await screen.findByRole('switch', { name: 'Enable or disable Sample review' }));
+    await waitFor(() => expect(api.setMiniAppEnabled).toHaveBeenCalledWith(PACK_ID, false));
+  });
+
   it('navigates card → config page → back to the hub with focus restored', async () => {
     mockApi(() => ({ masterEnabled: true, packs: [packView()], removedBundled: [] }));
     await openPacksHub();
-    fireEvent.click(await screen.findByRole('button', { name: 'Configure Sample review' }));
+    await openPackAction('Sample review', TEXT.MINIAPPS_CONFIGURE);
     expect(await screen.findByRole('region', { name: 'Pack settings — Sample review' })).toBeTruthy();
     expect(screen.queryByRole('tablist', { name: /^Integrations$/ })).toBeNull();
     expect(screen.queryByRole('tabpanel', { name: 'Mini-apps' })).toBeNull();
 
     fireEvent.click(screen.getByRole('button', { name: 'Back' }));
     await screen.findByRole('tabpanel', { name: 'Mini-apps' });
-    expect(screen.getByRole('button', { name: 'Configure Sample review' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Actions for Sample review' })).toBeTruthy();
     await waitFor(() =>
-      expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Configure Sample review' }))
+      expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Actions for Sample review' }))
     );
   });
 
   it('Restore defaults resets the edit state to the shipped preset (plan 55)', async () => {
     mockApi(() => ({ masterEnabled: true, packs: [packView()], removedBundled: [] }));
     await openPacksHub();
-    fireEvent.click(await screen.findByRole('button', { name: 'Configure Sample review' }));
+    await openPackAction('Sample review', TEXT.MINIAPPS_CONFIGURE);
     const field = await screen.findByLabelText('Keep files modified within (days)');
     fireEvent.change(field, { target: { value: '300' } });
     fireEvent.click(screen.getByTestId('config-restore'));
@@ -144,7 +165,7 @@ describe('mini-apps detail pages (plan 49 phase 1)', () => {
   it('saves configuration from the config page', async () => {
     const api = mockApi(() => ({ masterEnabled: true, packs: [packView()], removedBundled: [] }));
     await openPacksHub();
-    fireEvent.click(await screen.findByRole('button', { name: 'Configure Sample review' }));
+    await openPackAction('Sample review', TEXT.MINIAPPS_CONFIGURE);
     const field = await screen.findByLabelText('Keep files modified within (days)');
     fireEvent.change(field, { target: { value: '30' } });
     expect(screen.getByText('Files modified within this many days are kept without review.')).toBeTruthy();
@@ -155,7 +176,7 @@ describe('mini-apps detail pages (plan 49 phase 1)', () => {
   it('navigates card → runs page with the run controls', async () => {
     mockApi(() => ({ masterEnabled: true, packs: [packView()], removedBundled: [] }));
     await openPacksHub();
-    fireEvent.click(await screen.findByRole('button', { name: 'Open the runs for Sample review' }));
+    await openPackAction('Sample review', TEXT.MINIAPPS_RUNS_TITLE);
     expect(await screen.findByRole('region', { name: 'Runs — Sample review' })).toBeTruthy();
     expect(await screen.findByText('Done')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Run…' })).toBeTruthy();
@@ -181,7 +202,7 @@ describe('mini-apps detail pages (plan 49 phase 1)', () => {
     };
     mockApi(() => ({ masterEnabled: true, packs: [realPack], removedBundled: [] }));
     await openPacksHub();
-    fireEvent.click(await screen.findByRole('button', { name: 'Configure Sample review' }));
+    await openPackAction('Sample review', TEXT.MINIAPPS_CONFIGURE);
     await screen.findByRole('region', { name: 'Pack settings — Sample review' });
     fireEvent.click(screen.getByTestId('config-restore'));
     expect((await screen.findByTestId('policy-keep') as HTMLTextAreaElement).value).toContain('Anything user-created');
@@ -192,7 +213,7 @@ describe('mini-apps detail pages (plan 49 phase 1)', () => {
     const api = mockApi(() => ({ masterEnabled: true, packs: [packView()], removedBundled: [] }));
     (api as Record<string, unknown>).startMiniAppRun = vi.fn(async () => ({ ok: true, runId: 'run-2' }));
     await openPacksHub();
-    fireEvent.click(await screen.findByRole('button', { name: 'Open the runs for Sample review' }));
+    await openPackAction('Sample review', TEXT.MINIAPPS_RUNS_TITLE);
     await screen.findByRole('region', { name: 'Runs — Sample review' });
     fireEvent.click(screen.getByTestId('run-launch'));
     await waitFor(() => expect(window.electronAPI.pickMiniAppRoot).toHaveBeenCalled());
@@ -209,7 +230,7 @@ describe('mini-apps detail pages (plan 49 phase 1)', () => {
     const api = mockApi(() => ({ masterEnabled: true, packs: [launchPack], removedBundled: [] }));
     (api as Record<string, unknown>).startMiniAppRun = vi.fn(async () => ({ ok: true, runId: 'run-2' }));
     await openPacksHub();
-    fireEvent.click(await screen.findByRole('button', { name: 'Open the runs for Sample review' }));
+    await openPackAction('Sample review', TEXT.MINIAPPS_RUNS_TITLE);
     await screen.findByRole('region', { name: 'Runs — Sample review' });
     fireEvent.click(screen.getByTestId('run-launch'));
     expect(await screen.findByTestId('pack-launch-menu')).toBeTruthy();
@@ -236,14 +257,18 @@ describe('mini-apps detail pages (plan 49 phase 1)', () => {
       removedBundled: [],
     }));
     await openPacksHub();
-    expect(await screen.findByRole('button', { name: 'Configure Translate pad' })).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Open the runs for Translate pad' })).toBeNull();
+    const trigger = await screen.findByRole('button', { name: 'Actions for Translate pad' });
+    fireEvent.pointerDown(trigger, { button: 0 });
+    expect(await screen.findByRole('menuitem', { name: TEXT.MINIAPPS_CONFIGURE })).toBeTruthy();
+    expect(screen.queryByRole('menuitem', { name: TEXT.MINIAPPS_RUNS_TITLE })).toBeNull();
+    fireEvent.click(screen.getByRole('menuitem', { name: TEXT.MINIAPPS_CONFIGURE }));
+    expect(await screen.findByRole('region', { name: 'Pack settings — Translate pad' })).toBeTruthy();
   });
 
   it('opens the run report window from a run row without the modal', async () => {
     const api = mockApi(() => ({ masterEnabled: true, packs: [packView()], removedBundled: [] }));
     await openPacksHub();
-    fireEvent.click(await screen.findByRole('button', { name: 'Open the runs for Sample review' }));
+    await openPackAction('Sample review', TEXT.MINIAPPS_RUNS_TITLE);
     fireEvent.click(await screen.findByRole('button', { name: 'Open in window' }));
     await waitFor(() => expect(api.openMiniAppWindow).toHaveBeenCalledWith(PACK_ID, 'run-1'));
     expect(api.miniAppRunReport).not.toHaveBeenCalled();
@@ -253,7 +278,7 @@ describe('mini-apps detail pages (plan 49 phase 1)', () => {
     const api = mockApi(() => ({ masterEnabled: true, packs: [packView()], removedBundled: [] }));
     api.openMiniAppWindow = vi.fn(async () => ({ ok: false, error: 'refused' }));
     await openPacksHub();
-    fireEvent.click(await screen.findByRole('button', { name: 'Open the runs for Sample review' }));
+    await openPackAction('Sample review', TEXT.MINIAPPS_RUNS_TITLE);
     fireEvent.click(await screen.findByRole('button', { name: 'Open in window' }));
     expect(await screen.findByRole('dialog')).toBeTruthy();
     expect(api.miniAppRunReport).toHaveBeenCalledWith('run-1');
@@ -262,7 +287,7 @@ describe('mini-apps detail pages (plan 49 phase 1)', () => {
   it('returns to the hub with a notice when the routed pack disappears', async () => {
     mockApi(() => ({ masterEnabled: true, packs: [packView()], removedBundled: [] }));
     await openPacksHub();
-    fireEvent.click(await screen.findByRole('button', { name: 'Configure Sample review' }));
+    await openPackAction('Sample review', TEXT.MINIAPPS_CONFIGURE);
     await screen.findByRole('region', { name: 'Pack settings — Sample review' });
 
     window.electronAPI.getMiniApps = vi.fn(async () => ({ masterEnabled: true, packs: [], removedBundled: [] }));

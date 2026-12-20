@@ -76,7 +76,9 @@ afterEach(() => {
 async function openDetail(apps?: ToolAppView[], name = 'Home Assistant'): Promise<{ api: ReturnType<typeof vi.fn> & never[]; actions: HTMLElement }> {
   const api = mockApi(apps);
   render(<AppsTab {...appsTabProps} />);
-  fireEvent.click(await screen.findByRole('button', { name: 'Edit' }));
+  const trigger = await screen.findByRole('button', { name: `Actions for ${name}` });
+  fireEvent.pointerDown(trigger, { button: 0 });
+  fireEvent.click(await screen.findByRole('menuitem', { name: TEXT.APPS_DETAILS }));
   await screen.findByRole('region', { name: `App settings — ${name}` });
   await screen.findByRole('tab', { name: /connection/i });
   const save = await screen.findByRole('button', { name: 'Save' });
@@ -126,7 +128,7 @@ describe('app detail page save action', () => {
     await openDetail();
     fireEvent.click(screen.getByRole('button', { name: 'Back' }));
     await waitFor(() => expect(screen.queryByRole('region', { name: 'App settings — Home Assistant' })).toBeNull());
-    expect(screen.getAllByRole('button', { name: 'Edit' }).length).toBeGreaterThan(0);
+    expect(screen.getAllByRole('button', { name: 'Actions for Home Assistant' }).length).toBeGreaterThan(0);
   });
 
   it('saves directives for native-source apps (no connection editor)', async () => {

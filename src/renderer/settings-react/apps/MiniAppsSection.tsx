@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { ReactElement } from "react";
-import { ListChecks, Settings2 } from "lucide-react";
+import { ListChecks, MoreHorizontal, Settings2, Trash2 } from "lucide-react";
+import { ActionMenu, type ActionMenuItem } from "@neuronection/assistant-ui/menu";
 import { Button } from "@neuronection/assistant-ui/button";
 import { ConfirmationModal } from "@neuronection/assistant-ui/confirmation-modal";
 import { EmptyState } from "@neuronection/assistant-ui/empty-state";
@@ -30,61 +31,70 @@ function PackCard({
   onRuns: (() => void) | null;
 }): ReactElement {
   const cardView = useMemo(() => packCardView(view), [view]);
+  const actions: ActionMenuItem[] = [
+    {
+      key: "configure",
+      label: TEXT.MINIAPPS_CONFIGURE,
+      icon: Settings2,
+      onSelect: onConfigure,
+    },
+    ...(onRuns
+      ? [
+          {
+            key: "runs",
+            label: TEXT.MINIAPPS_RUNS_TITLE,
+            icon: ListChecks,
+            onSelect: onRuns,
+          },
+        ]
+      : []),
+    {
+      key: "remove",
+      label: TEXT.MINIAPPS_REMOVE,
+      icon: Trash2,
+      danger: true,
+      onSelect: onRemove,
+    },
+  ];
 
   return (
     <IntegrationCard
+      className="h-full"
       extension={cardView}
-      labels={{
-        capabilitiesLabel: TEXT.MINIAPPS_CAPABILITIES,
-        enableLabel: TEXT.MINIAPPS_ENABLE,
-        disableLabel: TEXT.MINIAPPS_DISABLE,
-        removeLabel: TEXT.MINIAPPS_REMOVE,
-        enabledAriaLabel: interpolate(TEXT.MINIAPPS_ENABLE_ARIA, {
-          title: view.title,
-        }),
-      }}
-      enabled={view.enabled}
-      onEnable={(_extension, enabled) => onEnabledChange(enabled)}
-      onRemove={() => onRemove()}
-    >
-      {betaFeatureForPack(view.id) && (
-        <div className="flex items-center gap-1.5">
-          <BetaTag />
-          <span className="text-[11px] text-[var(--as-muted-fg)]">{TEXT.BETA_TAG_HINT}</span>
-        </div>
-      )}
-      {view.error && (
-        <p className="text-xs text-[var(--as-danger)]">
-          {interpolate(TEXT.MINIAPPS_DISABLED_REASON, { reason: view.error })}
-        </p>
-      )}
-      <div className="flex flex-wrap items-center gap-2">
-        <Button
-          size="sm"
-          variant="outline"
-          data-pack-configure={view.id}
-          data-testid={`pack-configure-${view.id}`}
-          aria-label={interpolate(TEXT.MINIAPPS_CONFIGURE_ARIA, {
-            title: view.title,
-          })}
-          onClick={onConfigure}
-        >
-          <Settings2 className="h-4 w-4" aria-hidden />
-          {TEXT.MINIAPPS_CONFIGURE}
-        </Button>
-        {onRuns && (
-          <Button
-            size="sm"
-            variant="outline"
-            data-testid={`pack-runs-${view.id}`}
-            aria-label={interpolate(TEXT.MINIAPPS_RUNS_ARIA, {
+      labels={{ capabilitiesLabel: TEXT.MINIAPPS_CAPABILITIES }}
+      headerActions={
+        <>
+          <Switch
+            checked={view.enabled}
+            onCheckedChange={onEnabledChange}
+            label={interpolate(TEXT.MINIAPPS_ENABLE_ARIA, {
               title: view.title,
             })}
-            onClick={onRuns}
-          >
-            <ListChecks className="h-4 w-4" aria-hidden />
-            {TEXT.MINIAPPS_RUNS_TITLE}
-          </Button>
+            hideLabel
+          />
+          <ActionMenu
+            label={interpolate(TEXT.APPS_CARD_ACTIONS_ARIA, {
+              name: view.title,
+            })}
+            trigger={<MoreHorizontal className="size-3.5" aria-hidden />}
+            items={actions}
+            align="end"
+            triggerClassName="size-7"
+          />
+        </>
+      }
+    >
+      <div className="space-y-2">
+        {betaFeatureForPack(view.id) && (
+          <div className="flex items-center gap-1.5">
+            <BetaTag />
+            <span className="text-[11px] text-[var(--as-muted-fg)]">{TEXT.BETA_TAG_HINT}</span>
+          </div>
+        )}
+        {view.error && (
+          <p role="alert" className="text-xs text-[var(--as-danger)]">
+            {interpolate(TEXT.MINIAPPS_DISABLED_REASON, { reason: view.error })}
+          </p>
         )}
       </div>
     </IntegrationCard>
@@ -162,12 +172,19 @@ export function MiniAppsSection({
     if (route || !focusPackId) {
       return;
     }
-    const button = document.querySelector<HTMLButtonElement>(
-      `button[data-pack-configure="${CSS.escape(focusPackId)}"]`,
-    );
-    button?.focus();
+    const focusedPack = state?.packs.find((candidate) => candidate.id === focusPackId);
+    if (focusedPack) {
+      const label = interpolate(TEXT.APPS_CARD_ACTIONS_ARIA, {
+        name: focusedPack.title,
+      });
+      document
+        .querySelector<HTMLButtonElement>(
+          `button[aria-label="${CSS.escape(label)}"]`,
+        )
+        ?.focus();
+    }
     setFocusPackId(null);
-  }, [route, focusPackId]);
+  }, [route, focusPackId, state]);
 
   const backToHub = useCallback(
     (packId: string) => {
@@ -351,7 +368,7 @@ export function MiniAppsSection({
       ) : (
         <>
           {manageable.length > 0 && (
-            <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <ul data-as="pack-cards-grid" className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               {manageable.map((view) => (
                 <li key={view.id} className="min-w-0">
                   <PackCard
@@ -400,7 +417,7 @@ export function MiniAppsSection({
                   </Button>
                 )}
               </div>
-              <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <ul data-as="pack-cards-grid" className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 {surfaces.map((view) => (
                   <li key={view.id} className="min-w-0">
                     <PackCard

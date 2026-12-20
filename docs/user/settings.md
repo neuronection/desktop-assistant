@@ -307,15 +307,18 @@ at run time:
 - **MCP apps** — a responsive card grid with search, status filters and an
   **Add app** catalog (bundled preset or custom MCP server). Each app card
   shows its icon, description, status, conditions, source, tool count and
-  exposure, with a quick enable switch, **Edit** and an actions menu for
+  exposure, with a quick enable switch and an actions menu for **Edit**,
   **Test** and **Remove**. **App usage** and **Settings** live behind toolbar
   buttons: Settings holds the master switch, tool budget and matching help.
-- **Packs** — mini-app packs and their Sources block.
+- **Packs** — mini-app packs rendered as cards in a two-column grid, each
+  with a quick enable switch and an actions menu (**Configure**, **Runs**
+  where the pack supports them, **Remove**), plus the Sources block, master
+  switch and **Import pack…**.
 - **Commands** — the palette, applications, web search, history,
   integrations and **My commands**.
 
 App details keep the **Connection**, **Tools** and **Scope** sub-tabs,
-the icon picker and standing directives.
+the app icon popup picker and standing directives.
 
 See [tool apps and MCP](apps-and-mcp.md) and [commands](commands.md).
 

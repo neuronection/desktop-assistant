@@ -105,12 +105,16 @@ windows).
   the footer carries only the Local status row (Duplicate/Clear live in
   each conversation's `⋯` menu). Title search is shared, while the
   desktop-only full-text message search stays in the desktop window. The
-  rail is session-only and always starts closed: entering expanded mode
-  (and leaving it) resets `historyVisible`/`showSessions` to false and
-  `ChatApp` no longer restores or persists `launcherHistoryVisible`, so a
-  stale window-state value cannot widen the expanded window or cover the
-  chat with the sidebar. Desktop's sidebar/inspector visibility keeps its
-  own `useDesktopShellState` persistence.
+  rail is session-only and starts closed for every normal entry into
+  expanded mode: entering expanded mode (and leaving it) resets
+  `historyVisible`/`showSessions` to false and `ChatApp` no longer restores
+  or persists `launcherHistoryVisible`, so a stale window-state value cannot
+  widen the expanded window or cover the chat with the sidebar. The one
+  exception is the compact launcher menu's **History** tile: it sets
+  `openHistoryOnExpandRef` and expands with `historyVisible`/`showSessions`
+  already true so the history rail opens in the expanded workspace. Desktop's
+  sidebar/inspector visibility keeps its own `useDesktopShellState`
+  persistence.
   Entering expanded mode calls `scrollTranscriptToResponseStart`
   (`transcriptScroll.ts`) so the transcript starts at the latest reply
   (live row first, then the last assistant message), not at the top of
@@ -293,10 +297,13 @@ hide-on-blur closes the window mid-dialog.
   STT language codes/labels, searchable language options and the localized
   search labels reused by Settings, the wizard and the pack surface
   renderer. MCP apps render as a two-column `IntegrationCard` grid (status
-  chips and tool count/exposure in the body; enable switch, Edit and the
-  `ActionMenu` for Test/Remove in `headerActions` at the top-right); the
+  chips and tool count/exposure in the body; enable switch and the
+  `ActionMenu` for Edit/Test/Remove in `headerActions` at the top-right); the
   master switch, budget, matching help and App usage sit in toolbar popovers
-  instead of stacked cards below the list. Scrollable popup
+  instead of stacked cards below the list. Packs use the same two-column
+  `IntegrationCard` grid with an enable switch and an `ActionMenu`
+  (Configure, Runs, Remove) in `headerActions` instead of inline footer
+  buttons. Scrollable popup
   lists carry the shared top/bottom edge fade
   (`scroll-fade-top`/`scroll-fade-bottom`, decorative only) when they can
   scroll. Desktop consumes unreleased `@neuronection/assistant-ui` 0.101.0

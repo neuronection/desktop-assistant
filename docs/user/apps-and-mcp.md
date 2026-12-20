@@ -18,10 +18,12 @@ Manage them in **Settings → Integrations → MCP apps**.
 - **Custom MCP server** — connect any MCP-compatible server yourself.
 
 Each installed app appears as a card with its icon, status, tool count and
-exposure; the card has an enable switch, **Edit**, and an actions menu with
-**Test** and **Remove**. The toolbar **Settings** button holds the **master
+exposure; the card has an enable switch and an actions menu with **Edit**, **Test**
+and **Remove**. The toolbar **Settings** button holds the **master
 switch** (disables all apps at once; disabled apps never bind to the agent or
-the palette), the tool budget and the matching help.
+the palette), the tool budget and the matching help. In **Edit →
+Connection**, the app icon picker opens as a popup from the current icon
+button.
 
 ## Connection types
 

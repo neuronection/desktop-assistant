@@ -54,11 +54,13 @@ back.
   with precise, path-level reasons — nothing installs. Imports can also
   arrive through **sources**: see
   [importing packs](mini-apps-sources.md).
-- Each pack shows its **capabilities** (what the host lets it do — e.g.
-  *Read files*, *Decision engine*, *Report UI*) and where it came from
-  (bundled with the app, or imported).
-- The per-pack switch enables/disables it; the **Enable mini-apps** switch
-  at the top is the master kill switch for every pack.
+- Each pack renders as a card showing its **capabilities** (what the host
+  lets it do — e.g. *Read files*, *Decision engine*, *Report UI*) and where
+  it came from (bundled with the app, or imported).
+- The per-pack switch in the card's top-right corner enables/disables it;
+  the **…** actions menu next to it holds **Configure**, **Runs** (when the
+  pack supports runs) and **Remove**. The **Enable mini-apps** switch at the
+  top is the master kill switch for every pack.
 - A pack that stops validating (e.g. after an app downgrade) shows
   **Disabled — reason** and stays inert until you re-import a fixed
   version. Re-importing an installed pack must raise its version.

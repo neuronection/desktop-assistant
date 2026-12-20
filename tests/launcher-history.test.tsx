@@ -63,23 +63,16 @@ async function openHistory(): Promise<void> {
   await screen.findByRole('textbox');
   fireEvent.click(screen.getByTitle('More'));
   fireEvent.click(screen.getByRole('menuitem', { name: new RegExp(TEXT.MENU_HISTORY, 'i') }));
-  await screen.findByRole('menu', { name: TEXT.MENU_HISTORY_LABEL });
 }
 
 describe('launcher history menu', () => {
-  it('opens a history conversation in expanded mode by default', async () => {
+  it('opens expanded mode with the history rail visible when History is clicked', async () => {
     await openHistory();
-    fireEvent.click(screen.getByTitle(TEXT.HISTORY_OPEN_EXPANDED));
     await screen.findByText('Conversation');
-    await screen.findByText('Earlier answer');
+    await screen.findByRole('searchbox', { name: TEXT.DESKTOP_SESSION_SEARCH });
+    expect(screen.getByRole('button', { name: TEXT.LAUNCHER_HISTORY_HIDE }).getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByText('Research notes')).toBeTruthy();
+    expect(screen.queryByRole('menu', { name: TEXT.MENU_LAUNCHER_LABEL })).toBeNull();
     expect(window.electronAPI.openDesktop).not.toHaveBeenCalled();
-    expect(screen.queryByRole('menu', { name: TEXT.MENU_HISTORY_LABEL })).toBeNull();
-  });
-
-  it('opens a history conversation in desktop mode from the row action', async () => {
-    await openHistory();
-    fireEvent.click(screen.getByRole('menuitem', { name: TEXT.HISTORY_OPEN_DESKTOP }));
-    await waitFor(() => expect(window.electronAPI.openDesktop).toHaveBeenCalledWith('conv-1'));
-    expect(screen.queryByText('Conversation')).toBeNull();
   });
 });

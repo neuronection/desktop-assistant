@@ -17,6 +17,7 @@ import {
   Activity,
   ChartColumn,
   MoreHorizontal,
+  Pencil,
   Plus,
   SlidersHorizontal,
   Trash2,
@@ -92,6 +93,12 @@ function McpAppCard({
     0;
   const actions: ActionMenuItem[] = [
     {
+      key: 'edit',
+      label: TEXT.APPS_DETAILS,
+      icon: Pencil,
+      onSelect: () => onConfigure(view.app.id),
+    },
+    {
       key: 'test',
       label: TEXT.APPS_TEST_ACTION,
       icon: Activity,
@@ -118,14 +125,6 @@ function McpAppCard({
             label={`${TEXT.APPS_ENABLE}: ${view.app.name}`}
             hideLabel
           />
-          <Button
-            size="sm"
-            variant="outline"
-            className="h-7 px-2 text-xs"
-            onClick={() => onConfigure(view.app.id)}
-          >
-            {TEXT.APPS_DETAILS}
-          </Button>
           <ActionMenu
             label={interpolate(TEXT.APPS_CARD_ACTIONS_ARIA, { name: view.app.name })}
             trigger={<MoreHorizontal className="size-3.5" aria-hidden />}
