@@ -75,7 +75,7 @@ checked by `npm run verify:notices`.
 - `@napi-rs/canvas-linux-x64-musl@0.1.80` — MIT — https://github.com/Brooooooklyn/canvas
 - `@napi-rs/canvas-win32-x64-msvc@0.1.80` — MIT
 - `@neon-rs/load@0.0.4` — MIT — https://github.com/dherman/neon-rs
-- `@neuronection/assistant-ui@0.100.0` — Apache-2.0 — https://github.com/neuronection/assistant-ui
+- `@neuronection/assistant-ui@0.101.0` — Apache-2.0 — https://github.com/neuronection/assistant-ui
 - `@prisma/adapter-libsql@7.10.0` — Apache-2.0 — https://github.com/prisma/prisma
 - `@prisma/client@7.10.0` — Apache-2.0 — https://github.com/prisma/prisma
 - `@prisma/client-runtime-utils@7.10.0` — Apache-2.0 — https://github.com/prisma/prisma

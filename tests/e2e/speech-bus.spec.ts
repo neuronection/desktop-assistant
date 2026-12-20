@@ -183,6 +183,20 @@ test.describe('speech bus end-to-end (plan 58 S7)', () => {
         undefined,
         { timeout: 20_000 }
       );
+      if (entry.style === 'edge') {
+        await window.waitForFunction(
+          async () => (await window.electronAPI.getSpeechSnapshot()).state === 'speaking',
+          undefined,
+          { timeout: 30_000 }
+        );
+        const actions = overlay.locator('.sh-knob-actions');
+        await actions.getByRole('button', { name: TEXT.SPEECH_PAUSE }).click();
+        await window.waitForFunction(
+          async () => (await window.electronAPI.getSpeechSnapshot()).state === 'paused',
+          undefined,
+          { timeout: 20_000 }
+        );
+      }
 
       await expect
         .poll(async () =>
@@ -240,16 +254,20 @@ test.describe('speech bus end-to-end (plan 58 S7)', () => {
 
       if (entry.style === 'dot') {
         await overlay.getByRole('button', { name: TEXT.SPEECH_STOP }).click();
+        await window.waitForFunction(
+          async () => (await window.electronAPI.getSpeechSnapshot()).state === 'idle',
+          undefined,
+          { timeout: 20_000 }
+        );
       } else {
         const actions = overlay.locator('.sh-knob-actions');
-        await actions.getByRole('button', { name: TEXT.SPEECH_PAUSE }).click();
+        await actions.getByRole('button', { name: TEXT.SPEECH_RESUME }).click();
+        await window.waitForFunction(
+          async () => (await window.electronAPI.getSpeechSnapshot()).state === 'speaking',
+          undefined,
+          { timeout: 20_000 }
+        );
       }
-      await window.waitForFunction(
-        async (style) =>
-          (await window.electronAPI.getSpeechSnapshot()).state === (style === 'dot' ? 'idle' : 'paused'),
-        entry.style,
-        { timeout: 20_000 }
-      );
 
       await window.evaluate(() => window.electronAPI.controlSpeech('stop'));
       await app.close();
