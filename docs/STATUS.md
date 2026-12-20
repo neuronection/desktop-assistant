@@ -127,7 +127,7 @@ unsigned-install guidance.
 | Snippets (keyword → literal text with placeholders) | done |
 | Clipboard history (opt-in, keyring-encrypted, 200 unpinned/24h, pins) | partial (Settings UI; onboarding card, app exclusions, palette rows/hotkey open) |
 | Per-turn receipt (models, tokens, cost, tools, destinations) | done |
-| Hub dock: mode-based control rail (speech Pause/Stop, dictation Send/Stop, live Interrupt/End), autonomous dictation into **Voice questions**, response hover Copy, selection Translate/Speak, HUD sizes/Custom, right-click HUD menu, quick-actions popover, edge drag/switching; dot action strip with its own button config; session-only card; mini bar removed | done |
+| Hub dock: mode-based control rail (speech Pause/Stop, dictation Send/Stop, live Interrupt/End), autonomous dictation into **Voice questions**, response hover Copy, selection Translate/Speak, HUD sizes/Custom, fitted edge window envelope, click-through transparent padding, right-click HUD menu, quick-actions popover, edge drag/switching; dot action strip with its own button config; session-only card; mini bar removed | done |
 | Speech voice: provider/model profiles (OpenAI, Gemini, Piper, Kokoro, generic), presets + manual names, bus preview, keyless local servers, capability-gated speed | done |
 | Decision models: capability slots resolved through one registry (TypeSafe System One or assigned chat model), decision points, custom rules | done |
 | Translation (`/tr`, translate pad, service + LLM engines, custom languages) | done |

@@ -25,10 +25,11 @@ sizes: **Compact** (204 px face), **Comfort** (220 px, default) or
 **Large** (240 px). The visible face has three modes: a slim control
 strip when there is no text (the empty dock collapses to it), a
 single-line state bar for **Listening…** or **Translating…**, and the
-three-line face for real text. The window
-envelope is derived from the size preset (240 × 97 at Comfort) and stays
-fixed while text changes; the dock remains fully clickable (a
-click-through toggle could strand it on X11).
+three-line face for real text. The transparent window envelope fits the
+current face plus only its glow padding (at Comfort the face is 25/48/77 px
+tall, and the window follows it), so the unused transparent area no longer
+covers windows behind the dock; the glow padding itself is click-through
+and the visible dock stays clickable.
 
 ### Text on the dock
 

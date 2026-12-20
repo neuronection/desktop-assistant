@@ -161,7 +161,7 @@ test.describe('speech bus end-to-end (plan 58 S7)', () => {
     test.setTimeout(240_000);
     const cases = [
       { style: 'dot', width: 132, height: 48 },
-      { style: 'edge', width: 240, height: 97 },
+      { style: 'edge', width: 230, height: 68 },
     ] as const;
 
     for (const entry of cases) {
@@ -184,13 +184,22 @@ test.describe('speech bus end-to-end (plan 58 S7)', () => {
         { timeout: 20_000 }
       );
 
+      await expect
+        .poll(async () =>
+          app.evaluate(({ BrowserWindow }) => {
+            const win = BrowserWindow.getAllWindows().find((candidate) =>
+              candidate.webContents.getURL().includes('speech-overlay.html')
+            );
+            return win ? win.getBounds() : null;
+          })
+        )
+        .toMatchObject({ width: entry.width, height: entry.height });
       const bounds = await app.evaluate(({ BrowserWindow }) => {
         const win = BrowserWindow.getAllWindows().find((candidate) =>
           candidate.webContents.getURL().includes('speech-overlay.html')
         );
         return win ? win.getBounds() : null;
       });
-      expect(bounds, entry.style).toMatchObject({ width: entry.width, height: entry.height });
 
       const overlaps = await overlay.evaluate(() => {
         const hit = (a: DOMRect, b: DOMRect): boolean =>

@@ -6,6 +6,7 @@ import type { SpeechHudCorner } from "@shared/speech";
 import {
   HUD_DOT_SAFE_MARGIN,
   isVerticalEdge,
+  speechHudEnvelopeForFace,
   speechHudWindowSize,
   type SpeechHudDock,
   type SpeechHudEdgeSide,
@@ -630,9 +631,15 @@ export function computeEdgeHudBounds(input: {
   ratio: number;
   workArea: HudWorkArea;
   size?: { width: number; height: number };
+  /** Visible face size; when given the window envelope fits it plus its glow pad. */
+  face?: { width: number; height: number };
   dock?: SpeechHudDock;
 }): HudBounds {
-  const size = input.size ?? speechHudWindowSize('edge', input.side, input.dock);
+  const size =
+    input.size ??
+    (input.face
+      ? speechHudEnvelopeForFace('edge', input.side, input.face, input.dock)
+      : speechHudWindowSize('edge', input.side, input.dock));
   const width = Math.min(size.width, input.workArea.width);
   const height = Math.min(size.height, input.workArea.height);
   const ratio = clampHudRatio(input.ratio);
@@ -689,6 +696,8 @@ export function computeSpeechHudBoundsForStyle(input: {
   placement: SpeechHudPlacement;
   workArea: HudWorkArea;
   dock?: SpeechHudDock;
+  /** Current edge face size; the edge envelope fits it plus its glow pad. */
+  face?: { width: number; height: number };
 }): HudBounds {
   const style = input.placement.style ?? 'card';
   if (style === 'edge') {
@@ -697,6 +706,7 @@ export function computeSpeechHudBoundsForStyle(input: {
       ratio: input.placement.edge?.ratio ?? 0.5,
       workArea: input.workArea,
       dock: input.dock,
+      ...(input.face ? { face: input.face } : {}),
     });
   }
   if (style === 'dot') {

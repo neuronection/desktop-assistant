@@ -242,7 +242,9 @@ not a constructor flag.
   Linux/X11, `screen.getCursorScreenPoint()` elsewhere) and toggles
   `setIgnoreMouseEvents` against those rectangles (suspended during a drag)
   so glow/shadow padding and empty envelope let clicks reach the window
-  behind.
+  behind. The reported edge face size also fits the overlay window envelope
+  (`speechHudEnvelopeForFace`), and `.hud-stage` fills the window so the
+  docked face stays anchored after a resize.
 - `SpeechHud.tsx` is the card: current chunk text as the primary line,
   `n of total` in the `role="status"` live region, a CSS waveform, and
   pause/resume + stop (always visible; disabled controls dim while idle).

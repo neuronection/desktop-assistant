@@ -63,13 +63,13 @@ describe('HUD style geometry (plan 58 addendum)', () => {
 
   it('widens the dock for text mode without moving its docked edge', () => {
     const right = speechHudBox('edge', 'right', { text: true, width: 160 });
-    expect(right.width).toBe(240);
+    expect(right.width).toBe(230);
     expect(right.height).toBe(97);
     expect(right.pad).toEqual({ top: 10, right: 0, bottom: 10, left: 10 });
 
     const top = speechHudBox('edge', 'top', { text: true, width: 160 });
     expect(top.width).toBe(240);
-    expect(top.height).toBe(97);
+    expect(top.height).toBe(89);
     expect(speechHudWindowSize('edge', 'top', { text: true, width: 160 })).toEqual({
       width: top.width,
       height: top.height,
@@ -93,7 +93,7 @@ describe('HUD style geometry (plan 58 addendum)', () => {
     });
     expect(speechHudWindowSize('edge', 'bottom', { text: true, width: 160 })).toEqual({
       width: 240,
-      height: 97,
+      height: 89,
     });
     expect(speechKnobGeometry('right', { text: true, width: 30 })).toEqual(
       speechKnobGeometry('right')

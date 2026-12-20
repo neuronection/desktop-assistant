@@ -1205,8 +1205,6 @@ export function SpeechHud(props: SpeechHudProps): React.ReactElement {
       data-preset={props.preset ?? 'pulse'}
       data-motion={props.motion === false ? 'off' : 'on'}
       style={{
-        width: box.width,
-        height: box.height,
         padding: `${box.pad.top}px ${box.pad.right}px ${box.pad.bottom}px ${box.pad.left}px`,
         ['--hud-text-scale' as string]: String(props.textScale ?? size.textScale),
         ['--hud-control-size' as string]: `${size.controlSize}px`,

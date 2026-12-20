@@ -176,6 +176,21 @@ describe('wide dock (plan 65)', () => {
     ).toEqual([TEXT.SPEECH_LIVE_INTERRUPT, TEXT.HUB_LIVE_END]);
   });
 
+  it('lets the stage fill the fitted window and keeps the docked edge anchored', () => {
+    const { container } = renderHud({
+      snapshot: speaking(),
+      style: 'edge',
+      edgeSide: 'right',
+      dock: { text: true, width: 220 },
+      dockText: 'Single line',
+    });
+    const stage = container.querySelector('.hud-stage') as HTMLElement;
+    expect(stage.style.width).toBe('');
+    expect(stage.style.height).toBe('');
+    expect(stage.getAttribute('data-side')).toBe('right');
+    expect(stage.style.padding).toBe('10px 0px 10px 10px');
+  });
+
   it('shows translate and speak on the dock only with a text target', () => {
     const api = mockNavApi();
     const { container } = renderHud({ snapshot: SPEECH_INITIAL, style: 'edge', selection: true });
