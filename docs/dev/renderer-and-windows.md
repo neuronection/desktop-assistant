@@ -292,10 +292,11 @@ hide-on-blur closes the window mid-dialog.
   web-search behavior use `hideSearch`. `shared/languageOptions.ts` owns the
   STT language codes/labels, searchable language options and the localized
   search labels reused by Settings, the wizard and the pack surface
-  renderer. Desktop consumes unreleased `@neuronection/assistant-ui`
-  0.101.0 features through the packed-tarball overlay until that release
-  publishes; the manifest pin moves now and the lockfile catches up at
-  publish.
+  renderer. Scrollable popup lists carry the shared top/bottom edge fade
+  (`scroll-fade-top`/`scroll-fade-bottom`, decorative only) when they can
+  scroll. Desktop consumes unreleased `@neuronection/assistant-ui` 0.101.0
+  features through the packed-tarball overlay until that release publishes;
+  the manifest pin moves now and the lockfile catches up at publish.
 - Every new panel gets an axe scan in `tests/a11y-settings-app.test.tsx`.
 - Layout is the shared `DesktopWindowFrame` (`shared/DesktopWindowFrame.tsx`)
   with the desktop shell/sidebar primitives from `styles/desktop.css`, a

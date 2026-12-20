@@ -34,35 +34,59 @@ function metrics(size: { faceWidth: number; controlSize: number; textSize: numbe
   });
 }
 
-function sizePreview(preset: HudSizePreset | 'custom'): JSX.Element {
+type SizePreviewSlot = 'tile' | 'trigger';
+
+function sizePreview(preset: HudSizePreset | 'custom', slot: SizePreviewSlot): JSX.Element {
   if (preset === 'custom') {
     return (
       <span className="flex h-full w-full items-center justify-center">
-        <span className="flex h-[74%] w-[74%] items-center justify-center rounded-[var(--as-radius-sm)] border border-dashed border-[var(--as-primary)]/60 bg-[var(--as-surface)] text-[var(--as-primary)]">
-          <SlidersHorizontal className="h-1/2 w-1/2" aria-hidden="true" />
+        <span
+          className={`flex items-center justify-center rounded-[var(--as-radius-sm)] border border-dashed border-[var(--as-primary)]/60 bg-[var(--as-surface)] text-[var(--as-primary)] ${
+            slot === 'tile' ? 'h-10 w-14' : 'size-6'
+          }`}
+        >
+          <SlidersHorizontal className={slot === 'tile' ? 'size-5' : 'size-3.5'} aria-hidden="true" />
         </span>
       </span>
     );
   }
   const tokens = hudSizeTokens(preset);
-  const width = preset === 'compact' ? '66%' : preset === 'large' ? '90%' : '78%';
-  const height = preset === 'compact' ? '50%' : preset === 'large' ? '72%' : '61%';
-  const controlGap = Math.max(1, tokens.gap);
+  const geo =
+    slot === 'tile'
+      ? preset === 'compact'
+        ? { width: 148, height: 40, dot: 10 }
+        : preset === 'large'
+          ? { width: 184, height: 48, dot: 13 }
+          : { width: 164, height: 44, dot: 10 }
+      : preset === 'compact'
+        ? { width: 30, height: 14, dot: 4 }
+        : preset === 'large'
+          ? { width: 40, height: 18, dot: 5 }
+          : { width: 34, height: 16, dot: 4 };
+  const controlCount = slot === 'tile' ? 6 : 4;
   return (
     <span className="flex h-full w-full items-center justify-center">
       <span
-        className="flex flex-col items-center justify-center rounded-[6px] border border-[var(--as-primary)]/55 bg-[var(--as-surface)] shadow-[var(--as-shadow-1)] px-1"
-        style={{ width, height, gap: Math.max(2, tokens.gap) }}
+        className={`flex max-h-[90%] max-w-[88%] flex-col items-center justify-center border border-[var(--as-primary)]/55 bg-[var(--as-surface)] ${
+          slot === 'tile'
+            ? 'gap-1.5 rounded-[7px] px-1.5 py-1 shadow-[var(--as-shadow-1)]'
+            : 'gap-1 rounded-[4px] px-1 py-0.5'
+        }`}
+        style={{ width: geo.width, height: geo.height }}
       >
         <span
           className="w-[64%] rounded-full bg-[var(--as-muted-fg)]/50"
-          style={{ height: tokens.textSize >= 13 ? '15%' : '11%' }}
+          style={{ height: tokens.textSize >= 13 ? (slot === 'tile' ? 5 : 3) : slot === 'tile' ? 4 : 2 }}
         />
-        <span className="flex h-[42%] items-center justify-center" style={{ gap: controlGap }}>
-          {Array.from({ length: 5 }, (_, index) => (
+        <span
+          className="flex items-center justify-center"
+          style={{ gap: slot === 'tile' ? Math.max(1, tokens.gap) : 1 }}
+        >
+          {Array.from({ length: controlCount }, (_, index) => (
             <span
               key={index}
-              className="aspect-square h-full rounded-full bg-[var(--as-primary)]/75"
+              className="rounded-full bg-[var(--as-primary)]/75"
+              style={{ width: geo.dot, height: geo.dot }}
             />
           ))}
         </span>
@@ -166,13 +190,20 @@ export function HudSizeControl({ voice, onChange }: HudSizeControlProps): JSX.El
         options={[
           ...HUD_SIZE_PRESETS.map((preset) => {
             const meta = presetCopy()[preset];
-            return { value: preset, label: meta.label, description: meta.hint, preview: sizePreview(preset) };
+            return {
+              value: preset,
+              label: meta.label,
+              description: meta.hint,
+              preview: sizePreview(preset, 'tile'),
+              triggerPreview: sizePreview(preset, 'trigger'),
+            };
           }),
           {
             value: 'custom',
             label: TEXT.HUB_SIZE_CUSTOM,
             description: TEXT.HUB_SIZE_CUSTOM_HINT,
-            preview: sizePreview('custom'),
+            preview: sizePreview('custom', 'tile'),
+            triggerPreview: sizePreview('custom', 'trigger'),
           },
         ]}
         hint={TEXT.HUB_SIZE_HINT}
