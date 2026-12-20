@@ -442,7 +442,7 @@
       "status": "shipped",
       "proofs": [
         "Global hotkey (default Ctrl+Shift+S, editable) speaks the current selection without opening the launcher",
-        "Speaking HUD with pause/resume and stop — the same state as the launcher bar, tray and hotkeys; it hides while the launcher is open",
+        "Speaking HUD with pause/resume and stop; tray shows HUD state/mode, hides/shows it and mirrors live phase/duplex",
         "Repeated selections and replays are served from the audio cache with no new synthesis call",
         "Cache off, a full disk or read-only data still speak — playback never depends on the cache",
         "Wayland without wl-clipboard says the selection is not readable instead of pretending nothing was selected; Speak clipboard is the fallback"

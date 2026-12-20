@@ -79,6 +79,9 @@ export async function applyConfigPatch(
 
   if (config.voice) {
     const nextVoice = configService.getConfig().voice;
+    if (previousVoice?.speechHudPosture !== nextVoice?.speechHudPosture) {
+      windowManager.resetSpeechHudOverrides();
+    }
     const shapeKeys = [
       'speechHudStyle',
       'speechHudEdgeSide',
@@ -106,6 +109,7 @@ export async function applyConfigPatch(
       }
       windowManager.refreshSpeechHud();
     }
+    deps.trayManager.refreshMenu();
   }
 
   const nextAutostart = configService.getConfig().preferences?.autostart ?? false;
@@ -143,6 +147,7 @@ export function registerConfigIpc(deps: ConfigIpcDeps): void {
       const previousLanguage = configService.getConfig().language;
       await configService.resetToDefaults()
       await applyLanguageChange(deps, previousLanguage);
+      deps.trayManager.refreshMenu();
       ResidencyService.getInstance().apply(configService.getConfig().preferences?.autostart ?? false);
     } catch (error) {
       console.error('Failed to save config via IPC:', error);

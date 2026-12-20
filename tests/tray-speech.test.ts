@@ -169,6 +169,143 @@ describe('tray speech items (plan 58 S3b)', () => {
     expect(handler).toHaveBeenCalledTimes(1);
   });
 
+  it('shows the HUD mode and state, and toggles the HUD off and on from the tray', () => {
+    const { manager } = managerWithTray();
+    type Entry = { label?: string; enabled?: boolean; click?: () => void };
+    const item = (label: string): Entry | undefined =>
+      (buildFromTemplate.mock.calls.at(-1)?.[0] as Entry[]).find((candidate) => candidate.label === label);
+    const hidden = vi.fn();
+    const shown = vi.fn();
+    manager.on('hide-hud', hidden);
+    manager.on('show-hud', shown);
+
+    let status = {
+      style: 'card' as const,
+      posture: 'auto' as const,
+      visible: false,
+      hiddenByUser: false,
+      forceShown: false,
+      chatSurfaceVisible: false,
+    };
+    manager.setHudStatusProvider(() => status);
+    expect(
+      item(interpolate(TEXT.TRAY_HUD_STATUS, { style: TEXT.VOICE_SPEECH_HUD_STYLE_CARD, state: TEXT.TRAY_HUD_STATE_READY }))?.enabled
+    ).toBe(false);
+    item(TEXT.TRAY_HUD_HIDE)?.click?.();
+    expect(hidden).toHaveBeenCalledTimes(1);
+
+    status = { ...status, visible: true };
+    manager.refreshMenu();
+    expect(
+      item(interpolate(TEXT.TRAY_HUD_STATUS, { style: TEXT.VOICE_SPEECH_HUD_STYLE_CARD, state: TEXT.TRAY_HUD_STATE_VISIBLE }))
+    ).toBeTruthy();
+
+    status = { ...status, hiddenByUser: true, visible: false };
+    manager.refreshMenu();
+    expect(
+      item(interpolate(TEXT.TRAY_HUD_STATUS, { style: TEXT.VOICE_SPEECH_HUD_STYLE_CARD, state: TEXT.TRAY_HUD_STATE_OFF }))
+    ).toBeTruthy();
+    item(TEXT.HUB_TRAY_SHOW_HUB)?.click?.();
+    expect(shown).toHaveBeenCalledTimes(1);
+
+    status = { ...status, hiddenByUser: false, posture: 'never' };
+    manager.refreshMenu();
+    expect(
+      item(interpolate(TEXT.TRAY_HUD_STATUS, { style: TEXT.VOICE_SPEECH_HUD_STYLE_CARD, state: TEXT.TRAY_HUD_STATE_OFF }))
+    ).toBeTruthy();
+    item(TEXT.HUB_TRAY_SHOW_HUB)?.click?.();
+    expect(shown).toHaveBeenCalledTimes(2);
+
+    status = { ...status, hiddenByUser: false, posture: 'pinned', chatSurfaceVisible: true, style: 'dot' };
+    manager.refreshMenu();
+    expect(
+      item(
+        interpolate(TEXT.TRAY_HUD_STATUS, {
+          style: TEXT.VOICE_SPEECH_HUD_STYLE_DOT,
+          state: TEXT.TRAY_HUD_STATE_CHAT_OPEN,
+        })
+      )
+    ).toBeTruthy();
+    item(TEXT.TRAY_HUD_HIDE)?.click?.();
+    expect(hidden).toHaveBeenCalledTimes(2);
+  });
+
+  it('offers the HUD posture modes as radios and emits changes', () => {
+    const { manager } = managerWithTray();
+    type Entry = { label?: string; checked?: boolean; click?: () => void; submenu?: Entry[] };
+    manager.setHudStatusProvider(() => ({
+      style: 'edge',
+      posture: 'pinned',
+      visible: true,
+      hiddenByUser: false,
+      forceShown: false,
+      chatSurfaceVisible: false,
+    }));
+    const postureItem = (buildFromTemplate.mock.calls.at(-1)?.[0] as Entry[]).find(
+      (item) => item.label === TEXT.VOICE_SPEECH_HUD_POSTURE
+    );
+    expect(postureItem?.submenu?.map((item) => item.label)).toEqual([
+      TEXT.VOICE_SPEECH_HUD_POSTURE_AUTO,
+      TEXT.VOICE_SPEECH_HUD_POSTURE_PINNED,
+      TEXT.VOICE_SPEECH_HUD_POSTURE_NEVER,
+    ]);
+    expect(postureItem?.submenu?.find((item) => item.checked)?.label).toBe(TEXT.VOICE_SPEECH_HUD_POSTURE_PINNED);
+    const handler = vi.fn();
+    manager.on('set-hud-posture', handler);
+    postureItem?.submenu?.find((item) => item.label === TEXT.VOICE_SPEECH_HUD_POSTURE_NEVER)?.click?.();
+    expect(handler).toHaveBeenCalledWith('never');
+
+    const styleItem = (buildFromTemplate.mock.calls.at(-1)?.[0] as Entry[]).find(
+      (item) => item.label === TEXT.VOICE_SPEECH_HUD_STYLE
+    );
+    expect(styleItem?.submenu?.find((item) => item.checked)?.label).toBe(TEXT.VOICE_SPEECH_HUD_STYLE_EDGE);
+  });
+
+  it('shows the live conversation state and duplex mode, and mirrors it in the tooltip', () => {
+    const { manager, tray } = managerWithTray();
+    type Entry = { label?: string; enabled?: boolean };
+    const statusLabels = () =>
+      (buildFromTemplate.mock.calls.at(-1)?.[0] as Entry[])
+        .filter((item) => item.enabled === false)
+        .map((item) => item.label);
+    manager.setLiveState({ ...LIVE_INITIAL, state: 'listening', capture: 'open' });
+    expect(statusLabels()).toContain(
+      interpolate(TEXT.TRAY_LIVE_STATUS, {
+        state: TEXT.LIVE_STATE_LISTENING,
+        mode: TEXT.TRAY_LIVE_MODE_FULL,
+      })
+    );
+    expect(tray.setToolTip).toHaveBeenLastCalledWith(
+      interpolate(TEXT.TRAY_LIVE_STATUS, { state: TEXT.LIVE_STATE_LISTENING, mode: TEXT.TRAY_LIVE_MODE_FULL })
+    );
+
+    manager.setLiveState({ ...LIVE_INITIAL, state: 'speaking', capture: 'closed', downgraded: true });
+    expect(statusLabels()).toContain(
+      interpolate(TEXT.TRAY_LIVE_STATUS, { state: TEXT.LIVE_STATE_SPEAKING, mode: TEXT.TRAY_LIVE_MODE_HALF })
+    );
+
+    manager.setLiveState({ ...LIVE_INITIAL, state: 'paused', reason: 'approval' });
+    expect(statusLabels()).toContain(
+      interpolate(TEXT.TRAY_LIVE_STATUS, { state: TEXT.LIVE_STATE_PAUSED, mode: TEXT.TRAY_LIVE_MODE_FULL })
+    );
+
+    manager.setLiveState({ ...LIVE_INITIAL, state: 'error', reason: 'mic_denied' });
+    expect(statusLabels()).toContain(TEXT.TRAY_LIVE_STATUS_ERROR);
+
+    manager.setSpeechState(speaking());
+    manager.setUnreadBadge(2);
+    manager.setLiveState({ ...LIVE_INITIAL, state: 'listening', capture: 'open' });
+    expect(tray.setToolTip).toHaveBeenLastCalledWith(
+      `${interpolate(TEXT.TRAY_LIVE_STATUS, { state: TEXT.LIVE_STATE_LISTENING, mode: TEXT.TRAY_LIVE_MODE_FULL })} ${interpolate(TEXT.TRAY_UNREAD, { count: 2 })}`
+    );
+
+    manager.setLiveState({ ...LIVE_INITIAL, state: 'idle' });
+    expect(statusLabels()).toContain(TEXT.TRAY_LIVE_OFF);
+    expect(tray.setToolTip).toHaveBeenLastCalledWith(
+      `${interpolate(TEXT.TRAY_SPEECH_SPEAKING, { current: 3, total: 12 })} ${interpolate(TEXT.TRAY_UNREAD, { count: 2 })}`
+    );
+  });
+
   it('rides the progress in the tooltip and resets it when idle', () => {
     const { manager, tray } = managerWithTray();
     manager.setSpeechState(speaking());

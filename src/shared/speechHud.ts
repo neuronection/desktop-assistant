@@ -1,5 +1,5 @@
 import { isLiveActive, type LiveSnapshot, type LiveState } from '@shared/live';
-import type { SpeechSnapshot } from '@shared/speech';
+import type { SpeechHudPosture, SpeechSnapshot } from '@shared/speech';
 import { TEXT } from '@shared/constants/text';
 
 /** The HUD style family (plan 58 addendum): textless presentations of one state machine. */
@@ -12,6 +12,17 @@ export const SPEECH_HUD_EDGE_SIDES = ['left', 'right', 'top', 'bottom'] as const
 export type SpeechHudEdgeSide = (typeof SPEECH_HUD_EDGE_SIDES)[number];
 
 /** The visible shape per style (the window adds glow padding around it). */
+/** Snapshot of the HUD's configured mode and current visibility, shared by
+ * main's tray menu (status/mode readout and the on/off toggle). */
+export interface SpeechHudStatus {
+  style: SpeechHudStyle;
+  posture: SpeechHudPosture;
+  visible: boolean;
+  hiddenByUser: boolean;
+  forceShown: boolean;
+  chatSurfaceVisible: boolean;
+}
+
 export const SPEECH_HUD_SHAPES: Record<SpeechHudStyle, { width: number; height: number }> = {
   card: { width: 400, height: 72 },
   edge: { width: 30, height: 68 },

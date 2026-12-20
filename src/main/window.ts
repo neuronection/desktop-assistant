@@ -31,13 +31,14 @@ import { MainConfigService } from '@main/services/ConfigService';
 import { TIMING } from '@shared/constants/timing.js';
 import { WindowState, type ResizeCorner, type SettingsOpenTarget } from '@shared/types';
 import { bindWindowRole, roleForWebContents } from '@main/security/windowRoles';
-import { SPEECH_INITIAL, type SpeechSnapshot } from '@shared/speech';
+import { SPEECH_INITIAL, type SpeechHudPosture, type SpeechSnapshot } from '@shared/speech';
 import { LIVE_INITIAL, LIVE_SPOKEN_MAX_CHARS, type LiveSnapshot } from '@shared/live';
 import {
   hudSizeTokens,
   isVerticalEdge,
   type SpeechHudDock,
   type SpeechHudEdgeSide,
+  type SpeechHudStatus,
   type SpeechHudStyle,
 } from '@shared/speechHud';
 import type { AppConfig } from '@shared/config/AppConfig';
@@ -145,6 +146,7 @@ export class WindowManager extends EventEmitter {
   private hubResult = false;
   private hubResultTimer: NodeJS.Timeout | null = null;
   private speechHudSyncSeq = 0;
+  private hudStatusSignature = '';
   private hubPopover: BrowserWindow | null = null;
   private hubPopoverPending: Promise<BrowserWindow | null> | null = null;
   private transportPopover: BrowserWindow | null = null;
@@ -459,13 +461,15 @@ export class WindowManager extends EventEmitter {
     void this.syncSpeechHudVisibility();
   }
 
-  private async syncSpeechHudVisibility(): Promise<void> {
-    if (this.isAppQuitting) {
-      return;
-    }
-    const seq = (this.speechHudSyncSeq += 1);
+  private speechHudDecision(): {
+    action: 'show' | 'hide' | 'fade';
+    style: SpeechHudStyle;
+    posture: SpeechHudPosture;
+    chatSurfaceVisible: boolean;
+  } {
     const voice = this.configService.getConfig().voice;
     const posture = voice?.speechHudPosture ?? 'auto';
+    const style = voice?.speechHudStyle ?? 'card';
     const chatSurfaceVisible = this.areChatWindowsVisible();
     const action = this.hubHidden
       ? 'hide'
@@ -473,7 +477,7 @@ export class WindowManager extends EventEmitter {
         ? 'show'
         : decideSpeechHudVisibility({
             posture,
-            style: voice?.speechHudStyle ?? 'card',
+            style,
             chatSurfaceVisible,
             speechState: this.speechSnapshot.state,
             speechDismissed: this.speechSnapshot.dismissed === true,
@@ -481,15 +485,57 @@ export class WindowManager extends EventEmitter {
             hudBusy: this.hudBusy,
             hubResult: this.hubResult,
           });
+    return { action, style, posture, chatSurfaceVisible };
+  }
+
+  /** Mode + current visibility for the tray's HUD status line and toggle. */
+  public speechHudStatus(): SpeechHudStatus {
+    const { style, posture, chatSurfaceVisible } = this.speechHudDecision();
+    const overlay = this.speechOverlay && !this.speechOverlay.isDestroyed() ? this.speechOverlay : null;
+    return {
+      style,
+      posture,
+      visible: !!overlay && overlay.isVisible(),
+      hiddenByUser: this.hubHidden,
+      forceShown: this.hubForceShow,
+      chatSurfaceVisible,
+    };
+  }
+
+  private notifyHudStatusChanged(): void {
+    const status = this.speechHudStatus();
+    const signature = [
+      status.style,
+      status.posture,
+      status.visible ? '1' : '0',
+      status.hiddenByUser ? '1' : '0',
+      status.forceShown ? '1' : '0',
+      status.chatSurfaceVisible ? '1' : '0',
+    ].join('|');
+    if (signature === this.hudStatusSignature) {
+      return;
+    }
+    this.hudStatusSignature = signature;
+    this.emit('hud-status-changed');
+  }
+
+  private async syncSpeechHudVisibility(): Promise<void> {
+    if (this.isAppQuitting) {
+      return;
+    }
+    const seq = (this.speechHudSyncSeq += 1);
+    const { action } = this.speechHudDecision();
     const audioActive = this.speechSnapshot.state !== 'idle' || this.liveSnapshot.state !== 'idle';
     const existing = this.speechOverlay && !this.speechOverlay.isDestroyed();
     if (action !== 'show' && !audioActive && !existing) {
       this.cancelSpeechOverlayHide();
       this.hideTransportPopover();
+      this.notifyHudStatusChanged();
       return;
     }
     const window = await this.ensureSpeechOverlayWindow();
     if (!window || window.isDestroyed() || seq !== this.speechHudSyncSeq) {
+      this.notifyHudStatusChanged();
       return;
     }
     if (action === 'show') {
@@ -499,6 +545,7 @@ export class WindowManager extends EventEmitter {
         window.showInactive();
       }
       this.syncTransportPopover(window);
+      this.notifyHudStatusChanged();
       return;
     }
     this.hideTransportPopover();
@@ -509,6 +556,7 @@ export class WindowManager extends EventEmitter {
       } else {
         this.cancelSpeechOverlayHide();
       }
+      this.notifyHudStatusChanged();
       return;
     }
     this.cancelSpeechOverlayHide();
@@ -517,6 +565,7 @@ export class WindowManager extends EventEmitter {
     }
     this.hideHubPopover();
     this.hideTransportPopover();
+    this.notifyHudStatusChanged();
   }
 
   private scheduleSpeechOverlayHide(): void {
@@ -530,6 +579,7 @@ export class WindowManager extends EventEmitter {
       if (this.speechOverlay && !this.speechOverlay.isDestroyed()) {
         this.speechOverlay.hide();
       }
+      this.notifyHudStatusChanged();
     }, 1500);
   }
 
@@ -992,10 +1042,21 @@ export class WindowManager extends EventEmitter {
    * the overlay when the style changes its window size. The tray label is
    * refreshed by `hud-style-changed`.
    */
+  /** Clear the session-only hide/force-show bits so posture drives visibility. */
+  public resetSpeechHudOverrides(): void {
+    this.hubHidden = false;
+    this.hubForceShow = false;
+    this.notifyHudStatusChanged();
+  }
+
   private async updateSpeechHudVoice(patch: Partial<AppConfig['voice']>): Promise<void> {
     const current = this.configService.getConfig();
     try {
       await this.configService.updateConfig({ ...current, voice: { ...current.voice, ...patch } });
+      if (patch.speechHudPosture !== undefined) {
+        this.hubHidden = false;
+        this.hubForceShow = false;
+      }
       for (const window of BrowserWindow.getAllWindows()) {
         if (!window.isDestroyed()) {
           window.webContents.send('config-updated', { voice: patch });
@@ -1003,11 +1064,12 @@ export class WindowManager extends EventEmitter {
       }
       if (patch.speechHudStyle || patch.hudSizePreset || patch.hudCustomSize) {
         this.applySpeechHudStyle();
-        if (patch.speechHudStyle) {
-          this.emit('hud-style-changed');
-        }
+      }
+      if (patch.speechHudStyle) {
+        this.emit('hud-style-changed');
       }
       this.refreshSpeechHud();
+      this.notifyHudStatusChanged();
     } catch (error) {
       console.warn('Failed to update the HUD from its menu:', error);
     }
@@ -1260,6 +1322,7 @@ export class WindowManager extends EventEmitter {
     this.hubForceShow = false;
     this.hideHubPopover();
     this.refreshSpeechHud();
+    this.notifyHudStatusChanged();
   }
 
   public showSpeechHud(): void {
@@ -1267,6 +1330,20 @@ export class WindowManager extends EventEmitter {
     this.hubForceShow = true;
     this.hideHubPopover();
     this.refreshSpeechHud();
+    this.notifyHudStatusChanged();
+  }
+
+  public toggleSpeechHud(): void {
+    const { hiddenByUser, posture, forceShown } = this.speechHudStatus();
+    if (hiddenByUser || (posture === 'never' && !forceShown)) {
+      this.showSpeechHud();
+    } else {
+      this.hideSpeechHudForSession();
+    }
+  }
+
+  public setSpeechHudPosture(posture: SpeechHudPosture): void {
+    void this.updateSpeechHudVoice({ speechHudPosture: posture });
   }
 
   /** Wide-dock config: text mode plus the resolved size preset. */
@@ -2048,6 +2125,7 @@ export class WindowManager extends EventEmitter {
     if (this.speechOverlay && !this.speechOverlay.isDestroyed() && this.speechOverlay.isVisible()) {
       this.speechOverlay.hide();
     }
+    this.notifyHudStatusChanged();
   }
 
   /** Restore the snapshot from `captureSurfaceState()` without inventing surfaces. */
@@ -2073,6 +2151,7 @@ export class WindowManager extends EventEmitter {
     if (state.popover && state.hud) {
       void this.showHubPopover();
     }
+    this.notifyHudStatusChanged();
   }
 
 
