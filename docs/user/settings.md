@@ -304,10 +304,12 @@ persona row stays readable and read-only.
 **Integrations** is the umbrella for everything the assistant can invoke
 at run time:
 
-- **MCP apps** — the app list with status, search and filters, and an
-  **Add app** catalog (bundled preset or custom MCP server). Each row has
-  Edit, Test, and Remove; the settings section below it holds the master
-  switch, tool budget, matching help and the per-app usage card.
+- **MCP apps** — a responsive card grid with search, status filters and an
+  **Add app** catalog (bundled preset or custom MCP server). Each app card
+  shows its icon, description, status, conditions, source, tool count and
+  exposure, with a quick enable switch, **Edit** and an actions menu for
+  **Test** and **Remove**. **App usage** and **Settings** live behind toolbar
+  buttons: Settings holds the master switch, tool budget and matching help.
 - **Packs** — mini-app packs and their Sources block.
 - **Commands** — the palette, applications, web search, history,
   integrations and **My commands**.

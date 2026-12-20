@@ -13,7 +13,7 @@ function windows(): { key: WindowKey; label: string }[] {
   ];
 }
 
-export function AppUsageCard(): JSX.Element {
+export function AppUsageCard({ embedded = false }: { embedded?: boolean } = {}): JSX.Element {
   const [windowKey, setWindowKey] = useState<WindowKey>(30);
   const [stats, setStats] = useState<AppUsageStats | null>(null);
   const [loading, setLoading] = useState(true);
@@ -38,7 +38,10 @@ export function AppUsageCard(): JSX.Element {
   const maxTotal = Math.max(1, ...(stats?.rows.map((row) => row.total) ?? [1]));
 
   return (
-    <section aria-label={TEXT.APPS_USAGE_TITLE} className="space-y-2.5 rounded-xl border border-[var(--as-border)] p-4">
+    <section
+      aria-label={TEXT.APPS_USAGE_TITLE}
+      className={embedded ? 'space-y-2.5' : 'space-y-2.5 rounded-xl border border-[var(--as-border)] p-4'}
+    >
       <div className="flex items-center gap-2">
         <h3 className="text-sm font-semibold">{TEXT.APPS_USAGE_TITLE}</h3>
         <div className="ml-auto flex items-center gap-1" role="radiogroup" aria-label={TEXT.USAGE_WINDOW}>

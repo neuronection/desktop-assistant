@@ -17,8 +17,11 @@ Manage them in **Settings → Integrations → MCP apps**.
   **Prometheus**, **Todoist** and **Browser pilot**.
 - **Custom MCP server** — connect any MCP-compatible server yourself.
 
-A **master switch** disables all apps at once; disabled apps never bind to
-the agent or the palette.
+Each installed app appears as a card with its icon, status, tool count and
+exposure; the card has an enable switch, **Edit**, and an actions menu with
+**Test** and **Remove**. The toolbar **Settings** button holds the **master
+switch** (disables all apps at once; disabled apps never bind to the agent or
+the palette), the tool budget and the matching help.
 
 ## Connection types
 
@@ -317,5 +320,6 @@ digest is also used to ground the decision engine's entity arguments (see
 
 ## App usage
 
-A per-app usage card aggregates the local tool audit per app, over the
-same 7/30/all window as the native usage dashboard.
+The toolbar **App usage** button opens a per-app usage card aggregating the
+local tool audit per app over the same 7/30/all window as the native usage
+dashboard.

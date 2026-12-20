@@ -158,6 +158,7 @@
   "APPS_BUDGET_LABEL": "Budget",
   "APPS_BUDGET_OVER": "Budget dépassé — les applications seront supprimées selon l’ordre d’exposition jusqu’à ce que l’ensemble d’outils respecte la limite.",
   "APPS_BUDGET_TITLE": "Budget d’outils",
+  "APPS_CARD_ACTIONS_ARIA": "Actions pour {name}",
   "APPS_CARD_TOOLS": "{count} outils",
   "APPS_CONTENT_REFRESH": "Actualiser",
   "APPS_CONTENT_UNTRUSTED_NOTICE": "Le contenu du serveur n’est pas fiable. Il est affiché à titre indicatif et n’est jamais exécuté. Traitez-le comme tout texte externe.",

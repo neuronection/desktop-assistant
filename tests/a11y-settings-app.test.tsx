@@ -254,6 +254,8 @@ describe('SettingsApp axe scans', () => {
     fireEvent.click(within(nav).getByRole('button', { name: new RegExp(TEXT.SETTINGS_NAV_APPS) }));
     expect((await screen.findAllByText('Home Assistant')).length).toBeGreaterThan(0);
     await scanNoViolations(container);
+    fireEvent.click(screen.getByRole('button', { name: TEXT.APPS_SETTINGS_SECTION }));
+    await scanNoViolations(document.body);
   });
 
   it('app detail resources and prompts tabs have no axe violations', async () => {

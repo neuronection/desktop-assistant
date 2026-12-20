@@ -158,6 +158,7 @@
   "APPS_BUDGET_LABEL": "Límite",
   "APPS_BUDGET_OVER": "Se superó el límite: se eliminarán aplicaciones según el orden de exposición hasta que el conjunto de herramientas se ajuste al límite.",
   "APPS_BUDGET_TITLE": "Límite de herramientas",
+  "APPS_CARD_ACTIONS_ARIA": "Acciones para {name}",
   "APPS_CARD_TOOLS": "{count} herramientas",
   "APPS_CATALOG_EMPTY": "Aún no hay ajustes preestablecidos.",
   "APPS_CATALOG_INCOMPATIBLE": "Incompatible",

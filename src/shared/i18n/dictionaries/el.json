@@ -158,6 +158,7 @@
   "APPS_BUDGET_LABEL": "Όριο",
   "APPS_BUDGET_OVER": "Υπέρβαση ορίου — οι εφαρμογές θα αφαιρούνται με βάση τη σειρά έκθεσης μέχρι να χωρέσουν τα εργαλεία.",
   "APPS_BUDGET_TITLE": "Όριο εργαλείων",
+  "APPS_CARD_ACTIONS_ARIA": "Ενέργειες για {name}",
   "APPS_CARD_TOOLS": "{count} εργαλεία",
   "APPS_CATALOG_EMPTY": "Δεν υπάρχουν ακόμη προρυθμίσεις.",
   "APPS_CATALOG_INCOMPATIBLE": "Μη συμβατό",

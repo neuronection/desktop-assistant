@@ -99,7 +99,7 @@ describe('AppsTab (plan 15 S5)', () => {
     render(<AppsTab />);
     expect((await screen.findAllByText('Home Assistant')).length).toBeGreaterThan(0);
     expect(screen.getAllByText('Healthy').length).toBeGreaterThan(0);
-    expect(document.querySelector('[data-as="integration-instances-list"]')).toBeTruthy();
+    expect(document.querySelector('[data-as="mcp-apps-grid"]')).toBeTruthy();
     fireEvent.change(screen.getByPlaceholderText(/search apps/i), { target: { value: 'zzz' } });
     expect(screen.getByText(/no mcp servers yet/i)).toBeTruthy();
   });
@@ -235,7 +235,8 @@ describe('AppsTab (plan 15 S5)', () => {
   it('remove flow confirms that server config and secrets are deleted (D11)', async () => {
     const api = mockApi();
     render(<AppsTab />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Remove: Home Assistant' }));
+    fireEvent.pointerDown(await screen.findByRole('button', { name: 'Actions for Home Assistant' }), { button: 0 });
+    fireEvent.click(await screen.findByRole('menuitem', { name: TEXT.APPS_REMOVE }));
     expect((await screen.findByText(/its stored secrets/i)).textContent).toContain('cannot be undone');
     fireEvent.click(screen.getByRole('button', { name: /remove app/i }));
     await waitFor(() => expect(api.removeToolApp).toHaveBeenCalledWith('app-1'));
@@ -283,6 +284,7 @@ describe('AppsTab (plan 15 S5)', () => {
   it('budget card shows the engine total (native + apps), warns over budget, and saves the budget', async () => {
     const api = mockApi({ nativeToolCount: 6, config: { toolApps: { masterEnabled: true, apps: [], toolBudget: 5 } } as unknown as AppConfig });
     render(<AppsTab />);
+    fireEvent.click(await screen.findByRole('button', { name: TEXT.APPS_SETTINGS_SECTION }));
     expect(await screen.findByText(/8 tools currently bound/i)).toBeTruthy();
     expect(screen.getByRole('alert').textContent).toContain('Over budget');
     const input = screen.getByLabelText('Budget');
@@ -483,13 +485,15 @@ describe('AppsTab (plan 15 S5)', () => {
   it('runs a connection test from the app card and shows the result inline', async () => {
     mockApi();
     render(<AppsTab />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Test' }));
+    fireEvent.pointerDown(await screen.findByRole('button', { name: 'Actions for Home Assistant' }), { button: 0 });
+    fireEvent.click(await screen.findByRole('menuitem', { name: TEXT.APPS_TEST_ACTION }));
     expect(await screen.findByText(/Connected · 42 ms · 5 tools/i)).toBeTruthy();
   });
 
   it('shows the English-first matching help copy in Settings (D17)', async () => {
     mockApi();
     render(<AppsTab />);
+    fireEvent.click(await screen.findByRole('button', { name: TEXT.APPS_SETTINGS_SECTION }));
     expect((await screen.findAllByText(/compares English keywords/i)).length).toBeGreaterThan(0);
   });
 
@@ -548,6 +552,8 @@ describe('AppsTab (plan 15 S5)', () => {
   it('shows per-app usage analytics in the settings sub-view', async () => {
     const api = mockApi();
     render(<AppsTab />);
+    await screen.findAllByText('Home Assistant');
+    fireEvent.click(screen.getByRole('button', { name: TEXT.APPS_USAGE_TITLE }));
     expect(await screen.findByText(/audited tool calls attributed per app/i)).toBeTruthy();
     expect(screen.getAllByText('Home Assistant').length).toBeGreaterThan(0);
     expect(screen.getByRole('meter', { name: /Home Assistant: 4 calls/i })).toBeTruthy();

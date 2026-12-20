@@ -163,6 +163,7 @@
   "APPS_BUDGET_LABEL": "Budget",
   "APPS_BUDGET_OVER": "Over budget — apps will be dropped per the exposure order until the toolset fits.",
   "APPS_BUDGET_TITLE": "Tool budget",
+  "APPS_CARD_ACTIONS_ARIA": "Actions for {name}",
   "APPS_CARD_TOOLS": "{count} tools",
   "APPS_CATALOG_EMPTY": "No presets yet.",
   "APPS_CATALOG_INCOMPATIBLE": "Incompatible",

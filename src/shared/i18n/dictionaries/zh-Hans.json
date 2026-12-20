@@ -158,6 +158,7 @@
   "APPS_BUDGET_LABEL": "预算",
   "APPS_BUDGET_OVER": "超出预算——将按工具开放顺序移除应用，直到工具集符合限制。",
   "APPS_BUDGET_TITLE": "工具预算",
+  "APPS_CARD_ACTIONS_ARIA": "{name} 的操作",
   "APPS_CARD_TOOLS": "{count} 个工具",
   "APPS_CATALOG_EMPTY": "暂无预设。",
   "APPS_CATALOG_INCOMPATIBLE": "不兼容",

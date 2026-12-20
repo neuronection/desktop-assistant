@@ -158,6 +158,7 @@
   "APPS_BUDGET_LABEL": "Budget",
   "APPS_BUDGET_OVER": "Budget überschritten — Apps werden gemäß der Freigabereihenfolge entfernt, bis das Toolset passt.",
   "APPS_BUDGET_TITLE": "Tool-Budget",
+  "APPS_CARD_ACTIONS_ARIA": "Aktionen für {name}",
   "APPS_CARD_TOOLS": "{count} Tools",
   "APPS_CATALOG_EMPTY": "Noch keine Vorlagen.",
   "APPS_CATALOG_INCOMPATIBLE": "Inkompatibel",

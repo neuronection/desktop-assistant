@@ -117,6 +117,10 @@ const ICON_MAP: Record<string, LucideIcon> = {
 
 export const APP_ICON_CHOICES: readonly string[] = Object.keys(ICON_MAP);
 
+export function appIconFor(view: ToolAppView): LucideIcon {
+  return ICON_MAP[view.app.icon ?? ''] ?? Plug;
+}
+
 export function AppIcon({ view, name }: { view: ToolAppView; name: string }): ReactElement {
   const icon = ICON_MAP[view.app.icon ?? ''];
   if (icon) {

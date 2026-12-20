@@ -292,7 +292,12 @@ hide-on-blur closes the window mid-dialog.
   web-search behavior use `hideSearch`. `shared/languageOptions.ts` owns the
   STT language codes/labels, searchable language options and the localized
   search labels reused by Settings, the wizard and the pack surface
-  renderer. Scrollable popup lists carry the shared top/bottom edge fade
+  renderer. MCP apps render as a two-column `IntegrationCard` grid (status
+  chips and tool count/exposure in the body; enable switch, Edit and the
+  `ActionMenu` for Test/Remove in `headerActions` at the top-right); the
+  master switch, budget, matching help and App usage sit in toolbar popovers
+  instead of stacked cards below the list. Scrollable popup
+  lists carry the shared top/bottom edge fade
   (`scroll-fade-top`/`scroll-fade-bottom`, decorative only) when they can
   scroll. Desktop consumes unreleased `@neuronection/assistant-ui` 0.101.0
   features through the packed-tarball overlay until that release publishes;
