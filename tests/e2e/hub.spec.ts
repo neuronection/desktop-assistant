@@ -82,70 +82,10 @@ test.describe('hub dock end-to-end (plan 65/66)', () => {
       await overlay.waitForTimeout(200);
     }
     await expect(overlay.locator('.sh-knob')).toHaveAttribute('data-content', 'multi');
-    console.log(
-      'HUB_MULTI',
-      JSON.stringify(
-        await overlay.evaluate(() => {
-          const knob = document.querySelector('.sh-knob') as HTMLElement | null;
-          const rect = knob?.getBoundingClientRect();
-          const measure = document.querySelector('.sh-knob-measure') as HTMLElement | null;
-          const measureRect = measure?.getBoundingClientRect();
-          return {
-            inner: { width: innerWidth, height: innerHeight },
-            content: knob?.dataset.content,
-            styleHeight: knob?.style.height,
-            rect: rect ? { width: rect.width, height: rect.height } : null,
-            measure: measure
-              ? {
-                  text: measure.textContent?.length ?? 0,
-                  rect: measureRect ? { width: measureRect.width, height: measureRect.height } : null,
-                  lineHeight: getComputedStyle(measure).lineHeight,
-                  position: getComputedStyle(measure).position,
-                }
-              : null,
-          };
-        })
-      )
-    );
-    try {
-      await expect.poll(() => overlay.evaluate(() => ({ width: innerWidth, height: innerHeight }))).toEqual({
-        width: 240,
-        height: 89,
-      });
-    } catch (error) {
-      const diag = await overlay.evaluate(() => {
-        const knob = document.querySelector('.sh-knob') as HTMLElement | null;
-        const stage = document.querySelector('.hud-stage') as HTMLElement | null;
-        const measure = document.querySelector('.sh-knob-measure') as HTMLElement | null;
-        const rect = knob?.getBoundingClientRect();
-        const measureRect = measure?.getBoundingClientRect();
-        return {
-          inner: { width: innerWidth, height: innerHeight },
-          content: knob?.dataset.content,
-          side: stage?.dataset.side,
-          styleHeight: knob?.style.height,
-          styleWidth: knob?.style.width,
-          rect: rect ? { x: rect.x, y: rect.y, width: rect.width, height: rect.height } : null,
-          measure: measure
-            ? {
-                text: measure.textContent?.length ?? 0,
-                rect: measureRect ? { width: measureRect.width, height: measureRect.height } : null,
-                lineHeight: getComputedStyle(measure).lineHeight,
-                position: getComputedStyle(measure).position,
-              }
-            : null,
-        };
-      });
-      const bounds = await app.evaluate(({ BrowserWindow }) => {
-        const win = BrowserWindow.getAllWindows().find((candidate) =>
-          candidate.webContents.getURL().includes('speech-overlay.html')
-        );
-        return win ? { bounds: win.getBounds(), visible: win.isVisible() } : null;
-      });
-      const snapshot = await window.evaluate(() => window.electronAPI.getSpeechSnapshot());
-      console.log('HUB_DIAG', JSON.stringify({ diag, bounds, state: snapshot.state, chunk: snapshot.chunkText }));
-      throw error;
-    }
+    await expect.poll(() => overlay.evaluate(() => ({ width: innerWidth, height: innerHeight }))).toEqual({
+      width: 240,
+      height: 89,
+    });
     const layout = await overlay.evaluate(() => {
       const rect = (selector: string) => document.querySelector(selector)!.getBoundingClientRect().toJSON();
       const text = document.querySelector('.sh-knob-text') as HTMLElement;
