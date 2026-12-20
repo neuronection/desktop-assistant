@@ -1,6 +1,6 @@
 ## [Unreleased]
 
-- **Class-L task-scope audit (plan 260 T5):** documented and pinned the standalone Desktop Assistant exception — one local owner AI surface (`ai.providers`, `ai.models`, `ai.tasks`) with no account/personal/system/admin AI split; every assignable task declares `local_owner` scope policy (`TASK_SCOPE_POLICIES`) and resolves the single local `config.taskAssignments` map; `embed` and `plumbing` remain assignable local slots while `intent` stays an audit-only label excluded from config sanitization. Updated AI-layer, architecture, security-model, settings and README docs with targeted task/config/UI/settings-map tests.
+- **Class-L task-scope audit:** documented and pinned the standalone Desktop Assistant exception — one local owner AI surface (`ai.providers`, `ai.models`, `ai.tasks`) with no account/personal/system/admin AI split; every assignable task declares `local_owner` scope policy (`TASK_SCOPE_POLICIES`) and resolves the single local `config.taskAssignments` map; `embed` and `plumbing` remain assignable local slots while `intent` stays an audit-only label excluded from config sanitization. Updated AI-layer, architecture, security-model, settings and README docs with targeted task/config/UI/settings-map tests.
 
 ## [0.14.0-rc.3] - 2026-12-20
 

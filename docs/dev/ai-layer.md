@@ -108,7 +108,7 @@ resolves the same local `config.taskAssignments` map; config sanitization
 keeps only `ASSIGNABLE_AI_TASKS` plus the decision slots. `embed` and
 `plumbing` remain ordinary assignable local slots on that surface; `intent`
 is listed in `AUDIT_ONLY_AI_TASKS` and is never an assignment key (family
-ADR-0069; plan 260 T5 class-L exception).
+AI scope policy; class-L single local AI surface exception).
 
 `taskAssignments` in config maps each task to a model **selection**, and
 the `decision:<capability>` slots (`decision:tool-dispatch`,
