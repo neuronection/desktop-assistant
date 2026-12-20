@@ -832,14 +832,25 @@ export function SpeechHudEdge({
       return;
     }
     const element = measureRef.current;
-    const height = element.getBoundingClientRect().height;
-    if (height <= 0) {
-      setMeasuredContent(null);
-      return;
-    }
-    const lineHeight = parseFloat(getComputedStyle(element).lineHeight) || 14;
-    const lines = Math.max(1, Math.min(3, Math.round(height / lineHeight)));
-    setMeasuredContent(lines > 1 ? 'multi' : 'single');
+    const update = (): void => {
+      const height = element.getBoundingClientRect().height;
+      if (height <= 0) {
+        setMeasuredContent(null);
+        return;
+      }
+      const lineHeight = parseFloat(getComputedStyle(element).lineHeight) || 14;
+      const lines = Math.max(1, Math.min(3, Math.ceil(height / lineHeight - 0.05)));
+      setMeasuredContent(lines > 1 ? 'multi' : 'single');
+    };
+    update();
+    const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(update) : null;
+    observer?.observe(element);
+    void document.fonts?.ready.then(() => {
+      if (measureRef.current === element) {
+        update();
+      }
+    });
+    return () => observer?.disconnect();
   }, [dock?.text, dockText, textScale]);
   useLayoutEffect(() => {
     reportHudHitRegions();
