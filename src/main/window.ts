@@ -50,10 +50,10 @@ import { attachRenderCrashRecovery } from '@main/windowCrash';
 import { HudPointerTracker, type HudPointerPoint } from '@main/hudPointerTracker';
 
 const SETTINGS_WINDOW_SIZE = {
-  WIDTH: 880,
-  HEIGHT: 780,
-  MIN_WIDTH: 680,
-  MIN_HEIGHT: 500,
+  WIDTH: 1120,
+  HEIGHT: 800,
+  MIN_WIDTH: 800,
+  MIN_HEIGHT: 560,
 };
 
 const DESKTOP_WINDOW_SIZE = {
@@ -370,7 +370,7 @@ export class WindowManager extends EventEmitter {
       alwaysOnTop: false,
       skipTaskbar: false,
       resizable: true,
-      maximizable: false,
+      maximizable: true,
       minimizable: true,
       modal: false,
       hasShadow: !settingsLook.transparent,

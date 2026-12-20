@@ -31,7 +31,7 @@ planned family migrations are marked explicitly.
 │ src/renderer/index.html + chat-react/           │ │ src/renderer/settings.html          │
 │ React 19 + Tailwind v4 + assistant-ui:          │ │ React 19 + Tailwind v4 +            │
 │ ChatPanel (bubble) + ChatTranscript +           │ │ @neuronection/assistant-ui          │
-│ MarkdownSurface + Composer; live turn via       │ │ (settings-react/: SettingsShell,    │
+│ MarkdownSurface + Composer; live turn via       │ │ (settings-react/: DesktopWindow,    │
 │ chat-core useChatStream over the IPC transport  │ │ ProviderForm; theme via --as-*      │
 │ (chat-react/ipcTransport.ts); sessions via      │ │ token re-maps)                      │
 │ ChatSessionList; app glue: ConversationManager, │ │                                     │
@@ -1696,7 +1696,8 @@ no window controls, and the launcher offers no minimize verb: a
 window-manager minimize request is intercepted (restore, then
 `hideMainWindow()`, which itself restores before hiding — the
 Cinnamon/Mutter unmapped-strand guard). Minimize + hide live in the
-desktop window's title bar.
+desktop window's title bar; the Settings title strip carries minimize,
+maximize/restore and close as native window controls.
 
 ## Interface language (i18n)
 

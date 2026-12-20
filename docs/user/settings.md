@@ -1,14 +1,24 @@
 # Settings reference
 
 Open Settings from the tray menu, the **⋯ → Settings** launcher menu, the
-`Ctrl+,` / `Cmd+,` hotkey, or the palette. The window is organised into
-tabs; every sub-navigation is a segmented tab control. The section
-navigation is its own fixed, independently scrolling rail — scrolling a
-long settings page never moves it, and switching sections starts that page
-at the top.
+`Ctrl+,` / `Cmd+,` hotkey, or the palette. Settings opens in a larger
+resizable window (1120×800 by default, minimum 800×560) that behaves like a
+normal desktop window: drag the title strip to move it, snap or tile it at
+the screen edges, resize from the native edges, double-click the title strip
+or use the header **Maximize** button to maximize/restore, and use
+**Minimize** or **Close** in the same corner.
 
-Global actions at the bottom: **Reset Defaults**, **Export Config**,
-**Import Config**, and **Save Changes**. Export writes a backup JSON file
+The layout matches desktop mode: a sidebar groups the sections into
+**Core**, **Personalization** and **System**, each item with an icon, the
+active section highlighted, and a Local/version status footer. The active
+section's title and description stay pinned in the top bar; every
+sub-navigation inside a section is a segmented tab control. The section
+navigation is its own independently scrolling rail — scrolling a long
+settings page never moves it, and switching sections starts that page at
+the top.
+
+Global actions stay pinned at the bottom: **Reset Defaults**, **Export
+Config**, **Import Config**, **Close** and **Save Changes**. Export writes a backup JSON file
 containing your settings plus the local persona media bundle (metadata and
 blob/thumbnail bytes under `<userData>/persona-media/`); import validates and
 restores those files and overwrites your settings after a confirmation. Older

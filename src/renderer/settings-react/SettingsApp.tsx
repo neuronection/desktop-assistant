@@ -1,8 +1,27 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type JSX } from 'react';
-import { Minus, X } from 'lucide-react';
+import {
+  Bell,
+  Blocks,
+  CalendarDays,
+  ChartColumn,
+  Info,
+  Keyboard,
+  KeyRound,
+  LayoutGrid,
+  Maximize2,
+  Minimize2,
+  Minus,
+  SlidersHorizontal,
+  Users,
+  Volume2,
+  Workflow,
+  Wrench,
+  X,
+  type LucideIcon,
+} from 'lucide-react';
 import { Button } from '@neuronection/assistant-ui/button';
 import { ConfirmationModal } from '@neuronection/assistant-ui/confirmation-modal';
-import { SettingsShell, type SettingsNavItem } from '@neuronection/assistant-ui/settings-shell';
+import { DesktopMark } from '@neuronection/assistant-ui/logo';
 import { AppConfig, DEFAULT_CONFIG, mergeWithDefaults, validateConfig } from '@shared/config/AppConfig';
 import { HotkeySettings } from '@shared/types';
 import { ThemeType } from '@shared/constants/themes';
@@ -33,29 +52,52 @@ import { UpdatesSection } from './UpdatesSection';
 import { DataCostTab } from './tabs/DataCostTab';
 import { SetupWizardHost } from '@renderer/shared/setup/SetupWizardHost';
 import { openSetupWizardLocal } from '@renderer/shared/setup/setupEvents';
+import { DesktopWindowFrame } from '@renderer/shared/DesktopWindowFrame';
 
 interface SettingsSnapshot {
   config: AppConfig;
   hotkeys: HotkeySettings;
 }
 
+export type SettingsNavSectionId = 'core' | 'personal' | 'system';
+
+export interface SettingsNavItem {
+  id: string;
+  label: string;
+  description: string;
+  icon: LucideIcon;
+  section: SettingsNavSectionId;
+  trailing?: JSX.Element;
+}
+
 /** Built during render: module-scope labels would freeze before `setLocale`. */
 export function settingsNavItems(): SettingsNavItem[] {
   return [
-    { id: 'general', label: TEXT.SETTINGS_NAV_GENERAL, description: TEXT.SETTINGS_NAV_GENERAL_DESCRIPTION },
-    { id: 'api', label: TEXT.SETTINGS_NAV_API, description: TEXT.SETTINGS_NAV_API_DESCRIPTION },
-    { id: 'voice', label: TEXT.SETTINGS_NAV_VOICE, description: TEXT.SETTINGS_NAV_VOICE_DESCRIPTION },
-    { id: 'hub', label: TEXT.SETTINGS_NAV_HUB, description: TEXT.SETTINGS_NAV_HUB_DESCRIPTION },
-    { id: 'tools', label: TEXT.SETTINGS_NAV_TOOLS, description: TEXT.SETTINGS_NAV_TOOLS_DESCRIPTION },
-    { id: 'personas', label: TEXT.PERSONA_SETTINGS_TITLE, description: TEXT.PERSONA_SETTINGS_DESCRIPTION },
-    { id: 'data', label: TEXT.SETTINGS_NAV_DATA, description: TEXT.SETTINGS_NAV_DATA_DESCRIPTION },
-    { id: 'apps', label: TEXT.SETTINGS_NAV_APPS, description: TEXT.SETTINGS_NAV_APPS_DESCRIPTION },
-    { id: 'notifications', label: TEXT.SETTINGS_NAV_NOTIFICATIONS, description: TEXT.SETTINGS_NAV_NOTIFICATIONS_DESCRIPTION },
-    { id: 'calendar', label: TEXT.CALENDAR_NAV, description: TEXT.CALENDAR_NAV_DESCRIPTION },
-    { id: 'automation', label: TEXT.AUTOMATION_NAV, description: TEXT.AUTOMATION_NAV_DESCRIPTION },
-    { id: 'hotkeys', label: TEXT.SETTINGS_NAV_HOTKEYS, description: TEXT.SETTINGS_NAV_HOTKEYS_DESCRIPTION },
-    { id: 'about', label: TEXT.SETTINGS_NAV_ABOUT, description: TEXT.SETTINGS_NAV_ABOUT_DESCRIPTION },
+    { id: 'general', label: TEXT.SETTINGS_NAV_GENERAL, description: TEXT.SETTINGS_NAV_GENERAL_DESCRIPTION, icon: SlidersHorizontal, section: 'core' },
+    { id: 'api', label: TEXT.SETTINGS_NAV_API, description: TEXT.SETTINGS_NAV_API_DESCRIPTION, icon: KeyRound, section: 'core' },
+    { id: 'voice', label: TEXT.SETTINGS_NAV_VOICE, description: TEXT.SETTINGS_NAV_VOICE_DESCRIPTION, icon: Volume2, section: 'core' },
+    { id: 'hub', label: TEXT.SETTINGS_NAV_HUB, description: TEXT.SETTINGS_NAV_HUB_DESCRIPTION, icon: LayoutGrid, section: 'core' },
+    { id: 'tools', label: TEXT.SETTINGS_NAV_TOOLS, description: TEXT.SETTINGS_NAV_TOOLS_DESCRIPTION, icon: Wrench, section: 'core' },
+    { id: 'personas', label: TEXT.PERSONA_SETTINGS_TITLE, description: TEXT.PERSONA_SETTINGS_DESCRIPTION, icon: Users, section: 'personal' },
+    { id: 'data', label: TEXT.SETTINGS_NAV_DATA, description: TEXT.SETTINGS_NAV_DATA_DESCRIPTION, icon: ChartColumn, section: 'personal' },
+    { id: 'apps', label: TEXT.SETTINGS_NAV_APPS, description: TEXT.SETTINGS_NAV_APPS_DESCRIPTION, icon: Blocks, section: 'personal' },
+    { id: 'notifications', label: TEXT.SETTINGS_NAV_NOTIFICATIONS, description: TEXT.SETTINGS_NAV_NOTIFICATIONS_DESCRIPTION, icon: Bell, section: 'system' },
+    { id: 'calendar', label: TEXT.CALENDAR_NAV, description: TEXT.CALENDAR_NAV_DESCRIPTION, icon: CalendarDays, section: 'system' },
+    { id: 'automation', label: TEXT.AUTOMATION_NAV, description: TEXT.AUTOMATION_NAV_DESCRIPTION, icon: Workflow, section: 'system' },
+    { id: 'hotkeys', label: TEXT.SETTINGS_NAV_HOTKEYS, description: TEXT.SETTINGS_NAV_HOTKEYS_DESCRIPTION, icon: Keyboard, section: 'system' },
+    { id: 'about', label: TEXT.SETTINGS_NAV_ABOUT, description: TEXT.SETTINGS_NAV_ABOUT_DESCRIPTION, icon: Info, section: 'system' },
   ];
+}
+
+function settingsSectionLabel(section: SettingsNavSectionId): string {
+  switch (section) {
+    case 'core':
+      return TEXT.SETTINGS_GROUP_CORE;
+    case 'personal':
+      return TEXT.SETTINGS_GROUP_PERSONAL;
+    default:
+      return TEXT.SETTINGS_GROUP_SYSTEM;
+  }
 }
 
 export interface SettingsAppProps {
@@ -234,12 +276,12 @@ export function SettingsApp({ onThemeChange }: SettingsAppProps): JSX.Element {
     };
   }, []);
 
-  const shellRef = useRef<HTMLDivElement>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
+  const [maximized, setMaximized] = useState(false);
 
   useEffect(() => {
-    const content = shellRef.current?.querySelector('[data-as="settings-shell-content"]');
-    if (content instanceof HTMLElement) {
-      content.scrollTop = 0;
+    if (contentRef.current) {
+      contentRef.current.scrollTop = 0;
     }
   }, [activeTab]);
 
@@ -264,6 +306,20 @@ export function SettingsApp({ onThemeChange }: SettingsAppProps): JSX.Element {
       setActiveTab('general');
     }
   }, [config, activeTab]);
+
+  const toggleMaximize = useCallback((): void => {
+    setMaximized((previous) => !previous);
+    void window.electronAPI?.toggleMaximizeWindow?.();
+  }, []);
+
+  const activeNav = nav.find((item) => item.id === activeTab) ?? nav[0];
+  const navGroups = (['core', 'personal', 'system'] as const)
+    .map((section) => ({
+      section,
+      label: settingsSectionLabel(section),
+      items: nav.filter((item) => item.section === section),
+    }))
+    .filter((group) => group.items.length > 0);
 
   const adoptMainConfig = useCallback(async () => {
     try {
@@ -434,19 +490,137 @@ export function SettingsApp({ onThemeChange }: SettingsAppProps): JSX.Element {
   }, []);
 
   if (!config || !hotkeys) {
-    return <div className="p-6 text-sm opacity-60">{TEXT.SETTINGS_WINDOW_LOADING}</div>;
+    return <div className="da-settings-loading flex h-screen items-center justify-center text-sm opacity-60">{TEXT.SETTINGS_WINDOW_LOADING}</div>;
   }
 
+  const ActiveIcon = activeNav?.icon;
   return (
-    <div role="main" aria-label={TEXT.SETTINGS_WINDOW_TITLE} className="flex h-screen flex-col">
-      <div className="settings-drag flex select-none items-center justify-between px-6 pt-4 pb-2">
-        <h2 className="text-lg font-semibold">{TEXT.SETTINGS_WINDOW_TITLE}</h2>
-        <div className="flex items-center gap-1">
-          <span className="settings-drag text-xs opacity-60">v{appVersion}</span>
+    <DesktopWindowFrame
+      className="da-settings-shell"
+      mainRole="main"
+      mainAriaLabel={TEXT.SETTINGS_WINDOW_TITLE}
+      sidebar={
+        <nav
+          aria-label={TEXT.SETTINGS_NAV_ARIA}
+          className="da-desktop-sidebar da-settings-sidebar flex shrink-0 flex-col"
+        >
+          <div className="da-sidebar-header da-settings-brand">
+            <DesktopMark className="h-5 w-5 shrink-0 text-[var(--as-primary)]" aria-hidden />
+            <span className="min-w-0 flex-1 truncate text-[13px] font-semibold">{TEXT.SETTINGS_WINDOW_TITLE}</span>
+          </div>
+          <div className="da-settings-nav-scroll min-h-0 flex-1 overflow-y-auto">
+            {navGroups.map((group) => (
+              <div key={group.section} className="da-settings-nav-section">
+                <div className="da-sidebar-section-label">{group.label}</div>
+                {group.items.map((item) => {
+                  const Icon = item.icon;
+                  const active = item.id === activeTab;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      className="da-sidebar-nav-item da-settings-nav-item"
+                      data-active={active ? 'true' : undefined}
+                      aria-current={active ? 'page' : undefined}
+                      title={item.description}
+                      onClick={() => requestTabChange(item.id)}
+                    >
+                      <Icon className="da-settings-nav-icon h-4 w-4 shrink-0" aria-hidden />
+                      <span className="min-w-0 flex-1 truncate">{item.label}</span>
+                      {item.trailing}
+                    </button>
+                  );
+                })}
+              </div>
+            ))}
+          </div>
+          <div className="da-sidebar-footer da-settings-sidebar-footer">
+            <div className="da-sidebar-status flex items-center gap-1.5" title={TEXT.DESKTOP_LOCAL_HINT}>
+              <span className="da-local-dot" aria-hidden />
+              <span className="min-w-0 flex-1 truncate text-[11px] text-[var(--as-muted-fg)]">
+                {TEXT.DESKTOP_LOCAL_BADGE} · v{appVersion}
+              </span>
+            </div>
+          </div>
+        </nav>
+      }
+      overlays={(
+        <>
+          <ConfirmationModal
+            open={confirmReset}
+            onOpenChange={setConfirmReset}
+            title={TEXT.SETTINGS_RESET_TITLE}
+            description={TEXT.SETTINGS_RESET_DESCRIPTION}
+            confirmLabel={TEXT.SETTINGS_RESET_CONFIRM}
+            destructive
+            onConfirm={() => void resetToDefaults()}
+          />
+          <ConfirmationModal
+            open={confirmImport !== null}
+            onOpenChange={(open) => { if (!open) { setConfirmImport(null); } }}
+            title={TEXT.SETTINGS_IMPORT_TITLE}
+            description={TEXT.SETTINGS_IMPORT_DESCRIPTION}
+            confirmLabel={TEXT.SETTINGS_IMPORT_CONFIRM}
+            onConfirm={() => { if (confirmImport) { void applyImport(confirmImport); } }}
+          />
+          <ConfirmationModal
+            open={pendingDiscard !== null}
+            onOpenChange={(open) => {
+              if (open) {
+                return;
+              }
+              pendingDiscard?.cancel?.();
+              setPendingDiscard(null);
+            }}
+            title={TEXT.PERSONA_DISCARD_TITLE}
+            description={TEXT.PERSONA_DISCARD_DESCRIPTION}
+            confirmLabel={TEXT.PERSONA_DISCARD_CONFIRM}
+            cancelLabel={TEXT.PERSONA_DISCARD_CANCEL}
+            onConfirm={() => {
+              const action = pendingDiscard;
+              setPendingDiscard(null);
+              action?.run();
+            }}
+          />
+          <div id="notification-container" className="notification-container" />
+          <SetupWizardHost
+            config={config}
+            onReloadConfig={() => adoptMainConfig()}
+            onDeepLink={(target) => applySettingsTarget(target)}
+          />
+        </>
+      )}
+    >
+      <header
+        className="da-settings-topbar"
+        onDoubleClick={(event) => {
+          const target = event.target as HTMLElement;
+          if (target.closest('button') || target.closest('input') || target.closest('a')) {
+            return;
+          }
+          toggleMaximize();
+        }}
+      >
+        <h1 className="da-sr-only">{TEXT.SETTINGS_WINDOW_TITLE}</h1>
+        <div className="da-settings-topbar-heading min-w-0 flex-1">
+          <div className="da-settings-topbar-title-row">
+            {ActiveIcon && (
+              <span className="da-settings-topbar-icon" aria-hidden>
+                <ActiveIcon className="h-4 w-4" />
+              </span>
+            )}
+            <h2 className="da-settings-topbar-title truncate">{activeNav?.label ?? TEXT.SETTINGS_WINDOW_TITLE}</h2>
+          </div>
+          {activeNav?.description && (
+            <p className="da-settings-topbar-description truncate">{activeNav.description}</p>
+          )}
+        </div>
+        <div className="da-desktop-topbar-actions flex shrink-0 items-center gap-1">
           <Button
+            type="button"
             variant="ghost"
             size="icon"
-            className="size-7"
+            className="da-desktop-icon-button"
             title={TEXT.DESKTOP_MINIMIZE}
             aria-label={TEXT.DESKTOP_MINIMIZE}
             onClick={() => void window.electronAPI.minimizeWindow()}
@@ -454,9 +628,22 @@ export function SettingsApp({ onThemeChange }: SettingsAppProps): JSX.Element {
             <Minus className="h-4 w-4" aria-hidden />
           </Button>
           <Button
+            type="button"
             variant="ghost"
             size="icon"
-            className="size-7"
+            className="da-desktop-icon-button"
+            title={maximized ? TEXT.DESKTOP_RESTORE : TEXT.DESKTOP_MAXIMIZE}
+            aria-label={maximized ? TEXT.DESKTOP_RESTORE : TEXT.DESKTOP_MAXIMIZE}
+            aria-pressed={maximized}
+            onClick={toggleMaximize}
+          >
+            {maximized ? <Minimize2 className="h-4 w-4" aria-hidden /> : <Maximize2 className="h-4 w-4" aria-hidden />}
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            className="da-desktop-icon-button"
             title={TEXT.CLOSE_BUTTON}
             aria-label={TEXT.CLOSE_BUTTON}
             onClick={() => window.close()}
@@ -464,9 +651,9 @@ export function SettingsApp({ onThemeChange }: SettingsAppProps): JSX.Element {
             <X className="h-4 w-4" aria-hidden />
           </Button>
         </div>
-      </div>
-      <div className="min-h-0 flex-1 overflow-hidden px-6 pb-4">
-        <SettingsShell ref={shellRef} className="h-full min-h-0" nav={nav} active={activeTab} onNavigate={requestTabChange}>
+      </header>
+      <div ref={contentRef} className="da-settings-content min-h-0 flex-1 overflow-y-auto">
+        <div className="da-settings-content-inner">
           {activeTab === 'general' && (
             <GeneralTab
               config={config}
@@ -567,64 +754,21 @@ export function SettingsApp({ onThemeChange }: SettingsAppProps): JSX.Element {
               <UpdatesSection config={config} onChange={updateConfig} />
             </>
           )}
-        </SettingsShell>
+        </div>
       </div>
-      <div className="flex items-center justify-between border-t border-[var(--as-border)] px-6 py-3">
-        <div className="flex gap-2">
+      <footer className="da-settings-footer">
+        <div className="flex flex-wrap gap-2">
           <Button variant="outline" size="sm" onClick={() => setConfirmReset(true)}>{TEXT.SETTINGS_RESET_DEFAULTS}</Button>
           <Button variant="outline" size="sm" onClick={() => void exportConfiguration()}>{TEXT.SETTINGS_EXPORT_CONFIG}</Button>
           <Button variant="outline" size="sm" onClick={() => void importConfiguration()}>{TEXT.SETTINGS_IMPORT_CONFIG}</Button>
         </div>
-        <div className="flex gap-2">
+        <div className="flex shrink-0 gap-2">
           <Button variant="outline" size="sm" onClick={() => window.close()}>{TEXT.CLOSE_BUTTON}</Button>
           <Button size="sm" disabled={!dirty || saving} loading={saving} onClick={() => void saveConfiguration()}>
             {dirty ? TEXT.SETTINGS_SAVE_CHANGES : TEXT.SETTINGS_SAVED}
           </Button>
         </div>
-      </div>
-      <ConfirmationModal
-        open={confirmReset}
-        onOpenChange={setConfirmReset}
-        title={TEXT.SETTINGS_RESET_TITLE}
-        description={TEXT.SETTINGS_RESET_DESCRIPTION}
-        confirmLabel={TEXT.SETTINGS_RESET_CONFIRM}
-        destructive
-        onConfirm={() => void resetToDefaults()}
-      />
-      <ConfirmationModal
-        open={confirmImport !== null}
-        onOpenChange={(open) => { if (!open) { setConfirmImport(null); } }}
-        title={TEXT.SETTINGS_IMPORT_TITLE}
-        description={TEXT.SETTINGS_IMPORT_DESCRIPTION}
-        confirmLabel={TEXT.SETTINGS_IMPORT_CONFIRM}
-        onConfirm={() => { if (confirmImport) { void applyImport(confirmImport); } }}
-      />
-      <ConfirmationModal
-        open={pendingDiscard !== null}
-        onOpenChange={(open) => {
-          if (open) {
-            return;
-          }
-          pendingDiscard?.cancel?.();
-          setPendingDiscard(null);
-        }}
-        title={TEXT.PERSONA_DISCARD_TITLE}
-        description={TEXT.PERSONA_DISCARD_DESCRIPTION}
-        confirmLabel={TEXT.PERSONA_DISCARD_CONFIRM}
-        cancelLabel={TEXT.PERSONA_DISCARD_CANCEL}
-        onConfirm={() => {
-          const action = pendingDiscard;
-          setPendingDiscard(null);
-          action?.run();
-        }}
-      />
-      <div id="notification-container" className="notification-container" />
-      <SetupWizardHost
-        config={config}
-        onReloadConfig={() => adoptMainConfig()}
-        onDeepLink={(target) => applySettingsTarget(target)}
-      />
-
-    </div>
+      </footer>
+    </DesktopWindowFrame>
   );
 }

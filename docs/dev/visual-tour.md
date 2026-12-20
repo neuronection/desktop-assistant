@@ -62,8 +62,8 @@ DESKTOP_ASSISTANT_OPAQUE=1 \
   emulate — the runner waits for the app's content-driven window to
   settle and screenshots the real window. No hardcoded launcher heights,
   no clipped meta strip or panel. Desktop (`1080×720`) and settings
-  (`880×780`) are fixed-size windows and are resized through the app's own
-  IPC before the scene.
+  (880×780 tour viewport; 1120×800 default) are resized through the app's
+  own IPC before the scene.
 - **Real turns, scripted content.** The demo config provisions a local
   `demo-local` provider (model `demo-assistant`) and a local SearXNG
   provider, so `launcher-ask` actually sends and streams a reply, and

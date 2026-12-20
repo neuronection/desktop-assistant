@@ -27,7 +27,7 @@ The canonical window model is in
 ```
 src/renderer/
 ├── index.html + chat-react/     launcher + desktop (mode via ?mode=desktop)
-├── settings.html + settings-react/  settings (SettingsShell, tabs/, apps/, tools/)
+├── settings.html + settings-react/  settings (DesktopWindowFrame, grouped icon nav, tabs/, apps/, tools/)
 ├── pack-window.html + pack-window-react/  constrained pack report window
 ├── result-viewer.html + result-viewer-react/  tool-result viewer
 ├── speech-overlay.html + speech-overlay-react/  speaking HUD + audio host
@@ -47,10 +47,11 @@ Key chat-react modules:
 | `desktop/*` | Desktop-only experience pieces (`DesktopWelcome`, `DesktopContextBar`, `useDesktopShellState`) — sidebar/inspector persistence and shell state |
 | `areas/ChatWorkspace.tsx` + `areas/ChatComposer.tsx` + `areas/ComposerStack.tsx` + `areas/TranscriptArea.tsx` + `areas/WorkspaceContextBar.tsx` | One chat-workspace implementation shared by expanded launcher and desktop: shell layout (`ChatWorkspace`), transcript anchor + saved/live handoff, composer stack/context bar, and window-chrome-free composition. Hosts own window behavior (`ChatApp` compact/expanded state, desktop shortcuts/window controls) and pass a `variant` (`expanded`/`desktop`) for compact vs page sizing, desktop inspector, welcome hero, drag/drop and fullscreen/minimize controls. `useWorkspaceModel` centralizes chat-model resolution and provider picker projection. |
 | `chat-react/MessageBubble.tsx` | Per-message `⋯` **Message actions** popup (`@neuronection/assistant-ui/menu` `ActionMenu`) in the message action rail: Copy, Speak reply and Regenerate for assistant replies; Copy and Edit message for user prompts; opens the same actions as a `ContextMenu` on right-click when no text is selected (selected text falls through to `SelectionContextMenu`). Speech is passed from `TranscriptArea` for both expanded and desktop workspaces. |
+| `shared/DesktopWindowFrame.tsx` | Shared managed-window frame for desktop, expanded launcher and Settings: rounded glass shell, optional sidebar/end panels, min-w-0 main column and overlay slot |
 | `shared/SelectionContextMenu.tsx` | Selected-text right-click menu (`@neuronection/assistant-ui/context-menu`): Copy, Translate (portal result panel with Copy), Insert into draft (`onInsertText`) and Speak selection; editable fields delegate to the native edit menu (`system:show-context-menu`). Mounted by `ChatWorkspace` (expanded/desktop), the compact launcher and Settings. |
 | `shared/Conversation*` + `shared/WorkspaceTopbar.tsx` | Sidebar and topbar primitives shared by desktop and the expanded launcher: `ConversationSidebar` (desktop nav/rail or launcher history header), `ConversationSearch` (title fuzzy search, full-text message search opt-in per window), `ConversationSessionList` (date-grouped rows with inline rename and a `⋯` menu for duplicate/export/clear/delete) and `WorkspaceTopbar` (view switcher, window controls, history/new-chat toggle) |
 | `shared/setup/*` | Shared setup guide: `SetupWizardHost` + `useSetupWizardState` + `steps/*`; `providerSetup/*` is the single extracted provider setup flow reused by the guide and Settings → API Settings (`SetupWizard.tsx` is a thin Modal wrapper) |
-| `styles/desktop.css` | Desktop tokens/layout under `.da-desktop-shell` plus the shared sidebar search/session-row primitives used by both sidebars (container queries) |
+| `styles/desktop.css` | Desktop tokens/layout under `.da-desktop-shell` plus the shared sidebar/search/session-row primitives used by desktop, the expanded launcher and Settings (container queries) |
 | `useChatSession.ts` | Shared session/turn wiring — never fork turn logic per window |
 | `ipcTransport.ts` + chat-core `useChatStream` | Turn stream over the preload bridge |
 | `launcherState.ts` | The launcher state machine reducer |
@@ -199,6 +200,13 @@ windows).
   fallback for non-native test environments; draggable regions do not
   deliver pointer events to the renderer in Electron, so it does not
   double-toggle with the WM.
+- Settings uses the same native pattern: its window is
+  `resizable: true` + `maximizable: true` (1120×800 default, 800×560
+  minimum), the top strip (`.da-settings-topbar`) and sidebar brand row
+  (`.da-sidebar-header`) are native drag regions, and its header buttons
+  (minimize, maximize/restore, close) opt out as `no-drag`. It imports
+  `styles/desktop.css` so the shared shell/sidebar primitives and tokens
+  apply.
 - The launcher has no OS resize grips. Manual resize uses the in-app corner
   handles (`ResizeHandle.tsx`) streaming deltas over
   `window:resize-corner-*`; bounds math is `computeCornerResizeBounds`
@@ -278,11 +286,15 @@ hide-on-blur closes the window mid-dialog.
   localized search labels reused by Settings, the wizard and the pack surface
   renderer.
 - Every new panel gets an axe scan in `tests/a11y-settings-app.test.tsx`.
-- Layout is two independent scroll contexts (`styles/settings.css`): the
-  page wrapper is `overflow-hidden` and height-bound, `SettingsShell` fills
-  it, and at ≥48rem of shell width the nav rail and the content column each
-  own `overflow-y: auto` (`SettingsApp` resets the content scroll on tab
-  change). Never put the shell back under a page-level scroll container or
+- Layout is the shared `DesktopWindowFrame` (`shared/DesktopWindowFrame.tsx`)
+  with the desktop shell/sidebar primitives from `styles/desktop.css`, a
+  grouped icon nav rail (Core / Personalization / System) and a pinned
+  header/footer. Two independent scroll contexts live in
+  `styles/settings.css`: `.da-settings-nav-scroll` (the rail) and
+  `.da-settings-content` (the centered content column with
+  `.da-settings-content-inner`) each own `overflow-y: auto`, while the root
+  stays `overflow-hidden` and `SettingsApp` resets the content scroll on tab
+  change. Never put the shell back under a page-level scroll container or
   the rail scrolls away with the page.
 
 Theme is applied through `theme.ts` re-mapping `--as-*` tokens from

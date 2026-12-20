@@ -463,7 +463,7 @@ describe('SettingsApp axe scans', () => {
     const { container } = render(<SettingsApp onThemeChange={vi.fn()} />);
     const nav = await screen.findByRole('navigation', { name: /Settings sections/ });
     fireEvent.click(within(nav).getByRole('button', { name: /Voice/ }));
-    await screen.findByRole('heading', { name: 'Voice' });
+    await screen.findAllByRole('heading', { name: 'Voice' });
     await scanNoViolations(container);
     fireEvent.click(screen.getByRole('tab', { name: 'Replies' }));
     await screen.findByText('Speech');

@@ -187,6 +187,8 @@ const TEXT_EN = {
   DESKTOP_FULLSCREEN: 'Enter full screen',
   DESKTOP_EXIT_FULLSCREEN: 'Exit full screen',
   DESKTOP_MINIMIZE: 'Minimize',
+  DESKTOP_MAXIMIZE: 'Maximize',
+  DESKTOP_RESTORE: 'Restore',
   DESKTOP_HIDE_TO_TRAY: 'Hide to tray',
   DESKTOP_DROP_FILES: 'Drop files to attach',
   DESKTOP_EXPORT_DIALOG_TITLE: 'Export conversation',
@@ -2137,6 +2139,10 @@ const TEXT_EN = {
   // SETTINGS WINDOW
   // =============================================================================
   SETTINGS_WINDOW_TITLE: 'Settings',
+  SETTINGS_NAV_ARIA: 'Settings sections',
+  SETTINGS_GROUP_CORE: 'Core',
+  SETTINGS_GROUP_PERSONAL: 'Personalization',
+  SETTINGS_GROUP_SYSTEM: 'System',
   SETTINGS_WINDOW_LOADING: 'Loading settings…',
   SETTINGS_BACK: 'Back',
   SETTINGS_VERSION_UNAVAILABLE: 'N/A',
