@@ -63,6 +63,7 @@ export async function applyConfigPatch(
   const previousTransparent = configService.getConfig().window?.transparent;
   const previousAutostart = configService.getConfig().preferences?.autostart ?? false;
   const previousVoice = configService.getConfig().voice;
+  const previousProviders = configService.getConfig().providers;
   const previousLanguage = configService.getConfig().language;
   await configService.updateConfig(config);
 
@@ -109,7 +110,6 @@ export async function applyConfigPatch(
       }
       windowManager.refreshSpeechHud();
     }
-    deps.trayManager.refreshMenu();
   }
 
   const nextAutostart = configService.getConfig().preferences?.autostart ?? false;
@@ -118,6 +118,11 @@ export async function applyConfigPatch(
   }
 
   hotkeyService.registerAll();
+  const nextProviders = configService.getConfig().providers;
+  const trayChanged = Boolean(config.voice) || JSON.stringify(previousProviders) !== JSON.stringify(nextProviders);
+  if (trayChanged && previousLanguage === configService.getConfig().language) {
+    deps.trayManager.refreshMenu();
+  }
 }
 
 export function registerConfigIpc(deps: ConfigIpcDeps): void {

@@ -1,6 +1,8 @@
 import { useEffect, useState, type CSSProperties, type JSX } from 'react';
 import { Button } from '@neuronection/assistant-ui/button';
+import { SlidersHorizontal } from 'lucide-react';
 import { TEXT, interpolate } from '@shared/constants/text';
+import { SelectField } from './fields';
 import type { AppConfig } from '@shared/config/AppConfig';
 import {
   HUD_CUSTOM_LIMITS,
@@ -30,6 +32,67 @@ function metrics(size: { faceWidth: number; controlSize: number; textSize: numbe
     control: size.controlSize,
     text: size.textSize,
   });
+}
+
+type SizePreviewSlot = 'tile' | 'trigger';
+
+function sizePreview(preset: HudSizePreset | 'custom', slot: SizePreviewSlot): JSX.Element {
+  if (preset === 'custom') {
+    return (
+      <span className="flex h-full w-full items-center justify-center">
+        <span
+          className={`flex items-center justify-center rounded-[var(--as-radius-sm)] border border-dashed border-[var(--as-primary)]/60 bg-[var(--as-surface)] text-[var(--as-primary)] ${
+            slot === 'tile' ? 'h-10 w-14' : 'size-6'
+          }`}
+        >
+          <SlidersHorizontal className={slot === 'tile' ? 'size-5' : 'size-3.5'} aria-hidden="true" />
+        </span>
+      </span>
+    );
+  }
+  const tokens = hudSizeTokens(preset);
+  const geo =
+    slot === 'tile'
+      ? preset === 'compact'
+        ? { width: 148, height: 40, dot: 10 }
+        : preset === 'large'
+          ? { width: 184, height: 48, dot: 13 }
+          : { width: 164, height: 44, dot: 10 }
+      : preset === 'compact'
+        ? { width: 30, height: 14, dot: 4 }
+        : preset === 'large'
+          ? { width: 40, height: 18, dot: 5 }
+          : { width: 34, height: 16, dot: 4 };
+  const controlCount = slot === 'tile' ? 6 : 4;
+  return (
+    <span className="flex h-full w-full items-center justify-center">
+      <span
+        className={`flex max-h-[90%] max-w-[88%] flex-col items-center justify-center border border-[var(--as-primary)]/55 bg-[var(--as-surface)] ${
+          slot === 'tile'
+            ? 'gap-1.5 rounded-[7px] px-1.5 py-1 shadow-[var(--as-shadow-1)]'
+            : 'gap-1 rounded-[4px] px-1 py-0.5'
+        }`}
+        style={{ width: geo.width, height: geo.height }}
+      >
+        <span
+          className="w-[64%] rounded-full bg-[var(--as-muted-fg)]/50"
+          style={{ height: tokens.textSize >= 13 ? (slot === 'tile' ? 5 : 3) : slot === 'tile' ? 4 : 2 }}
+        />
+        <span
+          className="flex items-center justify-center"
+          style={{ gap: slot === 'tile' ? Math.max(1, tokens.gap) : 1 }}
+        >
+          {Array.from({ length: controlCount }, (_, index) => (
+            <span
+              key={index}
+              className="rounded-full bg-[var(--as-primary)]/75"
+              style={{ width: geo.dot, height: geo.dot }}
+            />
+          ))}
+        </span>
+      </span>
+    </span>
+  );
 }
 
 function Preview({ size }: { size: ReturnType<typeof hudSizeTokens> }): JSX.Element {
@@ -113,52 +176,47 @@ export function HudSizeControl({ voice, onChange }: HudSizeControlProps): JSX.El
 
   return (
     <div className="space-y-3 rounded-lg border border-[var(--as-border)] p-3">
-      <div>
-        <h4 className="text-sm font-medium">{TEXT.HUB_SIZE}</h4>
-        <p className="text-xs opacity-60">{TEXT.HUB_SIZE_HINT}</p>
-      </div>
+      <SelectField
+        id="hub-hud-size-select"
+        label={TEXT.HUB_SIZE}
+        value={selected}
+        onChange={(value) => {
+          if (value === 'custom') {
+            chooseCustom();
+            return;
+          }
+          onChange({ hudSizePreset: value as HudSizePreset });
+        }}
+        options={[
+          ...HUD_SIZE_PRESETS.map((preset) => {
+            const meta = presetCopy()[preset];
+            return {
+              value: preset,
+              label: meta.label,
+              description: meta.hint,
+              preview: sizePreview(preset, 'tile'),
+              triggerPreview: sizePreview(preset, 'trigger'),
+            };
+          }),
+          {
+            value: 'custom',
+            label: TEXT.HUB_SIZE_CUSTOM,
+            description: TEXT.HUB_SIZE_CUSTOM_HINT,
+            preview: sizePreview('custom', 'tile'),
+            triggerPreview: sizePreview('custom', 'trigger'),
+          },
+        ]}
+        hint={TEXT.HUB_SIZE_HINT}
+        layout="grid"
+        gridColumns={2}
+        hideSearch
+      />
 
-      <div className="grid gap-2 sm:grid-cols-3">
-        {HUD_SIZE_PRESETS.map((preset) => {
-          const meta = presetCopy()[preset];
-          const active = selected === preset;
-          return (
-            <button
-              key={preset}
-              type="button"
-              aria-pressed={active}
-              aria-label={meta.label}
-              onClick={() => onChange({ hudSizePreset: preset })}
-              className={`rounded-lg border p-2 text-left text-xs transition-colors ${
-                active
-                  ? 'border-[var(--as-primary)] bg-[var(--as-primary)]/10'
-                  : 'border-[var(--as-border)] hover:bg-[var(--as-secondary)]'
-              }`}
-            >
-              <span className="block font-medium">{meta.label}</span>
-              <span className="block opacity-60">{meta.hint}</span>
-            </button>
-          );
-        })}
+      <div className="flex flex-wrap items-center justify-between gap-1 text-xs">
+        <span className="font-medium opacity-80">{TEXT.HUB_SIZE_PREVIEW}</span>
+        <span className="tabular-nums opacity-60">{metrics(preview)}</span>
       </div>
-
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <div className="text-xs font-medium">{TEXT.HUB_SIZE_CUSTOM}</div>
-          <div className="text-xs opacity-60">{TEXT.HUB_SIZE_CUSTOM_HINT}</div>
-        </div>
-        <Button
-          type="button"
-          variant={selected === 'custom' ? 'default' : 'outline'}
-          size="sm"
-          onClick={chooseCustom}
-        >
-          {TEXT.HUB_SIZE_CUSTOM}
-        </Button>
-      </div>
-
       <Preview size={preview} />
-      <p className="text-xs opacity-60">{metrics(preview)}</p>
 
       {selected === 'custom' && (
         <div className="space-y-3">

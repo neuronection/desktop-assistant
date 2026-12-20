@@ -35,6 +35,9 @@ export interface SelectFieldProps {
   searchLabel?: string;
   searchPlaceholder?: string;
   emptyLabel?: string;
+  layout?: 'list' | 'grid';
+  gridColumns?: number;
+  hideSearch?: boolean;
 }
 
 export function SelectField({
@@ -52,6 +55,9 @@ export function SelectField({
   searchLabel,
   searchPlaceholder,
   emptyLabel,
+  layout,
+  gridColumns,
+  hideSearch,
 }: SelectFieldProps): JSX.Element {
   return (
     <div className="space-y-1">
@@ -70,6 +76,9 @@ export function SelectField({
         searchLabel={searchLabel}
         searchPlaceholder={searchPlaceholder}
         emptyLabel={emptyLabel}
+        layout={layout}
+        gridColumns={gridColumns}
+        hideSearch={hideSearch}
       />
       {hint && <p className="text-xs opacity-60">{hint}</p>}
     </div>

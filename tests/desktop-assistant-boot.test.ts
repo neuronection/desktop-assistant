@@ -26,6 +26,9 @@ const windowManagerInstance = {
   setHudMenuControls: vi.fn(),
   showSettingsWindow: vi.fn(),
   showDesktopWindow: vi.fn(),
+  hideChatWindows: vi.fn(),
+  areChatWindowsVisible: vi.fn(() => false),
+  openSetupWizard: vi.fn(async () => undefined),
   destroy: vi.fn(),
   getMainWindow: vi.fn(() => null),
   on: vi.fn(),
@@ -48,6 +51,7 @@ const trayManagerInstance = {
   setUnreadBadge: vi.fn(),
   setUpdateVersion: vi.fn(),
   setHudStatusProvider: vi.fn(),
+  setWindowVisibilityProvider: vi.fn(),
   setHudMenuControls: vi.fn(),
   on: vi.fn(),
 };

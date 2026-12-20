@@ -10,8 +10,8 @@ stable aliases, `SHA256SUMS.txt`, `LICENSE`, `THIRD-PARTY-NOTICES.md` and
 was **v0.12.0** (v0.13.0 followed; see the checked upgrade path below).
 Plans 26–86 and 89 landed (47 W1+ gated on D-39; 48 is
 design-gated; 64 is proposed/gated; 87/88 continue in their own waves —
-88 W1–W5 closed, W6 open). The automated gate is green with **4,472 tests** across
-466 files (`npm run verify`: prisma generate, lint, typecheck, contract gates incl.
+88 W1–W5 closed, W6 open). The automated gate is green with **4,492 tests** across
+468 files (`npm run verify`: prisma generate, lint, typecheck, contract gates incl.
 `verify:capabilities`, `verify:schema`, **per-directory + per-file coverage
 floors**, vitest, `verify:extension-conformance`, build, workflow pinning,
 notices/license/SBOM packaging checks, preload sandbox) plus the strict
@@ -127,7 +127,7 @@ unsigned-install guidance.
 | Snippets (keyword → literal text with placeholders) | done |
 | Clipboard history (opt-in, keyring-encrypted, 200 unpinned/24h, pins) | partial (Settings UI; onboarding card, app exclusions, palette rows/hotkey open) |
 | Per-turn receipt (models, tokens, cost, tools, destinations) | done |
-| Hub dock: mode-based control rail (speech Pause/Stop, dictation Send/Stop, live Interrupt/End), autonomous dictation into **Voice questions**, response hover Copy, selection Translate/Speak, HUD sizes/Custom, right-click HUD menu, quick-actions popover, edge drag/switching; dot action strip with its own button config; session-only card; mini bar removed | done |
+| Hub dock: mode-based control rail (speech Pause/Stop, dictation Send/Stop, live Interrupt/End), autonomous dictation into **Voice questions**, response hover Copy, selection Translate/Speak, HUD sizes/Custom, fitted edge window envelope, click-through transparent padding, right-click HUD menu, quick-actions popover, edge drag/switching; dot action strip with its own button config; session-only card; mini bar removed | done |
 | Speech voice: provider/model profiles (OpenAI, Gemini, Piper, Kokoro, generic), presets + manual names, bus preview, keyless local servers, capability-gated speed | done |
 | Decision models: capability slots resolved through one registry (TypeSafe System One or assigned chat model), decision points, custom rules | done |
 | Translation (`/tr`, translate pad, service + LLM engines, custom languages) | done |

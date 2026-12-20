@@ -20,17 +20,16 @@ async function expectNoViolations(container: HTMLElement): Promise<void> {
 }
 
 describe('Settings → Hub (plan 65/66)', () => {
-  it('offers the three HUD styles and patches the flat key', () => {
+  it('offers the three HUD styles as a visual grid and patches the flat key', () => {
     const onChange = vi.fn();
     render(<HubTab config={config()} onChange={onChange} />);
-    for (const label of [
-      TEXT.VOICE_SPEECH_HUD_STYLE_CARD,
-      TEXT.VOICE_SPEECH_HUD_STYLE_EDGE,
-      TEXT.VOICE_SPEECH_HUD_STYLE_DOT,
-    ]) {
-      expect(screen.getByRole('button', { name: label })).toBeTruthy();
-    }
-    fireEvent.click(screen.getByRole('button', { name: TEXT.VOICE_SPEECH_HUD_STYLE_DOT }));
+    expect(screen.getByLabelText(TEXT.VOICE_SPEECH_HUD_STYLE).textContent).toContain(TEXT.VOICE_SPEECH_HUD_STYLE_CARD);
+    expect(document.querySelector('[data-as="combobox-trigger-preview"]')).toBeTruthy();
+    fireEvent.click(screen.getByLabelText(TEXT.VOICE_SPEECH_HUD_STYLE));
+    const listbox = screen.getByRole('listbox');
+    expect(listbox.style.gridTemplateColumns).toBe('repeat(3, minmax(0, 1fr))');
+    expect(document.querySelectorAll('[data-as="combobox-option-preview"]')).toHaveLength(3);
+    fireEvent.click(screen.getByRole('option', { name: TEXT.VOICE_SPEECH_HUD_STYLE_DOT }));
     expect(onChange.mock.calls.at(-1)?.[0].voice.speechHudStyle).toBe('dot');
   });
 
@@ -62,7 +61,7 @@ describe('Settings → Hub (plan 65/66)', () => {
       [TEXT.VOICE_SPEECH_HUD_DOCK_TOP, 'top'],
       [TEXT.VOICE_SPEECH_HUD_DOCK_BOTTOM, 'bottom'],
     ] as const) {
-      fireEvent.click(screen.getByRole('button', { name: label }));
+      chooseOption(TEXT.VOICE_SPEECH_HUD_DOCK, label);
       expect(onChange.mock.calls.at(-1)?.[0].voice.speechHudEdgeSide).toBe(side);
     }
     const slider = screen.getByLabelText(TEXT.VOICE_SPEECH_HUD_ALONG_EDGE) as HTMLInputElement;
@@ -94,9 +93,13 @@ describe('Settings → Hub (plan 65/66)', () => {
     const { rerender } = render(
       <HubTab config={config({ speechHudStyle: 'edge' })} onChange={onChange} />
     );
-    fireEvent.click(screen.getByRole('button', { name: TEXT.HUB_SIZE_LARGE }));
+    expect(screen.getByText(TEXT.HUB_SIZE_PREVIEW)).toBeTruthy();
+    fireEvent.click(screen.getByLabelText(TEXT.HUB_SIZE));
+    expect(document.querySelectorAll('[data-as="combobox-option-preview"]')).toHaveLength(4);
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
+    chooseOption(TEXT.HUB_SIZE, new RegExp(TEXT.HUB_SIZE_LARGE));
     expect(onChange.mock.calls.at(-1)?.[0].voice.hudSizePreset).toBe('large');
-    fireEvent.click(screen.getByRole('button', { name: TEXT.HUB_SIZE_COMPACT }));
+    chooseOption(TEXT.HUB_SIZE, new RegExp(TEXT.HUB_SIZE_COMPACT));
     expect(onChange.mock.calls.at(-1)?.[0].voice.hudSizePreset).toBe('compact');
 
     rerender(
@@ -149,7 +152,7 @@ describe('Settings → Hub (plan 65/66)', () => {
   it('edits the Studio preset, motion and result timeout', () => {
     const onChange = vi.fn();
     render(<HubTab config={config()} onChange={onChange} />);
-    fireEvent.click(screen.getByRole('button', { name: new RegExp(TEXT.HUB_PRESET_AURORA) }));
+    chooseOption(TEXT.HUB_PRESET, new RegExp(TEXT.HUB_PRESET_AURORA));
     expect(onChange.mock.calls.at(-1)?.[0].voice.hudPreset).toBe('aurora');
 
     fireEvent.click(screen.getByLabelText(TEXT.HUB_MOTION));

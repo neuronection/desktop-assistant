@@ -3,100 +3,211 @@
 html,
 body {
   margin: 0;
+  height: 100%;
   background: transparent;
   color: var(--as-fg, #e7eaf3);
   font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
-}
-
-/* Opaque rounded surface inside the transparent frameless window —
-   the corners show the desktop through, per the family window-look. */
-#settings-root {
-  min-height: 100vh;
-  border-radius: 14px;
   overflow: hidden;
-  background: linear-gradient(160deg, var(--bg-window-start, #2d3142), var(--bg-window-end, #1a1d29)) fixed;
-  -webkit-app-region: no-drag;
 }
 
-/* Frameless window: the header bar is the drag handle. */
-.settings-drag {
+#settings-root {
+  height: 100vh;
+  min-height: 0;
+  overflow: hidden;
+  background: transparent;
+}
+
+#notification-container.da-settings-notifications {
+  top: 64px;
+  right: 20px;
+  bottom: auto;
+}
+
+.da-settings-loading {
+  background: linear-gradient(160deg, var(--bg-window-start, #2d3142), var(--bg-window-end, #1a1d29));
+}
+
+.da-settings-shell {
+  --da-desktop-topbar-h: 52px;
+  --da-desktop-sidebar-w: 240px;
+  --da-settings-content-max: 940px;
+}
+
+.da-settings-shell .da-settings-topbar {
   -webkit-app-region: drag;
+  cursor: default;
+  user-select: none;
 }
 
-.settings-drag button,
-.settings-drag input,
-.settings-drag select,
-.settings-drag a {
+.da-settings-shell .da-settings-topbar button,
+.da-settings-shell .da-settings-topbar a,
+.da-settings-shell .da-settings-topbar input,
+.da-settings-shell .da-settings-topbar select,
+.da-settings-shell .da-settings-topbar textarea,
+.da-settings-shell .da-settings-topbar [role='button'],
+.da-settings-shell .da-settings-topbar [data-no-drag] {
   -webkit-app-region: no-drag;
 }
 
-/* SettingsShell (family library) keys its own columns off the shell's
-   inline size and only becomes a sidebar at 48rem of shell width. Two
-   independent scroll contexts: the nav rail scrolls on its own and never
-   moves with the page, while the content column is the only page scroll
-   area. The window header above stays put because the shell is height-
-   bound and the page wrapper no longer scrolls. */
-[data-as='settings-shell'] {
-  height: 100%;
-  min-height: 0;
+.da-settings-sidebar {
+  width: var(--da-desktop-sidebar-w);
+  background: color-mix(in srgb, var(--as-surface) 92%, transparent);
 }
 
-[data-as='settings-shell-body'] {
+.da-settings-brand {
   display: flex;
-  flex-direction: column;
-  gap: 12px;
-  height: 100%;
-  min-height: 0;
+  align-items: center;
+  gap: 10px;
+  min-height: var(--da-desktop-topbar-h);
+  padding: 0 14px;
+  border-bottom: 1px solid var(--as-border);
 }
 
-[data-as='settings-shell-nav'] {
-  flex: 0 0 auto;
-  min-height: 0;
+.da-settings-brand > span {
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
 }
 
-[data-as='settings-shell-content'] {
-  flex: 1 1 auto;
-  min-height: 0;
+.da-settings-nav-scroll {
+  padding: 8px 10px 12px;
   overflow-y: auto;
   overscroll-behavior: contain;
 }
 
-[data-as='settings-shell'] nav > div {
-  position: static;
+.da-settings-nav-section + .da-settings-nav-section {
+  margin-top: 6px;
 }
 
-@container (min-width: 48rem) {
-  [data-as='settings-shell-body'] {
-    display: grid;
-    grid-template-columns: 220px minmax(0, 1fr);
-    gap: 16px;
+.da-settings-nav-section .da-sidebar-section-label {
+  padding: 10px 10px 4px;
+}
+
+.da-settings-nav-section:first-child .da-sidebar-section-label {
+  padding-top: 4px;
+}
+
+.da-settings-nav-item {
+  gap: 10px;
+  min-height: 34px;
+  padding: 6px 10px;
+  border-radius: var(--as-radius);
+  font-size: 13px;
+  line-height: 1.25;
+}
+
+.da-settings-nav-icon {
+  color: var(--as-muted-fg);
+  transition: color 140ms ease-out;
+}
+
+.da-settings-nav-item:hover .da-settings-nav-icon,
+.da-settings-nav-item[data-active='true'] .da-settings-nav-icon {
+  color: var(--as-primary);
+}
+
+.da-settings-nav-item[data-active='true'] {
+  background: color-mix(in srgb, var(--as-primary) 13%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--as-primary) 18%, transparent);
+  font-weight: 600;
+}
+
+.da-settings-sidebar-footer {
+  padding: 10px 14px;
+}
+
+.da-settings-sidebar-footer .da-sidebar-status {
+  padding-bottom: 0;
+}
+
+.da-settings-topbar {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: var(--da-desktop-topbar-h);
+  padding: 8px 12px 8px 24px;
+  border-bottom: 1px solid var(--as-border);
+  background: color-mix(in srgb, var(--as-surface) 86%, transparent);
+}
+
+.da-settings-topbar-heading {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.da-settings-topbar-text {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 1px;
+  min-width: 0;
+}
+
+.da-settings-topbar-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border: 1px solid color-mix(in srgb, var(--as-primary) 22%, var(--as-border));
+  border-radius: var(--as-radius);
+  background: color-mix(in srgb, var(--as-primary) 10%, transparent);
+  color: var(--as-primary);
+}
+
+.da-settings-topbar-title {
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+}
+
+.da-settings-topbar-description {
+  font-size: 11.5px;
+  line-height: 1.35;
+  color: var(--as-muted-fg);
+}
+
+.da-settings-content {
+  min-height: 0;
+  flex: 1 1 auto;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.da-settings-content-inner {
+  width: 100%;
+  max-width: var(--da-settings-content-max);
+  margin: 0 auto;
+  padding: clamp(18px, 2.2vw, 28px) clamp(18px, 2.6vw, 32px) 36px;
+}
+
+.da-settings-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding: 10px 18px;
+  border-top: 1px solid var(--as-border);
+  background: color-mix(in srgb, var(--as-surface) 88%, transparent);
+}
+
+@container desktop-shell (max-width: 720px) {
+  .da-settings-topbar {
+    padding-inline-start: 16px;
   }
 
-  [data-as='settings-shell-nav'] {
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    border: 1px solid var(--as-border);
-    border-radius: var(--as-radius-lg);
-    background: var(--as-surface-raised);
-  }
-
-  [data-as='settings-shell-navbox'] {
-    border: 0;
-    background: transparent;
-    padding: 8px;
-  }
-
-  [data-as='settings-shell-content'] {
-    grid-column: auto;
+  .da-settings-topbar-description {
+    display: none;
   }
 }
 
-/* Compact nav rows: the five sections always fit without the rail
-   growing its own scrollbar. */
-[data-as='settings-shell'] nav button {
-  padding: 7px 10px;
-}
-
-[data-as='settings-shell'] nav button > span > span {
-  font-size: 10px;
+@media (prefers-reduced-motion: reduce) {
+  .da-settings-nav-icon {
+    transition: none;
+  }
 }

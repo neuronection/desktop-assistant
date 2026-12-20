@@ -175,8 +175,8 @@ describe('ChatApp axe scans', () => {
     await screen.findByRole('menu', { name: 'Launcher menu' });
     await expectNoViolations(document.body);
     fireEvent.click(screen.getByRole('menuitem', { name: /History/ }));
-    await screen.findByRole('menu', { name: 'Conversation history' });
-    expect(screen.getByRole('menuitem', { name: 'Open in desktop mode (Ctrl+D)' })).toBeTruthy();
+    await screen.findByRole('searchbox', { name: TEXT.DESKTOP_SESSION_SEARCH });
+    expect(screen.getByText('Test')).toBeTruthy();
     await expectNoViolations(document.body);
   });
 

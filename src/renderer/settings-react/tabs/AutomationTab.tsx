@@ -410,30 +410,15 @@ export function AutomationTab(): JSX.Element {
                   onChange={(event) => setWizard({ ...wizard, name: event.target.value })}
                 />
               </label>
-              <fieldset className="flex flex-col gap-1.5">
-                <legend className="text-xs font-medium opacity-70">{TEXT.AUTOMATION_WIZARD_KIND}</legend>
-                <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label={TEXT.AUTOMATION_WIZARD_KIND}>
-                  {kindChoices().map((entry) => (
-                    <button
-                      key={entry.kind}
-                      type="button"
-                      role="radio"
-                      aria-checked={wizard.kind === entry.kind}
-                      className={`rounded-full border px-2.5 py-1 text-xs transition-colors ${
-                        wizard.kind === entry.kind
-                          ? 'border-[var(--as-primary)] bg-[var(--as-primary)]/10 text-[var(--as-primary)]'
-                          : 'border-[var(--as-border)] opacity-70 hover:opacity-100'
-                      }`}
-                      onClick={() => setWizard({ ...wizard, kind: entry.kind })}
-                    >
-                      {entry.label}
-                    </button>
-                  ))}
-                </div>
-                {wizard.kind === 'mini-app' && (
-                  <p className="text-[11px] opacity-50">{TEXT.AUTOMATION_WIZARD_REPORT_ONLY_HINT}</p>
-                )}
-              </fieldset>
+              <SelectField
+                id="automation-wizard-kind"
+                label={TEXT.AUTOMATION_WIZARD_KIND}
+                value={wizard.kind}
+                onChange={(next) => setWizard({ ...wizard, kind: next as ScheduleKindChoice })}
+                options={kindChoices().map((entry) => ({ value: entry.kind, label: entry.label }))}
+                hint={wizard.kind === 'mini-app' ? TEXT.AUTOMATION_WIZARD_REPORT_ONLY_HINT : undefined}
+                hideSearch
+              />
               {wizard.kind === 'mini-app' ? (
                 <>
                   <div className="flex flex-col gap-1">
@@ -483,26 +468,15 @@ export function AutomationTab(): JSX.Element {
                   />
                 </label>
               )}
-              <fieldset className="flex flex-col gap-1.5">
-                <legend className="text-xs font-medium opacity-70">{TEXT.AUTOMATION_WIZARD_RHYTHM}</legend>
-                <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label={TEXT.AUTOMATION_WIZARD_RHYTHM}>
-                  {rhythmKinds().map((entry) => (
-                    <button
-                      key={entry.kind}
-                      type="button"
-                      role="radio"
-                      aria-checked={wizard.rhythm === entry.kind}
-                      className={`rounded-full border px-2.5 py-1 text-xs transition-colors ${
-                        wizard.rhythm === entry.kind
-                          ? 'border-[var(--as-primary)] bg-[var(--as-primary)]/10 text-[var(--as-primary)]'
-                          : 'border-[var(--as-border)] opacity-70 hover:opacity-100'
-                      }`}
-                      onClick={() => setWizard({ ...wizard, rhythm: entry.kind })}
-                    >
-                      {entry.label}
-                    </button>
-                  ))}
-                </div>
+              <div className="flex flex-col gap-1.5">
+                <SelectField
+                  id="automation-wizard-rhythm"
+                  label={TEXT.AUTOMATION_WIZARD_RHYTHM}
+                  value={wizard.rhythm}
+                  onChange={(next) => setWizard({ ...wizard, rhythm: next as RhythmKind })}
+                  options={rhythmKinds().map((entry) => ({ value: entry.kind, label: entry.label }))}
+                  hideSearch
+                />
                 {wizard.rhythm === 'interval' && (
                   <label className="flex items-center gap-2 text-xs">
                     <span className="opacity-70">{TEXT.AUTOMATION_WIZARD_MINUTES}</span>
@@ -542,7 +516,7 @@ export function AutomationTab(): JSX.Element {
                     <p className="text-[11px] opacity-50">{TEXT.AUTOMATION_WIZARD_CRON_HINT}</p>
                   </div>
                 )}
-              </fieldset>
+              </div>
               <SelectField
                 id="automation-wizard-timezone"
                 label={TEXT.AUTOMATION_WIZARD_TIMEZONE}

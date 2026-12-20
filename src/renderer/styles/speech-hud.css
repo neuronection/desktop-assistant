@@ -52,7 +52,8 @@ body {
 }
 
 
-/* The stage is the window; its inline padding hosts the shape (and its glow). */
+/* The stage fills the window; its inline padding hosts the shape (and its glow).
+   Main fits the edge window to the current face so the docked edge stays put. */
 .hud-stage {
   position: relative;
   box-sizing: border-box;
@@ -72,8 +73,8 @@ body {
 }
 
 
-/* Edge docks keep the visible face attached to the screen edge while the
-   fixed transparent envelope lets the face grow without an OS resize. */
+/* Edge docks keep the visible face attached to the screen edge inside a
+   window envelope fitted to the current face plus its glow padding. */
 .hud-stage[data-style="edge"] {
   align-items: center;
   justify-content: center;

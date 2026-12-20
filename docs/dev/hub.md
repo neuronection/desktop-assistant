@@ -62,6 +62,29 @@ its `transport` IPC scope) remain reserved for future mini-app action
 surfaces. The response text exposes a hover-only **Copy** chip; it
 copies the displayed dock text and is not the desktop-selection action.
 
+Transparent HUD pixels are click-through on every platform: the overlay
+reports the visible face rectangles over `speech:hud-hit-regions`
+(`setHudHitRegions`, window coordinates — card face, dock knob, dot, and
+the dot's hover strip only while it is shown), and `WindowManager` compares
+the cursor against those rectangles while the overlay is visible, calling
+`setIgnoreMouseEvents(true)` outside them and `false` inside. Polling is
+suspended while a HUD drag is active (the drag must keep pointer capture),
+and the glow padding/empty envelope never intercept clicks aimed at windows
+behind the HUD. On Linux/X11 Electron's `screen.getCursorScreenPoint()`
+freezes once the overlay is input-ignored and no app window receives pointer
+events, so `HudPointerTracker` streams XInput2 root motion (`xinput
+test-xi2 --root`) plus a one-shot `xdotool getmouselocation` seed; other
+platforms keep the 20 ms `screen.getCursorScreenPoint()` poll. For the edge
+style, the reported face width/height also drives the window envelope: main
+resizes the overlay to the face plus its per-side glow padding, so the
+unused part of the window no longer covers windows behind it.
+
+Settings → Hub keeps HUD appearance compact: the style, position/dock-side,
+Look preset and HUD size fields are `Combobox` visual-grid popups carrying
+preview glyphs/swatches/size shapes (the HUD size silhouettes derive from
+`hudSizeTokens`, and Custom carries a sliders glyph), with the selected
+preview shown in the trigger.
+
 The HUD right-click menu is the native `buildSpeechHudMenuTemplate`:
 assistant, **HUD settings** (Hub tab), **Speech settings** (Voice tab),
 Look, Size (Compact/Comfort/Large plus Custom → HUD settings), quick
@@ -95,13 +118,24 @@ Everything executes in `HubService`:
 - **Hide hub** sets a transient `hubHidden` bit in `WindowManager`;
   **Show the HUD** in the tray clears it and force-shows the HUD. The tray
   mirrors the same state through `WindowManager.speechHudStatus()`
-  (`speechHudStatus` provider on `TrayManager`): a disabled status line
-  (`HUD: {style} · {state}` with Visible/Ready/Off/Hidden (chat open)), the
-  dynamic **Hide the HUD** / **Show the HUD** toggle, plus **HUD style** and
-  **When to show the HUD** radio submenus. Choosing a posture calls
-  `setSpeechHudPosture` and clears `hubHidden`/`hubForceShow` through
-  `resetSpeechHudOverrides` so the config posture drives visibility;
-  `hud-status-changed` rebuilds the menu.
+  (`speechHudStatus` provider on `TrayManager`): the **HUD** submenu label is
+  `HUD: {style} · {state}` (Visible/Ready/Off/Hidden (chat open)) and its
+  children are the single dynamic **Hide the HUD** / **Show the HUD** toggle
+  plus **HUD style** and **When to show the HUD** radio submenus. The HUD
+  style radios carry `hud-style-{card,edge,dot}.png` + `@2x` icons from
+  `assets/icons`; `hudStyleIcon` caches the NativeImages and skips the
+  property when an asset is missing. Choosing a posture calls `setSpeechHudPosture` and clears
+  `hubHidden`/`hubForceShow` through `resetSpeechHudOverrides` so the
+  config posture drives visibility; `hud-status-changed` rebuilds the menu.
+- The tray is a short top level: one dynamic **Show/Hide Desktop Assistant**
+  item (from `setWindowVisibilityProvider` → `areChatWindowsVisible`),
+  **Open desktop mode**, **Settings**, the **Voice** and **HUD** submenus,
+  **Setup & updates** (dynamic **Set up AI…** / **Open setup guide…**,
+  single **Check for updates** / **Update available** item, About) and
+  **Quit**. The Voice parent label carries live or speech status and holds
+  one dynamic live **Start**/**End live conversation** item (state/mode
+  appended) plus the single Pause⇄Resume item, Stop, Speak clipboard and
+  Replay last speech.
 - Results are pushed as `hub:result` to the overlay (dock preview) and
   the popover (full result). `HubService` keeps the last readable result;
   clicking the dock line or the result's Open button runs
@@ -146,26 +180,32 @@ window created lazily and shown inactive beside the overlay's bounds
 gains focus, when the HUD hides, and on close. Late results are owned by
 main, so closing the popover never cancels a translation.
 
-The dock uses `speechHudBox(style, side, dock)` for the transparent
-window envelope and `speechKnobGeometryFor` for the visible face.
-`HUD_SIZE_TOKENS` defines Compact (204 px face, 22 px controls, 11 px
-text), Comfort (220/22/12, default) and Large (240/26/13); the envelope
-and face heights are derived from the text/control metrics (Comfort is
-240 × 97). `SpeechHudTextContent` remains `empty`, `single` and `multi`;
-the three-line face is 77 px at Comfort. The face attaches to the docked
-edge. This avoids X11 window recreation per text change while keeping an
-empty dock small. The whole window stays interactive; do not toggle
-`setIgnoreMouseEvents` from forwarded pointer moves — on X11 the pointer
-can stop re-entering and the HUD becomes unclickable. Edge drag uses
-absolute screen points and the current preset's common envelope; the
-face previews a new side through
-`hud:edge-preview` while the same window moves, so X11 never recreates it
-mid-drag. The target edge is the central 80% (10% inset at both ends)
-within 32 px; corners cannot qualify. A switch needs 150 ms dwell,
-24 px of drag and a 300 ms cooldown; the side just left is blocked until
-the pointer clears 48 px. `Escape` cancels via `speech:hud-drag-cancel`;
-the drop persists side + ratio and broadcasts to Settings. The card uses
-the same seam (corner snap on drop) and its body is a real button —
+The dock uses `speechHudBox(style, side, dock)` for the maximum-face
+transparent window envelope and `speechHudEnvelopeForFace(style, side, face,
+dock)` to fit the edge envelope to the visible face plus only its glow
+padding. `HUD_SIZE_TOKENS` defines Compact (204 px face, 22 px controls, 11 px
+text), Comfort (220/22/12, default) and Large (240/26/13); the face heights
+are derived from the text/control metrics (Comfort is 25/48/77 px for
+empty/single/multi). Vertical docks add 10 px on the desktop-facing side and
+0 px on the docked side (width face + 10, height face + 20); top/bottom docks
+keep the 2 px reveal on the docked side and 10 px on the other (width
+face + 20, height face + 12). The card and dot keep their fixed envelopes.
+`SpeechHudTextContent` remains `empty`, `single` and `multi`; the face
+attaches to the docked edge and the renderer stage fills the window, so the
+face stays anchored after a resize. Main receives the face size from the
+reported hit regions and resizes the edge overlay to the fitted envelope,
+skipping identical bounds and skipping resizes while a HUD drag is active;
+`applySpeechHudBounds` still lifts the `resizable` hint around the single
+`setBounds` call for X11. Text changes within one content mode never resize
+the OS window; moving between empty/single/multi does, once per mode. Edge
+drag uses absolute screen points and the current envelope; the face previews
+a new side through `hud:edge-preview` while the same window moves, so X11
+never recreates it mid-drag. The target edge is the central 80% (10% inset
+at both ends) within 32 px; corners cannot qualify. A switch needs 150 ms
+dwell, 24 px of drag and a 300 ms cooldown; the side just left is blocked
+until the pointer clears 48 px. `Escape` cancels via `speech:hud-drag-cancel`;
+the drop persists side + ratio and broadcasts to Settings. The card uses the
+same seam (corner snap on drop) and its body is a real button —
 pause/resume in speech, interrupt in live — so the whole card never sits
 in a native drag region. The controls
 are one full-width segmented rail fused into the HUD border in every
@@ -175,11 +215,12 @@ not crop them. They move only when the face
 switches between the empty/single/multi modes, never while text changes
 within one mode. An empty dock collapses to the control strip (25 px at
 Comfort), a single line is 48 px with breathing room above the rail, and
-the three-line face is 77 px — all inside the fixed 240 × 97 envelope.
-Because X11 ignores size changes on a
-`resizable: false` frameless window, a size preset or Custom Apply goes
-through `applySpeechHudStyle()` and recreates the overlay once at the new
-envelope. Text/selection changes never resize the OS window.
+the three-line face is 77 px. A style or size-preset change goes through
+`applySpeechHudStyle()` and recreates the overlay once at the new maximum
+envelope; it then fits to the current face after the first report. Only the
+visible face is interactive: the transparent padding is click-through via
+the hit-region poll above (never toggle `setIgnoreMouseEvents` from forwarded
+renderer pointer moves — the main-owned poll is the single owner).
 
 ## Studio
 
@@ -223,7 +264,7 @@ follow-up; no arbitrary CSS, scripts or window actions are ever accepted.
 - **Transport surface:** the `transport-popover` renderer and its window
   plumbing are retained as the reserved home for future mini-app transport
   actions; no current HUD state opens it.
-- **Dot strip:** the dot window reserves a fixed transparent strip beside the orb for its hover actions (the X11 fixed-envelope trade-off); it is part of the window and is not click-through.
+- **Dot strip:** the dot window reserves a fixed transparent strip beside the orb for its hover actions (the X11 fixed-envelope trade-off); the reserved strip is click-through while the strip is closed and becomes interactive only while it is open.
 - **Control targets:** the wide dock uses 22 px controls and the compact
   dock 16 px. The dock shows at most six controls (hub, open assistant,
   dictate, live, translate, speak) when idle with text available; speech,
@@ -242,6 +283,8 @@ follow-up; no arbitrary CSS, scripts or window actions are ever accepted.
 - `tests/settings-hub.test.tsx` — appearance, popover and dot action
   ordering, Studio, results, a11y.
 - `tests/speech-hud-styles.test.ts` — wide geometry; compact unchanged.
+- `tests/hud-size.test.ts` — size presets and fitted edge envelope math per dock side/content.
+- `tests/window-hud-status.test.ts` — hit-region-driven edge resize and click-through polling.
 - `tests/speech-hud-variants.test.tsx` — manifest-driven dock controls,
   the dot action cluster, dictation Send/Stop, quick STT, text faces,
   mic level.

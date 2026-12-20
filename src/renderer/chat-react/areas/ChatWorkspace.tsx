@@ -1,7 +1,9 @@
-import type { CSSProperties, DragEvent, JSX, MouseEvent, PointerEventHandler, ReactNode } from 'react';
+import type { JSX, ReactNode } from 'react';
+import type { DragEvent, MouseEvent, PointerEventHandler } from 'react';
 import { ChatPanel } from '@neuronection/assistant-ui/chat-panel';
 import { TEXT } from '@shared/constants/text';
 import { SelectionContextMenu } from '@renderer/shared/SelectionContextMenu';
+import { DesktopWindowFrame } from '@renderer/shared/DesktopWindowFrame';
 
 export type ChatWorkspaceVariant = 'desktop' | 'expanded';
 
@@ -50,15 +52,17 @@ export function ChatWorkspace({
 }: ChatWorkspaceProps): JSX.Element {
   const isDesktop = variant === 'desktop';
   return (
-    <div
-      className={`${isDesktop ? 'da-desktop-shell ' : ''}chat-drag-root relative flex h-screen overflow-hidden rounded-[var(--da-window-radius,24px)] border border-[var(--as-border)] bg-[linear-gradient(160deg,var(--bg-window-start),var(--bg-window-end))] text-[var(--as-fg)]`}
-      style={isDesktop ? ({ '--da-window-radius': '24px' } as CSSProperties) : undefined}
+    <DesktopWindowFrame
+      desktop={isDesktop}
       onDragOver={isDesktop ? onDragOver : undefined}
       onDragLeave={isDesktop ? onDragLeave : undefined}
       onDrop={isDesktop ? onDrop : undefined}
       onPointerDown={isDesktop ? undefined : onPointerDown}
-    >
-      {sidebarVisible && (
+      mainRole={isDesktop ? undefined : 'main'}
+      mainAriaLabel={isDesktop ? undefined : TEXT.LAUNCHER_ROLE_LABEL}
+      mainPointerDown={isDesktop ? onPointerDown : undefined}
+      mainDoubleClick={isDesktop ? onDoubleClick : undefined}
+      sidebar={sidebarVisible ? (
         isDesktop ? (
           <aside
             aria-label={TEXT.DESKTOP_CONVERSATIONS_LABEL}
@@ -73,22 +77,8 @@ export function ChatWorkspace({
             {sidebar}
           </aside>
         )
-      )}
-      <main
-        role={isDesktop ? undefined : 'main'}
-        aria-label={TEXT.LAUNCHER_ROLE_LABEL}
-        className="da-desktop-main flex min-w-0 flex-1 flex-col"
-        onPointerDown={isDesktop ? onPointerDown : undefined}
-        onDoubleClick={isDesktop ? onDoubleClick : undefined}
-      >
-        <ChatPanel
-          variant={isDesktop ? 'page' : 'bubble'}
-          title={topbar}
-          transcript={transcript}
-          composer={composer}
-        />
-      </main>
-      {isDesktop && inspectorVisible && (
+      ) : undefined}
+      end={isDesktop && inspectorVisible ? (
         <>
           <div className="da-desktop-inspector-scrim" aria-hidden data-no-drag onPointerDown={onCloseInspector} />
           <aside
@@ -99,19 +89,30 @@ export function ChatWorkspace({
             {inspector}
           </aside>
         </>
+      ) : undefined}
+      overlays={(
+        <>
+          {isDesktop && dragOver && (
+            <div className="da-desktop-drop pointer-events-none fixed inset-0 z-40 flex items-center justify-center" role="status">
+              <div className="rounded-xl border-2 border-dashed border-[var(--as-primary)] bg-[var(--as-surface-raised)] px-6 py-4 text-sm">
+                {TEXT.DESKTOP_DROP_FILES}
+              </div>
+            </div>
+          )}
+          <SelectionContextMenu
+            translationTarget={selectionTranslationTarget}
+            onInsertText={onInsertSelectionText}
+          />
+          {overlays}
+        </>
       )}
-      {isDesktop && dragOver && (
-        <div className="da-desktop-drop pointer-events-none fixed inset-0 z-40 flex items-center justify-center" role="status">
-          <div className="rounded-xl border-2 border-dashed border-[var(--as-primary)] bg-[var(--as-surface-raised)] px-6 py-4 text-sm">
-            {TEXT.DESKTOP_DROP_FILES}
-          </div>
-        </div>
-      )}
-      <SelectionContextMenu
-        translationTarget={selectionTranslationTarget}
-        onInsertText={onInsertSelectionText}
+    >
+      <ChatPanel
+        variant={isDesktop ? 'page' : 'bubble'}
+        title={topbar}
+        transcript={transcript}
+        composer={composer}
       />
-      {overlays}
-    </div>
+    </DesktopWindowFrame>
   );
 }

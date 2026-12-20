@@ -23,6 +23,7 @@ import {
   buildTransportPopoverWindowOptions,
   HUB_POPOVER_SIZE,
   getCenterPosition,
+  computeSettingsWindowBounds,
   getWebPreferences,
   SPEECH_OVERLAY_ALWAYS_ON_TOP_LEVEL
 } from '@shared/constants/index';
@@ -38,6 +39,7 @@ import {
   isVerticalEdge,
   type SpeechHudDock,
   type SpeechHudEdgeSide,
+  type HudHitRegion,
   type SpeechHudStatus,
   type SpeechHudStyle,
 } from '@shared/speechHud';
@@ -46,13 +48,7 @@ import type { SetupWizardStepId } from '@shared/onboarding';
 import { buildSpeechHudMenuTemplate } from '@main/speechHudMenu';
 import { resizeTargetChanged } from '@main/windowResize';
 import { attachRenderCrashRecovery } from '@main/windowCrash';
-
-const SETTINGS_WINDOW_SIZE = {
-  WIDTH: 880,
-  HEIGHT: 780,
-  MIN_WIDTH: 680,
-  MIN_HEIGHT: 500,
-};
+import { HudPointerTracker, type HudPointerPoint } from '@main/hudPointerTracker';
 
 const DESKTOP_WINDOW_SIZE = {
   WIDTH: 1080,
@@ -147,6 +143,13 @@ export class WindowManager extends EventEmitter {
   private hubResultTimer: NodeJS.Timeout | null = null;
   private speechHudSyncSeq = 0;
   private hudStatusSignature = '';
+  private speechHudHitRegions: HudHitRegion[] = [];
+  private speechHudHitTimer: ReturnType<typeof setInterval> | null = null;
+  private speechHudIgnoreMouse: boolean | null = null;
+  private speechHudPointer = new HudPointerTracker();
+  private speechHudCursorPoint: HudPointerPoint | null = null;
+  private speechHudFaceSize: { width: number; height: number } | null = null;
+  private speechHudFaceKey = '';
   private hubPopover: BrowserWindow | null = null;
   private hubPopoverPending: Promise<BrowserWindow | null> | null = null;
   private transportPopover: BrowserWindow | null = null;
@@ -328,32 +331,18 @@ export class WindowManager extends EventEmitter {
     // Find the display where the cursor is currently located (Active Screen)
     const cursorPoint = screen.getCursorScreenPoint();
     const activeDisplay = screen.getDisplayNearestPoint(cursorPoint);
-    const { width: screenWidth, height: screenHeight, x: screenX, y: screenY } = activeDisplay.workArea;
-
-    const width = Math.min(SETTINGS_WINDOW_SIZE.WIDTH, screenWidth);
-    const height = Math.min(SETTINGS_WINDOW_SIZE.HEIGHT, screenHeight);
-
-    const centerPos = getCenterPosition(
-      width,
-      height,
-      screenWidth,
-      screenHeight
-    );
-
-    // Add offset to position correctly on the active monitor
-    const x = screenX + centerPos.x;
-    const y = screenY + centerPos.y;
+    const bounds = computeSettingsWindowBounds(activeDisplay.workArea);
 
     const preloadSettingsPath = join(__dirname, '../preload/preload.generated.js');
     const settingsLook = resolveTransparent(this.configService.getConfig().window?.transparent);
 
     this.settingsWindow = new BrowserWindow({
-      width: width,
-      height: height,
-      minWidth: SETTINGS_WINDOW_SIZE.MIN_WIDTH,
-      minHeight: SETTINGS_WINDOW_SIZE.MIN_HEIGHT,
-      x: x,
-      y: y,
+      width: bounds.width,
+      height: bounds.height,
+      minWidth: bounds.minWidth,
+      minHeight: bounds.minHeight,
+      x: bounds.x,
+      y: bounds.y,
       show: false,
       frame: false,
       transparent: settingsLook.transparent,
@@ -361,7 +350,7 @@ export class WindowManager extends EventEmitter {
       alwaysOnTop: false,
       skipTaskbar: false,
       resizable: true,
-      maximizable: false,
+      maximizable: true,
       minimizable: true,
       modal: false,
       hasShadow: !settingsLook.transparent,
@@ -543,7 +532,11 @@ export class WindowManager extends EventEmitter {
       if (!window.isVisible()) {
         this.positionSpeechOverlay(window);
         window.showInactive();
+        window.setIgnoreMouseEvents(true);
+        this.speechHudIgnoreMouse = true;
       }
+      this.startSpeechHudHitPolling();
+      this.updateSpeechHudMousePassthrough();
       this.syncTransportPopover(window);
       this.notifyHudStatusChanged();
       return;
@@ -552,9 +545,12 @@ export class WindowManager extends EventEmitter {
     if (action === 'fade') {
       this.hideHubPopover();
       if (window.isVisible()) {
+        this.startSpeechHudHitPolling();
+        this.updateSpeechHudMousePassthrough();
         this.scheduleSpeechOverlayHide();
       } else {
         this.cancelSpeechOverlayHide();
+        this.stopSpeechHudHitPolling();
       }
       this.notifyHudStatusChanged();
       return;
@@ -563,9 +559,131 @@ export class WindowManager extends EventEmitter {
     if (window.isVisible()) {
       window.hide();
     }
+    this.stopSpeechHudHitPolling();
     this.hideHubPopover();
     this.hideTransportPopover();
     this.notifyHudStatusChanged();
+  }
+
+  public setSpeechHudHitRegions(regions: HudHitRegion[]): void {
+    this.speechHudHitRegions = regions;
+    if (this.currentSpeechHudStyle() === 'edge') {
+      const face = regions.find((region) => region.width > 0 && region.height > 0);
+      if (face) {
+        const next = { width: face.width, height: face.height };
+        const key = this.speechHudShapeKey();
+        const changed =
+          !this.speechHudFaceSize ||
+          this.speechHudFaceKey !== key ||
+          this.speechHudFaceSize.width !== next.width ||
+          this.speechHudFaceSize.height !== next.height;
+        this.speechHudFaceSize = next;
+        this.speechHudFaceKey = key;
+        if (changed) {
+          this.resizeSpeechHudToFace();
+        }
+      }
+    } else {
+      this.speechHudFaceSize = null;
+      this.speechHudFaceKey = '';
+    }
+    this.updateSpeechHudMousePassthrough();
+  }
+
+  private speechHudShapeKey(): string {
+    const voice = this.configService.getConfig().voice;
+    const style = voice?.speechHudStyle ?? 'card';
+    const side = voice?.speechHudEdgeSide ?? 'right';
+    const dock = this.speechHudDock();
+    const size = dock.size;
+    return [
+      style,
+      side,
+      dock.text ? '1' : '0',
+      size?.mode ?? '',
+      size?.faceWidth ?? '',
+      size?.controlSize ?? '',
+      size?.textSize ?? '',
+      size?.gap ?? '',
+    ].join('|');
+  }
+
+  private resizeSpeechHudToFace(): void {
+    const window = this.speechOverlay;
+    if (!window || window.isDestroyed() || !window.isVisible() || this.speechHudDrag) {
+      return;
+    }
+    if (this.currentSpeechHudStyle() !== 'edge' || !this.speechHudFaceSize) {
+      return;
+    }
+    const display = this.speechHudDisplay(window);
+    const bounds = this.speechHudBounds(display.workArea);
+    const current = window.getBounds();
+    if (
+      current.x === bounds.x &&
+      current.y === bounds.y &&
+      current.width === bounds.width &&
+      current.height === bounds.height
+    ) {
+      return;
+    }
+    this.applySpeechHudBounds(window, bounds);
+  }
+
+  private startSpeechHudHitPolling(): void {
+    if (this.speechHudHitTimer) {
+      return;
+    }
+    this.speechHudPointer.start((point) => {
+      this.speechHudCursorPoint = point;
+      this.updateSpeechHudMousePassthrough();
+    });
+    this.speechHudHitTimer = setInterval(() => this.updateSpeechHudMousePassthrough(), 20);
+    this.speechHudHitTimer.unref?.();
+  }
+
+  private stopSpeechHudHitPolling(): void {
+    if (this.speechHudHitTimer) {
+      clearInterval(this.speechHudHitTimer);
+      this.speechHudHitTimer = null;
+    }
+    this.speechHudPointer.stop();
+    this.speechHudCursorPoint = null;
+    this.speechHudIgnoreMouse = null;
+  }
+
+  /** Transparent glow/shadow pixels must fall through to the window behind.
+   * X11 has no renderer-side hover detection for an ignored window, so main
+   * polls the cursor against the overlay's reported interactive rectangles. */
+  private updateSpeechHudMousePassthrough(): void {
+    const window = this.speechOverlay;
+    if (!window || window.isDestroyed() || !window.isVisible()) {
+      return;
+    }
+    if (this.speechHudDrag) {
+      if (this.speechHudIgnoreMouse !== false) {
+        window.setIgnoreMouseEvents(false);
+        this.speechHudIgnoreMouse = false;
+      }
+      return;
+    }
+    const cursor = this.speechHudCursorPoint ?? screen.getCursorScreenPoint();
+    const bounds = window.getBounds();
+    const x = cursor.x - bounds.x;
+    const y = cursor.y - bounds.y;
+    const inside = this.speechHudHitRegions.some(
+      (region) =>
+        x >= region.x &&
+        x < region.x + region.width &&
+        y >= region.y &&
+        y < region.y + region.height
+    );
+    const ignore = !inside;
+    if (ignore === this.speechHudIgnoreMouse) {
+      return;
+    }
+    window.setIgnoreMouseEvents(ignore);
+    this.speechHudIgnoreMouse = ignore;
   }
 
   private scheduleSpeechOverlayHide(): void {
@@ -579,6 +697,7 @@ export class WindowManager extends EventEmitter {
       if (this.speechOverlay && !this.speechOverlay.isDestroyed()) {
         this.speechOverlay.hide();
       }
+      this.stopSpeechHudHitPolling();
       this.notifyHudStatusChanged();
     }, 1500);
   }
@@ -626,9 +745,10 @@ export class WindowManager extends EventEmitter {
 
   private speechHudBounds(workArea: { x: number; y: number; width: number; height: number }) {
     const voice = this.configService.getConfig().voice;
+    const style = voice?.speechHudStyle ?? 'card';
     return computeSpeechHudBoundsForStyle({
       placement: {
-        style: voice?.speechHudStyle ?? 'card',
+        style,
         corner: voice?.speechHudCorner ?? 'bottom-right',
         edge: {
           side: voice?.speechHudEdgeSide ?? 'right',
@@ -641,6 +761,7 @@ export class WindowManager extends EventEmitter {
       },
       workArea,
       dock: this.speechHudDock(),
+      ...(style === 'edge' && this.speechHudFaceSize ? { face: this.speechHudFaceSize } : {}),
     });
   }
 
@@ -672,6 +793,14 @@ export class WindowManager extends EventEmitter {
       this.sendEdgePreview(null);
     }
     this.applyHudContentProtection();
+    const style = this.currentSpeechHudStyle();
+    if (
+      style !== 'edge' ||
+      (this.speechHudFaceSize && this.speechHudFaceKey !== this.speechHudShapeKey())
+    ) {
+      this.speechHudFaceSize = null;
+      this.speechHudFaceKey = '';
+    }
     if (!this.speechOverlay || this.speechOverlay.isDestroyed()) {
       return;
     }
@@ -704,6 +833,10 @@ export class WindowManager extends EventEmitter {
     this.clearEdgeSwitchTimer();
     this.hideTransportPopover();
     this.sendEdgePreview(side);
+    if (this.speechHudIgnoreMouse !== false) {
+      this.speechOverlay.setIgnoreMouseEvents(false);
+      this.speechHudIgnoreMouse = false;
+    }
     this.speechHudDrag = {
       origin,
       startCursor: { x, y },
@@ -895,6 +1028,7 @@ export class WindowManager extends EventEmitter {
         },
         workArea: display.workArea,
         dock: this.speechHudDock(),
+        ...(style === 'edge' && this.speechHudFaceSize ? { face: this.speechHudFaceSize } : {}),
       })
     );
     void this.persistSpeechHudPlacement({ ...placement, displayId: display.id }).finally(() => {
@@ -913,6 +1047,7 @@ export class WindowManager extends EventEmitter {
       return;
     }
     this.applySpeechHudBounds(this.speechOverlay, drag.origin);
+    this.resizeSpeechHudToFace();
     this.refreshSpeechHud();
   }
 
@@ -940,6 +1075,9 @@ export class WindowManager extends EventEmitter {
     }
     try {
       await this.configService.updateConfig({ ...current, voice });
+      if (this.speechHudFaceSize) {
+        this.speechHudFaceKey = this.speechHudShapeKey();
+      }
       for (const window of BrowserWindow.getAllWindows()) {
         if (!window.isDestroyed()) {
           window.webContents.send('config-updated', {
@@ -1122,11 +1260,16 @@ export class WindowManager extends EventEmitter {
           this.speechOverlay.destroy();
         }
         this.speechOverlay = null;
+        this.speechHudFaceSize = null;
+        this.speechHudFaceKey = '';
         void this.ensureSpeechOverlayWindow();
       },
     });
     window.on('closed', () => {
       if (this.speechOverlay === window) {
+        this.stopSpeechHudHitPolling();
+        this.speechHudFaceSize = null;
+        this.speechHudFaceKey = '';
         this.speechOverlay = null;
       }
     });
@@ -1537,6 +1680,10 @@ export class WindowManager extends EventEmitter {
 
   public destroySpeechOverlay(): void {
     this.cancelSpeechOverlayHide();
+    this.stopSpeechHudHitPolling();
+    this.speechHudHitRegions = [];
+    this.speechHudFaceSize = null;
+    this.speechHudFaceKey = '';
     this.hideHubPopover();
     this.hideTransportPopover();
     if (this.speechOverlay && !this.speechOverlay.isDestroyed()) {
@@ -2125,6 +2272,7 @@ export class WindowManager extends EventEmitter {
     if (this.speechOverlay && !this.speechOverlay.isDestroyed() && this.speechOverlay.isVisible()) {
       this.speechOverlay.hide();
     }
+    this.stopSpeechHudHitPolling();
     this.notifyHudStatusChanged();
   }
 
@@ -2143,6 +2291,11 @@ export class WindowManager extends EventEmitter {
       const hud = this.speechOverlay;
       if (hud && !hud.isDestroyed() && !hud.isVisible()) {
         hud.showInactive();
+        hud.setIgnoreMouseEvents(true);
+        this.speechHudIgnoreMouse = true;
+        this.resizeSpeechHudToFace();
+        this.startSpeechHudHitPolling();
+        this.updateSpeechHudMousePassthrough();
       }
     }
     // The popover is anchored to the HUD and never takes focus, so it only

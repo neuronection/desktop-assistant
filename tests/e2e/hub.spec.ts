@@ -82,6 +82,10 @@ test.describe('hub dock end-to-end (plan 65/66)', () => {
       await overlay.waitForTimeout(200);
     }
     await expect(overlay.locator('.sh-knob')).toHaveAttribute('data-content', 'multi');
+    await expect.poll(() => overlay.evaluate(() => ({ width: innerWidth, height: innerHeight }))).toEqual({
+      width: 240,
+      height: 89,
+    });
     const layout = await overlay.evaluate(() => {
       const rect = (selector: string) => document.querySelector(selector)!.getBoundingClientRect().toJSON();
       const text = document.querySelector('.sh-knob-text') as HTMLElement;
@@ -98,8 +102,8 @@ test.describe('hub dock end-to-end (plan 65/66)', () => {
         bars: bars ? getComputedStyle(bars).display : 'none',
       };
     });
-    expect(layout.window).toEqual({ width: 240, height: 97 });
-    expect(layout.stage).toMatchObject({ width: 240, height: 97 });
+    expect(layout.window).toEqual({ width: 240, height: 89 });
+    expect(layout.stage).toMatchObject({ width: 240, height: 89 });
     expect(layout.knob).toMatchObject({ width: 220, height: 77 });
     expect(layout.textContent.length).toBeGreaterThan(0);
     expect(layout.clamp).toBe('3');
@@ -238,14 +242,16 @@ test.describe('hub dock end-to-end (plan 65/66)', () => {
       undefined,
       { timeout: 10_000 }
     );
-    const after = await app.evaluate(({ BrowserWindow }) => {
-      const win = BrowserWindow.getAllWindows().find((candidate) =>
-        candidate.webContents.getURL().includes('speech-overlay.html')
-      );
-      return win?.getBounds() ?? null;
-    });
-    expect(after).toMatchObject({ width: 240, height: 97 });
-    expect(after?.x).toBe(area.x + area.width - 240);
+    await expect
+      .poll(async () =>
+        app.evaluate(({ BrowserWindow }) => {
+          const win = BrowserWindow.getAllWindows().find((candidate) =>
+            candidate.webContents.getURL().includes('speech-overlay.html')
+          );
+          return win?.getBounds() ?? null;
+        })
+      )
+      .toMatchObject({ width: 230, height: 68, x: area.x + area.width - 230 });
     await overlay.waitForTimeout(500);
     await expect(overlay.locator('.sh-knob')).toHaveAttribute('data-side', 'right');
 
@@ -306,13 +312,16 @@ test.describe('hub dock end-to-end (plan 65/66)', () => {
     const larger = await next;
     await larger.waitForLoadState('domcontentloaded');
     await larger.locator('.sh-knob').waitFor({ timeout: 20_000 });
-    const largeBounds = await app.evaluate(({ BrowserWindow }) => {
-      const win = BrowserWindow.getAllWindows().find((candidate) =>
-        candidate.webContents.getURL().includes('speech-overlay.html')
-      );
-      return win?.getBounds() ?? null;
-    });
-    expect(largeBounds).toMatchObject({ width: 260, height: 104 });
+    await expect
+      .poll(async () =>
+        app.evaluate(({ BrowserWindow }) => {
+          const win = BrowserWindow.getAllWindows().find((candidate) =>
+            candidate.webContents.getURL().includes('speech-overlay.html')
+          );
+          return win?.getBounds() ?? null;
+        })
+      )
+      .toMatchObject({ width: 260, height: 65 });
 
     const back = app.waitForEvent('window', { predicate: (page) => page.url().includes('speech-overlay.html') });
     await window.evaluate(async () => {
@@ -325,13 +334,16 @@ test.describe('hub dock end-to-end (plan 65/66)', () => {
     const comfort = await back;
     await comfort.waitForLoadState('domcontentloaded');
     await comfort.locator('.sh-knob').waitFor({ timeout: 20_000 });
-    const comfortBounds = await app.evaluate(({ BrowserWindow }) => {
-      const win = BrowserWindow.getAllWindows().find((candidate) =>
-        candidate.webContents.getURL().includes('speech-overlay.html')
-      );
-      return win?.getBounds() ?? null;
-    });
-    expect(comfortBounds).toMatchObject({ width: 240, height: 97 });
+    await expect
+      .poll(async () =>
+        app.evaluate(({ BrowserWindow }) => {
+          const win = BrowserWindow.getAllWindows().find((candidate) =>
+            candidate.webContents.getURL().includes('speech-overlay.html')
+          );
+          return win?.getBounds() ?? null;
+        })
+      )
+      .toMatchObject({ width: 240, height: 60 });
     await app.close();
   });
 
@@ -381,14 +393,16 @@ test.describe('hub dock end-to-end (plan 65/66)', () => {
     await expect(overlay.locator('.sh-knob-text')).not.toBeEmpty();
     await expect(overlay.locator(`.hud-playback[aria-label="${TEXT.SPEECH_PAUSE}"]`)).toBeVisible();
 
-    const bounds = await app.evaluate(({ BrowserWindow }) => {
-      const win = BrowserWindow.getAllWindows().find((candidate) =>
-        candidate.webContents.getURL().includes('speech-overlay.html')
-      );
-      return win ? win.getBounds() : null;
-    });
-    expect(bounds?.width).toBe(240);
-    expect(bounds?.height).toBe(97);
+    await expect
+      .poll(async () =>
+        app.evaluate(({ BrowserWindow }) => {
+          const win = BrowserWindow.getAllWindows().find((candidate) =>
+            candidate.webContents.getURL().includes('speech-overlay.html')
+          );
+          return win ? win.getBounds() : null;
+        })
+      )
+      .toMatchObject({ width: 230, height: 97 });
 
     await window.evaluate(() => window.electronAPI.controlSpeech('stop'));
     await window.waitForFunction(

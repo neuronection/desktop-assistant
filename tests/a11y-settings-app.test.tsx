@@ -11,6 +11,13 @@ import { ToolsTab } from '@renderer/settings-react/tabs/ToolsTab';
 
 afterEach(cleanup);
 
+async function openAppAction(appName: string, action: string | RegExp): Promise<void> {
+  const trigger = await screen.findByRole('button', { name: `Actions for ${appName}` });
+  fireEvent.pointerDown(trigger, { button: 0 });
+  fireEvent.click(await screen.findByRole('menuitem', { name: action }));
+}
+
+
 const toolCatalog: ToolCatalogEntry[] = [
   {
     name: 'run_shell',
@@ -254,6 +261,8 @@ describe('SettingsApp axe scans', () => {
     fireEvent.click(within(nav).getByRole('button', { name: new RegExp(TEXT.SETTINGS_NAV_APPS) }));
     expect((await screen.findAllByText('Home Assistant')).length).toBeGreaterThan(0);
     await scanNoViolations(container);
+    fireEvent.click(screen.getByRole('button', { name: TEXT.APPS_SETTINGS_SECTION }));
+    await scanNoViolations(document.body);
   });
 
   it('app detail resources and prompts tabs have no axe violations', async () => {
@@ -308,8 +317,13 @@ describe('SettingsApp axe scans', () => {
     const nav = await screen.findByRole('navigation', { name: /Settings sections/ });
     fireEvent.click(within(nav).getByRole('button', { name: new RegExp(TEXT.SETTINGS_NAV_APPS) }));
     await screen.findAllByText('Home Assistant');
-    fireEvent.click(screen.getAllByRole('button', { name: 'Edit' })[0]!);
+    await openAppAction('Home Assistant', TEXT.APPS_DETAILS);
     await screen.findByRole('region', { name: 'App settings — Home Assistant' });
+    fireEvent.click(screen.getByRole('button', { name: TEXT.APPS_ICON_PICKER_LABEL }));
+    await screen.findByRole('group', { name: TEXT.APPS_ICON_PICKER_LABEL });
+    await scanNoViolations(document.body);
+    fireEvent.click(screen.getByRole('button', { name: TEXT.APPS_ICON_PICKER_LABEL }));
+    await waitFor(() => expect(screen.queryByRole('group', { name: TEXT.APPS_ICON_PICKER_LABEL })).toBeNull());
     fireEvent.click(await screen.findByRole('tab', { name: TEXT.APPS_RESOURCES_TITLE }));
     await screen.findByText('automation-docs');
     await scanNoViolations(document.body);
@@ -395,13 +409,13 @@ describe('SettingsApp axe scans', () => {
     fireEvent.click(within(nav).getByRole('button', { name: new RegExp(TEXT.SETTINGS_NAV_APPS) }));
     expect((await screen.findAllByText('Files')).length).toBeGreaterThan(0);
     await scanNoViolations(container);
-    fireEvent.click(screen.getAllByRole('button', { name: 'Edit' })[0]!);
+    await openAppAction('Files', TEXT.APPS_DETAILS);
     await screen.findByRole('region', { name: 'App settings — Files' });
     await screen.findByLabelText('Command');
     await scanNoViolations(document.body);
     fireEvent.click(screen.getByRole('button', { name: 'Back' }));
     await waitFor(() => expect(screen.queryByRole('region', { name: 'App settings — Files' })).toBeNull());
-    fireEvent.click(screen.getAllByRole('button', { name: 'Edit' })[1]!);
+    await openAppAction('Remote MCP', TEXT.APPS_DETAILS);
     await waitFor(() => expect(screen.getByRole('region', { name: 'App settings — Remote MCP' })).toBeTruthy());
     await waitFor(() => expect(screen.getByLabelText('Server endpoint')).toBeTruthy());
     await scanNoViolations(document.body);
@@ -463,7 +477,7 @@ describe('SettingsApp axe scans', () => {
     const { container } = render(<SettingsApp onThemeChange={vi.fn()} />);
     const nav = await screen.findByRole('navigation', { name: /Settings sections/ });
     fireEvent.click(within(nav).getByRole('button', { name: /Voice/ }));
-    await screen.findByRole('heading', { name: 'Voice' });
+    await screen.findAllByRole('heading', { name: 'Voice' });
     await scanNoViolations(container);
     fireEvent.click(screen.getByRole('tab', { name: 'Replies' }));
     await screen.findByText('Speech');

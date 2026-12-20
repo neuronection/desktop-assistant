@@ -4,6 +4,7 @@ import { EventEmitter } from 'events';
 import { TEXT, interpolate } from '@shared/constants/index';
 import { trayBadgeSupport } from '@shared/notifications';
 import { MainConfigService } from '@main/services/ConfigService';
+import { hasConfiguredProvider } from '@shared/ai/providerPresets';
 import { getAssetsPath } from '@main/utils/config';
 import { trayIconPathFor } from '@main/utils/trayIcon';
 import { SPEECH_HUD_POSTURES, type SpeechHudPosture, type SpeechSnapshot } from '@shared/speech';
@@ -19,12 +20,23 @@ export class TrayManager extends EventEmitter {
   private speechReplayAvailable = false;
   private liveState: LiveSnapshot | null = null;
   private hudStatusProvider: (() => SpeechHudStatus) | null = null;
+  private windowVisibleProvider: (() => boolean) | null = null;
+  private hudStyleIcons = new Map<SpeechHudStyle, Electron.NativeImage | null>();
   private speechMenuKey = '';
   private liveMenuKey = '';
 
   public setHudStatusProvider(provider: (() => SpeechHudStatus) | null): void {
     this.hudStatusProvider = provider;
     this.refreshMenu();
+  }
+
+  public setWindowVisibilityProvider(provider: (() => boolean) | null): void {
+    this.windowVisibleProvider = provider;
+    this.refreshMenu();
+  }
+
+  private chatWindowVisible(): boolean {
+    return this.windowVisibleProvider?.() ?? false;
   }
 
   private speechHudStatus(): SpeechHudStatus {
@@ -113,6 +125,41 @@ export class TrayManager extends EventEmitter {
     });
   }
 
+  private voiceSubmenuLabel(): string {
+    if (this.liveSessionExists()) {
+      return interpolate(TEXT.TRAY_VOICE_STATUS, { status: this.liveStatusLabel() });
+    }
+    if (this.speechActive()) {
+      return interpolate(TEXT.TRAY_VOICE_STATUS, { status: this.speechStatusText() });
+    }
+    return TEXT.TRAY_VOICE;
+  }
+
+  private liveActionItem(): { label: string; click: () => void } {
+    const snapshot = this.liveState;
+    if (!this.liveSessionExists() || !snapshot) {
+      return {
+        label: TEXT.TRAY_START_LIVE,
+        click: () => {
+          this.emit('start-live');
+        },
+      };
+    }
+    const label =
+      snapshot.state === 'error'
+        ? TEXT.TRAY_END_LIVE
+        : interpolate(TEXT.TRAY_END_LIVE_STATE, {
+            state: this.liveStateLabel(snapshot.state),
+            mode: snapshot.downgraded ? TEXT.TRAY_LIVE_MODE_HALF : TEXT.TRAY_LIVE_MODE_FULL,
+          });
+    return {
+      label,
+      click: () => {
+        this.emit('end-live');
+      },
+    };
+  }
+
   private speechHudStyle(): SpeechHudStyle {
     return MainConfigService.getInstance().getConfig().voice?.speechHudStyle ?? 'card';
   }
@@ -126,6 +173,24 @@ export class TrayManager extends EventEmitter {
       default:
         return TEXT.VOICE_SPEECH_HUD_STYLE_CARD;
     }
+  }
+
+  private hudStyleIcon(style: SpeechHudStyle): Electron.NativeImage | undefined {
+    if (this.hudStyleIcons.has(style)) {
+      return this.hudStyleIcons.get(style) ?? undefined;
+    }
+    const dir = join(getAssetsPath(), 'icons');
+    const image = nativeImage.createFromPath(join(dir, `hud-style-${style}.png`));
+    if (image.isEmpty()) {
+      this.hudStyleIcons.set(style, null);
+      return undefined;
+    }
+    const hiDpi = nativeImage.createFromPath(join(dir, `hud-style-${style}@2x.png`));
+    if (!hiDpi.isEmpty()) {
+      image.addRepresentation({ scaleFactor: 2, buffer: hiDpi.toPNG() });
+    }
+    this.hudStyleIcons.set(style, image);
+    return image;
   }
 
   /** Rebuilds the menu after an out-of-band change (the style cycle). */
@@ -285,71 +350,65 @@ export class TrayManager extends EventEmitter {
   private updateTrayMenu(): void {
     if (!this.tray) return;
 
-    const setupEntry = [
+    const hudStatus = this.speechHudStatus();
+    const hudEnabled = this.hudEnabled(hudStatus);
+    const windowVisible = this.chatWindowVisible();
+    const setupConfigured = hasConfiguredProvider(MainConfigService.getInstance().getConfig().providers);
+
+    const voiceSubmenu = [
+      this.liveActionItem(),
+      { type: 'separator' as const },
       {
-        label: TEXT.SETUP_TRAY_ITEM,
+        label: TEXT.TRAY_SPEAK_CLIPBOARD,
         click: () => {
-          this.emit('open-setup');
-        }
+          this.emit('speak-clipboard');
+        },
+      },
+      {
+        label: this.speechState?.state === 'paused' ? TEXT.TRAY_RESUME_SPEAKING : TEXT.TRAY_PAUSE_SPEAKING,
+        enabled: this.speechActive(),
+        click: () => {
+          this.emit('pause-speaking');
+        },
+      },
+      {
+        label: TEXT.TRAY_STOP_SPEAKING,
+        enabled: this.speechActive(),
+        click: () => {
+          this.emit('stop-speaking');
+        },
+      },
+      {
+        label: TEXT.TRAY_REPLAY_LAST,
+        enabled: this.speechReplayAvailable,
+        click: () => {
+          this.emit('replay-speaking');
+        },
       },
     ];
 
-    const updateEntry =
-      this.updateVersion !== null
-        ? [
-            {
-              label: interpolate(TEXT.TRAY_UPDATE_AVAILABLE, { version: this.updateVersion }),
-              click: () => {
-                this.emit('open-about');
-              }
-            },
-          ]
-        : [];
-
-    const hudStatus = this.speechHudStatus();
-    const hudEnabled = this.hudEnabled(hudStatus);
-    const speechStatusEntry = this.speechActive()
-      ? [
-          {
-            label: this.speechStatusText(),
-            enabled: false,
-          },
-        ]
-      : [];
-    const contextMenu = Menu.buildFromTemplate([
-      {
-        label: TEXT.TRAY_SHOW,
-        click: () => {
-          this.emit('show-window');
-        }
-      },
-      {
-        label: TEXT.TRAY_HIDE,
-        click: () => {
-          this.emit('hide-window');
-        }
-      },
-      { type: 'separator' },
-      {
-        label: this.hudStatusLabel(hudStatus),
-        enabled: false,
-      },
+    const hudSubmenu = [
       {
         label: hudEnabled ? TEXT.TRAY_HUD_HIDE : TEXT.HUB_TRAY_SHOW_HUB,
         click: () => {
           this.emit(hudEnabled ? 'hide-hud' : 'show-hud');
-        }
+        },
       },
+      { type: 'separator' as const },
       {
         label: TEXT.VOICE_SPEECH_HUD_STYLE,
-        submenu: SPEECH_HUD_STYLES.map((style) => ({
-          label: this.speechHudStyleLabel(style),
-          type: 'radio' as const,
-          checked: style === hudStatus.style,
-          click: () => {
-            this.emit('set-hud-style', style);
-          }
-        }))
+        submenu: SPEECH_HUD_STYLES.map((style) => {
+          const icon = this.hudStyleIcon(style);
+          return {
+            label: this.speechHudStyleLabel(style),
+            ...(icon ? { icon } : {}),
+            type: 'radio' as const,
+            checked: style === hudStatus.style,
+            click: () => {
+              this.emit('set-hud-style', style);
+            },
+          };
+        }),
       },
       {
         label: TEXT.VOICE_SPEECH_HUD_POSTURE,
@@ -359,85 +418,87 @@ export class TrayManager extends EventEmitter {
           checked: posture === hudStatus.posture,
           click: () => {
             this.emit('set-hud-posture', posture);
-          }
-        }))
+          },
+        })),
       },
-      { type: 'separator' },
+    ];
+
+    const setupSubmenu = [
+      setupConfigured
+        ? {
+            label: TEXT.TRAY_SETUP_GUIDE,
+            click: () => {
+              this.emit('open-setup-guide');
+            },
+          }
+        : {
+            label: TEXT.SETUP_TRAY_ITEM,
+            click: () => {
+              this.emit('open-setup');
+            },
+          },
+      this.updateVersion !== null
+        ? {
+            label: interpolate(TEXT.TRAY_UPDATE_AVAILABLE, { version: this.updateVersion }),
+            click: () => {
+              this.emit('open-about');
+            },
+          }
+        : {
+            label: TEXT.TRAY_CHECK_UPDATES,
+            click: () => {
+              this.emit('check-updates');
+            },
+          },
+      { type: 'separator' as const },
+      {
+        label: TEXT.TRAY_ABOUT,
+        click: () => {
+          this.emit('open-about');
+        },
+      },
+    ];
+
+    const contextMenu = Menu.buildFromTemplate([
+      {
+        label: windowVisible ? TEXT.TRAY_HIDE_WINDOW : TEXT.TRAY_SHOW_WINDOW,
+        click: () => {
+          this.emit(windowVisible ? 'hide-window' : 'show-window');
+        },
+      },
       {
         label: TEXT.TRAY_DESKTOP,
         click: () => {
           this.emit('open-desktop');
-        }
+        },
       },
       {
         label: TEXT.TRAY_SETTINGS,
         click: () => {
           this.emit('open-settings');
-        }
-      },
-      {
-        label: TEXT.TRAY_CHECK_UPDATES,
-        click: () => {
-          this.emit('check-updates');
-        }
-      },
-      ...updateEntry,
-      ...setupEntry,
-      { type: 'separator' },
-      ...speechStatusEntry,
-      {
-        label: TEXT.TRAY_SPEAK_CLIPBOARD,
-        click: () => {
-          this.emit('speak-clipboard');
-        }
-      },
-      {
-        label: this.speechState?.state === 'paused' ? TEXT.TRAY_RESUME_SPEAKING : TEXT.TRAY_PAUSE_SPEAKING,
-        enabled: this.speechActive(),
-        click: () => {
-          this.emit('pause-speaking');
-        }
-      },
-      {
-        label: TEXT.TRAY_STOP_SPEAKING,
-        enabled: this.speechActive(),
-        click: () => {
-          this.emit('stop-speaking');
-        }
-      },
-      {
-        label: TEXT.TRAY_REPLAY_LAST,
-        enabled: this.speechReplayAvailable,
-        click: () => {
-          this.emit('replay-speaking');
-        }
+        },
       },
       { type: 'separator' },
       {
-        label: this.liveStatusLabel(),
-        enabled: false,
+        label: this.voiceSubmenuLabel(),
+        submenu: voiceSubmenu,
       },
       {
-        label: TEXT.TRAY_START_LIVE,
-        enabled: !this.liveRunning(),
-        click: () => {
-          this.emit('start-live');
-        }
+        label: this.hudStatusLabel(hudStatus),
+        submenu: hudSubmenu,
       },
+      { type: 'separator' },
       {
-        label: TEXT.TRAY_END_LIVE,
-        enabled: this.liveSessionExists(),
-        click: () => {
-          this.emit('end-live');
-        }
+        label: TEXT.TRAY_SETUP_UPDATES,
+        submenu: setupSubmenu,
       },
       { type: 'separator' },
       {
         label: TEXT.TRAY_QUIT,
         click: () => {
           this.emit('quit-app');
-        }
-      }
+        },
+      },
     ]);
 
     this.tray.setContextMenu(contextMenu);

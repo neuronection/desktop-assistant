@@ -161,7 +161,7 @@ test.describe('speech bus end-to-end (plan 58 S7)', () => {
     test.setTimeout(240_000);
     const cases = [
       { style: 'dot', width: 132, height: 48 },
-      { style: 'edge', width: 240, height: 97 },
+      { style: 'edge', width: 230, height: 68 },
     ] as const;
 
     for (const entry of cases) {
@@ -183,14 +183,37 @@ test.describe('speech bus end-to-end (plan 58 S7)', () => {
         undefined,
         { timeout: 20_000 }
       );
+      if (entry.style === 'edge') {
+        await window.waitForFunction(
+          async () => (await window.electronAPI.getSpeechSnapshot()).state === 'speaking',
+          undefined,
+          { timeout: 30_000 }
+        );
+        const actions = overlay.locator('.sh-knob-actions');
+        await actions.getByRole('button', { name: TEXT.SPEECH_PAUSE }).click();
+        await window.waitForFunction(
+          async () => (await window.electronAPI.getSpeechSnapshot()).state === 'paused',
+          undefined,
+          { timeout: 20_000 }
+        );
+      }
 
+      await expect
+        .poll(async () =>
+          app.evaluate(({ BrowserWindow }) => {
+            const win = BrowserWindow.getAllWindows().find((candidate) =>
+              candidate.webContents.getURL().includes('speech-overlay.html')
+            );
+            return win ? win.getBounds() : null;
+          })
+        )
+        .toMatchObject({ width: entry.width, height: entry.height });
       const bounds = await app.evaluate(({ BrowserWindow }) => {
         const win = BrowserWindow.getAllWindows().find((candidate) =>
           candidate.webContents.getURL().includes('speech-overlay.html')
         );
         return win ? win.getBounds() : null;
       });
-      expect(bounds, entry.style).toMatchObject({ width: entry.width, height: entry.height });
 
       const overlaps = await overlay.evaluate(() => {
         const hit = (a: DOMRect, b: DOMRect): boolean =>
@@ -231,16 +254,20 @@ test.describe('speech bus end-to-end (plan 58 S7)', () => {
 
       if (entry.style === 'dot') {
         await overlay.getByRole('button', { name: TEXT.SPEECH_STOP }).click();
+        await window.waitForFunction(
+          async () => (await window.electronAPI.getSpeechSnapshot()).state === 'idle',
+          undefined,
+          { timeout: 20_000 }
+        );
       } else {
         const actions = overlay.locator('.sh-knob-actions');
-        await actions.getByRole('button', { name: TEXT.SPEECH_PAUSE }).click();
+        await actions.getByRole('button', { name: TEXT.SPEECH_RESUME }).click();
+        await window.waitForFunction(
+          async () => (await window.electronAPI.getSpeechSnapshot()).state === 'speaking',
+          undefined,
+          { timeout: 20_000 }
+        );
       }
-      await window.waitForFunction(
-        async (style) =>
-          (await window.electronAPI.getSpeechSnapshot()).state === (style === 'dot' ? 'idle' : 'paused'),
-        entry.style,
-        { timeout: 20_000 }
-      );
 
       await window.evaluate(() => window.electronAPI.controlSpeech('stop'));
       await app.close();

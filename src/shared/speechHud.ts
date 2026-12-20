@@ -23,6 +23,15 @@ export interface SpeechHudStatus {
   chatSurfaceVisible: boolean;
 }
 
+/** A visible/interactive HUD rectangle in window coordinates. Transparent
+ * glow/shadow pixels outside these regions let pointer events fall through. */
+export interface HudHitRegion {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
 export const SPEECH_HUD_SHAPES: Record<SpeechHudStyle, { width: number; height: number }> = {
   card: { width: 400, height: 72 },
   edge: { width: 30, height: 68 },
@@ -210,37 +219,56 @@ export function speechEdgeShape(
 }
 
 /**
+ * Glow padding for an edge dock: the docked side carries none on a vertical
+ * edge and the 2 px reveal on a top/bottom edge; the desktop-facing side keeps
+ * the full glow pad.
+ */
+export function speechHudEdgePad(side: SpeechHudEdgeSide): SpeechHudBox['pad'] {
+  if (isVerticalEdge(side)) {
+    const padLeft = side === 'left' ? 0 : HUD_GLOW_PAD;
+    const padRight = side === 'right' ? 0 : HUD_GLOW_PAD;
+    return { top: HUD_GLOW_PAD, right: padRight, bottom: HUD_GLOW_PAD, left: padLeft };
+  }
+  const padTop = side === 'top' ? HUD_EDGE_REVEAL : HUD_GLOW_PAD;
+  const padBottom = side === 'bottom' ? HUD_EDGE_REVEAL : HUD_GLOW_PAD;
+  return { top: padTop, right: HUD_GLOW_PAD, bottom: padBottom, left: HUD_GLOW_PAD };
+}
+
+/** Fit the window envelope to the visible edge face plus its per-side glow pad. */
+export function speechHudEnvelopeForFace(
+  style: SpeechHudStyle,
+  edgeSide: SpeechHudEdgeSide = 'right',
+  face: { width: number; height: number },
+  dock?: SpeechHudDock
+): SpeechHudBox {
+  if (style !== 'edge') {
+    return speechHudBox(style, edgeSide, dock);
+  }
+  const pad = speechHudEdgePad(edgeSide);
+  return {
+    width: face.width + pad.left + pad.right,
+    height: face.height + pad.top + pad.bottom,
+    pad,
+  };
+}
+
+/**
  * Window box per style: the shape plus the padding that hosts its glow.
  * The knob rotates for a top/bottom dock (68×30), so the box rotates too —
  * it must be 68 + side pads wide, never the vertical 30. The knob's docked
  * side carries no padding (it hugs the screen edge); a top/bottom dock keeps
- * the 2 px reveal.
+ * the 2 px reveal. For the edge style this is the maximum-face envelope used
+ * at creation; `speechHudEnvelopeForFace` fits it to the current face.
  */
 export function speechHudBox(
   style: SpeechHudStyle,
   edgeSide: SpeechHudEdgeSide = 'right',
   dock?: SpeechHudDock
 ): SpeechHudBox {
-  const shape = style === 'edge' ? speechEdgeShape(edgeSide, dock) : SPEECH_HUD_SHAPES[style];
   if (style === 'edge') {
-    const size = dock?.size ?? HUD_SIZE_TOKENS[HUD_DEFAULT_SIZE_PRESET];
-    if (isVerticalEdge(edgeSide)) {
-      const padLeft = edgeSide === 'left' ? 0 : HUD_GLOW_PAD;
-      const padRight = edgeSide === 'right' ? 0 : HUD_GLOW_PAD;
-      return {
-        width: dock?.text ? size.window.width : shape.width + padLeft + padRight,
-        height: dock?.text ? size.window.height : shape.height + HUD_GLOW_PAD * 2,
-        pad: { top: HUD_GLOW_PAD, right: padRight, bottom: HUD_GLOW_PAD, left: padLeft },
-      };
-    }
-    const padTop = edgeSide === 'top' ? HUD_EDGE_REVEAL : HUD_GLOW_PAD;
-    const padBottom = edgeSide === 'bottom' ? HUD_EDGE_REVEAL : HUD_GLOW_PAD;
-    return {
-      width: dock?.text ? size.window.width : shape.width + HUD_GLOW_PAD * 2,
-      height: dock?.text ? size.window.height : shape.height + padTop + padBottom,
-      pad: { top: padTop, right: HUD_GLOW_PAD, bottom: padBottom, left: HUD_GLOW_PAD },
-    };
+    return speechHudEnvelopeForFace('edge', edgeSide, speechEdgeShape(edgeSide, dock), dock);
   }
+  const shape = SPEECH_HUD_SHAPES[style];
   if (style === 'dot') {
     return {
       width: shape.width + HUD_DOT_STRIP.gap + dotStripWidth() + HUD_GLOW_PAD * 2,

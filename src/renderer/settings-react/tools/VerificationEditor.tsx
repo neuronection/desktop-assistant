@@ -3,6 +3,7 @@ import { Combobox } from '@neuronection/assistant-ui/combobox';
 import { Plus, X } from 'lucide-react';
 import type { ToolParameterInfo, ToolRiskClass, ToolVerificationCondition, ToolVerificationMode, ToolVerificationSettings } from '@shared/turns';
 import { TEXT, interpolate } from '@shared/constants/text';
+import { SelectField } from '../tabs/fields';
 
 function operators(): { value: ToolVerificationCondition['operator']; label: string }[] {
   return [
@@ -66,38 +67,24 @@ export function VerificationEditor({ risk, value, onChange, parameters, toolName
 
   return (
     <div className="space-y-2">
-      <fieldset className="space-y-1.5">
-        <legend className="text-sm font-semibold">{TEXT.TOOLS_VERIFICATION_TITLE}</legend>
-        <p className="text-xs opacity-60">{TEXT.TOOLS_VERIFICATION_HINT}</p>
-        <div role="radiogroup" aria-label={interpolate(TEXT.TOOLS_VERIFICATION_MODE_GROUP_ARIA, { name: toolName })} className="space-y-1.5">
-          {modeOptions().map((option) => {
-            const disabled = destructive && option.lockedForDestructive;
-            const checked = value.mode === option.mode;
-            return (
-              <label
-                key={option.mode}
-                className={`flex items-start gap-2 rounded-lg border p-2 text-sm transition-colors ${
-                  checked ? 'border-[var(--as-primary)] bg-[var(--as-primary)]/5' : 'border-[var(--as-border)]'
-                } ${disabled ? 'cursor-not-allowed opacity-40' : 'cursor-pointer'}`}
-              >
-                <input
-                  type="radio"
-                  name={`${toolName}-verification-mode`}
-                  value={option.mode}
-                  checked={checked}
-                  disabled={disabled}
-                  onChange={() => setMode(option.mode)}
-                  className="mt-0.5"
-                />
-                <span className="min-w-0">
-                  <span className="block font-medium">{option.label}</span>
-                  <span className="block text-xs opacity-60">{disabled ? TEXT.TOOLS_VERIFICATION_DESTRUCTIVE_LOCKED : option.hint}</span>
-                </span>
-              </label>
-            );
-          })}
-        </div>
-      </fieldset>
+      <SelectField
+        id={`${toolName}-verification-mode`}
+        label={TEXT.TOOLS_VERIFICATION_TITLE}
+        ariaLabel={interpolate(TEXT.TOOLS_VERIFICATION_MODE_GROUP_ARIA, { name: toolName })}
+        value={value.mode}
+        onChange={(next) => setMode(next as ToolVerificationMode)}
+        options={modeOptions().map((option) => {
+          const disabled = destructive && option.lockedForDestructive;
+          return {
+            value: option.mode,
+            label: option.label,
+            description: disabled ? TEXT.TOOLS_VERIFICATION_DESTRUCTIVE_LOCKED : option.hint,
+            disabled,
+          };
+        })}
+        hint={TEXT.TOOLS_VERIFICATION_HINT}
+        hideSearch
+      />
 
       {value.mode === 'conditions' && (
         <div className="space-y-1.5 rounded-lg border border-[var(--as-border)] bg-[var(--as-muted)]/40 p-2.5">

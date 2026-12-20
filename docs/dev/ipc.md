@@ -472,6 +472,7 @@ readable).
 | `speech:hud-drag-end` | send | overlay | `[]` | `unknown` | endSpeechHudDrag (send) | overlay → main: the drop — the bar snaps to the nearest corner, the knob snaps to a landmark ratio and the dot keeps its free fraction; the result persists through the normal config write path |
 | `speech:hud-drag-move` | send | overlay | `[number, number]` | `unknown` | moveSpeechHudDrag (send) | overlay → main: the absolute screen point; the knob follows its edge, card/dot move inside the work area, and the text dock may preview another edge |
 | `speech:hud-drag-start` | send | overlay | `[number, number]` | `unknown` | beginSpeechHudDrag (send) | overlay → main: the pointer grabbed the HUD — the absolute screen point plus the current bounds seed the drag and cross-edge intent |
+| `speech:hud-hit-regions` | send | overlay | `[object[]]` | `unknown` | setHudHitRegions (send) | overlay → main: the visible/interactive HUD rectangles in window coordinates (face, controls, open dot strip) so the click-through poll lets every transparent glow/shadow pixel fall through to the window behind |
 | `speech:hud-menu` | invoke | overlay | `[]` | `unknown` | openSpeechHudMenu (invoke) | overlay-only: the textless HUD's right-click menu (mini, dock tab, orb) — Open assistant, Speech settings…, HUD style and Keep on screen; the native menu is built in main so it can extend beyond the 28 px window |
 | `speech:hud-open` | invoke | overlay | `[object?]` | `unknown` | openHudAssistant (invoke) | overlay-only: the HUD's home — shows and focuses the launcher, optionally expanded, on the HUD's own voice conversation, and carrying an unsent transcript into the composer, so the HUD hands control back to the chat instead of the tray |
 | `speech:live-end` | invoke | overlay, transport | `[]` | `unknown` | endLiveSession (invoke) | overlay-only: end the live conversation (the tray's End live conversation) — the knob/mini square and the dot's click while live |
@@ -589,4 +590,4 @@ readable).
 | `window:ui-state` | invoke | all | `[]` | `unknown` | getUiState (invoke) | chrome visibility persisted in the window-state file (history rail, inspector) — state, not a settings knob |
 | `window:ui-state-save` | invoke | all | `[object]` | `unknown` | saveUiState (invoke) | persist the desktop/launcher chrome patch (history rail, collapsed sidebar, inspector visibility and tab) |
 
-**Channels:** 360 (290 invoke, 29 send, 41 event).
+**Channels:** 361 (290 invoke, 30 send, 41 event).

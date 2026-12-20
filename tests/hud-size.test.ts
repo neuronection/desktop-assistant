@@ -6,6 +6,7 @@ import {
   hudSizeTokens,
   speechEdgeFaceSize,
   speechHudBox,
+  speechHudEnvelopeForFace,
 } from '@shared/speechHud';
 
 describe('HUD size presets', () => {
@@ -43,8 +44,61 @@ describe('HUD size presets', () => {
     expect(speechEdgeFaceSize('multi', comfort)).toEqual({ width: 220, height: 77 });
     expect(speechHudBox('edge', 'top', { text: true, size: comfort })).toMatchObject({
       width: 240,
+      height: 89,
+    });
+    expect(speechHudBox('edge', 'right', { text: true, size: comfort })).toMatchObject({
+      width: 230,
       height: 97,
     });
+  });
+
+  it('fits the edge envelope to the actual face plus per-side glow padding', () => {
+    const comfort = hudSizeTokens('comfort');
+    const faces = {
+      empty: speechEdgeFaceSize('empty', comfort),
+      single: speechEdgeFaceSize('single', comfort),
+      multi: speechEdgeFaceSize('multi', comfort),
+    };
+    expect(faces).toEqual({
+      empty: { width: 220, height: 25 },
+      single: { width: 220, height: 48 },
+      multi: { width: 220, height: 77 },
+    });
+
+    for (const content of ['empty', 'single', 'multi'] as const) {
+      const face = faces[content];
+      expect(speechHudEnvelopeForFace('edge', 'right', face, { text: true, size: comfort })).toEqual({
+        width: 230,
+        height: face.height + 20,
+        pad: { top: 10, right: 0, bottom: 10, left: 10 },
+      });
+      expect(speechHudEnvelopeForFace('edge', 'left', face, { text: true, size: comfort })).toEqual({
+        width: 230,
+        height: face.height + 20,
+        pad: { top: 10, right: 10, bottom: 10, left: 0 },
+      });
+      expect(speechHudEnvelopeForFace('edge', 'top', face, { text: true, size: comfort })).toEqual({
+        width: 240,
+        height: face.height + 12,
+        pad: { top: 2, right: 10, bottom: 10, left: 10 },
+      });
+      expect(speechHudEnvelopeForFace('edge', 'bottom', face, { text: true, size: comfort })).toEqual({
+        width: 240,
+        height: face.height + 12,
+        pad: { top: 10, right: 10, bottom: 2, left: 10 },
+      });
+    }
+
+    expect(speechHudEnvelopeForFace('edge', 'right', { width: 30, height: 68 })).toMatchObject({
+      width: 40,
+      height: 88,
+    });
+    expect(speechHudEnvelopeForFace('edge', 'top', { width: 68, height: 30 })).toMatchObject({
+      width: 88,
+      height: 42,
+    });
+    expect(speechHudEnvelopeForFace('card', 'right', faces.single)).toEqual(speechHudBox('card'));
+    expect(speechHudEnvelopeForFace('dot', 'right', faces.single)).toEqual(speechHudBox('dot'));
   });
 
   it('clamps Custom to a seven-control face and safe text/control ranges', () => {

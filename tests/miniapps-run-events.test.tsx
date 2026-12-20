@@ -5,6 +5,7 @@ const appsTabProps = { config: { toolApps: { masterEnabled: true, apps: [], tool
 
 import { AppsTab } from '@renderer/settings-react/tabs/AppsTab';
 import type { MiniAppRunEventPayload, MiniAppRunView, MiniAppView, MiniAppsState } from '@shared/app-pack';
+import { TEXT } from '@shared/constants/text';
 
 afterEach(cleanup);
 
@@ -88,7 +89,8 @@ async function openMiniAppsView() {
   fireEvent.click(screen.getByRole('tab', { name: 'Packs' }));
   await screen.findByRole('tabpanel', { name: 'Mini-apps' });
   await screen.findByText('Sample review');
-  fireEvent.click(screen.getByRole('button', { name: 'Open the runs for Sample review' }));
+  fireEvent.pointerDown(screen.getByRole('button', { name: 'Actions for Sample review' }), { button: 0 });
+  fireEvent.click(await screen.findByRole('menuitem', { name: TEXT.MINIAPPS_RUNS_TITLE }));
   await screen.findByRole('region', { name: 'Runs — Sample review' });
   return container;
 }

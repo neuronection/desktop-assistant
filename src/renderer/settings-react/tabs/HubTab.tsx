@@ -14,16 +14,7 @@ import {
 } from '@shared/hub';
 import { Field, SelectField } from './fields';
 import { HudSizeControl } from './HudSizeControl';
-import {
-  HUD_CORNER_MARKERS,
-  HUD_DOCK_MARKERS,
-  hudCorners,
-  hudDocks,
-  hudPostures,
-  hudStyleOptions,
-  HudPositionGlyph,
-  positionButtonClass,
-} from './hudOptions';
+import { hudCorners, hudDocks, hudPostures, hudStyleOptions } from './hudOptions';
 
 export interface HubTabProps {
   config: AppConfig;
@@ -45,7 +36,7 @@ export function presetLabels(): Record<HudPreset, { label: string; hint: string;
   minimal: {
     label: TEXT.HUB_PRESET_MINIMAL,
     hint: TEXT.HUB_PRESET_MINIMAL_HINT,
-    swatch: 'bg-[var(--as-secondary)]',
+    swatch: 'border border-[var(--as-border)] bg-[var(--as-surface)]',
   },
   snake: {
     label: TEXT.HUB_PRESET_SNAKE,
@@ -134,107 +125,75 @@ export function HubTab({ config, onChange }: HubTabProps): JSX.Element {
 
       <section className="space-y-3">
         <h4 className="text-sm font-medium">{TEXT.HUB_SECTION_APPEARANCE}</h4>
-        <fieldset className="space-y-1">
-          <legend className="text-xs font-medium opacity-80">{TEXT.VOICE_SPEECH_HUD_STYLE}</legend>
-          <div className="grid grid-cols-2 gap-2">
-            {hudStyleOptions().map((option) => {
-              const selected = voice.speechHudStyle === option.value;
-              return (
-                <button
-                  key={option.value}
-                  type="button"
-                  aria-pressed={selected}
-                  onClick={() => patch({ speechHudStyle: option.value })}
-                  className={`flex items-center gap-2 rounded-lg border px-2.5 py-2 text-left text-xs transition-colors ${
-                    selected
-                      ? 'border-[var(--as-primary)] bg-[var(--as-primary)]/10'
-                      : 'border-[var(--as-border)] hover:bg-[var(--as-secondary)]'
-                  }`}
-                >
-                  <span
-                    aria-hidden="true"
-                    className={`shrink-0 border border-[var(--as-primary)] bg-[var(--as-primary)]/25 ${option.preview}`}
-                  />
-                  <span>{option.label}</span>
-                </button>
-              );
-            })}
-          </div>
-          <p className="text-xs opacity-60">{TEXT.VOICE_SPEECH_HUD_STYLE_HINT}</p>
-        </fieldset>
+        <SelectField
+          id="hub-hud-style-select"
+          label={TEXT.VOICE_SPEECH_HUD_STYLE}
+          value={voice.speechHudStyle}
+          onChange={(value) => patch({ speechHudStyle: value as AppConfig['voice']['speechHudStyle'] })}
+          options={hudStyleOptions()}
+          hint={TEXT.VOICE_SPEECH_HUD_STYLE_HINT}
+          layout="grid"
+          gridColumns={3}
+          hideSearch
+        />
 
-        <div className="space-y-2">
-          <span className="text-xs font-medium opacity-80">{TEXT.VOICE_SPEECH_HUD_POSITION}</span>
-          {!isEdge && voice.speechHudStyle === 'card' && (
-            <div className="grid grid-cols-2 gap-2" role="group" aria-label={TEXT.VOICE_SPEECH_HUD_POSITION}>
-              {hudCorners().map((option) => {
-                const selected = voice.speechHudCorner === option.value;
-                return (
-                  <button
-                    key={option.value}
-                    type="button"
-                    aria-pressed={selected}
-                    onClick={() => patch({ speechHudCorner: option.value })}
-                    className={positionButtonClass(selected)}
-                  >
-                    <HudPositionGlyph marker={HUD_CORNER_MARKERS[option.value]} />
-                    <span>{option.label}</span>
-                  </button>
-                );
-              })}
-            </div>
-          )}
-          {isEdge && (
-            <div className="space-y-2">
-              <div className="grid grid-cols-2 gap-2" role="group" aria-label={TEXT.VOICE_SPEECH_HUD_DOCK}>
-                {hudDocks().map((option) => {
-                  const selected = voice.speechHudEdgeSide === option.value;
-                  return (
-                    <button
-                      key={option.value}
-                      type="button"
-                      aria-pressed={selected}
-                      onClick={() => patch({ speechHudEdgeSide: option.value })}
-                      className={positionButtonClass(selected)}
-                    >
-                      <HudPositionGlyph marker={HUD_DOCK_MARKERS[option.value]} />
-                      <span>{option.label}</span>
-                    </button>
-                  );
-                })}
-              </div>
-              <label className="block space-y-1">
-                <span className="flex items-center justify-between text-xs opacity-80">
-                  <span>{TEXT.VOICE_SPEECH_HUD_ALONG_EDGE}</span>
-                  <span className="tabular-nums opacity-70">{Math.round(voice.speechHudEdgeRatio * 100)}%</span>
-                </span>
-                <input
-                  type="range"
-                  min={0}
-                  max={100}
-                  step={1}
-                  aria-label={TEXT.VOICE_SPEECH_HUD_ALONG_EDGE}
-                  value={Math.round(voice.speechHudEdgeRatio * 100)}
-                  onChange={(e) => patch({ speechHudEdgeRatio: Number(e.target.value) / 100 })}
-                  className="w-full accent-[var(--as-primary)]"
-                />
-              </label>
-              <p className="text-xs opacity-60">{TEXT.VOICE_SPEECH_HUD_EDGE_HINT}</p>
-            </div>
-          )}
-          {voice.speechHudStyle === 'dot' && (
-            <div className="flex items-center justify-between gap-3 rounded-lg border border-[var(--as-border)] px-3 py-2">
-              <p className="text-xs opacity-70">{TEXT.VOICE_SPEECH_HUD_FREE_POSITION}</p>
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() => patch({ speechHudDotXRatio: 1, speechHudDotYRatio: 1 })}
-              >
-                {TEXT.VOICE_SPEECH_HUD_RESET_POSITION}
-              </Button>
-            </div>
-          )}
-        </div>
+        {!isEdge && voice.speechHudStyle === 'card' && (
+          <SelectField
+            id="hub-hud-position-select"
+            label={TEXT.VOICE_SPEECH_HUD_POSITION}
+            value={voice.speechHudCorner}
+            onChange={(value) => patch({ speechHudCorner: value as AppConfig['voice']['speechHudCorner'] })}
+            options={hudCorners()}
+            layout="grid"
+            gridColumns={2}
+            hideSearch
+          />
+        )}
+
+        {isEdge && (
+          <div className="space-y-2">
+            <SelectField
+              id="hub-hud-dock-select"
+              label={TEXT.VOICE_SPEECH_HUD_DOCK}
+              value={voice.speechHudEdgeSide}
+              onChange={(value) => patch({ speechHudEdgeSide: value as AppConfig['voice']['speechHudEdgeSide'] })}
+              options={hudDocks()}
+              layout="grid"
+              gridColumns={2}
+              hideSearch
+            />
+            <label className="block space-y-1">
+              <span className="flex items-center justify-between text-xs opacity-80">
+                <span>{TEXT.VOICE_SPEECH_HUD_ALONG_EDGE}</span>
+                <span className="tabular-nums opacity-70">{Math.round(voice.speechHudEdgeRatio * 100)}%</span>
+              </span>
+              <input
+                type="range"
+                min={0}
+                max={100}
+                step={1}
+                aria-label={TEXT.VOICE_SPEECH_HUD_ALONG_EDGE}
+                value={Math.round(voice.speechHudEdgeRatio * 100)}
+                onChange={(e) => patch({ speechHudEdgeRatio: Number(e.target.value) / 100 })}
+                className="w-full accent-[var(--as-primary)]"
+              />
+            </label>
+            <p className="text-xs opacity-60">{TEXT.VOICE_SPEECH_HUD_EDGE_HINT}</p>
+          </div>
+        )}
+
+        {voice.speechHudStyle === 'dot' && (
+          <div className="flex items-center justify-between gap-3 rounded-lg border border-[var(--as-border)] px-3 py-2">
+            <p className="text-xs opacity-70">{TEXT.VOICE_SPEECH_HUD_FREE_POSITION}</p>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => patch({ speechHudDotXRatio: 1, speechHudDotYRatio: 1 })}
+            >
+              {TEXT.VOICE_SPEECH_HUD_RESET_POSITION}
+            </Button>
+          </div>
+        )}
 
         <SelectField
           id="hub-posture-select"
@@ -407,31 +366,24 @@ export function HubTab({ config, onChange }: HubTabProps): JSX.Element {
 
       <section className="space-y-3">
         <h4 className="text-sm font-medium">{TEXT.HUB_SECTION_STUDIO}</h4>
-        <div className="grid gap-2 sm:grid-cols-2">
-          {HUD_PRESETS.map((preset) => {
+        <SelectField
+          id="hub-look-select"
+          label={TEXT.HUB_PRESET}
+          value={voice.hudPreset}
+          onChange={(value) => patch({ hudPreset: value as HudPreset })}
+          options={HUD_PRESETS.map((preset) => {
             const meta = presetLabels()[preset];
-            const selected = voice.hudPreset === preset;
-            return (
-              <button
-                key={preset}
-                type="button"
-                aria-pressed={selected}
-                onClick={() => patch({ hudPreset: preset })}
-                className={`flex items-start gap-2 rounded-lg border p-2.5 text-left text-xs transition-colors ${
-                  selected
-                    ? 'border-[var(--as-primary)] bg-[var(--as-primary)]/10'
-                    : 'border-[var(--as-border)] hover:bg-[var(--as-secondary)]'
-                }`}
-              >
-                <span aria-hidden="true" className={`mt-0.5 h-8 w-8 shrink-0 rounded-md border border-[var(--as-border)] ${meta.swatch}`} />
-                <span className="min-w-0">
-                  <span className="block font-medium">{meta.label}</span>
-                  <span className="block opacity-60">{meta.hint}</span>
-                </span>
-              </button>
-            );
+            return {
+              value: preset,
+              label: meta.label,
+              description: meta.hint,
+              preview: <span className={`block h-full w-full rounded-[var(--as-radius-sm)] ${meta.swatch}`} />,
+            };
           })}
-        </div>
+          layout="grid"
+          gridColumns={2}
+          hideSearch
+        />
         <Toggle
           checked={voice.hudMotion}
           onChange={(checked) => patch({ hudMotion: checked })}

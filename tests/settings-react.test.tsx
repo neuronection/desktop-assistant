@@ -273,12 +273,32 @@ describe('SettingsApp', () => {
 
   it('gives the nav and the content column independent scroll areas', () => {
     const css = readFileSync(resolve(__dirname, '../src/renderer/styles/settings.css'), 'utf8');
-    expect(css).toMatch(/\[data-as='settings-shell'\]\s*\{[^}]*height:\s*100%[^}]*min-height:\s*0/s);
-    expect(css).toMatch(/\[data-as='settings-shell-content'\]\s*\{[^}]*overflow-y:\s*auto/s);
-    expect(css).toMatch(/\[data-as='settings-shell'\] nav > div\s*\{[^}]*position:\s*static/s);
-    expect(css).toMatch(/@container \(min-width: 48rem\)[\s\S]*\[data-as='settings-shell-body'\]\s*\{[^}]*grid-template-columns:\s*220px/s);
-    expect(css).toMatch(/@container \(min-width: 48rem\)[\s\S]*\[data-as='settings-shell-nav'\]\s*\{[^}]*overflow-y:\s*auto/s);
+    expect(css).toMatch(/\.da-settings-nav-scroll\s*\{[^}]*overflow-y:\s*auto/s);
+    expect(css).toMatch(/\.da-settings-content\s*\{[^}]*overflow-y:\s*auto/s);
     expect(css).not.toMatch(/position:\s*sticky/);
+  });
+
+  it('uses a native desktop-style title bar with window controls', async () => {
+    mockApi();
+    render(<SettingsApp onThemeChange={vi.fn()} />);
+    const nav = await screen.findByRole('navigation', { name: /Settings sections/ });
+    expect(within(nav).getAllByRole('button').length).toBeGreaterThanOrEqual(12);
+    expect(screen.getByRole('button', { name: TEXT.DESKTOP_MINIMIZE })).toBeTruthy();
+    expect(screen.getByRole('button', { name: TEXT.DESKTOP_MAXIMIZE })).toBeTruthy();
+    expect(screen.getAllByRole('button', { name: TEXT.CLOSE_BUTTON })).toHaveLength(2);
+    const css = readFileSync(resolve(__dirname, '../src/renderer/styles/settings.css'), 'utf8');
+    expect(css).toMatch(/\.da-settings-shell \.da-settings-topbar\s*\{[^}]*-webkit-app-region:\s*drag/s);
+    expect(css).toMatch(/\.da-settings-shell \.da-settings-topbar button[^{]*\{[^}]*-webkit-app-region:\s*no-drag/s);
+    expect(css).toMatch(/\.da-settings-topbar-heading\s*\{[^}]*align-items:\s*center[^}]*\}/s);
+    expect(css).not.toMatch(/\.da-settings-topbar-description\s*\{[^}]*padding-inline-start:\s*38px/s);
+  });
+
+  it('keeps settings notifications clear of the footer actions', () => {
+    const html = readFileSync(resolve(__dirname, '../src/renderer/settings.html'), 'utf8');
+    const css = readFileSync(resolve(__dirname, '../src/renderer/styles/settings.css'), 'utf8');
+    expect(html).toMatch(/id="notification-container"[^>]*da-settings-notifications/);
+    expect(css).toMatch(/#notification-container\.da-settings-notifications\s*\{[^}]*top:\s*64px[^}]*bottom:\s*auto/s);
+    expect(css).toMatch(/#notification-container\.da-settings-notifications\s*\{[^}]*right:\s*20px/s);
   });
 
   it('renders the nav and switches sections', async () => {

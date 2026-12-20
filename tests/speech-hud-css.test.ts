@@ -163,7 +163,10 @@ describe('Pulse geometry', () => {
     expect(block('.hud-stage')).toContain('box-sizing: border-box');
     expect(block('.sh-card')).toContain('max-width: 400px');
     expect(block('.sh-card')).toContain('max-height: 72px');
+    expect(block('.hud-stage')).toContain('width: 100%');
+    expect(block('.hud-stage')).toContain('height: 100%');
     expect(block('.hud-stage')).toContain('max-width: 100%');
+    expect(block('.hud-stage')).toContain('max-height: 100%');
     expect(block('.sh-orb')).toContain('width: 28px');
     expect(block('.sh-orb')).toContain('border-radius: 50%');
   });

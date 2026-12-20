@@ -76,6 +76,8 @@ beside it; full-text message search remains in the desktop window. The rail
 starts **closed** every time expanded mode opens (its visibility is not
 restored from a previous session), so expanded mode opens directly on the
 multi-turn conversation; open history from the header toggle when needed.
+Choosing **History** in the compact launcher's **⋯** menu is the one shortcut
+that expands the window with the history rail already open.
 
 The compact launcher's composer toolbar also carries a discreet **model
 chip** showing the active chat model. Clicking it opens an in-flow model
@@ -125,8 +127,9 @@ dismissal.
 The **⋯** button opens the launcher menu:
 
 - **New conversation**
-- **History** — recent conversations, with a count; pick one to reopen
-  it expanded or in the desktop window (the desktop sidebar adds full-text
+- **History** — recent conversations, with a count; expands the launcher and
+  opens the history rail (date-grouped rows, title search and per-row
+  rename/duplicate/export/clear/delete; the desktop sidebar adds full-text
   conversation search)
 - **Recent speech** — this session's spoken utterances with one-click
   replay

@@ -27,7 +27,7 @@ The canonical window model is in
 ```
 src/renderer/
 ├── index.html + chat-react/     launcher + desktop (mode via ?mode=desktop)
-├── settings.html + settings-react/  settings (SettingsShell, tabs/, apps/, tools/)
+├── settings.html + settings-react/  settings (DesktopWindowFrame, grouped icon nav, tabs/, apps/, tools/)
 ├── pack-window.html + pack-window-react/  constrained pack report window
 ├── result-viewer.html + result-viewer-react/  tool-result viewer
 ├── speech-overlay.html + speech-overlay-react/  speaking HUD + audio host
@@ -47,10 +47,11 @@ Key chat-react modules:
 | `desktop/*` | Desktop-only experience pieces (`DesktopWelcome`, `DesktopContextBar`, `useDesktopShellState`) — sidebar/inspector persistence and shell state |
 | `areas/ChatWorkspace.tsx` + `areas/ChatComposer.tsx` + `areas/ComposerStack.tsx` + `areas/TranscriptArea.tsx` + `areas/WorkspaceContextBar.tsx` | One chat-workspace implementation shared by expanded launcher and desktop: shell layout (`ChatWorkspace`), transcript anchor + saved/live handoff, composer stack/context bar, and window-chrome-free composition. Hosts own window behavior (`ChatApp` compact/expanded state, desktop shortcuts/window controls) and pass a `variant` (`expanded`/`desktop`) for compact vs page sizing, desktop inspector, welcome hero, drag/drop and fullscreen/minimize controls. `useWorkspaceModel` centralizes chat-model resolution and provider picker projection. |
 | `chat-react/MessageBubble.tsx` | Per-message `⋯` **Message actions** popup (`@neuronection/assistant-ui/menu` `ActionMenu`) in the message action rail: Copy, Speak reply and Regenerate for assistant replies; Copy and Edit message for user prompts; opens the same actions as a `ContextMenu` on right-click when no text is selected (selected text falls through to `SelectionContextMenu`). Speech is passed from `TranscriptArea` for both expanded and desktop workspaces. |
+| `shared/DesktopWindowFrame.tsx` | Shared managed-window frame for desktop, expanded launcher and Settings: rounded glass shell, optional sidebar/end panels, min-w-0 main column and overlay slot |
 | `shared/SelectionContextMenu.tsx` | Selected-text right-click menu (`@neuronection/assistant-ui/context-menu`): Copy, Translate (portal result panel with Copy), Insert into draft (`onInsertText`) and Speak selection; editable fields delegate to the native edit menu (`system:show-context-menu`). Mounted by `ChatWorkspace` (expanded/desktop), the compact launcher and Settings. |
 | `shared/Conversation*` + `shared/WorkspaceTopbar.tsx` | Sidebar and topbar primitives shared by desktop and the expanded launcher: `ConversationSidebar` (desktop nav/rail or launcher history header), `ConversationSearch` (title fuzzy search, full-text message search opt-in per window), `ConversationSessionList` (date-grouped rows with inline rename and a `⋯` menu for duplicate/export/clear/delete) and `WorkspaceTopbar` (view switcher, window controls, history/new-chat toggle) |
 | `shared/setup/*` | Shared setup guide: `SetupWizardHost` + `useSetupWizardState` + `steps/*`; `providerSetup/*` is the single extracted provider setup flow reused by the guide and Settings → API Settings (`SetupWizard.tsx` is a thin Modal wrapper) |
-| `styles/desktop.css` | Desktop tokens/layout under `.da-desktop-shell` plus the shared sidebar search/session-row primitives used by both sidebars (container queries) |
+| `styles/desktop.css` | Desktop tokens/layout under `.da-desktop-shell` plus the shared sidebar/search/session-row primitives used by desktop, the expanded launcher and Settings (container queries) |
 | `useChatSession.ts` | Shared session/turn wiring — never fork turn logic per window |
 | `ipcTransport.ts` + chat-core `useChatStream` | Turn stream over the preload bridge |
 | `launcherState.ts` | The launcher state machine reducer |
@@ -104,12 +105,16 @@ windows).
   the footer carries only the Local status row (Duplicate/Clear live in
   each conversation's `⋯` menu). Title search is shared, while the
   desktop-only full-text message search stays in the desktop window. The
-  rail is session-only and always starts closed: entering expanded mode
-  (and leaving it) resets `historyVisible`/`showSessions` to false and
-  `ChatApp` no longer restores or persists `launcherHistoryVisible`, so a
-  stale window-state value cannot widen the expanded window or cover the
-  chat with the sidebar. Desktop's sidebar/inspector visibility keeps its
-  own `useDesktopShellState` persistence.
+  rail is session-only and starts closed for every normal entry into
+  expanded mode: entering expanded mode (and leaving it) resets
+  `historyVisible`/`showSessions` to false and `ChatApp` no longer restores
+  or persists `launcherHistoryVisible`, so a stale window-state value cannot
+  widen the expanded window or cover the chat with the sidebar. The one
+  exception is the compact launcher menu's **History** tile: it sets
+  `openHistoryOnExpandRef` and expands with `historyVisible`/`showSessions`
+  already true so the history rail opens in the expanded workspace. Desktop's
+  sidebar/inspector visibility keeps its own `useDesktopShellState`
+  persistence.
   Entering expanded mode calls `scrollTranscriptToResponseStart`
   (`transcriptScroll.ts`) so the transcript starts at the latest reply
   (live row first, then the last assistant message), not at the top of
@@ -136,7 +141,10 @@ windows).
   Tools). Expanded launcher uses the same workspace primitives with the
   `expanded` variant (bubble panel, history-only sidebar, no inspector or
   minimize/fullscreen), so transcript, composer stack, topbar actions and
-  sidebar rows stay one implementation. Both topbars group actions in the
+  sidebar rows stay one implementation; its chrome is tuned tighter in
+  `chat-app.css` (36 px header strip with 28 px controls, composer footer
+  6/8 px padding, 28 px model/speak controls) so the transcript keeps the
+  vertical space. Both topbars group actions in the
   same order: sidebar/history toggle → title → New conversation (expanded
   only) / inspector (desktop only) → Settings → segmented View switcher →
   divider → window controls/hide; the launcher’s history search row omits
@@ -199,6 +207,13 @@ windows).
   fallback for non-native test environments; draggable regions do not
   deliver pointer events to the renderer in Electron, so it does not
   double-toggle with the WM.
+- Settings uses the same native pattern: its window is
+  `resizable: true` + `maximizable: true` (1440×960 default, 800×560
+  minimum; `computeSettingsWindowBounds` centers on the active display's work area and always clamps inside it with a 24 px inset, collapsing the minimums on tiny displays), the top strip (`.da-settings-topbar`) and sidebar brand row
+  (`.da-sidebar-header`) are native drag regions, and its header buttons
+  (minimize, maximize/restore, close) opt out as `no-drag`. It imports
+  `styles/desktop.css` so the shared shell/sidebar primitives and tokens
+  apply.
 - The launcher has no OS resize grips. Manual resize uses the in-app corner
   handles (`ResizeHandle.tsx`) streaming deltas over
   `window:resize-corner-*`; bounds math is `computeCornerResizeBounds`
@@ -236,6 +251,15 @@ not a constructor flag.
   events, a 10 s start guard, AbortError-on-pause treated as **paused**
   (never a chunk end), and a 5 s progress watchdog for a vanished output
   device (the browser fires nothing when Bluetooth drops mid-chunk).
+- Transparent HUD pixels are click-through: `speech-overlay-react/hudHitRegions.ts`
+  measures the visible face rectangles and sends them over
+  `speech:hud-hit-regions`; main tracks the cursor (XInput2 root motion on
+  Linux/X11, `screen.getCursorScreenPoint()` elsewhere) and toggles
+  `setIgnoreMouseEvents` against those rectangles (suspended during a drag)
+  so glow/shadow padding and empty envelope let clicks reach the window
+  behind. The reported edge face size also fits the overlay window envelope
+  (`speechHudEnvelopeForFace`), and `.hud-stage` fills the window so the
+  docked face stays anchored after a resize.
 - `SpeechHud.tsx` is the card: current chunk text as the primary line,
   `n of total` in the `role="status"` live region, a CSS waveform, and
   pause/resume + stop (always visible; disabled controls dim while idle).
@@ -263,18 +287,43 @@ hide-on-blur closes the window mid-dialog.
 - Dropdowns are the library `Combobox`, never a native `<select>`: native
   popups are OS-drawn and ignore the app theme. Use the shared
   `SelectField` (`settings-react/tabs/fields.tsx`) — label + combobox +
-  hint, with optional `searchLabel`/`searchPlaceholder`/`emptyLabel` — or
-  `Combobox` directly for label-less/compact cases. `shared/languageOptions.ts`
-  owns the STT language codes/labels, searchable language options and the
-  localized search labels reused by Settings, the wizard and the pack surface
-  renderer.
+  hint, with optional `searchLabel`/`searchPlaceholder`/`emptyLabel` and the
+  visual-picker props (`layout`, `gridColumns`, `hideSearch`, option
+  `preview` nodes) — or `Combobox` directly for label-less/compact cases.
+  Settings → Hub uses the visual grid popup for HUD style, position/dock
+  side, Look presets and HUD size (glyphs/swatches/size shapes, selected
+  preview in the trigger); verification mode, automation kind/rhythm and
+  web-search behavior use `hideSearch`. `shared/languageOptions.ts` owns the
+  STT language codes/labels, searchable language options and the localized
+  search labels reused by Settings, the wizard and the pack surface
+  renderer. MCP apps render as a two-column `IntegrationCard` grid (status
+  chips and tool count/exposure in the body; enable switch and the
+  `ActionMenu` for Edit/Test/Remove in `headerActions` at the top-right) and
+  pass `onOpen` so the whole card opens the app's Edit page through the
+  stretched overlay button; the master switch, budget, matching help and App
+  usage sit in toolbar popovers instead of stacked cards below the list.
+  Packs use the same two-column `IntegrationCard` grid with an enable switch
+  and an `ActionMenu` (Configure, Runs, Remove) in `headerActions` and the
+  same whole-card `onOpen` into the Configure page. Scrollable popup
+  lists carry the shared top/bottom edge fade
+  (`scroll-fade-top`/`scroll-fade-bottom`, decorative only) when they can
+  scroll. Desktop consumes unreleased `@neuronection/assistant-ui` 0.101.0
+  features through the packed-tarball overlay until that release publishes;
+  the manifest pin moves now and the lockfile catches up at publish.
 - Every new panel gets an axe scan in `tests/a11y-settings-app.test.tsx`.
-- Layout is two independent scroll contexts (`styles/settings.css`): the
-  page wrapper is `overflow-hidden` and height-bound, `SettingsShell` fills
-  it, and at ≥48rem of shell width the nav rail and the content column each
-  own `overflow-y: auto` (`SettingsApp` resets the content scroll on tab
-  change). Never put the shell back under a page-level scroll container or
-  the rail scrolls away with the page.
+- Layout is the shared `DesktopWindowFrame` (`shared/DesktopWindowFrame.tsx`)
+  with the desktop shell/sidebar primitives from `styles/desktop.css`, a
+  grouped icon nav rail (Core / Personalization / System) and a pinned
+  header/footer (the page icon badge centers against the title + description
+  column). Two independent scroll contexts live in
+  `styles/settings.css`: `.da-settings-nav-scroll` (the rail) and
+  `.da-settings-content` (the centered content column with
+  `.da-settings-content-inner`) each own `overflow-y: auto`, while the root
+  stays `overflow-hidden` and `SettingsApp` resets the content scroll on tab
+  change. Never put the shell back under a page-level scroll container or
+  the rail scrolls away with the page. Settings toasts use the window-level
+  container with `.da-settings-notifications` anchored top-right below the
+  header so confirmations never sit over the pinned Save/Close actions.
 
 Theme is applied through `theme.ts` re-mapping `--as-*` tokens from
 assistant-ui. Keep the presentational boundary — see the family
@@ -318,3 +367,8 @@ Frameless + rounded corners is a hard product trait. Transparency is
 progressive enhancement — never regress rounded corners when touching
 `window.ts`. A CSS `box-shadow` on a full-window root paints into the
 rounded-corner notches; the window edge comes from the root `border`.
+Scrollbars are family-owned: `@neuronection/assistant-ui` tokens
+(`--as-scrollbar-size`, `--as-scrollbar-thumb`, `-hover`, `-active`,
+`--as-scrollbar-track`) and global `styles.css` rules draw one slim pill
+across every window — do not re-style `::-webkit-scrollbar` or
+`scrollbar-width` in app CSS except to hide one deliberately (`.no-scrollbar`).

@@ -2,6 +2,7 @@ import React from 'react';
 import { createRoot } from 'react-dom/client';
 import '@neuronection/assistant-ui/styles.css';
 import '@renderer/styles/motion.css';
+import '@renderer/styles/desktop.css';
 import '@renderer/styles/settings.css';
 import '@renderer/styles/theme.css';
 import '@renderer/styles/notifications.css';

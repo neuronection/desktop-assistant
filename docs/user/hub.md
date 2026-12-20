@@ -25,10 +25,11 @@ sizes: **Compact** (204 px face), **Comfort** (220 px, default) or
 **Large** (240 px). The visible face has three modes: a slim control
 strip when there is no text (the empty dock collapses to it), a
 single-line state bar for **Listening…** or **Translating…**, and the
-three-line face for real text. The window
-envelope is derived from the size preset (240 × 97 at Comfort) and stays
-fixed while text changes; the dock remains fully clickable (a
-click-through toggle could strand it on X11).
+three-line face for real text. The transparent window envelope fits the
+current face plus only its glow padding (at Comfort the face is 25/48/77 px
+tall, and the window follows it), so the unused transparent area no longer
+covers windows behind the dock; the glow padding itself is click-through
+and the visible dock stays clickable.
 
 ### Text on the dock
 
@@ -86,11 +87,11 @@ share the same custom drag seam as the knob and dot, with a corner snap on
 drop). The card and dot remain freely draggable.
 
 **Hide hub** empties the screen until you bring it back from the tray. The
-tray menu shows the HUD's current mode and state (`HUD: Card · Visible`,
-`Ready`, `Hidden (chat open)` or `Off`), toggles it with **Hide the HUD** /
-**Show the HUD**, and carries the same **HUD style** and **When to show
-the HUD** radio menus as Settings — choosing a posture clears the session
-hide/show override so the chosen mode takes over.
+tray's **HUD** submenu is labelled with the current mode and state
+(`HUD: Card · Visible`, `Ready`, `Hidden (chat open)` or `Off`) and holds
+one **Hide the HUD** / **Show the HUD** toggle plus the **HUD style** and
+**When to show the HUD** radio menus as Settings — choosing a posture
+clears the session hide/show override so the chosen mode takes over.
 
 ### Dot buttons
 

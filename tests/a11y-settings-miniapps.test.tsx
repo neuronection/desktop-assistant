@@ -142,6 +142,12 @@ const appsTabProps = {
   updateConfig: vi.fn(),
 };
 
+async function openPackAction(title: string, action: string): Promise<void> {
+  const trigger = await screen.findByRole('button', { name: `Actions for ${title}` });
+  fireEvent.pointerDown(trigger, { button: 0 });
+  fireEvent.click(await screen.findByRole('menuitem', { name: action }));
+}
+
 async function openMiniAppsView() {
   const { container } = render(<AppsTab {...appsTabProps} />);
   const tabs = await screen.findByRole('tablist', { name: /^Integrations$/ });
@@ -247,8 +253,13 @@ describe('AppsTab mini-apps view axe scans (plan 26 S1)', () => {
     const container = await openMiniAppsView();
     expect(screen.getByText('Sample review')).toBeTruthy();
     expect(screen.getByText(/Disabled — /)).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Configure Sample review' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Open the runs for Sample review' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Actions for Sample review' })).toBeTruthy();
+    fireEvent.pointerDown(screen.getByRole('button', { name: 'Actions for Sample review' }), { button: 0 });
+    expect(await screen.findByRole('menuitem', { name: TEXT.MINIAPPS_CONFIGURE })).toBeTruthy();
+    expect(screen.getByRole('menuitem', { name: TEXT.MINIAPPS_RUNS_TITLE })).toBeTruthy();
+    expect(screen.getByRole('menuitem', { name: TEXT.MINIAPPS_REMOVE })).toBeTruthy();
+    await scanNoViolations(await screen.findByRole('menu'));
+    fireEvent.keyDown(document, { key: 'Escape' });
     expect(screen.queryByLabelText('Keep files modified within (days)')).toBeNull();
     await scanNoViolations(container);
   });
@@ -256,7 +267,7 @@ describe('AppsTab mini-apps view axe scans (plan 26 S1)', () => {
   it('renders the pack configuration page with no violations', async () => {
     mockApi({ masterEnabled: true, packs: [pack, brokenPack] });
     const container = await openMiniAppsView();
-    fireEvent.click(screen.getByRole('button', { name: 'Configure Sample review' }));
+    await openPackAction('Sample review', TEXT.MINIAPPS_CONFIGURE);
     expect(await screen.findByRole('region', { name: 'Pack settings — Sample review' })).toBeTruthy();
     expect(screen.getByLabelText('Keep files modified within (days)')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Back' })).toBeTruthy();
@@ -266,7 +277,7 @@ describe('AppsTab mini-apps view axe scans (plan 26 S1)', () => {
   it('renders the pack configuration page with the rules editor mounted, with no violations (plan 51 S2.4)', async () => {
     mockApi({ masterEnabled: true, packs: [rulesPack] });
     const container = await openMiniAppsView();
-    fireEvent.click(screen.getByRole('button', { name: 'Configure Rules pack' }));
+    await openPackAction('Rules pack', TEXT.MINIAPPS_CONFIGURE);
     expect(await screen.findByTestId('rules-editor-rules-pack')).toBeTruthy();
     expect(screen.getByRole('textbox', { name: 'Add a pattern to Keep rules' })).toBeTruthy();
     expect(screen.getByRole('textbox', { name: 'Path' })).toBeTruthy();
@@ -276,7 +287,7 @@ describe('AppsTab mini-apps view axe scans (plan 26 S1)', () => {
   it('renders the runs page (history rows, cost, pending, actions) with no violations', async () => {
     mockApi({ masterEnabled: true, packs: [pack] });
     const container = await openMiniAppsView();
-    fireEvent.click(screen.getByRole('button', { name: 'Open the runs for Sample review' }));
+    await openPackAction('Sample review', TEXT.MINIAPPS_RUNS_TITLE);
     expect(await screen.findByRole('region', { name: 'Runs — Sample review' })).toBeTruthy();
     expect(await screen.findByText('Done')).toBeTruthy();
     expect(screen.getByText(/Paused/)).toBeTruthy();
@@ -307,7 +318,7 @@ describe('AppsTab mini-apps view axe scans (plan 26 S1)', () => {
     expect(await screen.findByText('Translate pad')).toBeTruthy();
     expect(screen.getByText(/Pre-installed surfaces/)).toBeTruthy();
     expect(screen.queryByLabelText('Auto-translate delay (ms)')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Configure Translate pad' }));
+    await openPackAction('Translate pad', TEXT.MINIAPPS_CONFIGURE);
     expect(await screen.findByLabelText('Auto-translate delay (ms)')).toBeTruthy();
     await scanNoViolations(container);
   });
@@ -324,7 +335,7 @@ describe('AppsTab mini-apps view axe scans (plan 26 S1)', () => {
     const container = await openMiniAppsView();
     expect(await screen.findByText('Deletion review')).toBeTruthy();
     expect(screen.getAllByTestId('beta-tag').length).toBeGreaterThan(0);
-    fireEvent.click(screen.getByRole('button', { name: 'Configure Deletion review' }));
+    await openPackAction('Deletion review', TEXT.MINIAPPS_CONFIGURE);
     expect(await screen.findByRole('region', { name: /Deletion review/ })).toBeTruthy();
     expect(screen.getAllByTestId('beta-tag').length).toBeGreaterThan(0);
     await scanNoViolations(container);
@@ -333,7 +344,7 @@ describe('AppsTab mini-apps view axe scans (plan 26 S1)', () => {
   it('renders the remove confirmation modal with no violations', async () => {
     mockApi({ masterEnabled: true, packs: [pack] });
     const container = await openMiniAppsView();
-    fireEvent.click(screen.getByRole('button', { name: 'Remove' }));
+    await openPackAction('Sample review', TEXT.MINIAPPS_REMOVE);
     await screen.findByText('Remove mini-app pack');
     await scanNoViolations(container);
   });

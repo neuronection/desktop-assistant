@@ -44,6 +44,7 @@ export class DesktopAssistant {
     this.databaseService = new DatabaseService();
     this.configService = MainConfigService.getInstance();
     this.trayManager.setHudStatusProvider(() => this.windowManager.speechHudStatus());
+    this.trayManager.setWindowVisibilityProvider(() => this.windowManager.areChatWindowsVisible());
     
   }
 
@@ -221,7 +222,7 @@ export class DesktopAssistant {
     });
 
     this.trayManager.on('show-window', () => this.windowManager.showMainWindow());
-    this.trayManager.on('hide-window', () => this.windowManager.hideMainWindow());
+    this.trayManager.on('hide-window', () => this.windowManager.hideChatWindows());
     this.trayManager.on('show-hud', () => this.windowManager.showSpeechHud());
     this.trayManager.on('hide-hud', () => this.windowManager.hideSpeechHudForSession());
     this.trayManager.on('toggle-window', () => this.windowManager.toggleMainWindow());
@@ -236,6 +237,7 @@ export class DesktopAssistant {
       });
     });
     this.trayManager.on('open-setup', () => void this.windowManager.openSetupWizard('provider'));
+    this.trayManager.on('open-setup-guide', () => void this.windowManager.openSetupWizard());
     this.trayManager.on('stop-speaking', () => this.hotkeyService.triggerStopSpeaking());
     this.trayManager.on('speak-clipboard', () => this.hotkeyService.triggerSpeakClipboard());
     this.trayManager.on('pause-speaking', () => this.hotkeyService.triggerPauseSpeaking());

@@ -6,6 +6,7 @@ import type { SpeechHudCorner } from "@shared/speech";
 import {
   HUD_DOT_SAFE_MARGIN,
   isVerticalEdge,
+  speechHudEnvelopeForFace,
   speechHudWindowSize,
   type SpeechHudDock,
   type SpeechHudEdgeSide,
@@ -204,6 +205,51 @@ export function getCenterPosition(
   return {
     x: Math.round((screenWidth - windowWidth) / 2),
     y: Math.round((screenHeight - windowHeight) / 2)
+  };
+}
+
+export const SETTINGS_WINDOW_SIZE = {
+  WIDTH: 1440,
+  HEIGHT: 960,
+  MIN_WIDTH: 800,
+  MIN_HEIGHT: 560,
+  EDGE_INSET: 24,
+} as const;
+
+/**
+ * Default Settings window bounds: large enough for the two-column workspace,
+ * centered on the active display's work area and always clamped inside it
+ * (with an edge inset) so the window never exceeds the monitor. The minimum
+ * constraints also collapse on very small displays instead of forcing a
+ * window larger than the available work area.
+ */
+export function computeSettingsWindowBounds(workArea: {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}): {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  minWidth: number;
+  minHeight: number;
+} {
+  const inset = SETTINGS_WINDOW_SIZE.EDGE_INSET;
+  const availableWidth = Math.max(1, Math.min(workArea.width, workArea.width - inset * 2));
+  const availableHeight = Math.max(1, Math.min(workArea.height, workArea.height - inset * 2));
+  const width = Math.min(SETTINGS_WINDOW_SIZE.WIDTH, availableWidth);
+  const height = Math.min(SETTINGS_WINDOW_SIZE.HEIGHT, availableHeight);
+  const minWidth = Math.min(SETTINGS_WINDOW_SIZE.MIN_WIDTH, width);
+  const minHeight = Math.min(SETTINGS_WINDOW_SIZE.MIN_HEIGHT, height);
+  return {
+    x: workArea.x + Math.round((workArea.width - width) / 2),
+    y: workArea.y + Math.round((workArea.height - height) / 2),
+    width,
+    height,
+    minWidth,
+    minHeight,
   };
 }
 
@@ -630,9 +676,15 @@ export function computeEdgeHudBounds(input: {
   ratio: number;
   workArea: HudWorkArea;
   size?: { width: number; height: number };
+  /** Visible face size; when given the window envelope fits it plus its glow pad. */
+  face?: { width: number; height: number };
   dock?: SpeechHudDock;
 }): HudBounds {
-  const size = input.size ?? speechHudWindowSize('edge', input.side, input.dock);
+  const size =
+    input.size ??
+    (input.face
+      ? speechHudEnvelopeForFace('edge', input.side, input.face, input.dock)
+      : speechHudWindowSize('edge', input.side, input.dock));
   const width = Math.min(size.width, input.workArea.width);
   const height = Math.min(size.height, input.workArea.height);
   const ratio = clampHudRatio(input.ratio);
@@ -689,6 +741,8 @@ export function computeSpeechHudBoundsForStyle(input: {
   placement: SpeechHudPlacement;
   workArea: HudWorkArea;
   dock?: SpeechHudDock;
+  /** Current edge face size; the edge envelope fits it plus its glow pad. */
+  face?: { width: number; height: number };
 }): HudBounds {
   const style = input.placement.style ?? 'card';
   if (style === 'edge') {
@@ -697,6 +751,7 @@ export function computeSpeechHudBoundsForStyle(input: {
       ratio: input.placement.edge?.ratio ?? 0.5,
       workArea: input.workArea,
       dock: input.dock,
+      ...(input.face ? { face: input.face } : {}),
     });
   }
   if (style === 'dot') {

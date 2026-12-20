@@ -213,7 +213,7 @@ describe('ToolsTab catalog', () => {
     render(<ToolsTab />);
     await waitFor(() => expect(screen.getByText('run_shell')).toBeTruthy());
     await openDetails('read_file');
-    fireEvent.click(screen.getByRole('radio', { name: /Always ask/ }));
+    chooseOption(/Verification mode for read_file/, /Always ask/);
     fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
     await waitFor(() =>
       expect(window.electronAPI.setToolVerification).toHaveBeenCalledWith('read_file', { mode: 'always_ask' })
@@ -225,7 +225,7 @@ describe('ToolsTab catalog', () => {
     render(<ToolsTab />);
     await waitFor(() => expect(screen.getByText('run_shell')).toBeTruthy());
     await openDetails('read_file');
-    fireEvent.click(screen.getByRole('radio', { name: /Ask only when/ }));
+    chooseOption(/Verification mode for read_file/, /Ask only when/);
     chooseOption('Rule 1 condition', 'equals');
     fireEvent.change(screen.getByLabelText('Rule 1 value'), { target: { value: '/etc' } });
     fireEvent.click(screen.getByRole('button', { name: 'Add rule' }));

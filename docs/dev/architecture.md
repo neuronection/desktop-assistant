@@ -31,7 +31,7 @@ planned family migrations are marked explicitly.
 │ src/renderer/index.html + chat-react/           │ │ src/renderer/settings.html          │
 │ React 19 + Tailwind v4 + assistant-ui:          │ │ React 19 + Tailwind v4 +            │
 │ ChatPanel (bubble) + ChatTranscript +           │ │ @neuronection/assistant-ui          │
-│ MarkdownSurface + Composer; live turn via       │ │ (settings-react/: SettingsShell,    │
+│ MarkdownSurface + Composer; live turn via       │ │ (settings-react/: DesktopWindow,    │
 │ chat-core useChatStream over the IPC transport  │ │ ProviderForm; theme via --as-*      │
 │ (chat-react/ipcTransport.ts); sessions via      │ │ token re-maps)                      │
 │ ChatSessionList; app glue: ConversationManager, │ │                                     │
@@ -1496,10 +1496,12 @@ background, and composes labeled contact sheets under
 Surfaces are projections of `speech:state`: the HUD (`auto | pinned |
 never` via `voice.speechHudPosture`, corner via `voice.speechHudCorner`),
 the launcher SpeechBar (`liveActive ? liveLocal : busSnapshot`), the tray
-(disabled HUD status/mode line (`speechHudStatus`) + Hide/Show HUD toggle +
-HUD style/posture submenus · speech progress line + Speak clipboard ·
-Pause⇄Resume · Stop · Replay last · live state/duplex status line +
-Start/End live; tooltip mirrors live/speech activity with the unread suffix)
+(dynamic Show/Hide window + Voice submenu [status-labelled parent, single
+Start/End live item, Speak clipboard, Pause⇄Resume, Stop, Replay last] +
+HUD submenu [status-labelled parent, Hide/Show toggle, style/posture radios]
++ Setup & updates [dynamic Set up AI/Open setup guide, single Check
+updates/Update available, About] + Quit; tooltip mirrors live/speech
+activity with the unread suffix)
 and the global
 hotkeys (`SpeakSelection`, default `CommandOrControl+Shift+S`;
 `PauseSpeaking`, default unbound). Selection reads reuse
@@ -1697,7 +1699,8 @@ no window controls, and the launcher offers no minimize verb: a
 window-manager minimize request is intercepted (restore, then
 `hideMainWindow()`, which itself restores before hiding — the
 Cinnamon/Mutter unmapped-strand guard). Minimize + hide live in the
-desktop window's title bar.
+desktop window's title bar; the Settings title strip carries minimize,
+maximize/restore and close as native window controls.
 
 ## Interface language (i18n)
 

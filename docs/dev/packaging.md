@@ -72,6 +72,7 @@ tray masks and SVG absence with
 | `assets/icons/tray-iconTemplate@2x.png` | `sources/mono-on-light.png` alpha | 32×32 pure-black RGBA template, transparent background | macOS retina template |
 | `assets/icons/tray-icon.png` | `sources/mono-on-light.png` alpha | 32×32 transparent monochrome PNG (#142e50) | Linux tray runtime, macOS fallback |
 | `assets/icons/tray-icon.ico` | `sources/mono-on-light.png` alpha | multi-size ICO: 16, 32, 48, transparent monochrome | Windows tray runtime |
+| `assets/icons/hud-style-{card,edge,dot}.png` + `@2x.png` | authored to match the HUD shapes | 16×16 + 32×32 PNG | HUD style radio icons in the tray `HUD → HUD style` submenu (`src/main/tray.ts`) |
 
 `electron-builder.json` keeps its Windows/macOS/Linux icon paths
 (`assets/icons/icon.ico`, `icon.icns`, `icon.png`); tray resolution stays

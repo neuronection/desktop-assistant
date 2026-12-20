@@ -26,6 +26,7 @@ import { resolveHubControls } from '@shared/hubControls';
 import type { HudDictationState } from './useHudDictation';
 import { useHudFlash } from './hudFlash';
 import { useHudDrag } from './useHudDrag';
+import { reportHudHitRegions } from './hudHitRegions';
 
 export interface SpeechHudProps {
   snapshot: SpeechSnapshot;
@@ -831,15 +832,29 @@ export function SpeechHudEdge({
       return;
     }
     const element = measureRef.current;
-    const height = element.getBoundingClientRect().height;
-    if (height <= 0) {
-      setMeasuredContent(null);
-      return;
-    }
-    const lineHeight = parseFloat(getComputedStyle(element).lineHeight) || 14;
-    const lines = Math.max(1, Math.min(3, Math.round(height / lineHeight)));
-    setMeasuredContent(lines > 1 ? 'multi' : 'single');
+    const update = (): void => {
+      const height = element.getBoundingClientRect().height;
+      if (height <= 0) {
+        setMeasuredContent(null);
+        return;
+      }
+      const lineHeight = parseFloat(getComputedStyle(element).lineHeight) || 14;
+      const lines = Math.max(1, Math.min(3, Math.ceil(height / lineHeight - 0.05)));
+      setMeasuredContent(lines > 1 ? 'multi' : 'single');
+    };
+    update();
+    const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(update) : null;
+    observer?.observe(element);
+    void document.fonts?.ready.then(() => {
+      if (measureRef.current === element) {
+        update();
+      }
+    });
+    return () => observer?.disconnect();
   }, [dock?.text, dockText, textScale]);
+  useLayoutEffect(() => {
+    reportHudHitRegions();
+  });
   const dockContext = {
     surface: 'dock' as const,
     audio: snapshot.state !== 'idle' && !live,
@@ -1173,6 +1188,24 @@ export function SpeechHud(props: SpeechHudProps): React.ReactElement {
   const flash = useHudFlash(props.snapshot.lastError, props.snapshot.utteranceId);
   const size = props.size ?? HUD_SIZE_TOKENS.comfort;
   const box = speechHudBox(style, side, props.dock);
+  useLayoutEffect(() => {
+    reportHudHitRegions();
+  });
+  React.useEffect(() => {
+    const report = (): void => reportHudHitRegions();
+    window.addEventListener('pointerover', report, true);
+    window.addEventListener('pointerout', report, true);
+    window.addEventListener('focusin', report, true);
+    window.addEventListener('focusout', report, true);
+    window.addEventListener('resize', report);
+    return () => {
+      window.removeEventListener('pointerover', report, true);
+      window.removeEventListener('pointerout', report, true);
+      window.removeEventListener('focusin', report, true);
+      window.removeEventListener('focusout', report, true);
+      window.removeEventListener('resize', report);
+    };
+  }, []);
   const stage = (hud: React.ReactElement): React.ReactElement => (
     <div
       className="hud-stage"
@@ -1183,8 +1216,6 @@ export function SpeechHud(props: SpeechHudProps): React.ReactElement {
       data-preset={props.preset ?? 'pulse'}
       data-motion={props.motion === false ? 'off' : 'on'}
       style={{
-        width: box.width,
-        height: box.height,
         padding: `${box.pad.top}px ${box.pad.right}px ${box.pad.bottom}px ${box.pad.left}px`,
         ['--hud-text-scale' as string]: String(props.textScale ?? size.textScale),
         ['--hud-control-size' as string]: `${size.controlSize}px`,

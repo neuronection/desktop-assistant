@@ -1,5 +1,12 @@
 import { describe, it, expect } from 'vitest';
-import { validateDimensions, computeCornerResizeBounds, computeMovedPosition, WINDOW_SIZE } from '@shared/constants/window';
+import {
+  validateDimensions,
+  computeCornerResizeBounds,
+  computeMovedPosition,
+  computeSettingsWindowBounds,
+  SETTINGS_WINDOW_SIZE,
+  WINDOW_SIZE,
+} from '@shared/constants/window';
 
 const WORK_AREA = { x: 0, y: 0, width: 1920, height: 1040 };
 const START = { x: 760, y: 600, width: 400, height: 300 };
@@ -79,5 +86,51 @@ describe('header drag position clamping', () => {
     expect(above.y).toBe(WORK.y);
     const below = computeMovedPosition(100, 100, 0, 99_999, WIDTH, HEIGHT, WORK);
     expect(below.y).toBe(WORK.height - 80);
+  });
+});
+
+describe('settings window bounds', () => {
+  it('opens larger than the old default and centered on a standard display', () => {
+    const bounds = computeSettingsWindowBounds({ x: 0, y: 0, width: 1920, height: 1040 });
+    expect(bounds).toEqual({
+      x: 240,
+      y: 40,
+      width: SETTINGS_WINDOW_SIZE.WIDTH,
+      height: SETTINGS_WINDOW_SIZE.HEIGHT,
+      minWidth: SETTINGS_WINDOW_SIZE.MIN_WIDTH,
+      minHeight: SETTINGS_WINDOW_SIZE.MIN_HEIGHT,
+    });
+    expect(bounds.width).toBeGreaterThan(1120);
+    expect(bounds.height).toBeGreaterThan(800);
+  });
+
+  it('clamps inside smaller work areas with an edge inset and keeps minimums usable', () => {
+    const bounds = computeSettingsWindowBounds({ x: 0, y: 0, width: 1366, height: 728 });
+    expect(bounds).toEqual({
+      x: 24,
+      y: 24,
+      width: 1366 - 48,
+      height: 728 - 48,
+      minWidth: 800,
+      minHeight: 560,
+    });
+    expect(bounds.x + bounds.width).toBeLessThanOrEqual(1366);
+    expect(bounds.y + bounds.height).toBeLessThanOrEqual(728);
+  });
+
+  it('centers on an offset secondary display and never exceeds a tiny work area', () => {
+    const offscreen = computeSettingsWindowBounds({ x: 1920, y: 40, width: 1600, height: 900 });
+    expect(offscreen.x).toBe(1920 + Math.round((1600 - SETTINGS_WINDOW_SIZE.WIDTH) / 2));
+    expect(offscreen.y).toBe(40 + Math.round((900 - (900 - 48)) / 2));
+
+    const tiny = computeSettingsWindowBounds({ x: 10, y: 20, width: 640, height: 480 });
+    expect(tiny.width).toBe(592);
+    expect(tiny.height).toBe(432);
+    expect(tiny.minWidth).toBe(592);
+    expect(tiny.minHeight).toBe(432);
+    expect(tiny.x).toBeGreaterThanOrEqual(10);
+    expect(tiny.y).toBeGreaterThanOrEqual(20);
+    expect(tiny.x + tiny.width).toBeLessThanOrEqual(650);
+    expect(tiny.y + tiny.height).toBeLessThanOrEqual(500);
   });
 });

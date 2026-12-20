@@ -54,11 +54,14 @@ back.
   with precise, path-level reasons — nothing installs. Imports can also
   arrive through **sources**: see
   [importing packs](mini-apps-sources.md).
-- Each pack shows its **capabilities** (what the host lets it do — e.g.
-  *Read files*, *Decision engine*, *Report UI*) and where it came from
-  (bundled with the app, or imported).
-- The per-pack switch enables/disables it; the **Enable mini-apps** switch
-  at the top is the master kill switch for every pack.
+- Each pack renders as a card showing its **capabilities** (what the host
+  lets it do — e.g. *Read files*, *Decision engine*, *Report UI*) and where
+  it came from (bundled with the app, or imported); clicking anywhere on the
+  card opens its **Configure** page.
+- The per-pack switch in the card's top-right corner enables/disables it;
+  the **…** actions menu next to it holds **Configure**, **Runs** (when the
+  pack supports runs) and **Remove**. The **Enable mini-apps** switch at the
+  top is the master kill switch for every pack.
 - A pack that stops validating (e.g. after an app downgrade) shows
   **Disabled — reason** and stays inert until you re-import a fixed
   version. Re-importing an installed pack must raise its version.
@@ -132,8 +135,9 @@ extension-sources list, the add-source dialog and the install consent
 dialog look and behave identically family-wide (origin and tier chips,
 verbatim consent text, digest pins). Everything that is desktop's own —
 run history and reports, quarantine and overrides, the pack file import —
-lives one page deep behind each card: **Configure** for pack settings,
-**Runs** for runs, reports and the quarantine review. A report opens in
+lives one page deep behind each card: click the card (or **Configure** in its
+actions menu) for pack settings, and **Runs** for runs, reports and the
+quarantine review. A report opens in
 its own window (the **Open in window** action on a run row or inside the
 report view): it stays up independently of the settings window and is
 re-targeted if you open another run of the same pack; the in-settings

@@ -98,7 +98,7 @@ describe('speech overlay window options (plan 58 §4.2)', () => {
       edgeSide: 'right',
       dock: { text: true, width: 160 },
     });
-    expect(options).toMatchObject({ width: 240, height: 97 });
+    expect(options).toMatchObject({ width: 230, height: 97 });
     const horizontal = buildSpeechOverlayWindowOptions({
       isDev: false,
       transparent: true,
@@ -106,7 +106,7 @@ describe('speech overlay window options (plan 58 §4.2)', () => {
       edgeSide: 'bottom',
       dock: { text: true, width: 160 },
     });
-    expect(horizontal).toMatchObject({ width: 240, height: 97 });
+    expect(horizontal).toMatchObject({ width: 240, height: 89 });
   });
 
   it('keeps the wide dock on its screen edge when positioning', () => {
@@ -117,8 +117,8 @@ describe('speech overlay window options (plan 58 §4.2)', () => {
       workArea,
       dock: { text: true, width: 160 },
     });
-    expect(bounds.width).toBe(240);
-    expect(bounds.x).toBe(1920 - 240);
+    expect(bounds.width).toBe(230);
+    expect(bounds.x).toBe(1920 - 230);
     expect(bounds.y).toBe(Math.round((1080 - bounds.height) / 2));
 
     const top = computeEdgeHudBounds({
@@ -129,6 +129,28 @@ describe('speech overlay window options (plan 58 §4.2)', () => {
     });
     expect(top.y).toBe(0);
     expect(top.x).toBe(Math.round((1920 - top.width) / 2));
+    expect(top.height).toBe(89);
+  });
+
+  it('fits the edge envelope to a reported face size on every dock side', () => {
+    const workArea = { x: 0, y: 0, width: 1920, height: 1080 };
+    const single = { width: 220, height: 48 };
+    const right = computeEdgeHudBounds({
+      side: 'right',
+      ratio: 0.5,
+      workArea,
+      dock: { text: true, width: 160 },
+      face: single,
+    });
+    expect(right).toMatchObject({ x: 1920 - 230, width: 230, height: 68 });
+    const top = computeSpeechHudBoundsForStyle({
+      placement: { style: 'edge', edge: { side: 'top', ratio: 0.25 } },
+      workArea,
+      dock: { text: true, width: 160 },
+      face: single,
+    });
+    expect(top).toMatchObject({ y: 0, width: 240, height: 60 });
+    expect(top.x).toBe(Math.round((1920 - 240) * 0.25));
   });
 
   it('builds a small non-focusable transport wing', () => {

@@ -12,8 +12,7 @@ function renderMenu(overrides: Partial<Parameters<typeof LauncherMenu>[0]> = {})
     onOpenSettings: vi.fn(),
     onOpenAbout: vi.fn(),
     onHide: vi.fn(),
-    onOpenConversation: vi.fn(),
-    onOpenConversationDesktop: vi.fn(),
+    onOpenHistory: vi.fn(),
     onOpenSpeechHistory: vi.fn(),
     onOpenShortcuts: vi.fn(),
     conversations: [] as LauncherMenuConversation[],
@@ -70,58 +69,19 @@ describe('LauncherMenu', () => {
     expect(screen.getByText('2')).toBeTruthy();
   });
 
-  it('history view lists conversations and opens the picked one in expanded mode by default', () => {
-    const props = renderMenu({ conversations: [history()], activeId: 'conv-1' });
-    fireEvent.click(screen.getByRole('menuitem', { name: new RegExp(TEXT.MENU_HISTORY, 'i') }));
-    const historyMenu = screen.getByRole('menu', { name: TEXT.MENU_HISTORY_LABEL });
-    expect(historyMenu).toBeTruthy();
-    expect(screen.getByText('Research notes')).toBeTruthy();
-    expect(screen.getByRole('menuitem', { name: TEXT.HISTORY_OPEN_DESKTOP })).toBeTruthy();
-    fireEvent.click(screen.getByTitle(TEXT.HISTORY_OPEN_EXPANDED));
-    expect(props.onClose).toHaveBeenCalled();
-    expect(props.onOpenConversation).toHaveBeenCalledWith('conv-1');
-    expect(props.onOpenConversationDesktop).not.toHaveBeenCalled();
-  });
-
-  it('opens a history conversation in desktop mode from the row action', () => {
+  it('opens history in the expanded workspace instead of an inline submenu', () => {
     const props = renderMenu({ conversations: [history()] });
     fireEvent.click(screen.getByRole('menuitem', { name: new RegExp(TEXT.MENU_HISTORY, 'i') }));
-    fireEvent.click(screen.getByRole('menuitem', { name: TEXT.HISTORY_OPEN_DESKTOP }));
     expect(props.onClose).toHaveBeenCalled();
-    expect(props.onOpenConversationDesktop).toHaveBeenCalledWith('conv-1');
-    expect(props.onOpenConversation).not.toHaveBeenCalled();
+    expect(props.onOpenHistory).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('menu', { name: TEXT.MENU_HISTORY_LABEL })).toBeNull();
+    expect(screen.queryByText('Research notes')).toBeNull();
   });
 
-  it('falls back to the untitled label and shows the empty state', () => {
-    renderMenu({ conversations: [history({ title: '  ' })] });
-    fireEvent.click(screen.getByRole('menuitem', { name: new RegExp(TEXT.MENU_HISTORY, 'i') }));
-    expect(screen.queryByText(TEXT.HISTORY_EMPTY)).toBeNull();
-    expect(screen.getByText(TEXT.HISTORY_UNTITLED)).toBeTruthy();
-  });
-
-  it('renders the empty state when there are no conversations', () => {
-    renderMenu();
-    fireEvent.click(screen.getByRole('menuitem', { name: new RegExp(TEXT.MENU_HISTORY, 'i') }));
-    expect(screen.getByText(TEXT.HISTORY_EMPTY)).toBeTruthy();
-    expect(screen.queryByRole('menuitem', { name: TEXT.HISTORY_OPEN_DESKTOP })).toBeNull();
-  });
-
-  it('escape in the history view returns to the menu instead of closing', () => {
+  it('escape closes the launcher menu', () => {
     const props = renderMenu({ conversations: [history()] });
-    fireEvent.click(screen.getByRole('menuitem', { name: new RegExp(TEXT.MENU_HISTORY, 'i') }));
-    fireEvent.keyDown(document, { key: 'Escape' });
-    expect(props.onClose).not.toHaveBeenCalled();
-    expect(screen.getByRole('menu', { name: /launcher menu/i })).toBeTruthy();
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(props.onClose).toHaveBeenCalledTimes(1);
-  });
-
-  it('back returns to the main menu without closing it', () => {
-    const props = renderMenu();
-    fireEvent.click(screen.getByRole('menuitem', { name: new RegExp(TEXT.MENU_HISTORY, 'i') }));
-    fireEvent.click(screen.getByRole('menuitem', { name: TEXT.HISTORY_BACK }));
-    expect(props.onClose).not.toHaveBeenCalled();
-    expect(screen.getByRole('menu', { name: /launcher menu/i })).toBeTruthy();
   });
 
   it('arrow keys move focus across menu items', () => {

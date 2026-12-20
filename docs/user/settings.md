@@ -1,14 +1,25 @@
 # Settings reference
 
 Open Settings from the tray menu, the **⋯ → Settings** launcher menu, the
-`Ctrl+,` / `Cmd+,` hotkey, or the palette. The window is organised into
-tabs; every sub-navigation is a segmented tab control. The section
-navigation is its own fixed, independently scrolling rail — scrolling a
-long settings page never moves it, and switching sections starts that page
-at the top.
+`Ctrl+,` / `Cmd+,` hotkey, or the palette. Settings opens in a larger
+resizable window (larger 1440×960 default, always clamped to fit inside the
+active monitor's work area, minimum 800×560) that behaves like a
+normal desktop window: drag the title strip to move it, snap or tile it at
+the screen edges, resize from the native edges, double-click the title strip
+or use the header **Maximize** button to maximize/restore, and use
+**Minimize** or **Close** in the same corner.
 
-Global actions at the bottom: **Reset Defaults**, **Export Config**,
-**Import Config**, and **Save Changes**. Export writes a backup JSON file
+The layout matches desktop mode: a sidebar groups the sections into
+**Core**, **Personalization** and **System**, each item with an icon, the
+active section highlighted, and a Local/version status footer. The active
+section's title and description stay pinned in the top bar; every
+sub-navigation inside a section is a segmented tab control. The section
+navigation is its own independently scrolling rail — scrolling a long
+settings page never moves it, and switching sections starts that page at
+the top.
+
+Global actions stay pinned at the bottom: **Reset Defaults**, **Export
+Config**, **Import Config**, **Close** and **Save Changes**. Export writes a backup JSON file
 containing your settings plus the local persona media bundle (metadata and
 blob/thumbnail bytes under `<userData>/persona-media/`); import validates and
 restores those files and overwrites your settings after a confirmation. Older
@@ -122,12 +133,19 @@ current month. See [usage and cost](usage-and-cost.md).
 Appearance and behavior of the always-available HUD (the edge dock, card
 and dot). See [the hub](hub.md) for the full picture.
 
-- **Appearance** — HUD shape (card, edge or dot), dock side, the
+- **Appearance** — HUD shape (card, edge or dot), position/dock side, the
   dock-text options, and **Hide the HUD from screen capture**.
 - **Studio** — the Pulse, Aurora, Minimal, Snake and Terminal presets plus
   the Motion toggle. Presets change tokens only, never behavior.
 - **HUD size** — Compact, Comfort (default) and Large, or **Custom**
   face width/control size/text size applied once.
+
+HUD style, position/dock side, Look and size pickers stay compact in the
+form and open a visual-grid dropdown — each option shows its card/edge/dot
+shape, corner/edge marker, Look swatch or size preview, and the trigger
+shows the current selection's preview. Verification mode, automation
+kind/rhythm and web-search behavior use compact dropdowns without a search
+field; the rest of Settings keeps searchable dropdowns for long lists.
 - **Quick actions** — the popover action list and its ordering.
 - **Dot buttons** — the dot's hover actions (Speak selection, Dictate,
   Live) and their order; shown while the dot is the active shape.
@@ -291,16 +309,23 @@ persona row stays readable and read-only.
 **Integrations** is the umbrella for everything the assistant can invoke
 at run time:
 
-- **MCP apps** — the app list with status, search and filters, and an
-  **Add app** catalog (bundled preset or custom MCP server). Each row has
-  Edit, Test, and Remove; the settings section below it holds the master
-  switch, tool budget, matching help and the per-app usage card.
-- **Packs** — mini-app packs and their Sources block.
+- **MCP apps** — a responsive card grid with search, status filters and an
+  **Add app** catalog (bundled preset or custom MCP server). Each app card
+  shows its icon, description, status, conditions, source, tool count and
+  exposure, with a quick enable switch and an actions menu for **Edit**,
+  **Test** and **Remove**; clicking anywhere on the card also opens the
+  app's **Edit** page. **App usage** and **Settings** live behind toolbar
+  buttons: Settings holds the master switch, tool budget and matching help.
+- **Packs** — mini-app packs rendered as cards in a two-column grid, each
+  with a quick enable switch and an actions menu (**Configure**, **Runs**
+  where the pack supports them, **Remove**); clicking anywhere on the card
+  also opens the pack's **Configure** page. The tab also has the Sources
+  block, master switch and **Import pack…**.
 - **Commands** — the palette, applications, web search, history,
   integrations and **My commands**.
 
 App details keep the **Connection**, **Tools** and **Scope** sub-tabs,
-the icon picker and standing directives.
+the app icon popup picker and standing directives.
 
 See [tool apps and MCP](apps-and-mcp.md) and [commands](commands.md).
 

@@ -85,6 +85,12 @@ function mockApi(overrides: { apps?: ToolAppView[]; deferredSupported?: boolean;
   return api;
 }
 
+async function openAppAction(appName: string, action: string | RegExp = TEXT.APPS_DETAILS): Promise<void> {
+  const trigger = await screen.findByRole('button', { name: `Actions for ${appName}` });
+  fireEvent.pointerDown(trigger, { button: 0 });
+  fireEvent.click(await screen.findByRole('menuitem', { name: action }));
+}
+
 beforeEach(() => {
   vi.clearAllMocks();
 });
@@ -99,7 +105,7 @@ describe('AppsTab (plan 15 S5)', () => {
     render(<AppsTab />);
     expect((await screen.findAllByText('Home Assistant')).length).toBeGreaterThan(0);
     expect(screen.getAllByText('Healthy').length).toBeGreaterThan(0);
-    expect(document.querySelector('[data-as="integration-instances-list"]')).toBeTruthy();
+    expect(document.querySelector('[data-as="mcp-apps-grid"]')).toBeTruthy();
     fireEvent.change(screen.getByPlaceholderText(/search apps/i), { target: { value: 'zzz' } });
     expect(screen.getByText(/no mcp servers yet/i)).toBeTruthy();
   });
@@ -158,10 +164,17 @@ describe('AppsTab (plan 15 S5)', () => {
     expect((await screen.findByRole('alert')).textContent).toContain('invalid manifest');
   });
 
+  it('opens app details when the card body is clicked', async () => {
+    mockApi();
+    render(<AppsTab />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Open Home Assistant' }));
+    expect(await screen.findByRole('region', { name: 'App settings — Home Assistant' })).toBeTruthy();
+  });
+
   it('toggles a tool in the detail modal and offers undo', async () => {
     const api = mockApi();
     render(<AppsTab />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Edit' }));
+    await openAppAction('Home Assistant');
     fireEvent.click(await screen.findByRole('tab', { name: 'Tools' }));
     const switchEl = await screen.findByRole('switch', { name: /list_devices enabled/i });
     fireEvent.click(switchEl);
@@ -176,7 +189,7 @@ describe('AppsTab (plan 15 S5)', () => {
   it('hides deferred exposure without support and shows the reason; saves exposure changes', async () => {
     const api = mockApi({ deferredSupported: false });
     render(<AppsTab />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Edit' }));
+    await openAppAction('Home Assistant');
     expect(screen.queryByRole('radio', { name: /deferred behind provider tool search/i })).toBeNull();
     expect(screen.getByText(/deferred needs a model with server-side tool search/i)).toBeTruthy();
 
@@ -189,7 +202,7 @@ describe('AppsTab (plan 15 S5)', () => {
   it('shows the deferred exposure option when the model supports it', async () => {
     mockApi({ deferredSupported: true });
     render(<AppsTab />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Edit' }));
+    await openAppAction('Home Assistant');
     expect(await screen.findByRole('radio', { name: /deferred behind provider tool search/i })).toBeTruthy();
   });
 
@@ -235,7 +248,8 @@ describe('AppsTab (plan 15 S5)', () => {
   it('remove flow confirms that server config and secrets are deleted (D11)', async () => {
     const api = mockApi();
     render(<AppsTab />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Remove: Home Assistant' }));
+    fireEvent.pointerDown(await screen.findByRole('button', { name: 'Actions for Home Assistant' }), { button: 0 });
+    fireEvent.click(await screen.findByRole('menuitem', { name: TEXT.APPS_REMOVE }));
     expect((await screen.findByText(/its stored secrets/i)).textContent).toContain('cannot be undone');
     fireEvent.click(screen.getByRole('button', { name: /remove app/i }));
     await waitFor(() => expect(api.removeToolApp).toHaveBeenCalledWith('app-1'));
@@ -244,7 +258,7 @@ describe('AppsTab (plan 15 S5)', () => {
   it('auto-returns from the app detail page when the app disappears', async () => {
     const api = mockApi();
     render(<AppsTab />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Edit' }));
+    await openAppAction('Home Assistant');
     await screen.findByRole('region', { name: 'App settings — Home Assistant' });
     api.getToolApps.mockImplementation(async () => ({ apps: [], deferredSupported: false, nativeToolCount: 0 }));
     const page = screen.getByRole('region', { name: 'App settings — Home Assistant' });
@@ -256,7 +270,7 @@ describe('AppsTab (plan 15 S5)', () => {
   it('opens an MCP app detail page from its card', async () => {
     mockApi();
     render(<AppsTab />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Edit' }));
+    await openAppAction('Home Assistant');
     expect(await screen.findByRole('region', { name: 'App settings — Home Assistant' })).toBeTruthy();
     expect(screen.queryByRole('tabpanel', { name: TEXT.APPS_VIEW_APPS })).toBeNull();
     expect(screen.queryByRole('tablist', { name: TEXT.SETTINGS_NAV_APPS })).toBeNull();
@@ -265,7 +279,7 @@ describe('AppsTab (plan 15 S5)', () => {
   it('scope editor round-trips rules and renders the preview split (D18)', async () => {
     const api = mockApi();
     render(<AppsTab />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Edit' }));
+    await openAppAction('Home Assistant');
     fireEvent.click(await screen.findByRole('tab', { name: 'Scope' }));
     fireEvent.click(await screen.findByRole('button', { name: /add rule/i }));
     fireEvent.change(screen.getAllByLabelText(/pattern/i)[0], { target: { value: 'lock.*' } });
@@ -283,6 +297,7 @@ describe('AppsTab (plan 15 S5)', () => {
   it('budget card shows the engine total (native + apps), warns over budget, and saves the budget', async () => {
     const api = mockApi({ nativeToolCount: 6, config: { toolApps: { masterEnabled: true, apps: [], toolBudget: 5 } } as unknown as AppConfig });
     render(<AppsTab />);
+    fireEvent.click(await screen.findByRole('button', { name: TEXT.APPS_SETTINGS_SECTION }));
     expect(await screen.findByText(/8 tools currently bound/i)).toBeTruthy();
     expect(screen.getByRole('alert').textContent).toContain('Over budget');
     const input = screen.getByLabelText('Budget');
@@ -296,7 +311,7 @@ describe('AppsTab (plan 15 S5)', () => {
   it('edits and saves standing directives from the detail modal', async () => {
     const api = mockApi();
     render(<AppsTab />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Edit' }));
+    await openAppAction('Home Assistant');
     const field = await screen.findByLabelText('Directives');
     fireEvent.change(field, { target: { value: 'Use app tools, never shell.' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
@@ -339,7 +354,7 @@ describe('AppsTab (plan 15 S5)', () => {
   it('edits allowlist, timeout and max-concurrency from the detail modal', async () => {
     const api = mockApi();
     render(<AppsTab />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Edit' }));
+    await openAppAction('Home Assistant');
     fireEvent.change(await screen.findByLabelText(/tool allowlist/i), { target: { value: 'get_status, control' } });
     fireEvent.change(screen.getByLabelText(/tool timeout/i), { target: { value: '15000' } });
     fireEvent.change(screen.getByLabelText(/max concurrent calls/i), { target: { value: '2' } });
@@ -372,7 +387,7 @@ describe('AppsTab (plan 15 S5)', () => {
     });
     const api = mockApi({ apps: [stdioView] });
     render(<AppsTab />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Edit' }));
+    await openAppAction('Home Assistant');
     const command = await screen.findByLabelText('Command');
     expect((command as HTMLInputElement).value).toBe('/usr/bin/npx');
     expect((screen.getByLabelText(/arguments/i) as HTMLInputElement).value).toBe('-y mcp-server-files');
@@ -407,7 +422,7 @@ describe('AppsTab (plan 15 S5)', () => {
     });
     const api = mockApi({ apps: [stdioView] });
     render(<AppsTab />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Edit' }));
+    await openAppAction('Home Assistant');
     fireEvent.change(await screen.findByLabelText('Command'), { target: { value: '  ' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(await screen.findByRole('alert')).toBeTruthy();
@@ -417,7 +432,7 @@ describe('AppsTab (plan 15 S5)', () => {
   it('saves a replaced bearer token via authToken without clobbering stored headers', async () => {
     const api = mockApi();
     render(<AppsTab />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Edit' }));
+    await openAppAction('Home Assistant');
     fireEvent.change(await screen.findByLabelText(/access token/i), { target: { value: 'NEW-TOKEN' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(api.saveToolApp).toHaveBeenCalled());
@@ -429,14 +444,14 @@ describe('AppsTab (plan 15 S5)', () => {
   it('indicates an already-stored bearer token in the detail modal', async () => {
     mockApi({ apps: [appView({ headerKeys: ['Authorization'] })] });
     render(<AppsTab />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Edit' }));
+    await openAppAction('Home Assistant');
     expect(await screen.findByText(/a token is stored in the keyring/i)).toBeTruthy();
   });
 
   it('rejects invalid environment JSON without saving', async () => {
     const api = mockApi();
     render(<AppsTab />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Edit' }));
+    await openAppAction('Home Assistant');
     fireEvent.click(screen.getByText(/advanced server options/i));
     console.log('LABELS:', Array.from(document.querySelectorAll('label')).map((l) => l.textContent));
     fireEvent.change(screen.getByLabelText('Environment (JSON object of strings)'), { target: { value: '{not json' } });
@@ -483,13 +498,15 @@ describe('AppsTab (plan 15 S5)', () => {
   it('runs a connection test from the app card and shows the result inline', async () => {
     mockApi();
     render(<AppsTab />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Test' }));
+    fireEvent.pointerDown(await screen.findByRole('button', { name: 'Actions for Home Assistant' }), { button: 0 });
+    fireEvent.click(await screen.findByRole('menuitem', { name: TEXT.APPS_TEST_ACTION }));
     expect(await screen.findByText(/Connected · 42 ms · 5 tools/i)).toBeTruthy();
   });
 
   it('shows the English-first matching help copy in Settings (D17)', async () => {
     mockApi();
     render(<AppsTab />);
+    fireEvent.click(await screen.findByRole('button', { name: TEXT.APPS_SETTINGS_SECTION }));
     expect((await screen.findAllByText(/compares English keywords/i)).length).toBeGreaterThan(0);
   });
 
@@ -517,21 +534,25 @@ describe('AppsTab (plan 15 S5)', () => {
     await waitFor(() => expect(screen.queryByTestId('integration-catalog-grid')).toBeNull());
     expect(document.querySelector('.lucide-home')).toBeNull();
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Edit' }));
+    await openAppAction('Home Assistant');
+    fireEvent.click(await screen.findByRole('button', { name: 'App icon' }));
     const group = await screen.findByRole('group', { name: 'App icon' });
     fireEvent.click(within(group).getByRole('button', { name: 'home' }));
     expect(api.saveToolApp.mock.calls[0][0].icon).toBe('home');
-    await waitFor(() => expect(screen.getByRole('button', { name: 'home', pressed: true })).toBeTruthy());
+    await waitFor(() => expect(screen.queryByRole('group', { name: 'App icon' })).toBeNull());
+    fireEvent.click(screen.getByRole('button', { name: 'App icon' }));
+    const reopened = await screen.findByRole('group', { name: 'App icon' });
+    await waitFor(() => expect(within(reopened).getByRole('button', { name: 'home', pressed: true })).toBeTruthy());
     expect(document.querySelector('.lucide-home')).not.toBeNull();
 
-    fireEvent.click(screen.getByRole('button', { name: 'home' }));
+    fireEvent.click(within(reopened).getByRole('button', { name: 'home' }));
     await waitFor(() => expect(api.saveToolApp.mock.calls[1][0].icon).toBeUndefined());
   });
 
   it('groups detail tools by risk tier and filters them by needle', async () => {
     mockApi();
     render(<AppsTab />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Edit' }));
+    await openAppAction('Home Assistant');
     fireEvent.click(await screen.findByRole('tab', { name: 'Tools' }));
     expect(await screen.findByText('Read-only (1)')).toBeTruthy();
     expect(await screen.findByText('State-changing (1)')).toBeTruthy();
@@ -548,6 +569,8 @@ describe('AppsTab (plan 15 S5)', () => {
   it('shows per-app usage analytics in the settings sub-view', async () => {
     const api = mockApi();
     render(<AppsTab />);
+    await screen.findAllByText('Home Assistant');
+    fireEvent.click(screen.getByRole('button', { name: TEXT.APPS_USAGE_TITLE }));
     expect(await screen.findByText(/audited tool calls attributed per app/i)).toBeTruthy();
     expect(screen.getAllByText('Home Assistant').length).toBeGreaterThan(0);
     expect(screen.getByRole('meter', { name: /Home Assistant: 4 calls/i })).toBeTruthy();
@@ -566,7 +589,7 @@ describe('AppsTab (plan 15 S5)', () => {
     }));
     render(<AppsTab />);
     await screen.findAllByText('Home Assistant');
-    fireEvent.click(screen.getAllByRole('button', { name: 'Edit' })[0]!);
+    await openAppAction('Home Assistant');
     await screen.findByRole('region', { name: 'App settings — Home Assistant' });
     fireEvent.click(await screen.findByRole('tab', { name: TEXT.APPS_RESOURCES_TITLE }));
     expect(await screen.findByText('automation-docs')).toBeTruthy();
@@ -582,7 +605,7 @@ describe('AppsTab (plan 15 S5)', () => {
     const api = mockApi();
     render(<AppsTab />);
     await screen.findAllByText('Home Assistant');
-    fireEvent.click(screen.getAllByRole('button', { name: 'Edit' })[0]!);
+    await openAppAction('Home Assistant');
     await screen.findByRole('region', { name: 'App settings — Home Assistant' });
     fireEvent.click(await screen.findByRole('tab', { name: TEXT.APPS_RESOURCES_TITLE }));
     await screen.findByRole('switch', { name: TEXT.APPS_RESOURCES_EXPOSE_LABEL });
