@@ -252,6 +252,12 @@ hide-on-blur closes the window mid-dialog.
   localized search labels reused by Settings, the wizard and the pack surface
   renderer.
 - Every new panel gets an axe scan in `tests/a11y-settings-app.test.tsx`.
+- Layout is two independent scroll contexts (`styles/settings.css`): the
+  page wrapper is `overflow-hidden` and height-bound, `SettingsShell` fills
+  it, and at ≥48rem of shell width the nav rail and the content column each
+  own `overflow-y: auto` (`SettingsApp` resets the content scroll on tab
+  change). Never put the shell back under a page-level scroll container or
+  the rail scrolls away with the page.
 
 Theme is applied through `theme.ts` re-mapping `--as-*` tokens from
 assistant-ui. Keep the presentational boundary — see the family

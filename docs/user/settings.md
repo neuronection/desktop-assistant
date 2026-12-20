@@ -2,7 +2,10 @@
 
 Open Settings from the tray menu, the **⋯ → Settings** launcher menu, the
 `Ctrl+,` / `Cmd+,` hotkey, or the palette. The window is organised into
-tabs; every sub-navigation is a segmented tab control.
+tabs; every sub-navigation is a segmented tab control. The section
+navigation is its own fixed, independently scrolling rail — scrolling a
+long settings page never moves it, and switching sections starts that page
+at the top.
 
 Global actions at the bottom: **Reset Defaults**, **Export Config**,
 **Import Config**, and **Save Changes**. Export writes a backup JSON file
