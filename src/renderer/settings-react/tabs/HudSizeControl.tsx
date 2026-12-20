@@ -1,6 +1,7 @@
 import { useEffect, useState, type CSSProperties, type JSX } from 'react';
 import { Button } from '@neuronection/assistant-ui/button';
 import { TEXT, interpolate } from '@shared/constants/text';
+import { SelectField } from './fields';
 import type { AppConfig } from '@shared/config/AppConfig';
 import {
   HUD_CUSTOM_LIMITS,
@@ -30,6 +31,29 @@ function metrics(size: { faceWidth: number; controlSize: number; textSize: numbe
     control: size.controlSize,
     text: size.textSize,
   });
+}
+
+function sizePreview(preset: HudSizePreset | 'custom'): JSX.Element {
+  const box =
+    preset === 'compact'
+      ? 'h-2.5 w-7'
+      : preset === 'large'
+        ? 'h-3.5 w-11'
+        : 'h-3 w-9';
+  const dot = preset === 'compact' ? 'size-1' : preset === 'large' ? 'size-2' : 'size-1.5';
+  return (
+    <span className="flex h-full w-full items-center justify-center rounded-[var(--as-radius-sm)] bg-[var(--as-secondary)]">
+      <span
+        className={`flex items-center justify-center gap-0.5 rounded-[4px] border bg-[var(--as-primary)]/15 p-0.5 ${
+          preset === 'custom' ? 'border-dashed border-[var(--as-primary)]' : 'border-[var(--as-primary)]'
+        } ${box}`}
+      >
+        <span className={`${dot} rounded-full bg-[var(--as-primary)]`} />
+        <span className={`${dot} rounded-full bg-[var(--as-primary)]`} />
+        <span className={`${dot} rounded-full bg-[var(--as-primary)]`} />
+      </span>
+    </span>
+  );
 }
 
 function Preview({ size }: { size: ReturnType<typeof hudSizeTokens> }): JSX.Element {
@@ -113,49 +137,34 @@ export function HudSizeControl({ voice, onChange }: HudSizeControlProps): JSX.El
 
   return (
     <div className="space-y-3 rounded-lg border border-[var(--as-border)] p-3">
-      <div>
-        <h4 className="text-sm font-medium">{TEXT.HUB_SIZE}</h4>
-        <p className="text-xs opacity-60">{TEXT.HUB_SIZE_HINT}</p>
-      </div>
-
-      <div className="grid gap-2 sm:grid-cols-3">
-        {HUD_SIZE_PRESETS.map((preset) => {
-          const meta = presetCopy()[preset];
-          const active = selected === preset;
-          return (
-            <button
-              key={preset}
-              type="button"
-              aria-pressed={active}
-              aria-label={meta.label}
-              onClick={() => onChange({ hudSizePreset: preset })}
-              className={`rounded-lg border p-2 text-left text-xs transition-colors ${
-                active
-                  ? 'border-[var(--as-primary)] bg-[var(--as-primary)]/10'
-                  : 'border-[var(--as-border)] hover:bg-[var(--as-secondary)]'
-              }`}
-            >
-              <span className="block font-medium">{meta.label}</span>
-              <span className="block opacity-60">{meta.hint}</span>
-            </button>
-          );
-        })}
-      </div>
-
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <div className="text-xs font-medium">{TEXT.HUB_SIZE_CUSTOM}</div>
-          <div className="text-xs opacity-60">{TEXT.HUB_SIZE_CUSTOM_HINT}</div>
-        </div>
-        <Button
-          type="button"
-          variant={selected === 'custom' ? 'default' : 'outline'}
-          size="sm"
-          onClick={chooseCustom}
-        >
-          {TEXT.HUB_SIZE_CUSTOM}
-        </Button>
-      </div>
+      <SelectField
+        id="hub-hud-size-select"
+        label={TEXT.HUB_SIZE}
+        value={selected}
+        onChange={(value) => {
+          if (value === 'custom') {
+            chooseCustom();
+            return;
+          }
+          onChange({ hudSizePreset: value as HudSizePreset });
+        }}
+        options={[
+          ...HUD_SIZE_PRESETS.map((preset) => {
+            const meta = presetCopy()[preset];
+            return { value: preset, label: meta.label, description: meta.hint, preview: sizePreview(preset) };
+          }),
+          {
+            value: 'custom',
+            label: TEXT.HUB_SIZE_CUSTOM,
+            description: TEXT.HUB_SIZE_CUSTOM_HINT,
+            preview: sizePreview('custom'),
+          },
+        ]}
+        hint={TEXT.HUB_SIZE_HINT}
+        layout="grid"
+        gridColumns={2}
+        hideSearch
+      />
 
       <Preview size={preview} />
       <p className="text-xs opacity-60">{metrics(preview)}</p>

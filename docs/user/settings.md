@@ -128,12 +128,19 @@ current month. See [usage and cost](usage-and-cost.md).
 Appearance and behavior of the always-available HUD (the edge dock, card
 and dot). See [the hub](hub.md) for the full picture.
 
-- **Appearance** — HUD shape (card, edge or dot), dock side, the
+- **Appearance** — HUD shape (card, edge or dot), position/dock side, the
   dock-text options, and **Hide the HUD from screen capture**.
 - **Studio** — the Pulse, Aurora, Minimal, Snake and Terminal presets plus
   the Motion toggle. Presets change tokens only, never behavior.
 - **HUD size** — Compact, Comfort (default) and Large, or **Custom**
   face width/control size/text size applied once.
+
+HUD style, position/dock side, Look and size pickers stay compact in the
+form and open a visual-grid dropdown — each option shows its card/edge/dot
+shape, corner/edge marker, Look swatch or size preview, and the trigger
+shows the current selection's preview. Verification mode, automation
+kind/rhythm and web-search behavior use compact dropdowns without a search
+field; the rest of Settings keeps searchable dropdowns for long lists.
 - **Quick actions** — the popover action list and its ordering.
 - **Dot buttons** — the dot's hover actions (Speak selection, Dictate,
   Live) and their order; shown while the dot is the active shape.

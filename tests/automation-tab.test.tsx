@@ -4,6 +4,8 @@ import { cleanup, render, screen, fireEvent, waitFor } from '@testing-library/re
 import axe from 'axe-core';
 import { AutomationTab } from '@renderer/settings-react/tabs/AutomationTab';
 import type { ScheduleView } from '@shared/schedules';
+import { TEXT } from '@shared/constants/text';
+import { chooseOption } from './combobox';
 
 beforeAll(() => {
   if (!window.matchMedia) {
@@ -162,7 +164,7 @@ describe('AutomationTab', () => {
     fireEvent.change(screen.getByPlaceholderText('What should the assistant do each time this fires?'), {
       target: { value: 'Check the build' },
     });
-    fireEvent.click(screen.getByRole('radio', { name: 'Every N minutes' }));
+    chooseOption(TEXT.AUTOMATION_WIZARD_RHYTHM, TEXT.AUTOMATION_WIZARD_RHYTHM_INTERVAL);
     fireEvent.click(screen.getByRole('button', { name: 'Save schedule' }));
     await waitFor(() => {
       expect(window.electronAPI.createSchedule).toHaveBeenCalledWith(
@@ -182,7 +184,7 @@ describe('AutomationTab', () => {
     fireEvent.change(screen.getByPlaceholderText('What should the assistant do each time this fires?'), {
       target: { value: 'Check the build' },
     });
-    fireEvent.click(screen.getByRole('radio', { name: 'Advanced cron' }));
+    chooseOption(TEXT.AUTOMATION_WIZARD_RHYTHM, TEXT.AUTOMATION_WIZARD_RHYTHM_CRON);
     const cronInput = screen.getByLabelText('Advanced cron');
     fireEvent.change(cronInput, { target: { value: 'not a cron' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save schedule' }));
@@ -232,7 +234,7 @@ describe('mini-app schedules (plan 33)', () => {
     render(<AutomationTab />);
     fireEvent.click((await screen.findAllByRole('button', { name: 'New schedule' }))[0]);
 
-    fireEvent.click(screen.getByRole('radio', { name: 'Mini-app run' }));
+    chooseOption(TEXT.AUTOMATION_WIZARD_KIND, TEXT.AUTOMATION_WIZARD_KIND_MINIAPP);
     expect(screen.queryByLabelText('Prompt')).toBeNull();
 
     fireEvent.click(screen.getByLabelText('Pack'));
@@ -259,7 +261,7 @@ describe('mini-app schedules (plan 33)', () => {
     mockApi({ listSchedules: vi.fn(async () => []) });
     render(<AutomationTab />);
     fireEvent.click((await screen.findAllByRole('button', { name: 'New schedule' }))[0]);
-    fireEvent.click(screen.getByRole('radio', { name: 'Mini-app run' }));
+    chooseOption(TEXT.AUTOMATION_WIZARD_KIND, TEXT.AUTOMATION_WIZARD_KIND_MINIAPP);
     fireEvent.click(screen.getByRole('button', { name: 'Save schedule' }));
 
     const alert = await screen.findByRole('alert');

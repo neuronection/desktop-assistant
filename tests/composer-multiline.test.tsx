@@ -135,5 +135,8 @@ describe('Composer footer layout (input on top, toolbar bottom)', () => {
     expect(css).toMatch(/\[data-as='chat-composer-row'\] > textarea\s*\{[^}]*order:\s*-1/s);
     expect(css).toMatch(/\[data-as='chat-composer-row'\] > div:first-child\s*\{[^}]*margin-inline-end:\s*auto/s);
     expect(css).not.toMatch(/\[data-as='chat-composer-row'\]\[data-multiline\]/);
+    expect(css).toMatch(/\[data-as='chat-panel'\]\[data-variant='bubble'\] \[data-as='chat-panel-header'\]\s*\{[^}]*min-height:\s*36px/s);
+    expect(css).toMatch(/\[data-as='chat-panel'\]\[data-variant='bubble'\] \[data-as='chat-panel-composer'\]\s*\{[^}]*padding:\s*6px 8px 8px/s);
+    expect(css).toMatch(/\[data-as='chat-panel'\]\[data-variant='bubble'\] \[data-as='chat-composer-row'\]\s*\{[^}]*padding:\s*6px 8px/s);
   });
 });

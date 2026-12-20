@@ -79,6 +79,11 @@ style, the reported face width/height also drives the window envelope: main
 resizes the overlay to the face plus its per-side glow padding, so the
 unused part of the window no longer covers windows behind it.
 
+Settings → Hub keeps HUD appearance compact: the style, position/dock-side,
+Look preset and HUD size fields are `Combobox` visual-grid popups carrying
+preview glyphs/swatches/size shapes, with the selected preview shown in the
+trigger.
+
 The HUD right-click menu is the native `buildSpeechHudMenuTemplate`:
 assistant, **HUD settings** (Hub tab), **Speech settings** (Voice tab),
 Look, Size (Compact/Comfort/Large plus Custom → HUD settings), quick

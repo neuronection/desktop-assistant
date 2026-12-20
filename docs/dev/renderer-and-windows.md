@@ -137,7 +137,10 @@ windows).
   Tools). Expanded launcher uses the same workspace primitives with the
   `expanded` variant (bubble panel, history-only sidebar, no inspector or
   minimize/fullscreen), so transcript, composer stack, topbar actions and
-  sidebar rows stay one implementation. Both topbars group actions in the
+  sidebar rows stay one implementation; its chrome is tuned tighter in
+  `chat-app.css` (36 px header strip with 28 px controls, composer footer
+  6/8 px padding, 28 px model/speak controls) so the transcript keeps the
+  vertical space. Both topbars group actions in the
   same order: sidebar/history toggle → title → New conversation (expanded
   only) / inspector (desktop only) → Settings → segmented View switcher →
   divider → window controls/hide; the launcher’s history search row omits
@@ -280,11 +283,19 @@ hide-on-blur closes the window mid-dialog.
 - Dropdowns are the library `Combobox`, never a native `<select>`: native
   popups are OS-drawn and ignore the app theme. Use the shared
   `SelectField` (`settings-react/tabs/fields.tsx`) — label + combobox +
-  hint, with optional `searchLabel`/`searchPlaceholder`/`emptyLabel` — or
-  `Combobox` directly for label-less/compact cases. `shared/languageOptions.ts`
-  owns the STT language codes/labels, searchable language options and the
-  localized search labels reused by Settings, the wizard and the pack surface
-  renderer.
+  hint, with optional `searchLabel`/`searchPlaceholder`/`emptyLabel` and the
+  visual-picker props (`layout`, `gridColumns`, `hideSearch`, option
+  `preview` nodes) — or `Combobox` directly for label-less/compact cases.
+  Settings → Hub uses the visual grid popup for HUD style, position/dock
+  side, Look presets and HUD size (glyphs/swatches/size shapes, selected
+  preview in the trigger); verification mode, automation kind/rhythm and
+  web-search behavior use `hideSearch`. `shared/languageOptions.ts` owns the
+  STT language codes/labels, searchable language options and the localized
+  search labels reused by Settings, the wizard and the pack surface
+  renderer. Desktop consumes unreleased `@neuronection/assistant-ui`
+  0.101.0 features through the packed-tarball overlay until that release
+  publishes; the manifest pin moves now and the lockfile catches up at
+  publish.
 - Every new panel gets an axe scan in `tests/a11y-settings-app.test.tsx`.
 - Layout is the shared `DesktopWindowFrame` (`shared/DesktopWindowFrame.tsx`)
   with the desktop shell/sidebar primitives from `styles/desktop.css`, a
@@ -341,3 +352,8 @@ Frameless + rounded corners is a hard product trait. Transparency is
 progressive enhancement — never regress rounded corners when touching
 `window.ts`. A CSS `box-shadow` on a full-window root paints into the
 rounded-corner notches; the window edge comes from the root `border`.
+Scrollbars are family-owned: `@neuronection/assistant-ui` tokens
+(`--as-scrollbar-size`, `--as-scrollbar-thumb`, `-hover`, `-active`,
+`--as-scrollbar-track`) and global `styles.css` rules draw one slim pill
+across every window — do not re-style `::-webkit-scrollbar` or
+`scrollbar-width` in app CSS except to hide one deliberately (`.no-scrollbar`).

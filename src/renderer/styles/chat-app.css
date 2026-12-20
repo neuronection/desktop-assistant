@@ -19,25 +19,6 @@ body {
    Entrance/exit classes live in motion.css (plan 12 D7) and respect
    prefers-reduced-motion there. */
 
-/* Slim scrollbars for the launcher response panel and transcript — the
-   native scrollbar's step arrows visually break the rounded panels. */
-.da-rise::-webkit-scrollbar,
-.da-rise *::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
-}
-
-.da-rise::-webkit-scrollbar-thumb,
-.da-rise *::-webkit-scrollbar-thumb {
-  background: color-mix(in srgb, var(--as-fg) 28%, transparent);
-  border-radius: 999px;
-}
-
-.da-rise::-webkit-scrollbar-track,
-.da-rise *::-webkit-scrollbar-track {
-  background: transparent;
-}
-
 /* Scrollbar suppression for panels whose content fits once the window
    finishes resizing — hides the transient overflow flash while the eased
    resize catches up with the rendered response. */
@@ -62,6 +43,53 @@ body {
 
 .chat-drag-root [data-as='chat-panel-header'] button {
   cursor: pointer;
+}
+
+/* Expanded launcher chrome: a slimmer 36px drag strip and a tighter
+   composer footer so the transcript gets the vertical room. */
+[data-as='chat-panel'][data-variant='bubble'] [data-as='chat-panel-header'] {
+  min-height: 36px;
+  padding: 4px 10px;
+  gap: 6px;
+}
+
+[data-as='chat-panel'][data-variant='bubble'] .da-desktop-topbar {
+  gap: 6px;
+}
+
+[data-as='chat-panel'][data-variant='bubble'] .da-view-switcher {
+  padding: 1px;
+}
+
+[data-as='chat-panel'][data-variant='bubble'] .da-view-switcher-button {
+  width: 24px;
+  height: 24px;
+}
+
+[data-as='chat-panel'][data-variant='bubble'] [data-as='chat-panel-composer'] {
+  padding: 6px 8px 8px;
+}
+
+[data-as='chat-panel'][data-variant='bubble'] [data-as='chat-composer-row'] {
+  gap: 6px;
+  padding: 6px 8px;
+}
+
+[data-as='chat-panel'][data-variant='bubble'] [data-as='chat-composer-row'] textarea {
+  min-height: 1.5rem;
+  padding-block: 0.125rem;
+  line-height: 1.5;
+}
+
+[data-as='chat-panel'][data-variant='bubble'] .da-context-model [data-as='combobox'] {
+  min-height: 28px;
+  height: 28px;
+  padding-block: 0;
+}
+
+[data-as='chat-panel'][data-variant='bubble'] .da-desktop-context-bar .da-desktop-icon-button {
+  width: 28px;
+  height: 28px;
 }
 
 /* ChatPanel's actions wrapper scrolls horizontally for narrow headers; its

@@ -20,6 +20,7 @@ function CommandGlyph({ entry }: { entry: CommandEntry }): JSX.Element {
 import { TEXT, interpolate } from '@shared/constants/text';
 import { invalidateCommandCatalog, loadCommandCatalog } from '@renderer/chat-react/commandSource';
 import { Switch } from '../tools/shared';
+import { SelectField } from './fields';
 
 export interface CommandsTabProps {
   config: AppConfig;
@@ -284,20 +285,17 @@ export function CommandsTab({ config, updateConfig, focusCommandId }: CommandsTa
       </section>
 
       <section className="rounded-xl border border-[var(--as-border)] p-3">
-        <h3 className="mb-2 text-sm font-semibold">{TEXT.COMMANDS_WEB_TITLE}</h3>
-        <div className="flex gap-1">
-          {(['inline', 'browser'] as const).map((mode) => (
-            <Button
-              key={mode}
-              variant={commands.web.behavior === mode ? 'default' : 'outline'}
-              size="sm"
-              aria-pressed={commands.web.behavior === mode}
-              onClick={() => patch({ web: { ...commands.web, behavior: mode } })}
-            >
-              {mode === 'inline' ? TEXT.COMMANDS_WEB_INLINE : TEXT.COMMANDS_WEB_BROWSER}
-            </Button>
-          ))}
-        </div>
+        <SelectField
+          id="commands-web-behavior"
+          label={TEXT.COMMANDS_WEB_TITLE}
+          value={commands.web.behavior}
+          onChange={(next) => patch({ web: { ...commands.web, behavior: next as 'inline' | 'browser' } })}
+          options={[
+            { value: 'inline', label: TEXT.COMMANDS_WEB_INLINE },
+            { value: 'browser', label: TEXT.COMMANDS_WEB_BROWSER },
+          ]}
+          hideSearch
+        />
       </section>
 
       <section className="rounded-xl border border-[var(--as-border)] p-3">

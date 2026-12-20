@@ -73,8 +73,6 @@ body {
   padding: 8px 10px 12px;
   overflow-y: auto;
   overscroll-behavior: contain;
-  scrollbar-width: thin;
-  scrollbar-color: color-mix(in srgb, var(--as-fg) 24%, transparent) transparent;
 }
 
 .da-settings-nav-section + .da-settings-nav-section {
@@ -179,8 +177,6 @@ body {
   flex: 1 1 auto;
   overflow-y: auto;
   overscroll-behavior: contain;
-  scrollbar-width: thin;
-  scrollbar-color: color-mix(in srgb, var(--as-fg) 24%, transparent) transparent;
 }
 
 .da-settings-content-inner {
