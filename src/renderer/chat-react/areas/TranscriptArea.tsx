@@ -1,4 +1,4 @@
-import type { JSX, ReactNode, RefObject } from 'react';
+import { useLayoutEffect, useState, type JSX, type ReactNode, type RefObject } from 'react';
 import { ChatMessage } from '@neuronection/assistant-ui/chat-message';
 import { ChatTranscript } from '@neuronection/assistant-ui/chat-transcript';
 import { MarkdownSurface } from '@neuronection/assistant-ui/chat-markdown';
@@ -12,6 +12,13 @@ import { MiniAppRunCard } from '../MiniAppRunCard';
 import { TraceTimeline, ExpandableTraceMeta } from '../TraceTimeline';
 import { SCROLL_STICK_THRESHOLD_PX } from '../launcherLayout';
 import { useTranscriptResponseAnchor } from '../useTranscriptResponseAnchor';
+import {
+  findTranscriptResponseRow,
+  findTranscriptScrollContainer,
+  measureTranscriptAnchorVisibility,
+  transcriptAnchorContent,
+  type TranscriptAnchorVisibility,
+} from '../transcriptScroll';
 import type { TurnTraceSnapshot } from '../turnTraceStore';
 import type { TurnMetadata } from '@shared/schema/turnMetadata';
 import { TEXT } from '@shared/constants/text';
@@ -82,8 +89,49 @@ export function TranscriptArea({
     scopeKey,
     autoScroll,
   });
+  const [anchorVisibility, setAnchorVisibility] = useState<TranscriptAnchorVisibility | null>(null);
+
+  useLayoutEffect(() => {
+    const target = liveView !== null
+      ? { live: true, messageId: null as string | null }
+      : anchor.anchorMessageId !== null
+        ? { live: false, messageId: anchor.anchorMessageId }
+        : null;
+    if (!target) {
+      setAnchorVisibility(null);
+      return undefined;
+    }
+    const root = transcriptRef.current;
+    const update = (): void => {
+      const next = measureTranscriptAnchorVisibility(root, target);
+      setAnchorVisibility((previous) =>
+        previous && next && previous.atTop === next.atTop && previous.fits === next.fits ? previous : next
+      );
+    };
+    update();
+    const scroller = findTranscriptScrollContainer(root);
+    const row = findTranscriptResponseRow(root, target);
+    const content = transcriptAnchorContent(row);
+    let observer: ResizeObserver | undefined;
+    if (typeof ResizeObserver !== 'undefined' && scroller && content) {
+      observer = new ResizeObserver(update);
+      observer.observe(scroller);
+      observer.observe(content);
+    }
+    scroller?.addEventListener('scroll', update, { passive: true });
+    return () => {
+      observer?.disconnect();
+      scroller?.removeEventListener('scroll', update);
+    };
+  }, [transcriptRef, liveView, anchor.anchorMessageId]);
+
   return (
-    <div data-no-drag className="contents">
+    <div
+      data-no-drag
+      className="contents"
+      data-transcript-anchor-top={anchorVisibility?.atTop ? 'true' : undefined}
+      data-transcript-anchor-fits={anchorVisibility?.fits ? 'true' : undefined}
+    >
       <ChatTranscript
         ref={transcriptRef}
         autoScroll={anchor.autoScrollActive}

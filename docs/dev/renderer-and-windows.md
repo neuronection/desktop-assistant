@@ -120,6 +120,12 @@ windows).
   top and the slot is kept through the live-to-saved handoff so the answer
   fills downward without a jump. Auto-scroll stays off until the streaming
   text fills the viewport, then follows the tail when enabled.
+  `measureTranscriptAnchorVisibility` compares the anchored reply's content
+  height against the padded viewport and whether its row still starts at
+  the top: while the reply starts at the top the library top-fade mask is
+  suppressed, and while the whole reply fits the reserved slot is treated
+  as synthetic space — the jump-to-latest pill is hidden so a fully visible
+  reply never shows a scroll-down arrow or unread badge.
 - **Desktop** — full three-zone shell rendered from the same
   `ChatWorkspace` as expanded launcher, with the `desktop` UX variant: a
   collapsible sidebar (expanded 256 px / 64 px icon rail; refactor state

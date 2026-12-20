@@ -154,6 +154,19 @@ body {
   min-height: var(--da-transcript-response-space, 0px);
 }
 
+/* The anchor reserves a viewport of space below the latest reply so its first
+   line can sit at the top. While that reply starts at the viewport top, the
+   library's top fade would mask its own first lines, and while it fits
+   entirely the reserved space looks like unseen messages below — hide both. */
+[data-transcript-anchor-top='true'] [data-as='chat-transcript'][data-fade-top='true'] > [role='log'] {
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+
+[data-transcript-anchor-fits='true'] [data-as='chat-transcript'] > button.left-0 {
+  display: none;
+}
+
 .da-view-switcher {
   display: inline-flex;
   align-items: center;

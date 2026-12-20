@@ -2,6 +2,8 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { useRef } from 'react';
 import { cleanup, render, waitFor } from '@testing-library/react';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { useTranscriptResponseAnchor } from '@renderer/chat-react/useTranscriptResponseAnchor';
 
 function Harness({
@@ -121,5 +123,17 @@ describe('useTranscriptResponseAnchor', () => {
 
     rerender(<Harness live generating latestAssistantId="a1" autoScroll />);
     expect(root.getAttribute('data-auto-scroll')).toBe('false');
+  });
+});
+
+describe('anchored reply chrome', () => {
+  it('suppresses the library top fade and jump pill while the anchored reply is fully visible', () => {
+    const css = readFileSync(resolve(__dirname, '../src/renderer/styles/chat-app.css'), 'utf8');
+    expect(css).toMatch(
+      /\[data-transcript-anchor-top='true'\] \[data-as='chat-transcript'\]\[data-fade-top='true'\] > \[role='log'\]\s*\{[^}]*mask-image:\s*none/s
+    );
+    expect(css).toMatch(
+      /\[data-transcript-anchor-fits='true'\] \[data-as='chat-transcript'\] > button\.left-0\s*\{[^}]*display:\s*none/s
+    );
   });
 });
