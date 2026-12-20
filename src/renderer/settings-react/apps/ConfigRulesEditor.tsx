@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactElement } from 'react';
 import { Badge } from '@neuronection/assistant-ui/badge';
 import { Button } from '@neuronection/assistant-ui/button';
+import { Combobox } from '@neuronection/assistant-ui/combobox';
 import { Input } from '@neuronection/assistant-ui/input';
 import { interpolate, TEXT } from '@shared/constants/text';
 import {
@@ -424,17 +425,20 @@ function RuleDraftingInner({ view, onAdd }: { view: MiniAppView; onAdd: (list: '
           placeholder={TEXT.MINIAPPS_RULES_DRAFT_INPUT_ARIA}
           className="w-72"
         />
-        <select
-          aria-label={TEXT.MINIAPPS_RULES_DRAFT_LIST_ARIA}
-          data-testid="rules-draft-list"
-          className="rounded-md border border-[var(--as-border)] bg-[var(--as-background)] px-2 py-1 text-xs"
-          value={list}
-          onChange={(event) => setList(event.target.value as 'keep' | 'ask' | 'candidate')}
-        >
-          <option value="keep">{listLabels.keep}</option>
-          <option value="ask">{listLabels.ask}</option>
-          <option value="candidate">{listLabels.candidate}</option>
-        </select>
+        <div data-testid="rules-draft-list" className="w-40">
+          <Combobox
+            id="rules-draft-list-input"
+            hideLabel
+            label={TEXT.MINIAPPS_RULES_DRAFT_LIST_ARIA}
+            options={[
+              { value: 'keep', label: listLabels.keep },
+              { value: 'ask', label: listLabels.ask },
+              { value: 'candidate', label: listLabels.candidate },
+            ]}
+            value={list}
+            onChange={(value) => setList(value as 'keep' | 'ask' | 'candidate')}
+          />
+        </div>
         <Button size="sm" variant="outline" disabled={busy || intent.trim().length === 0} onClick={() => void draft()} data-testid="rules-draft-go">
           {TEXT.MINIAPPS_RULES_DRAFT_BUTTON}
         </Button>

@@ -44,12 +44,12 @@ const CATALOG: CommandCatalogSnapshot = {
   pins: [],
 };
 
-function mockApi() {
+function mockApi(uiState: Record<string, unknown> = {}) {
   window.electronAPI = {
     loadConfig: vi.fn(async () => ({ ...DEFAULT_CONFIG }) as AppConfig),
     onConfigUpdate: vi.fn(() => () => {}),
     getConversationById: vi.fn(async () => null),
-    getUiState: vi.fn(async () => ({})),
+    getUiState: vi.fn(async () => uiState),
     saveUiState: vi.fn(async () => {}),
     getAllConversations: vi.fn(async () => []),
     onTurnEvent: vi.fn(() => () => {}),
@@ -74,8 +74,8 @@ function mockApi() {
   } as unknown as typeof window.electronAPI;
 }
 
-async function renderExpanded(): Promise<HTMLElement> {
-  mockApi();
+async function renderExpanded(uiState: Record<string, unknown> = {}): Promise<HTMLElement> {
+  mockApi(uiState);
   const { container } = render(<StrictMode><ChatApp onThemeChange={vi.fn()} /></StrictMode>);
   const textarea = await screen.findByRole('textbox');
   fireEvent.change(textarea, { target: { value: 'hello' } });
@@ -105,15 +105,16 @@ describe('launcher expanded mode', () => {
     expect(container.querySelector('aside')).toBeNull();
   });
 
-  it('has no composer dropdown in expand mode — one view switcher in the top menu', async () => {
+  it('has no composer dropdown in expand mode — one segmented view switcher in the header', async () => {
     const container = await renderExpanded();
 
     expect(screen.queryByRole('button', { name: 'More' })).toBeNull();
-    const switcher = screen.getByRole('button', { name: TEXT.SWITCH_VIEW_ARIA });
-    expect(switcher.textContent).toContain(TEXT.VIEW_EXPANDED);
+    expect(screen.getByRole('group', { name: TEXT.SWITCH_VIEW_ARIA })).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: new RegExp(TEXT.VIEW_EXPANDED) }).getAttribute('aria-pressed')
+    ).toBe('true');
 
-    fireEvent.click(switcher);
-    fireEvent.click(screen.getByRole('menuitemradio', { name: new RegExp(TEXT.VIEW_COMPACT) }));
+    fireEvent.click(screen.getByRole('button', { name: new RegExp(TEXT.VIEW_COMPACT) }));
     await waitFor(() => expect(container.querySelector('[data-as="chat-panel-header"]')).toBeNull());
     expect(container.querySelector('aside')).toBeNull();
   });
@@ -128,29 +129,36 @@ describe('launcher expanded mode', () => {
     expect(within(group).getByRole('button', { name: TEXT.INSPECTOR_SPEAK })).toBeTruthy();
   });
 
-  it('keeps Clear out of the panel header and at the foot of the history rail', async () => {
+  it('keeps Clear out of the panel header and the history rail footer', async () => {
     const container = await renderExpanded();
     expect(screen.queryByRole('button', { name: TEXT.LAUNCHER_CLEAR_CONVERSATION })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: TEXT.LAUNCHER_HISTORY_SHOW }));
-    await waitFor(() => expect(container.querySelector('[data-testid="clear-conversation"]')).toBeTruthy());
-    const clear = container.querySelector('[data-testid="clear-conversation"]') as HTMLButtonElement;
-    expect(clear.getAttribute('aria-label')).toBe(TEXT.LAUNCHER_CLEAR_CONVERSATION);
-    expect(clear.disabled).toBe(false);
+    await waitFor(() => expect(container.querySelector('.da-sidebar-footer')).toBeTruthy());
+    expect(container.querySelector('[data-testid="clear-conversation"]')).toBeNull();
+    expect(container.querySelector('[data-testid="duplicate-conversation"]')).toBeNull();
   });
 
-  it('persists the expanded history rail visibility', async () => {
-    await renderExpanded();
+  it('opens the history rail closed by default even when a previous session stored it open', async () => {
+    const container = await renderExpanded({ launcherHistoryVisible: true });
+    expect(container.querySelector('aside')).toBeNull();
+    expect(screen.getByRole('button', { name: TEXT.LAUNCHER_HISTORY_SHOW }).getAttribute('aria-pressed')).toBe('false');
+
     fireEvent.click(screen.getByRole('button', { name: TEXT.LAUNCHER_HISTORY_SHOW }));
-    await waitFor(() =>
-      expect(window.electronAPI.saveUiState as ReturnType<typeof vi.fn>).toHaveBeenCalledWith({ launcherHistoryVisible: true })
-    );
+    await waitFor(() => expect(container.querySelector('aside')).toBeTruthy());
+    expect(window.electronAPI.saveUiState).not.toHaveBeenCalled();
+
+    fireEvent.keyDown(document, { key: 'e', ctrlKey: true });
+    await waitFor(() => expect(container.querySelector('[data-as="chat-panel-header"]')).toBeNull());
+    fireEvent.keyDown(document, { key: 'e', ctrlKey: true });
+    await screen.findByRole('button', { name: 'New conversation' });
+    expect(container.querySelector('aside')).toBeNull();
+    expect(screen.getByRole('button', { name: TEXT.LAUNCHER_HISTORY_SHOW }).getAttribute('aria-pressed')).toBe('false');
   });
 
-  it('shows the fixed in-window chords on the view switcher cards', async () => {
+  it('shows the fixed in-window chords on the view switcher segments', async () => {
     await renderExpanded();
-    fireEvent.click(screen.getByRole('button', { name: TEXT.SWITCH_VIEW_ARIA }));
-    expect(screen.getByRole('menuitemradio', { name: new RegExp(TEXT.VIEW_EXPANDED) }).textContent).toContain('Ctrl+E');
-    expect(screen.getByRole('menuitemradio', { name: new RegExp(TEXT.VIEW_DESKTOP) }).textContent).toContain('Ctrl+D');
+    expect(screen.getByRole('button', { name: new RegExp(TEXT.VIEW_EXPANDED) }).getAttribute('title')).toContain('Ctrl+E');
+    expect(screen.getByRole('button', { name: new RegExp(TEXT.VIEW_DESKTOP) }).getAttribute('title')).toContain('Ctrl+D');
   });
 
   it('keeps hide-to-tray as the only window control in the top menu — no minimize', async () => {

@@ -93,7 +93,15 @@ Everything executes in `HubService`:
 - **Open assistant** shows the launcher; it is also a fixed idle dock
   segment (priority 97, between the chevron and the mic).
 - **Hide hub** sets a transient `hubHidden` bit in `WindowManager`;
-  **Show the HUD** in the tray clears it and force-shows the HUD.
+  **Show the HUD** in the tray clears it and force-shows the HUD. The tray
+  mirrors the same state through `WindowManager.speechHudStatus()`
+  (`speechHudStatus` provider on `TrayManager`): a disabled status line
+  (`HUD: {style} · {state}` with Visible/Ready/Off/Hidden (chat open)), the
+  dynamic **Hide the HUD** / **Show the HUD** toggle, plus **HUD style** and
+  **When to show the HUD** radio submenus. Choosing a posture calls
+  `setSpeechHudPosture` and clears `hubHidden`/`hubForceShow` through
+  `resetSpeechHudOverrides` so the config posture drives visibility;
+  `hud-status-changed` rebuilds the menu.
 - Results are pushed as `hub:result` to the overlay (dock preview) and
   the popover (full result). `HubService` keeps the last readable result;
   clicking the dock line or the result's Open button runs

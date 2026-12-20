@@ -32,6 +32,9 @@ export interface SelectFieldProps {
   allowCreate?: boolean;
   createLabel?: (term: string) => string;
   placeholder?: string;
+  searchLabel?: string;
+  searchPlaceholder?: string;
+  emptyLabel?: string;
 }
 
 export function SelectField({
@@ -46,6 +49,9 @@ export function SelectField({
   allowCreate,
   createLabel,
   placeholder,
+  searchLabel,
+  searchPlaceholder,
+  emptyLabel,
 }: SelectFieldProps): JSX.Element {
   return (
     <div className="space-y-1">
@@ -61,6 +67,9 @@ export function SelectField({
         allowCreate={allowCreate}
         createLabel={createLabel}
         placeholder={placeholder}
+        searchLabel={searchLabel}
+        searchPlaceholder={searchPlaceholder}
+        emptyLabel={emptyLabel}
       />
       {hint && <p className="text-xs opacity-60">{hint}</p>}
     </div>

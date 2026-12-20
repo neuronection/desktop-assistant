@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import axe from 'axe-core';
 import { ChatApp } from '@renderer/chat-react/ChatApp';
 import { DesktopApp } from '@renderer/chat-react/DesktopApp';
@@ -144,7 +144,12 @@ describe('branching axe scans (plan 40 S3)', () => {
     api.sync('conv-1');
     fireEvent.keyDown(document, { key: 'e', ctrlKey: true });
     await screen.findByText('original question');
-    fireEvent.click(screen.getByLabelText(TEXT.CHAT_EDIT_MESSAGE));
+    const userMessage = screen.getByText('original question').closest('[data-as="chat-message"]') as HTMLElement;
+    fireEvent.pointerDown(within(userMessage).getByRole('button', { name: TEXT.CHAT_MESSAGE_ACTIONS }), {
+      button: 0,
+      ctrlKey: false,
+    });
+    fireEvent.click(await screen.findByRole('menuitem', { name: TEXT.CHAT_EDIT_MESSAGE }));
     await waitFor(() =>
       expect(screen.getAllByLabelText(TEXT.CHAT_EDIT_MESSAGE).some((element) => element.tagName === 'TEXTAREA')).toBe(true)
     );

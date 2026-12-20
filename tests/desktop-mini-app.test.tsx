@@ -1,11 +1,13 @@
 // @vitest-environment jsdom
 import { describe, it, expect, afterEach, beforeAll, vi } from 'vitest';
-import { cleanup, render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { cleanup, render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import axe from 'axe-core';
 import { DesktopApp } from '@renderer/chat-react/DesktopApp';
 import { DEFAULT_CONFIG } from '@shared/config/AppConfig';
 import { TEXT } from '@shared/constants/text';
 import type { CommandCatalogSnapshot } from '@shared/turns';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 
 beforeAll(() => {
   if (!('ResizeObserver' in window)) {
@@ -95,12 +97,16 @@ function mockApi() {
     cancelTurn: vi.fn(async () => {}),
     resumeTurn: vi.fn(async () => true),
     resizeWindow: vi.fn(),
+    beginWindowMove: vi.fn(),
+    updateWindowMove: vi.fn(),
+    endWindowMove: vi.fn(),
     hideWindow: vi.fn(),
     minimizeWindow: vi.fn(async () => {}),
     toggleFullScreenWindow: vi.fn(async () => true),
     toggleMaximizeWindow: vi.fn(async () => {}),
     updateConversation: vi.fn(async () => ({})),
     duplicateConversation: vi.fn(async () => ({ id: 'copy-1', title: 'Copy of New Conversation' })),
+    clearMessagesByConversation: vi.fn(async () => {}),
     saveFile: vi.fn(async () => ({ success: true })),
     openDesktop: vi.fn(async () => {}),
     openLauncher: vi.fn(async () => {}),
@@ -223,17 +229,17 @@ describe('desktop mini apps', () => {
     expect(screen.getByRole('button', { name: TEXT.LAUNCHER_HISTORY_HIDE }).getAttribute('aria-pressed')).toBe('true');
   });
 
-  it('keeps Clear out of the title bar and at the foot of the conversation rail', async () => {
+  it('keeps conversation actions out of the title bar and rail footer', async () => {
     mockApi();
     render(<DesktopApp />);
     await screen.findByLabelText('Conversations');
-    expect(screen.queryByRole('button', { name: 'Clear' })).toBeNull();
-    const clear = screen.getByTestId('clear-conversation');
-    expect(clear.getAttribute('aria-label')).toBe(TEXT.LAUNCHER_CLEAR_CONVERSATION);
-    expect((clear as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.queryByRole('button', { name: TEXT.CLEAR_BUTTON })).toBeNull();
+    expect(screen.queryByTestId('clear-conversation')).toBeNull();
+    expect(screen.queryByTestId('duplicate-conversation')).toBeNull();
+    expect(screen.getByText(new RegExp(`^${TEXT.DESKTOP_LOCAL_BADGE}`))).toBeTruthy();
   });
 
-  it('groups the rail by date and offers rename and export on each conversation', async () => {
+  it('groups the rail by date and offers rename, duplicate, export, clear and delete on each conversation', async () => {
     const api = mockApi();
     const today = new Date().toISOString();
     const earlier = new Date(Date.now() - 3 * 86_400_000).toISOString();
@@ -253,7 +259,9 @@ describe('desktop mini apps', () => {
     };
 
     openRowMenu(0);
-    fireEvent.click(await screen.findByRole('menuitem', { name: TEXT.DESKTOP_SESSION_RENAME }));
+    expect(await screen.findByRole('menuitem', { name: TEXT.CONVERSATION_DUPLICATE })).toBeTruthy();
+    expect(screen.getByRole('menuitem', { name: TEXT.LAUNCHER_CLEAR_CONVERSATION })).toBeTruthy();
+    fireEvent.click(screen.getByRole('menuitem', { name: TEXT.DESKTOP_SESSION_RENAME }));
     const input = await screen.findByRole('textbox', { name: 'Conversation title' });
     fireEvent.change(input, { target: { value: 'Renamed chat' } });
     fireEvent.keyDown(input, { key: 'Enter' });
@@ -268,6 +276,44 @@ describe('desktop mini apps', () => {
     expect(await screen.findByText(TEXT.CONFIRM_DELETE_TITLE)).toBeTruthy();
   });
 
+  it('duplicates and clears a conversation from its row action menu', async () => {
+    const api = mockApi();
+    api.getAllConversations = vi.fn(async () => [
+      { id: 'c1', title: 'Today chat', updatedAt: new Date().toISOString() },
+      { id: 'c2', title: 'Older chat', updatedAt: new Date(Date.now() - 3 * 86_400_000).toISOString() },
+    ]) as never;
+    api.getConversationById = vi.fn(async (id: string) => ({
+      id,
+      title: id === 'c1' ? 'Today chat' : id === 'c2' ? 'Older chat' : 'Copy',
+      messages: [],
+      createdAt: new Date(),
+      updatedAt: new Date(),
+      isArchived: false,
+    })) as never;
+    render(<DesktopApp />);
+    await screen.findByText('Today chat');
+
+    const menuFor = async (title: string) => {
+      const row = screen.getByText(title).closest('.da-session-row') as HTMLElement;
+      fireEvent.pointerDown(within(row).getByRole('button', { name: TEXT.DESKTOP_SESSION_ACTIONS }), {
+        button: 0,
+        ctrlKey: false,
+      });
+      return screen.findByRole('menu');
+    };
+
+    await menuFor('Today chat');
+    fireEvent.click(screen.getByRole('menuitem', { name: TEXT.CONVERSATION_DUPLICATE }));
+    await waitFor(() => expect(api.duplicateConversation).toHaveBeenCalledWith('c1'));
+
+    await menuFor('Older chat');
+    fireEvent.click(screen.getByRole('menuitem', { name: TEXT.LAUNCHER_CLEAR_CONVERSATION }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText(TEXT.CONFIRM_CLEAR_TITLE)).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole('button', { name: TEXT.CLEAR_BUTTON }));
+    await waitFor(() => expect(api.clearMessagesByConversation).toHaveBeenCalledWith('c2'));
+  });
+
   it('maximizes on a title-bar double-click, but not on its buttons', async () => {
     const api = mockApi();
     const { container } = render(<DesktopApp />);
@@ -280,10 +326,37 @@ describe('desktop mini apps', () => {
     expect(api.toggleMaximizeWindow).toHaveBeenCalledTimes(1);
   });
 
-  it('duplicates the conversation from the rail footer and opens the copy', async () => {
+  it('leaves desktop window dragging to the native title-bar drag region', async () => {
+    const api = mockApi();
+    const { container } = render(<DesktopApp />);
+    await screen.findByRole('textbox');
+    const header = container.querySelector("[data-as='chat-panel-header']") as HTMLElement;
+    fireEvent.pointerDown(header, { button: 0, screenX: 10, screenY: 10 });
+    fireEvent.pointerMove(window, { screenX: 40, screenY: 30 });
+    fireEvent.pointerUp(window);
+    expect(api.beginWindowMove).not.toHaveBeenCalled();
+    expect(api.updateWindowMove).not.toHaveBeenCalled();
+    expect(api.endWindowMove).not.toHaveBeenCalled();
+
+    const css = readFileSync(resolve(__dirname, '../src/renderer/styles/desktop.css'), 'utf8');
+    expect(css).toMatch(
+      /\.da-desktop-shell \[data-as='chat-panel-header'\],\s*\.da-desktop-shell \.da-sidebar-header\s*\{[^}]*-webkit-app-region:\s*drag/s
+    );
+    expect(css).toMatch(
+      /\.da-desktop-shell \[data-as='chat-panel-header'\] button,[\s\S]*?-webkit-app-region:\s*no-drag/s
+    );
+    expect(css).toMatch(
+      /\.da-desktop-shell \.da-sidebar-header button,[\s\S]*?-webkit-app-region:\s*no-drag/s
+    );
+  });
+
+  it('duplicates the conversation from its row action menu and opens the copy', async () => {
     const api = mockApi();
     let delivered = false;
     const transcriptMessage = { id: 'm1', role: 'assistant', content: 'Hi', createdAt: new Date().toISOString() };
+    api.getAllConversations = vi.fn(async () =>
+      delivered ? [{ id: 'real-1', title: 'Real chat', updatedAt: new Date().toISOString() }] : []
+    ) as never;
     api.getConversationById = vi.fn(async (id: string) => ({
       id,
       title: id === 'real-1' ? 'Real chat' : 'Copy',
@@ -296,8 +369,6 @@ describe('desktop mini apps', () => {
     ) as never;
     render(<DesktopApp />);
     const input = await screen.findByRole('textbox');
-    const footer = await screen.findByTestId('duplicate-conversation');
-    expect((footer as HTMLButtonElement).disabled).toBe(true);
 
     fireEvent.change(input, { target: { value: 'hello' } });
     fireEvent.keyDown(input, { key: 'Enter' });
@@ -307,9 +378,14 @@ describe('desktop mini apps', () => {
     delivered = true;
     api.emitTurn({ tempMessageId: 'turn_1', conversationId: 'real-1', seq: 3, phase: 'finished' } as TurnEvent);
 
-    await waitFor(() => expect((screen.getByTestId('duplicate-conversation') as HTMLButtonElement).disabled).toBe(false));
     await waitFor(() => expect(api.getConversationById).toHaveBeenCalledWith('real-1'));
-    fireEvent.click(screen.getByTestId('duplicate-conversation'));
+    const aside = await screen.findByLabelText('Conversations');
+    const row = (await within(aside).findByText('Real chat')).closest('.da-session-row') as HTMLElement;
+    fireEvent.pointerDown(within(row).getByRole('button', { name: TEXT.DESKTOP_SESSION_ACTIONS }), {
+      button: 0,
+      ctrlKey: false,
+    });
+    fireEvent.click(await screen.findByRole('menuitem', { name: TEXT.CONVERSATION_DUPLICATE }));
     const listCallsBefore = api.getAllConversations.mock.calls.length;
     await waitFor(() => expect(api.duplicateConversation).toHaveBeenCalledWith('real-1'));
     await waitFor(() => expect(api.getConversationById).toHaveBeenCalledWith('copy-1'));
@@ -362,17 +438,15 @@ describe('desktop mini apps', () => {
     expect(screen.queryByPlaceholderText(/Type an expression/i)).toBeNull();
   });
 
-  it('hands off to the launcher window from the one view switcher', async () => {
+  it('hands off to the launcher window from the segmented view switcher', async () => {
     const api = mockApi();
     render(<DesktopApp />);
     await screen.findByRole('textbox');
-    const switcher = screen.getByRole('button', { name: TEXT.SWITCH_VIEW_ARIA });
-    expect(switcher.textContent).toContain(TEXT.VIEW_DESKTOP);
-    fireEvent.click(switcher);
-    fireEvent.click(screen.getByRole('menuitemradio', { name: new RegExp(TEXT.VIEW_COMPACT) }));
+    const switcher = screen.getByRole('group', { name: TEXT.SWITCH_VIEW_ARIA });
+    expect(within(switcher).getByRole('button', { name: new RegExp(TEXT.VIEW_DESKTOP) }).getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(within(switcher).getByRole('button', { name: new RegExp(TEXT.VIEW_COMPACT) }));
     expect(api.openLauncher).toHaveBeenCalledWith('compact', expect.any(String));
-    fireEvent.click(screen.getByRole('button', { name: TEXT.SWITCH_VIEW_ARIA }));
-    fireEvent.click(screen.getByRole('menuitemradio', { name: new RegExp(TEXT.VIEW_EXPANDED) }));
+    fireEvent.click(within(switcher).getByRole('button', { name: new RegExp(TEXT.VIEW_EXPANDED) }));
     expect(api.openLauncher).toHaveBeenCalledWith('expanded', expect.any(String));
     expect(screen.getByRole('textbox')).toBeTruthy();
   });

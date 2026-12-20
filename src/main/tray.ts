@@ -6,9 +6,9 @@ import { trayBadgeSupport } from '@shared/notifications';
 import { MainConfigService } from '@main/services/ConfigService';
 import { getAssetsPath } from '@main/utils/config';
 import { trayIconPathFor } from '@main/utils/trayIcon';
-import type { SpeechSnapshot } from '@shared/speech';
-import type { LiveSnapshot } from '@shared/live';
-import { SPEECH_HUD_STYLES, type SpeechHudStyle } from '@shared/speechHud';
+import { SPEECH_HUD_POSTURES, type SpeechHudPosture, type SpeechSnapshot } from '@shared/speech';
+import type { LiveSnapshot, LiveState } from '@shared/live';
+import { SPEECH_HUD_STYLES, type SpeechHudStatus, type SpeechHudStyle } from '@shared/speechHud';
 
 export class TrayManager extends EventEmitter {
   private tray: Tray | null = null;
@@ -18,6 +18,100 @@ export class TrayManager extends EventEmitter {
   private speechState: SpeechSnapshot | null = null;
   private speechReplayAvailable = false;
   private liveState: LiveSnapshot | null = null;
+  private hudStatusProvider: (() => SpeechHudStatus) | null = null;
+  private speechMenuKey = '';
+  private liveMenuKey = '';
+
+  public setHudStatusProvider(provider: (() => SpeechHudStatus) | null): void {
+    this.hudStatusProvider = provider;
+    this.refreshMenu();
+  }
+
+  private speechHudStatus(): SpeechHudStatus {
+    if (this.hudStatusProvider) {
+      return this.hudStatusProvider();
+    }
+    const voice = MainConfigService.getInstance().getConfig().voice;
+    return {
+      style: voice?.speechHudStyle ?? 'card',
+      posture: voice?.speechHudPosture ?? 'auto',
+      visible: false,
+      hiddenByUser: false,
+      forceShown: false,
+      chatSurfaceVisible: false,
+    };
+  }
+
+  private speechHudPostureLabel(posture: SpeechHudPosture): string {
+    switch (posture) {
+      case 'pinned':
+        return TEXT.VOICE_SPEECH_HUD_POSTURE_PINNED;
+      case 'never':
+        return TEXT.VOICE_SPEECH_HUD_POSTURE_NEVER;
+      default:
+        return TEXT.VOICE_SPEECH_HUD_POSTURE_AUTO;
+    }
+  }
+
+  private hudEnabled(status: SpeechHudStatus): boolean {
+    return !status.hiddenByUser && (status.posture !== 'never' || status.forceShown);
+  }
+
+  private hudStateLabel(status: SpeechHudStatus): string {
+    if (!this.hudEnabled(status)) {
+      return TEXT.TRAY_HUD_STATE_OFF;
+    }
+    if (status.visible) {
+      return TEXT.TRAY_HUD_STATE_VISIBLE;
+    }
+    if (status.chatSurfaceVisible) {
+      return TEXT.TRAY_HUD_STATE_CHAT_OPEN;
+    }
+    return TEXT.TRAY_HUD_STATE_READY;
+  }
+
+  private hudStatusLabel(status: SpeechHudStatus): string {
+    return interpolate(TEXT.TRAY_HUD_STATUS, {
+      style: this.speechHudStyleLabel(status.style),
+      state: this.hudStateLabel(status),
+    });
+  }
+
+  private liveStateLabel(state: LiveState): string {
+    switch (state) {
+      case 'arming':
+      case 'listening':
+        return TEXT.LIVE_STATE_LISTENING;
+      case 'transcribing':
+        return TEXT.VOICE_TRANSCRIBING;
+      case 'thinking':
+        return TEXT.LIVE_STATE_THINKING;
+      case 'preparing':
+        return TEXT.LIVE_STATE_PREPARING;
+      case 'speaking':
+        return TEXT.LIVE_STATE_SPEAKING;
+      case 'paused':
+        return TEXT.LIVE_STATE_PAUSED;
+      case 'error':
+        return TEXT.TRAY_LIVE_STATUS_ERROR;
+      default:
+        return TEXT.TRAY_LIVE_OFF;
+    }
+  }
+
+  private liveStatusLabel(): string {
+    const snapshot = this.liveState;
+    if (!snapshot || snapshot.state === 'idle') {
+      return TEXT.TRAY_LIVE_OFF;
+    }
+    if (snapshot.state === 'error') {
+      return TEXT.TRAY_LIVE_STATUS_ERROR;
+    }
+    return interpolate(TEXT.TRAY_LIVE_STATUS, {
+      state: this.liveStateLabel(snapshot.state),
+      mode: snapshot.downgraded ? TEXT.TRAY_LIVE_MODE_HALF : TEXT.TRAY_LIVE_MODE_FULL,
+    });
+  }
 
   private speechHudStyle(): SpeechHudStyle {
     return MainConfigService.getInstance().getConfig().voice?.speechHudStyle ?? 'card';
@@ -105,23 +199,34 @@ export class TrayManager extends EventEmitter {
     });
   }
 
+  private speechMenuSignature(snapshot: SpeechSnapshot | null): string {
+    return snapshot ? `${snapshot.state}|${snapshot.chunkIndex}|${snapshot.chunkCount}` : '';
+  }
+
+  private liveMenuSignature(snapshot: LiveSnapshot | null): string {
+    return snapshot ? `${snapshot.state}|${snapshot.downgraded}|${snapshot.reason ?? ''}` : '';
+  }
+
   /** Mirrors the bus into the tray (plan 58 S3b): labels, enablement, progress tooltip. */
   public setSpeechState(snapshot: SpeechSnapshot): void {
-    const previousState = this.speechState?.state;
     this.speechState = snapshot;
-    if (!this.tray) {
-      return;
-    }
-    this.tray.setToolTip(this.speechTooltip());
-    if (previousState !== snapshot.state) {
+    this.refreshTooltip();
+    const nextKey = this.speechMenuSignature(snapshot);
+    if (nextKey !== this.speechMenuKey) {
+      this.speechMenuKey = nextKey;
       this.updateTrayMenu();
     }
   }
 
-  /** Live presence drives Start/End enablement (no mic = no live). */
+  /** Live presence drives Start/End enablement and the live status/mode readout. */
   public setLiveState(snapshot: LiveSnapshot | null): void {
     this.liveState = snapshot;
-    this.updateTrayMenu();
+    this.refreshTooltip();
+    const nextKey = this.liveMenuSignature(snapshot);
+    if (nextKey !== this.liveMenuKey) {
+      this.liveMenuKey = nextKey;
+      this.updateTrayMenu();
+    }
   }
 
   /** A terminal live error still owns the session (End works, Start retries). */
@@ -143,7 +248,7 @@ export class TrayManager extends EventEmitter {
     }
   }
 
-  private speechTooltip(): string {
+  private speechStatusText(): string {
     const snapshot = this.speechState;
     if (!snapshot || snapshot.state === 'idle') {
       return TEXT.TRAY_TOOLTIP;
@@ -157,6 +262,22 @@ export class TrayManager extends EventEmitter {
 
   private speechActive(): boolean {
     return this.speechState !== null && this.speechState.state !== 'idle';
+  }
+
+  private refreshTooltip(): void {
+    if (!this.tray) {
+      return;
+    }
+    const activity =
+      this.liveState !== null && this.liveState.state !== 'idle'
+        ? this.liveStatusLabel()
+        : this.speechActive()
+          ? this.speechStatusText()
+          : null;
+    const base = activity ?? TEXT.TRAY_TOOLTIP;
+    const suffix =
+      this.unreadBadge > 0 ? ` ${interpolate(TEXT.TRAY_UNREAD, { count: this.unreadBadge })}` : '';
+    this.tray.setToolTip(`${base}${suffix}`);
   }
 
   private updateVersion: string | null = null;
@@ -185,6 +306,16 @@ export class TrayManager extends EventEmitter {
           ]
         : [];
 
+    const hudStatus = this.speechHudStatus();
+    const hudEnabled = this.hudEnabled(hudStatus);
+    const speechStatusEntry = this.speechActive()
+      ? [
+          {
+            label: this.speechStatusText(),
+            enabled: false,
+          },
+        ]
+      : [];
     const contextMenu = Menu.buildFromTemplate([
       {
         label: TEXT.TRAY_SHOW,
@@ -198,11 +329,38 @@ export class TrayManager extends EventEmitter {
           this.emit('hide-window');
         }
       },
+      { type: 'separator' },
       {
-        label: TEXT.HUB_TRAY_SHOW_HUB,
+        label: this.hudStatusLabel(hudStatus),
+        enabled: false,
+      },
+      {
+        label: hudEnabled ? TEXT.TRAY_HUD_HIDE : TEXT.HUB_TRAY_SHOW_HUB,
         click: () => {
-          this.emit('show-hud');
+          this.emit(hudEnabled ? 'hide-hud' : 'show-hud');
         }
+      },
+      {
+        label: TEXT.VOICE_SPEECH_HUD_STYLE,
+        submenu: SPEECH_HUD_STYLES.map((style) => ({
+          label: this.speechHudStyleLabel(style),
+          type: 'radio' as const,
+          checked: style === hudStatus.style,
+          click: () => {
+            this.emit('set-hud-style', style);
+          }
+        }))
+      },
+      {
+        label: TEXT.VOICE_SPEECH_HUD_POSTURE,
+        submenu: SPEECH_HUD_POSTURES.map((posture) => ({
+          label: this.speechHudPostureLabel(posture),
+          type: 'radio' as const,
+          checked: posture === hudStatus.posture,
+          click: () => {
+            this.emit('set-hud-posture', posture);
+          }
+        }))
       },
       { type: 'separator' },
       {
@@ -226,6 +384,7 @@ export class TrayManager extends EventEmitter {
       ...updateEntry,
       ...setupEntry,
       { type: 'separator' },
+      ...speechStatusEntry,
       {
         label: TEXT.TRAY_SPEAK_CLIPBOARD,
         click: () => {
@@ -253,16 +412,10 @@ export class TrayManager extends EventEmitter {
           this.emit('replay-speaking');
         }
       },
+      { type: 'separator' },
       {
-        label: TEXT.VOICE_SPEECH_HUD_STYLE,
-        submenu: SPEECH_HUD_STYLES.map((style) => ({
-          label: this.speechHudStyleLabel(style),
-          type: 'radio' as const,
-          checked: style === this.speechHudStyle(),
-          click: () => {
-            this.emit('set-hud-style', style);
-          }
-        }))
+        label: this.liveStatusLabel(),
+        enabled: false,
       },
       {
         label: TEXT.TRAY_START_LIVE,
@@ -331,8 +484,7 @@ export class TrayManager extends EventEmitter {
     if (!this.tray) {
       return;
     }
-    const suffix = this.unreadBadge > 0 ? ` ${interpolate(TEXT.TRAY_UNREAD, { count: this.unreadBadge })}` : '';
-    this.tray.setToolTip(`${TEXT.TRAY_TOOLTIP}${suffix}`);
+    this.refreshTooltip();
     if (process.platform === 'darwin') {
       this.tray.setTitle(this.unreadBadge > 0 ? String(this.unreadBadge) : '');
     }

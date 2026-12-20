@@ -1,17 +1,19 @@
 import { useMemo, useRef, useState, type JSX } from 'react';
 import { ActionMenu, type ActionMenuItem } from '@neuronection/assistant-ui/menu';
 import type { ChatSessionView } from '@neuronection/assistant-ui/chat-session-list';
-import { Download, MoreHorizontal, Pencil, Trash2 } from 'lucide-react';
+import { Copy, Download, Eraser, MoreHorizontal, Pencil, Trash2 } from 'lucide-react';
 import { getLocale } from '@shared/i18n';
 import { TEXT } from '@shared/constants/text';
 
-export interface DesktopSessionListProps {
+export interface ConversationSessionListProps {
   sessions: ChatSessionView[];
   activeId: string | null;
   onSelect: (id: string) => void;
   onRenameCommit: (id: string, title: string) => void;
   onDelete: (id: string) => void;
   onExport: (id: string) => void;
+  onDuplicate?: (id: string) => void;
+  onClear?: (id: string) => void;
 }
 
 type SessionBucket = 'today' | 'yesterday' | 'earlier';
@@ -77,14 +79,16 @@ function bucketLabel(bucket: SessionBucket): string {
   }
 }
 
-export function DesktopSessionList({
+export function ConversationSessionList({
   sessions,
   activeId,
   onSelect,
   onRenameCommit,
   onDelete,
   onExport,
-}: DesktopSessionListProps): JSX.Element {
+  onDuplicate,
+  onClear,
+}: ConversationSessionListProps): JSX.Element {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [draftTitle, setDraftTitle] = useState('');
   const cancelRenameRef = useRef(false);
@@ -144,12 +148,32 @@ export function DesktopSessionList({
                 icon: Pencil,
                 onSelect: () => beginRename(session),
               },
+              ...(onDuplicate
+                ? [
+                    {
+                      key: 'duplicate',
+                      label: TEXT.CONVERSATION_DUPLICATE,
+                      icon: Copy,
+                      onSelect: () => onDuplicate(session.id),
+                    } satisfies ActionMenuItem,
+                  ]
+                : []),
               {
                 key: 'export',
                 label: TEXT.DESKTOP_SESSION_EXPORT,
                 icon: Download,
                 onSelect: () => onExport(session.id),
               },
+              ...(onClear
+                ? [
+                    {
+                      key: 'clear',
+                      label: TEXT.LAUNCHER_CLEAR_CONVERSATION,
+                      icon: Eraser,
+                      onSelect: () => onClear(session.id),
+                    } satisfies ActionMenuItem,
+                  ]
+                : []),
               {
                 key: 'delete',
                 label: TEXT.DELETE_BUTTON,

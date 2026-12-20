@@ -29,6 +29,17 @@ const windowManagerInstance = {
   destroy: vi.fn(),
   getMainWindow: vi.fn(() => null),
   on: vi.fn(),
+  speechHudStatus: vi.fn(() => ({
+    style: 'card',
+    posture: 'auto',
+    visible: false,
+    hiddenByUser: false,
+    forceShown: false,
+    chatSurfaceVisible: false,
+  })),
+  showSpeechHud: vi.fn(),
+  hideSpeechHudForSession: vi.fn(),
+  setSpeechHudPosture: vi.fn(),
 };
 
 const trayManagerInstance = {
@@ -36,6 +47,8 @@ const trayManagerInstance = {
   showNotification: vi.fn(),
   setUnreadBadge: vi.fn(),
   setUpdateVersion: vi.fn(),
+  setHudStatusProvider: vi.fn(),
+  setHudMenuControls: vi.fn(),
   on: vi.fn(),
 };
 

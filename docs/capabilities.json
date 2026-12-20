@@ -1,7 +1,7 @@
 {
   "version": 1,
   "project": "desktop",
-  "updated": "2026-12-19",
+  "updated": "2026-12-20",
   "capabilities": [
     {
       "id": "hotkey-launcher",
@@ -11,10 +11,10 @@
       "status": "shipped",
       "proofs": [
         "Default hotkey Control+Space; the measured launcher grows without flicker and highlights Expand on overflow",
-        "Ctrl+D hands a running turn to the desktop window; expanded mode opens at the start of the latest reply",
-        "Desktop workspace adds a three-zone shell with a compact conversation sidebar, searchable history, context panel and re-runnable setup guide",
+        "Ctrl+D hands a turn to desktop; expanded opens at latest reply and streaming replies anchor their first line at top with reserved space",
+        "Desktop workspace: searchable sidebar, context panel, setup guide and native drag/snap/maximize/resize window behavior",
         "Replies reveal in paced words with a gentle fade and the same wrapping they keep when finished",
-        "Attachments take PDFs, images and live screen captures"
+        "Attachments take PDFs, images and captures; message ⋯ popup and selected-text click offer copy, translate, speak and regenerate"
       ],
       "links": [
         {
@@ -413,7 +413,7 @@
       "category": "ai",
       "status": "shipped",
       "proofs": [
-        "Push-to-talk: hold Control in the launcher, release to transcribe",
+        "Push-to-talk: hold Alt in the launcher, release to transcribe",
         "Voice auto-send is fail-closed: an unfinished phrase keeps listening",
         "Interim transcript appears per phrase; transcription language can be pinned",
         "Choose a preset voice for the assigned speech model or type a custom name, with a preview",
@@ -442,7 +442,7 @@
       "status": "shipped",
       "proofs": [
         "Global hotkey (default Ctrl+Shift+S, editable) speaks the current selection without opening the launcher",
-        "Speaking HUD with pause/resume and stop — the same state as the launcher bar, tray and hotkeys; it hides while the launcher is open",
+        "Speaking HUD with pause/resume and stop; tray shows HUD state/mode, hides/shows it and mirrors live phase/duplex",
         "Repeated selections and replays are served from the audio cache with no new synthesis call",
         "Cache off, a full disk or read-only data still speak — playback never depends on the cache",
         "Wayland without wl-clipboard says the selection is not readable instead of pretending nothing was selected; Speak clipboard is the fallback"

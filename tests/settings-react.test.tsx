@@ -271,11 +271,14 @@ describe('SettingsApp', () => {
     } as unknown as typeof window.electronAPI;
   }
 
-  it('pins the sidebar layout override in settings.css', () => {
+  it('gives the nav and the content column independent scroll areas', () => {
     const css = readFileSync(resolve(__dirname, '../src/renderer/styles/settings.css'), 'utf8');
-    expect(css).toMatch(/\[data-as='settings-shell'\]\s*\{[^}]*grid-template-columns:\s*220px/s);
-    expect(css).toMatch(/\[data-as='settings-shell'\] > nav,\s*\[data-as='settings-shell'\] > div\s*\{[^}]*grid-column:\s*span 1/s);
-    expect(css).toMatch(/\[data-as='settings-shell'\] nav > div\s*\{[^}]*position:\s*sticky/s);
+    expect(css).toMatch(/\[data-as='settings-shell'\]\s*\{[^}]*height:\s*100%[^}]*min-height:\s*0/s);
+    expect(css).toMatch(/\[data-as='settings-shell-content'\]\s*\{[^}]*overflow-y:\s*auto/s);
+    expect(css).toMatch(/\[data-as='settings-shell'\] nav > div\s*\{[^}]*position:\s*static/s);
+    expect(css).toMatch(/@container \(min-width: 48rem\)[\s\S]*\[data-as='settings-shell-body'\]\s*\{[^}]*grid-template-columns:\s*220px/s);
+    expect(css).toMatch(/@container \(min-width: 48rem\)[\s\S]*\[data-as='settings-shell-nav'\]\s*\{[^}]*overflow-y:\s*auto/s);
+    expect(css).not.toMatch(/position:\s*sticky/);
   });
 
   it('renders the nav and switches sections', async () => {

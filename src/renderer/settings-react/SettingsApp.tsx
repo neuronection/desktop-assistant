@@ -234,6 +234,15 @@ export function SettingsApp({ onThemeChange }: SettingsAppProps): JSX.Element {
     };
   }, []);
 
+  const shellRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const content = shellRef.current?.querySelector('[data-as="settings-shell-content"]');
+    if (content instanceof HTMLElement) {
+      content.scrollTop = 0;
+    }
+  }, [activeTab]);
+
   const nav: SettingsNavItem[] = settingsNavItems()
     .filter((item) => item.id !== 'personas' || config?.personas.enabled === true)
     .map((item) =>
@@ -456,8 +465,8 @@ export function SettingsApp({ onThemeChange }: SettingsAppProps): JSX.Element {
           </Button>
         </div>
       </div>
-      <div className="min-h-0 flex-1 overflow-y-auto px-6 pb-4">
-        <SettingsShell nav={nav} active={activeTab} onNavigate={requestTabChange}>
+      <div className="min-h-0 flex-1 overflow-hidden px-6 pb-4">
+        <SettingsShell ref={shellRef} className="h-full min-h-0" nav={nav} active={activeTab} onNavigate={requestTabChange}>
           {activeTab === 'general' && (
             <GeneralTab
               config={config}

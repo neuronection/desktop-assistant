@@ -1,5 +1,6 @@
 import type { JSX } from 'react';
 import { CheckCircle2, Circle } from 'lucide-react';
+import { Combobox } from '@neuronection/assistant-ui/combobox';
 import { localeOptions } from '@neuronection/assistant-ui/languages';
 import { AppConfig } from '@shared/config/AppConfig';
 import { AiTask } from '@shared/types';
@@ -8,6 +9,7 @@ import { hasConfiguredProvider } from '@shared/ai/providerPresets';
 import type { OnboardingStatus } from '@shared/onboarding';
 import { SHIPPED_LOCALES, normalizeLocale } from '@shared/i18n';
 import { TEXT, interpolate } from '@shared/constants/text';
+import { languageComboboxLabels } from '@renderer/shared/languageOptions';
 
 export interface WelcomeStepProps {
   config: AppConfig;
@@ -98,18 +100,15 @@ export function WelcomeStep({ config, language, onLanguageChange, onboarding, ex
         <label htmlFor="setup-wizard-language" className="block text-sm font-medium">
           {TEXT.SETUP_WIZARD_LANGUAGE_LABEL}
         </label>
-        <select
+        <Combobox
           id="setup-wizard-language"
-          className="w-full rounded-[var(--as-radius)] border border-[var(--as-border)] bg-[var(--as-surface)] px-3 py-2 text-sm"
+          hideLabel
+          label={TEXT.SETUP_WIZARD_LANGUAGE_LABEL}
+          options={localeOptions([...SHIPPED_LOCALES])}
           value={current}
-          onChange={(event) => onLanguageChange(event.target.value)}
-        >
-          {localeOptions([...SHIPPED_LOCALES]).map((option) => (
-            <option key={option.value} value={option.value}>
-              {option.label}
-            </option>
-          ))}
-        </select>
+          onChange={onLanguageChange}
+          {...languageComboboxLabels()}
+        />
         <p className="text-xs text-[var(--as-muted-fg)]">{TEXT.SETUP_WIZARD_LANGUAGE_HINT}</p>
       </div>
     </div>

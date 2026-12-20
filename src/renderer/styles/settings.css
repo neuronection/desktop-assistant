@@ -30,25 +30,65 @@ body {
   -webkit-app-region: no-drag;
 }
 
-/* SettingsShell (family library) is a plain two-track grid, but it only
-   switches from stacked-top-tabs to sidebar at Tailwind's lg breakpoint
-   (1024px) — a width this window never reaches, so the nav would eat the
-   whole page. Pin the sidebar here via the sanctioned data-as hook.
-   Single scroll context: the page wrapper scrolls, the nav rail is
-   sticky, so there is exactly one scrollbar and it is always the one
-   under the cursor's column of interest. */
+/* SettingsShell (family library) keys its own columns off the shell's
+   inline size and only becomes a sidebar at 48rem of shell width. Two
+   independent scroll contexts: the nav rail scrolls on its own and never
+   moves with the page, while the content column is the only page scroll
+   area. The window header above stays put because the shell is height-
+   bound and the page wrapper no longer scrolls. */
 [data-as='settings-shell'] {
-  grid-template-columns: 220px minmax(0, 1fr);
+  height: 100%;
+  min-height: 0;
 }
 
-[data-as='settings-shell'] > nav,
-[data-as='settings-shell'] > div {
-  grid-column: span 1;
+[data-as='settings-shell-body'] {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  height: 100%;
+  min-height: 0;
+}
+
+[data-as='settings-shell-nav'] {
+  flex: 0 0 auto;
+  min-height: 0;
+}
+
+[data-as='settings-shell-content'] {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 [data-as='settings-shell'] nav > div {
-  position: sticky;
-  top: 0;
+  position: static;
+}
+
+@container (min-width: 48rem) {
+  [data-as='settings-shell-body'] {
+    display: grid;
+    grid-template-columns: 220px minmax(0, 1fr);
+    gap: 16px;
+  }
+
+  [data-as='settings-shell-nav'] {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border: 1px solid var(--as-border);
+    border-radius: var(--as-radius-lg);
+    background: var(--as-surface-raised);
+  }
+
+  [data-as='settings-shell-navbox'] {
+    border: 0;
+    background: transparent;
+    padding: 8px;
+  }
+
+  [data-as='settings-shell-content'] {
+    grid-column: auto;
+  }
 }
 
 /* Compact nav rows: the five sections always fit without the rail

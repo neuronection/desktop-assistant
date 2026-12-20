@@ -87,6 +87,11 @@ ask about it. The clipboard is only read when you click.
 
 A conversation is a tree, not a single overwritten transcript:
 
+- Every message has a **⋯ Message actions** popup (also opened by
+  right-clicking a message when no text is selected). Assistant replies
+  offer **Copy**, **Speak reply** and **Regenerate**; user prompts offer
+  **Copy** and **Edit message**. Right-clicking selected text still opens
+  the selection menu instead.
 - **Edit** a user message to send a corrected prompt. The edit becomes a
   new sibling under the same parent and the conversation moves to it; the
   original question and its answer stay available as variants.
@@ -101,6 +106,15 @@ Only the active path is sent to the model. If a second turn is started
 while one is running, it is queued — a conversation never streams two
 turns at once. Editing while an approval is open completes the approval
 on the old branch, then runs the edited branch fresh.
+
+## Selected text actions
+
+Select text in a conversation and right-click it to open the themed context
+menu: **Copy** puts it on the clipboard, **Translate** opens a compact
+translation result panel (with its own Copy button), **Insert** appends it to
+the message draft and focuses the composer, and **Speak selection** sends it
+to the speech bus. Editable fields keep the native edit menu (cut/copy/paste/
+select all). The same selected-text menu is available in the settings window.
 
 ## Export
 

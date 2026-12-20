@@ -13,15 +13,17 @@ import {
   SquarePen,
   X,
 } from 'lucide-react';
-import { ConversationRailFooter } from '@renderer/shared/ConversationRailFooter';
+import { ConversationSearch } from './ConversationSearch';
+import { ConversationSessionList } from './ConversationSessionList';
 import { TEXT } from '@shared/constants/text';
-import { DesktopSearch } from './DesktopSearch';
-import { DesktopSessionList } from './DesktopSessionList';
 
-export interface DesktopSidebarProps {
-  collapsed: boolean;
-  onCollapse: () => void;
-  onExpand: () => void;
+export type ConversationSidebarVariant = 'desktop' | 'launcher';
+
+export interface ConversationSidebarProps {
+  variant?: ConversationSidebarVariant;
+  collapsed?: boolean;
+  onCollapse?: () => void;
+  onExpand?: () => void;
   onClose: () => void;
   conversations: ChatSessionView[];
   activeId: string | null;
@@ -30,15 +32,14 @@ export interface DesktopSidebarProps {
   onRenameCommit: (id: string, title: string) => void;
   onDelete: (id: string) => void;
   onExport: (id: string) => void;
-  onOpenCommands: () => void;
-  onOpenMiniApps: () => void;
-  onOpenMemory: () => void;
-  onOpenSetup: () => void;
-  footerDisabled: boolean;
-  onClear: () => void;
-  onDuplicate: () => void;
+  onOpenCommands?: () => void;
+  onOpenMiniApps?: () => void;
+  onOpenMemory?: () => void;
+  onOpenSetup?: () => void;
+  onClear: (id: string) => void;
+  onDuplicate: (id: string) => void;
   modelLabel?: string | null;
-  searchInputRef: RefObject<HTMLInputElement | null>;
+  searchInputRef?: RefObject<HTMLInputElement | null>;
 }
 
 const NAV_ITEMS = [
@@ -48,8 +49,9 @@ const NAV_ITEMS = [
   { id: 'memory', labelKey: 'DESKTOP_NAV_MEMORY', icon: Brain },
 ] as const;
 
-export const DesktopSidebar = memo(function DesktopSidebar({
-  collapsed,
+export const ConversationSidebar = memo(function ConversationSidebar({
+  variant = 'desktop',
+  collapsed = false,
   onCollapse,
   onExpand,
   onClose,
@@ -64,37 +66,39 @@ export const DesktopSidebar = memo(function DesktopSidebar({
   onOpenMiniApps,
   onOpenMemory,
   onOpenSetup,
-  footerDisabled,
   onClear,
   onDuplicate,
   modelLabel,
   searchInputRef,
-}: DesktopSidebarProps): JSX.Element {
+}: ConversationSidebarProps): JSX.Element {
   const [query, setQuery] = useState('');
   const historyRef = useRef<HTMLDivElement | null>(null);
+  const fallbackSearchRef = useRef<HTMLInputElement | null>(null);
+  const inputRef = searchInputRef ?? fallbackSearchRef;
+  const isLauncher = variant === 'launcher';
 
   const handleNav = (id: (typeof NAV_ITEMS)[number]['id']): void => {
     if (id === 'chats') {
       if (collapsed) {
-        onExpand();
+        onExpand?.();
       }
       historyRef.current?.focus();
       return;
     }
     if (id === 'commands') {
-      onOpenCommands();
+      onOpenCommands?.();
       return;
     }
     if (id === 'miniApps') {
-      onOpenMiniApps();
+      onOpenMiniApps?.();
       return;
     }
-    onOpenMemory();
+    onOpenMemory?.();
   };
 
   const navLabel = (key: (typeof NAV_ITEMS)[number]['labelKey']): string => TEXT[key];
 
-  if (collapsed) {
+  if (!isLauncher && collapsed) {
     return (
       <div className="da-sidebar-rail flex h-full min-h-0 flex-col items-center gap-1 p-2">
         <span className="da-sidebar-brand-mark" title={TEXT.DESKTOP_APP_TITLE}>
@@ -166,20 +170,26 @@ export const DesktopSidebar = memo(function DesktopSidebar({
   return (
     <div className="da-sidebar-full flex h-full min-h-0 flex-col gap-2 p-2">
       <div className="da-sidebar-header flex items-center gap-1.5 px-1 pt-1">
-        <DesktopMark className="h-5 w-5 shrink-0 text-[var(--as-primary)]" aria-hidden />
-        <span className="min-w-0 flex-1 truncate text-[13px] font-semibold">{TEXT.DESKTOP_APP_TITLE}</span>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          className="da-desktop-icon-button-sm"
-          title={TEXT.DESKTOP_SIDEBAR_COLLAPSE}
-          aria-label={TEXT.DESKTOP_SIDEBAR_COLLAPSE}
-          aria-expanded={true}
-          onClick={onCollapse}
-        >
-          <PanelLeftClose className="h-4 w-4" aria-hidden />
-        </Button>
+        {isLauncher ? (
+          <span className="min-w-0 flex-1 truncate text-[13px] font-semibold">{TEXT.MENU_HISTORY}</span>
+        ) : (
+          <>
+            <DesktopMark className="h-5 w-5 shrink-0 text-[var(--as-primary)]" aria-hidden />
+            <span className="min-w-0 flex-1 truncate text-[13px] font-semibold">{TEXT.DESKTOP_APP_TITLE}</span>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="da-desktop-icon-button-sm"
+              title={TEXT.DESKTOP_SIDEBAR_COLLAPSE}
+              aria-label={TEXT.DESKTOP_SIDEBAR_COLLAPSE}
+              aria-expanded={true}
+              onClick={onCollapse}
+            >
+              <PanelLeftClose className="h-4 w-4" aria-hidden />
+            </Button>
+          </>
+        )}
         <Button
           type="button"
           variant="ghost"
@@ -193,65 +203,69 @@ export const DesktopSidebar = memo(function DesktopSidebar({
         </Button>
       </div>
 
-      <DesktopSearch
+      <ConversationSearch
         query={query}
         onQueryChange={setQuery}
         conversations={conversations}
         onSelectSession={onSelectSession}
-        inputRef={searchInputRef}
-        onNewConversation={onNewConversation}
+        inputRef={inputRef}
+        onNewConversation={isLauncher ? undefined : onNewConversation}
+        includeMessageSearch={!isLauncher}
       />
 
-      <div className="da-sidebar-history-header">
-        <span className="da-sidebar-section-label">{TEXT.DESKTOP_NAV_CHATS}</span>
-        <nav aria-label={TEXT.DESKTOP_NAV_LABEL} className="da-sidebar-quick-actions">
-          {NAV_ITEMS.slice(1).map((item) => {
-            const Icon = item.icon;
-            const label = navLabel(item.labelKey);
-            return (
-              <Button
-                key={item.id}
-                type="button"
-                variant="ghost"
-                size="icon"
-                className="da-desktop-icon-button-sm"
-                title={label}
-                aria-label={label}
-                onClick={() => handleNav(item.id)}
-              >
-                <Icon className="h-4 w-4" aria-hidden />
-              </Button>
-            );
-          })}
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            className="da-desktop-icon-button-sm"
-            title={TEXT.DESKTOP_SETUP_GUIDE}
-            aria-label={TEXT.DESKTOP_SETUP_GUIDE}
-            onClick={onOpenSetup}
-          >
-            <BookOpen className="h-4 w-4" aria-hidden />
-          </Button>
-        </nav>
-      </div>
+      {!isLauncher && (
+        <div className="da-sidebar-history-header">
+          <span className="da-sidebar-section-label">{TEXT.DESKTOP_NAV_CHATS}</span>
+          <nav aria-label={TEXT.DESKTOP_NAV_LABEL} className="da-sidebar-quick-actions">
+            {NAV_ITEMS.slice(1).map((item) => {
+              const Icon = item.icon;
+              const label = navLabel(item.labelKey);
+              return (
+                <Button
+                  key={item.id}
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className="da-desktop-icon-button-sm"
+                  title={label}
+                  aria-label={label}
+                  onClick={() => handleNav(item.id)}
+                >
+                  <Icon className="h-4 w-4" aria-hidden />
+                </Button>
+              );
+            })}
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="da-desktop-icon-button-sm"
+              title={TEXT.DESKTOP_SETUP_GUIDE}
+              aria-label={TEXT.DESKTOP_SETUP_GUIDE}
+              onClick={onOpenSetup}
+            >
+              <BookOpen className="h-4 w-4" aria-hidden />
+            </Button>
+          </nav>
+        </div>
+      )}
 
       <div ref={historyRef} tabIndex={-1} className="da-sidebar-history min-h-0 flex-1 overflow-y-auto outline-none">
         {!query.trim() && (
-          <DesktopSessionList
+          <ConversationSessionList
             sessions={conversations}
             activeId={activeId}
             onSelect={onSelectSession}
             onRenameCommit={onRenameCommit}
             onDelete={onDelete}
             onExport={onExport}
+            onDuplicate={onDuplicate}
+            onClear={onClear}
           />
         )}
       </div>
 
-      <div className="da-sidebar-footer space-y-1">
-        <ConversationRailFooter disabled={footerDisabled} onClear={onClear} onDuplicate={onDuplicate} />
+      <div className="da-sidebar-footer">
         <div className="da-sidebar-status flex items-center gap-1.5 px-1 pb-1" title={TEXT.DESKTOP_LOCAL_HINT}>
           <span className="da-local-dot" aria-hidden />
           <span className="truncate text-[11px] text-[var(--as-muted-fg)]">

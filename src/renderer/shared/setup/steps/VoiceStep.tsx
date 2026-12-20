@@ -1,23 +1,14 @@
 import type { JSX } from 'react';
 import { Button } from '@neuronection/assistant-ui/button';
+import { Combobox } from '@neuronection/assistant-ui/combobox';
 import { SwitchRow } from '@neuronection/assistant-ui/switch-row';
 import { AppConfig } from '@shared/config/AppConfig';
 import { AiTask } from '@shared/types';
 import { resolveTaskModel } from '@shared/ai/tasks';
-import { pickLanguages } from '@shared/languages';
 import type { OnboardingPermissionKind, OnboardingStatus } from '@shared/onboarding';
 import { TEXT, interpolate } from '@shared/constants/text';
+import { languageComboboxLabels, sttLanguageOptions } from '@renderer/shared/languageOptions';
 import type { SetupDraft } from '../useSetupWizardState';
-
-const STT_LANGUAGE_CODES = [
-  'en', 'de', 'fr', 'es', 'it', 'pt', 'nl', 'pl', 'ru', 'uk',
-  'tr', 'el', 'ar', 'he', 'hi', 'zh', 'ja', 'ko', 'sv', 'da',
-  'nb', 'fi', 'cs', 'ro', 'hu',
-];
-
-function sttLanguageLabel(entry: { nativeName: string; code: string; flag?: string }): string {
-  return entry.flag ? `${entry.flag} ${entry.nativeName} (${entry.code})` : `${entry.nativeName} (${entry.code})`;
-}
 
 function permissionStatusLabel(status: string): string {
   switch (status) {
@@ -63,7 +54,7 @@ export function VoiceStep({
   const ttsLabel = tts ? `${tts.provider.name} · ${tts.model.name}` : null;
   const mic = onboarding?.permissions.find((permission) => permission.kind === 'microphone') ?? null;
   const micApplicable = mic !== null && mic.status !== 'not-applicable';
-  const languages = pickLanguages(STT_LANGUAGE_CODES);
+  const languageOptions = sttLanguageOptions(TEXT.SETUP_WIZARD_VOICE_LANGUAGE_AUTO);
 
   return (
     <div className="space-y-4" data-setup-step="voice">
@@ -91,20 +82,16 @@ export function VoiceStep({
           <label htmlFor="setup-wizard-voice-language" className="block text-sm font-medium">
             {TEXT.SETUP_WIZARD_VOICE_LANGUAGE_LABEL}
           </label>
-          <select
+          <Combobox
             id="setup-wizard-voice-language"
-            className="w-full rounded-[var(--as-radius)] border border-[var(--as-border)] bg-[var(--as-surface)] px-3 py-2 text-sm"
+            hideLabel
+            label={TEXT.SETUP_WIZARD_VOICE_LANGUAGE_LABEL}
+            options={languageOptions}
             value={draft.voice.language}
             disabled={!draft.voice.enabled}
-            onChange={(event) => onVoiceChange({ language: event.target.value })}
-          >
-            <option value="auto">{TEXT.SETUP_WIZARD_VOICE_LANGUAGE_AUTO}</option>
-            {languages.map((entry) => (
-              <option key={entry.code} value={entry.code}>
-                {sttLanguageLabel(entry)}
-              </option>
-            ))}
-          </select>
+            onChange={(value) => onVoiceChange({ language: value })}
+            {...languageComboboxLabels()}
+          />
         </div>
       </div>
 

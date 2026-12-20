@@ -781,8 +781,8 @@ uniform. The plain gateway stream is reserved for models without the
   a `da-voice-wave` speaking bar with a stop control renders in both
   windows, and hidden windows still speak — completion notifications
   are unchanged. Explicit speaks bypass the toggle: a "Speak reply"
-  button on assistant replies (launcher done-state header + desktop
-  message rows) and a "Speak selection" chip whenever text is selected
+  action on assistant replies (launcher done-state header + the message
+  actions popup in the transcript workspace) and a "Speak selection" chip whenever text is selected
   in a chat window — both route through `speakText` (toggle not
   required, `tts` assignment still is); starting a new speak stops the
   current one. Streaming TTS intentionally deferred (provider
@@ -1262,8 +1262,12 @@ from `CommandInvocation`. With an empty query the renderer builds a
 launch pad (Pinned → Suggested ≤ 4 → Recently used ≤ 3 within six hours,
 newest first, no stale padding); typed queries rank as before
 with the recency boost ordering by age. Window views are switched by ONE
-`ViewSwitcher` (compact/expanded/desktop grid) — a handoff menu,
-not tabs: every view is its own window.
+`ViewSwitcher` — a three-icon segmented pill (Compact / Expanded /
+Desktop) with the active segment pressed, tooltips carrying Ctrl+E /
+Ctrl+D and arrow-key focus movement — a direct handoff control, not a
+popover menu or tabs: every view is its own window, and the compact
+launcher mounts it directly in the composer toolbar (the Expand segment
+gets the overflow attention ring when the reply is clamped).
 
 ### Live conversation mode
 
@@ -1489,8 +1493,11 @@ background, and composes labeled contact sheets under
 Surfaces are projections of `speech:state`: the HUD (`auto | pinned |
 never` via `voice.speechHudPosture`, corner via `voice.speechHudCorner`),
 the launcher SpeechBar (`liveActive ? liveLocal : busSnapshot`), the tray
-(Speak clipboard · Pause⇄Resume · Stop · Replay last · Start/End live,
-plus the HUD style submenu) and the global
+(disabled HUD status/mode line (`speechHudStatus`) + Hide/Show HUD toggle +
+HUD style/posture submenus · speech progress line + Speak clipboard ·
+Pause⇄Resume · Stop · Replay last · live state/duplex status line +
+Start/End live; tooltip mirrors live/speech activity with the unread suffix)
+and the global
 hotkeys (`SpeakSelection`, default `CommandOrControl+Shift+S`;
 `PauseSpeaking`, default unbound). Selection reads reuse
 `DesktopContextService.readPrimarySelection` — X11 PRIMARY first, then a
@@ -1535,9 +1542,20 @@ caps the cost of a mis-aimed select-all.
   roundtrip; `expanded` shows the full
   transcript + history sidebar — the command palette (slash input /
   Ctrl+K) is available here too, rendered in the composer slot like the
-  other in-flow chrome. Entering expanded mode scrolls to the start of
+  other in-flow chrome. Expanded launcher and desktop render the same
+  `ChatWorkspace` implementation (`ChatWorkspace` + `ChatComposer` +
+  `ComposerStack` + `TranscriptArea` + `WorkspaceTopbar` +
+  `ConversationSidebar`) and differ only by the `expanded`/`desktop` UX
+  variant; window behavior, shortcuts and desktop-only inspector/drag-drop
+  stay in the host (`ChatApp` / `DesktopApp`), and shared chat-model
+  resolution lives in `useWorkspaceModel`. Entering expanded mode scrolls to the start of
   the latest reply (the streaming live row when a turn is in flight),
-  not the start of the conversation. `Ctrl+E` toggles expansion; Escape walks
+  not the start of the conversation. In the expanded launcher and desktop
+  transcript a new turn first starts at the latest user message; once
+  generation begins, `useTranscriptResponseAnchor` reserves a viewport of
+  space under the reply and scrolls its first line to the top, preserving
+  the anchor through the saved-message handoff; opt-in auto-scroll engages
+  once the reply is taller than the viewport. `Ctrl+E` toggles expansion; Escape walks
   expanded → compact → hide; hiding dismisses a finished response but
   never kills an in-flight turn (main-owned streaming). The compact
   chrome wrapper carries a uniform 12 px inset (`p-3` in ChatApp) —
@@ -1628,10 +1646,10 @@ caps the cost of a mis-aimed select-all.
   broadcast; expand/desktop hotkeys are global and configurable
   (Settings → Hotkeys), with in-window Ctrl+E / Ctrl+D always active. The
   launcher hotkey defaults to `Control+Space`; voice is unbound globally
-  by default and driven **in-window**: holding Control in the focused
-  launcher starts recording and releasing transcribes it
+  by default and driven **in-window**: holding Alt (`Option` on macOS) in
+  the focused launcher starts recording and releasing transcribes it
   (`chat-react/usePushToTalk.ts` — a short arm delay cancelled by any
-  other key keeps Ctrl combos intact; see `useChatSession`'s
+  other key keeps Alt combos intact; see `useChatSession`'s
   `startPushToTalk`/`stopPushToTalk`).
 - **Autostart (residency)**: Settings → General → "Launch on system
   startup" (`preferences.autostart`, applied by `ResidencyService` at
@@ -1703,8 +1721,12 @@ desktop window's title bar.
   Picking a language in settings sets `app.languageExplicit`, so detection
   never overrides it afterwards.
 - Language labels come from the family helper (`localeLabel`/`localeOptions`):
-  the settings selector and the pack launch language browser render the
-  `flag nativeName` primary line with the faint English name. The vendored
+  the settings selector, the setup wizard and the pack launch language
+  browser render the `flag nativeName` primary line with the faint English
+  name. `renderer/shared/languageOptions.ts` owns the STT language codes,
+  labels, options and localized search labels shared by Settings and the
+  wizard; every wizard/settings dropdown is the searchable assistant-ui
+  `Combobox`. The vendored
   `src/shared/catalogs/languages.json` is the byte-identical family catalog
   (`templateVersion` 3, base `languages` plus exact `variants`).
 - `npm run check:zh-hans` is the H12 substitute gate (Traditional-only

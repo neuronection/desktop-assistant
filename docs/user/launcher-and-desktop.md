@@ -31,9 +31,9 @@ badge instead of duplicating a row.
 While a reply streams, paragraph wrapping already matches the finished
 markdown — a single newline in the model text does not become a visible
 line break. Code and math blocks keep their whitespace while streaming.
-The reply card keeps **Speak reply**, **Open desktop mode** and **Expand**
-in a small header row above the text, so the actions stay visible without
-covering what you are reading.
+The reply card keeps **Speak reply** in a small header row above the text,
+so the action stays visible without covering what you are reading; view
+switching lives in the composer toolbar's segmented control.
 
 A slim line above the composer tells you where you are: **New chat**
 when the conversation is empty, otherwise the message count (for
@@ -64,8 +64,18 @@ compact.
 
 In expanded mode the composer footer carries the **model** picker, the
 **persona** picker and the **Speak replies** toggle next to attach, capture,
-dictation, live and send, matching the desktop window. The header **View**
-button switches between Compact, Expanded and Desktop.
+dictation, live and send, matching the desktop window. The header carries the
+conversation-rail toggle and title on the left, with **New conversation**,
+**Settings**, the **View** segmented control and **Hide to tray** grouped on
+the right; the View control switches between Compact, Expanded and Desktop in
+one click. Opening the header's
+**History** rail shows the same date-grouped conversation rows (title with
+relative time beneath, plus a **⋯** Rename / Duplicate / Export / Clear /
+Delete menu) as the desktop sidebar, with title search and a **New chat** icon
+beside it; full-text message search remains in the desktop window. The rail
+starts **closed** every time expanded mode opens (its visibility is not
+restored from a previous session), so expanded mode opens directly on the
+multi-turn conversation; open history from the header toggle when needed.
 
 The compact launcher's composer toolbar also carries a discreet **model
 chip** showing the active chat model. Clicking it opens an in-flow model
@@ -97,7 +107,14 @@ was long. When a reply is too long for the compact panel, the existing
 the reply header gets an accent highlight instead of switching to the
 full conversation view while you are reading. Expanding starts at the
 beginning of the latest reply, not at the beginning of the whole
-conversation. The composer caps
+conversation. In the expanded launcher and desktop window a new turn
+starts at your latest message; once the reply begins generating, the
+transcript reserves room below it and scrolls its first line to the top,
+so the answer fills downward without pushing the beginning out of view.
+With **Auto-scroll to the latest message** on, it follows the tail once
+the answer is taller than the viewport. A reply that fits entirely inside
+the expanded transcript shows no top fade and no jump-to-latest arrow;
+scroll up to bring the previous turn back into view. The composer caps
 its own height and scrolls internally. You can also resize the launcher
 manually with the invisible handles in the bottom-left and bottom-right
 corners; a manual resize suspends the auto-fit until the next message or
@@ -153,10 +170,12 @@ full three-zone workspace.
   nav row (**Chats** heading + icon actions for **Commands**, **Mini-apps**,
   **Memory**, **Setup guide**), and a date-grouped conversation list where
   each row shows the title with a second-line relative time and a single
-  **⋯** actions menu (**Rename**, **Export**, **Delete**) so the full title
-  area stays usable; **Duplicate** / **Clear** sit at the foot. Clear still
-  asks for confirmation and acts on the active conversation. Slim
-  arrow-less scrollbars use the full sidebar edge without extra padding.
+  **⋯** actions menu (**Rename**, **Duplicate**, **Export**, **Clear**,
+  **Delete**) so the full title area stays usable. Clear still asks for
+  confirmation and acts on that conversation; Duplicate opens the copy.
+  The footer is only the **Local** status row; the old Duplicate / Clear
+  buttons are gone. Slim arrow-less scrollbars use the full sidebar edge
+  without extra padding.
   The header toggle collapses the sidebar to a 64 px icon rail (`Ctrl+B`
   shows/hides it) and its close button hides it in place; both states
   persist in `window-state.json`.
@@ -191,9 +210,13 @@ full three-zone workspace.
   returns focus to the toggle. The panel defaults closed and docks beside
   the conversation only on wide windows.
 - **Drag and drop** — drop files anywhere to attach them.
-- **Full screen** — the header's full-screen button switches the window
-  in and out of full screen; double-clicking the empty top bar toggles
-  maximize.
+- **Normal desktop window** — drag the title strip (chat header or sidebar
+  brand row) to move the window: dropping on the top edge maximizes, the
+  left/right edges snap it to half the screen and corners tile it, exactly
+  like other windows on your desktop. Edge/corner resizing is native, and
+  window-manager shortcuts work. Double-clicking the title strip toggles
+  maximize; the header's maximize-style button switches in and out of
+  full screen.
 - **Remembered geometry** — window bounds and maximized state persist;
   the window **hides instead of closing**.
 
@@ -215,19 +238,20 @@ staged and applied once on **Finish**, and re-running never deletes
 providers, models, conversations, personas or other data.
 
 Both the desktop header and the expanded launcher's header (also the
-drag handle) carry one **View** control instead of separate launcher /
-expanded / desktop buttons: it shows the current view and opens a grid
-of **Compact**, **Expanded** and **Desktop** with the active one checked.
-Switching hands the conversation over — streaming continues there. In the
-compact launcher the same grid opens from the **view button in the input
-toolbar** (the response card no longer carries its own desktop/expand
-buttons). Every grid shows the in-window chord under **Expanded** and
-**Desktop** (Ctrl+E / Ctrl+D), read from the one in-window registry — those
-chips are fixed chords, not settings; the Shortcuts sheet covers the
-configurable global hotkeys. The expanded
-launcher's header also carries **Hide to tray**; the launcher has no
-minimize — a minimize request (even from the taskbar's window menu)
-hides the window to the tray instead.
+drag handle) carry one **View** segmented control — three icon segments
+for **Compact**, **Expanded** and **Desktop** with the active one pressed.
+Switching is one click and hands the conversation over — streaming
+continues there. The same three icons sit in the compact launcher's input toolbar as a
+borderless flat group (matching the neighboring toolbar buttons, so the
+window, composer card and view control don't stack nested borders), with
+the **Expanded** icon highlighted when a reply is clamped and a tinted
+fill marking the active segment in either placement. Tooltips and accessible names include the in-window chords for
+**Expanded** and **Desktop** (Ctrl+E / Ctrl+D), read from the one
+in-window registry — those chords are fixed, not settings; the Shortcuts
+sheet covers the configurable global hotkeys. The expanded launcher's
+header also carries **Hide to tray**; the launcher has no minimize — a
+minimize request (even from the taskbar's window menu) hides the window
+to the tray instead.
 
 ## Handoff between windows
 
@@ -286,7 +310,7 @@ In-window:
 | `Ctrl+K` / `Cmd+K` | Open the command palette |
 | `Ctrl+/` / `Cmd+/` | Open the shortcuts sheet |
 | `Escape` | Escape ladder (see above) |
-| Hold `Control` | Push-to-talk while the launcher is focused (voice enabled) |
+| Hold `Alt` (`Option` on macOS) | Push-to-talk while the launcher is focused (voice enabled) |
 
 Plus any **command hotkeys** you bind in **Settings → Hotkeys**.
 

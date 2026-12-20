@@ -235,8 +235,8 @@ describe('mini-app schedules (plan 33)', () => {
     fireEvent.click(screen.getByRole('radio', { name: 'Mini-app run' }));
     expect(screen.queryByLabelText('Prompt')).toBeNull();
 
-    await screen.findByText('Deletion review');
-    fireEvent.change(screen.getByLabelText('Pack'), { target: { value: 'file-deletion-review' } });
+    fireEvent.click(screen.getByLabelText('Pack'));
+    fireEvent.click(await screen.findByRole('option', { name: 'Deletion review' }));
     fireEvent.click(screen.getByRole('button', { name: 'Choose folder…' }));
     await waitFor(() => expect(screen.getByText('/home/tester/demo')).toBeTruthy());
 

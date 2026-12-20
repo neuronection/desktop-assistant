@@ -21,8 +21,8 @@ function setup(enabled = true): { onStart: ReturnType<typeof vi.fn>; onStop: Ret
   return { onStart, onStop };
 }
 
-function holdControl(): void {
-  fireEvent.keyDown(document, { key: 'Control' });
+function holdAlt(): void {
+  fireEvent.keyDown(document, { key: 'Alt', code: 'AltLeft' });
 }
 
 function armHold(): void {
@@ -34,48 +34,48 @@ function armHold(): void {
 describe('usePushToTalk', () => {
   it('starts recording after a hold and stops on release', () => {
     const { onStart, onStop } = setup();
-    holdControl();
+    holdAlt();
     expect(onStart).not.toHaveBeenCalled();
     armHold();
     expect(onStart).toHaveBeenCalledTimes(1);
-    fireEvent.keyUp(document, { key: 'Control' });
+    fireEvent.keyUp(document, { key: 'Alt', code: 'AltLeft' });
     expect(onStop).toHaveBeenCalledTimes(1);
   });
 
   it('cancels the pending hold when another key is pressed (modifier combo)', () => {
     const { onStart, onStop } = setup();
-    holdControl();
+    holdAlt();
     fireEvent.keyDown(document, { key: 'e' });
     armHold();
     expect(onStart).not.toHaveBeenCalled();
-    fireEvent.keyUp(document, { key: 'Control' });
+    fireEvent.keyUp(document, { key: 'Alt', code: 'AltLeft' });
     expect(onStop).not.toHaveBeenCalled();
   });
 
-  it('requires releasing Control before re-arming after a combo', () => {
+  it('requires releasing Alt before re-arming after a combo', () => {
     const { onStart } = setup();
-    holdControl();
+    holdAlt();
     fireEvent.keyDown(document, { key: 'd' });
     fireEvent.keyUp(document, { key: 'd' });
     armHold();
     expect(onStart).not.toHaveBeenCalled();
-    fireEvent.keyUp(document, { key: 'Control' });
-    holdControl();
+    fireEvent.keyUp(document, { key: 'Alt', code: 'AltLeft' });
+    holdAlt();
     armHold();
     expect(onStart).toHaveBeenCalledTimes(1);
   });
 
   it('ignores auto-repeat keydowns while holding', () => {
     const { onStart } = setup();
-    holdControl();
-    fireEvent.keyDown(document, { key: 'Control', repeat: true });
+    holdAlt();
+    fireEvent.keyDown(document, { key: 'Alt', code: 'AltRight', repeat: true });
     armHold();
     expect(onStart).toHaveBeenCalledTimes(1);
   });
 
   it('stops an active hold when the window blurs', () => {
     const { onStart, onStop } = setup();
-    holdControl();
+    holdAlt();
     armHold();
     expect(onStart).toHaveBeenCalledTimes(1);
     act(() => {
@@ -84,9 +84,16 @@ describe('usePushToTalk', () => {
     expect(onStop).toHaveBeenCalledTimes(1);
   });
 
+  it('does not arm on Control anymore', () => {
+    const { onStart } = setup();
+    fireEvent.keyDown(document, { key: 'Control', code: 'ControlLeft' });
+    armHold();
+    expect(onStart).not.toHaveBeenCalled();
+  });
+
   it('does nothing while disabled', () => {
     const { onStart } = setup(false);
-    holdControl();
+    holdAlt();
     armHold();
     expect(onStart).not.toHaveBeenCalled();
   });

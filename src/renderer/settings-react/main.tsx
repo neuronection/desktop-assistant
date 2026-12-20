@@ -16,6 +16,7 @@ import { NotificationService } from '@renderer/services/NotificationService';
 import { applyRendererLocale } from '@renderer/shared/i18nBootstrap';
 import { installSetupOpenBridge } from '@renderer/shared/setup/setupEvents';
 import { markRendererReady } from '@renderer/shared/rendererReady';
+import { SelectionContextMenu } from '@renderer/shared/SelectionContextMenu';
 
 /** Deterministic capture override (mirrors the speech-overlay `capTheme`). */
 function captureTheme(): ThemeType | null {
@@ -69,6 +70,7 @@ async function bootstrap(): Promise<void> {
     <React.StrictMode>
       <ErrorBoundary>
         <SettingsApp onThemeChange={applyTheme} />
+        <SelectionContextMenu />
       </ErrorBoundary>
     </React.StrictMode>
   );

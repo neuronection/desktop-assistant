@@ -80,6 +80,35 @@ async function sendHello(): Promise<{ emit: (event: TurnEvent) => void; startTur
 }
 
 describe('live streaming into the desktop window', () => {
+  it('reserves transcript space and anchors a streaming reply at the top', async () => {
+    const clientHeight = vi
+      .spyOn(HTMLElement.prototype, 'clientHeight', 'get')
+      .mockImplementation(function (this: HTMLElement) {
+        return this.getAttribute('role') === 'log' ? 460 : 0;
+      });
+    const scrollIntoView = vi.spyOn(Element.prototype, 'scrollIntoView');
+    try {
+      const { emit } = await sendHello();
+      emit({ ...tempEvent, seq: 1, phase: 'queued' } as TurnEvent);
+      emit({ ...tempEvent, seq: 2, phase: 'streaming', delta: 'He ' } as TurnEvent);
+      await waitFor(() => expect(screen.getByText('He')).toBeTruthy(), { timeout: 3000 });
+
+      const root = document.querySelector<HTMLElement>('[data-as="chat-transcript"]')!;
+      const liveRow = document.querySelector<HTMLElement>('[data-as="chat-transcript-live"]')!;
+      const userRow = Array.from(document.querySelectorAll<HTMLElement>('[data-message-id]')).find((row) =>
+        row.textContent?.includes('hello')
+      )!;
+      expect(root.style.getPropertyValue('--da-transcript-response-space')).toBe('460px');
+      expect(liveRow.querySelector('.da-transcript-response-anchor')).toBeTruthy();
+      expect(scrollIntoView.mock.instances).toContain(userRow);
+      await waitFor(() => expect(scrollIntoView.mock.instances).toContain(liveRow), { timeout: 1500 });
+      expect(clientHeight).toHaveBeenCalled();
+    } finally {
+      clientHeight.mockRestore();
+      scrollIntoView.mockRestore();
+    }
+  });
+
   it('renders live deltas while the turn streams', async () => {
     const { emit } = await sendHello();
 

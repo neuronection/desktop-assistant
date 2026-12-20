@@ -1,53 +1,31 @@
-import { modelSelectionKey, resolveTaskModel } from '@shared/ai/tasks';
-import { formatModelLabel, providerDisplayNames } from '@shared/ai/modelLabel';
-import { AiTask } from '@shared/types';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent, type JSX } from 'react';
 import { ConfirmationModal } from '@neuronection/assistant-ui/confirmation-modal';
-import { ChatPanel } from '@neuronection/assistant-ui/chat-panel';
-import { ChatTranscript } from '@neuronection/assistant-ui/chat-transcript';
-import { ChatMessage } from '@neuronection/assistant-ui/chat-message';
-import { MessageBubble } from './MessageBubble';
-import { MarkdownSurface } from '@neuronection/assistant-ui/chat-markdown';
-import { StreamedContent } from './StreamedContent';
 import type { ChatToolCatalogEntry } from '@neuronection/assistant-ui/chat-tools-catalog';
-import { Loader2, Volume2 } from 'lucide-react';
-
 import { useChatSession } from './useChatSession';
 import { useCommandPalette } from './useCommandPalette';
 import { CommandPalette } from './CommandPalette';
 import { useMiniApps } from './useMiniApps';
-import { useWindowHeaderDrag } from './useWindowHeaderDrag';
-import { TraceTimeline, ExpandableTraceMeta } from './TraceTimeline';
-import { FlowCard, hasFlowTimeline } from './FlowCard';
-import type { TurnMetadata } from '@shared/schema/turnMetadata';
-import { Composer } from './Composer';
-import { MessageAttachments } from './MessageAttachments';
 import { Inspector } from './Inspector';
-import { PersonaHeaderIdentity, PersonaTurnChip } from './PersonaHeaderIdentity';
 import { PersonaPickerDialog } from './PersonaSwitcher';
-import { PersonaSwitchStrip } from './PersonaSwitchStrip';
-import { SCROLL_STICK_THRESHOLD_PX } from './launcherLayout';
-import { ApprovalCard } from './ApprovalCard';
-import { DownloadCard, findActiveDownload } from './DownloadCard';
-import { ArtifactChips } from './ArtifactChips';
-import { MiniAppRunCard } from './MiniAppRunCard';
+import { findActiveDownload } from './DownloadCard';
 import { openRunReportWindow } from '@renderer/shared/runReportHost';
 import { RunReportModal } from '@renderer/shared/RunReportModal';
 import { OnboardingCard } from './OnboardingCard';
-import { useWindowSelection } from './useWindowSelection';
 import { slashExampleFor } from '@shared/commands';
 import { TEXT } from '@shared/constants/text';
 import { useLatestRef } from './useLatestRef';
-import { DesktopShell } from './desktop/DesktopShell';
-import { DesktopTopbar } from './desktop/DesktopTopbar';
 import { useDesktopShellState } from './desktop/useDesktopShellState';
-import { DesktopSidebar } from './desktop/DesktopSidebar';
 import { DesktopWelcome, DesktopSuggestions } from './desktop/DesktopWelcome';
-import { DesktopContextBar } from './desktop/DesktopContextBar';
-import { hasConfiguredProvider } from '@shared/ai/providerPresets';
 import { SetupWizardHost } from '@renderer/shared/setup/SetupWizardHost';
 import { openSetupWizardLocal } from '@renderer/shared/setup/setupEvents';
-import { buildPickerProviders } from './modelOptions';
+import { ChatWorkspace } from './areas/ChatWorkspace';
+import { ChatComposer } from './areas/ChatComposer';
+import { ComposerStack } from './areas/ComposerStack';
+import { TranscriptArea } from './areas/TranscriptArea';
+import { WorkspaceContextBar } from './areas/WorkspaceContextBar';
+import { WorkspaceTopbar } from '@renderer/shared/WorkspaceTopbar';
+import { ConversationSidebar } from '@renderer/shared/ConversationSidebar';
+import { useWorkspaceModel } from './useWorkspaceModel';
 
 export function DesktopApp(): JSX.Element {
   const session = useChatSession({
@@ -72,8 +50,8 @@ export function DesktopApp(): JSX.Element {
     allowedIds: miniApps.paletteAllowedIds,
     extraEntries: miniApps.miniExitEntries,
   });
-  const onHeaderPointerDown = useWindowHeaderDrag();
   const searchInputRef = useRef<HTMLInputElement | null>(null);
+  const transcriptRef = useRef<HTMLDivElement | null>(null);
 
   const {
     sessionsVisible,
@@ -95,17 +73,11 @@ export function DesktopApp(): JSX.Element {
     activeId,
     messages,
     config,
-    attachments,
-    setAttachments,
     input,
     setInput,
-    voiceState,
-    voiceLevel,
-    voiceInterim,
-    voiceAvailable,
-    insertSelection,
-    confirmClear,
-    setConfirmClear,
+    clearTargetId,
+    requestClearConversation,
+    dismissClearConversation,
     deletingSession,
     setDeletingSession,
     composerRef,
@@ -115,25 +87,19 @@ export function DesktopApp(): JSX.Element {
     sending,
     lastAssistant,
     submit,
-    toggleRecording,
-    cancelRecording,
-    clearInterim,
-    speechState,
-    speechProgress,
-    toggleSpeechPause,
-    stopSpeaking,
-    speakText,
-    liveSnapshot,
-    liveActive,
-    liveFullDuplex,
-    liveIgnoredHint,
-    voiceInterimSent,
-    startLive,
-    stopLive,
-    interruptLive,
-    setLiveFullDuplex,
-    setConversationPersona,
-    setConversationSpeak,
+    pendingApproval,
+    resolveApproval,
+    branchTree,
+    editMessage,
+    regenerateMessage,
+    selectVariant,
+    newConversation,
+    selectSession,
+    deleteSession,
+    clearConversation,
+    renameConversation,
+    duplicateConversation,
+    exportConversation,
     personaEnabled,
     personaRows,
     personaCurrentId,
@@ -142,50 +108,35 @@ export function DesktopApp(): JSX.Element {
     personaPending,
     personaPinnedMissing,
     personaUsingDefault,
-    personaBlockedReason,
     personaLoading,
     personaError,
-    personaNotice,
     personaPickerOpen,
     switchPersona,
-    stopAndSwitchPersona,
     openPersonaPicker,
     closePersonaPicker,
-    dismissPersonaNotice,
     openPersonaSettings,
     setPersonaDefault,
     retryPersonas,
-    handleFiles,
-    captureChoice,
-    openAttachment,
-    copyAttachmentImage,
-    readAttachmentText,
-    captureText,
-    captureTextBusy,
-    runCaptureTextAction,
-    dismissCaptureText,
-    newConversation,
-    selectSession,
-    deleteSession,
-    clearConversation,
-    renameConversation,
-    duplicateConversation,
-    exportConversation,
-    setConversationModel,
-    pendingApproval,
-    resolveApproval,
-    branchTree,
-    editMessage,
-    regenerateMessage,
-    selectVariant,
+    setConversationPersona,
+    speechState,
+    speakText,
+    liveSnapshot,
+    liveActive,
+    interruptLive,
+    stopLive,
   } = session;
 
+  const workspaceModel = useWorkspaceModel(config, manager);
+  const {
+    activeMetadata,
+    activeModel,
+    activeModelLabel,
+    staleModel,
+    pickerProviders,
+    hasProvider,
+  } = workspaceModel;
+
   const activeDownload = useMemo(() => findActiveDownload(trace.steps), [trace]);
-  const selection = useWindowSelection(true);
-  const speakSelection = (text: string): void => {
-    window.getSelection()?.removeAllRanges();
-    void speakText(text);
-  };
 
   const selectSessionRef = useLatestRef(selectSession);
   const newConversationRef = useLatestRef(newConversation);
@@ -320,22 +271,6 @@ export function DesktopApp(): JSX.Element {
     conversations.find((conversation) => conversation.id === activeId)?.title ??
     manager.getActiveConversation()?.title ??
     TEXT.DESKTOP_APP_TITLE;
-  const metadata = manager.getActiveConversation()?.metadata;
-  const selected = metadata?.modelId
-    ? metadata.modelProviderId
-      ? modelSelectionKey(metadata.modelProviderId, metadata.modelId)
-      : metadata.modelId
-    : null;
-  const active = config ? resolveTaskModel(config, AiTask.CHAT, selected) : null;
-  const activeModel = active ? modelSelectionKey(active.provider.id, active.model.id) : null;
-  const providerNames = useMemo(
-    () => providerDisplayNames(config?.providers ?? []),
-    [config]
-  );
-  const activeModelLabel = active
-    ? formatModelLabel(providerNames.get(active.provider.id) ?? active.provider.name, active.model.name)
-    : null;
-  const pickerProviders = useMemo(() => buildPickerProviders(config), [config]);
 
   const toggleFullScreen = useCallback((): void => {
     void window.electronAPI
@@ -344,9 +279,7 @@ export function DesktopApp(): JSX.Element {
       .catch(() => undefined);
   }, []);
 
-  const hasProvider = hasConfiguredProvider(config?.providers);
   const showWelcome = messages.length === 0 && !liveView && !sending && !miniApps.surface;
-  const staleModel = Boolean(metadata?.modelId) && activeModel === null;
   const welcomeSubtitle = activeModelLabel
     ? [personaEnabled ? personaCurrent?.name : null, activeModelLabel, TEXT.DESKTOP_LOCAL_BADGE]
         .filter(Boolean)
@@ -355,6 +288,13 @@ export function DesktopApp(): JSX.Element {
   const openSetup = useCallback((): void => {
     openSetupWizardLocal(hasProvider ? 'welcome' : 'provider');
   }, [hasProvider]);
+  const insertSelectionText = useCallback(
+    (text: string): void => {
+      setInput((prev) => (prev ? `${prev}\n${text}` : text));
+      window.setTimeout(() => composerRef.current?.focus(), 0);
+    },
+    [composerRef, setInput]
+  );
   const insertSuggestion = useCallback(
     (prefix?: string): void => {
       if (prefix && input.trim() === '') {
@@ -387,44 +327,109 @@ export function DesktopApp(): JSX.Element {
   const lastUserAttachments = (lastUser?.attachments ?? []).map((att) => ({ name: att.name, isImage: att.kind === 'image' }));
 
   const onDrop = useCallback(
-    (e: DragEvent<HTMLDivElement>) => {
+    (e: DragEvent<HTMLDivElement>): void => {
       setDragOver(false);
       if (e.defaultPrevented) {
         return;
       }
       e.preventDefault();
-      void handleFiles(Array.from(e.dataTransfer.files));
+      void session.handleFiles(Array.from(e.dataTransfer.files));
     },
-    [handleFiles]
+    [session]
+  );
+
+  const contextBar = (
+    <WorkspaceContextBar
+      variant="desktop"
+      session={session}
+      activeModel={activeModel}
+      activeModelLabel={activeModelLabel}
+      staleModel={staleModel}
+      pickerProviders={pickerProviders}
+      hasProvider={hasProvider}
+      onOpenSetup={openSetup}
+      onManagePersona={() => openPersonaSettings()}
+    />
+  );
+
+  const composerNode = (
+    <ChatComposer
+      session={session}
+      onSubmit={() => {
+        if (miniApps.interceptSubmit(input)) {
+          return;
+        }
+        void submit(input);
+      }}
+      toolbarEnd={contextBar}
+      placeholder={miniApps.miniApp?.placeholder}
+    />
+  );
+
+  const paletteNode = palette.model ? (
+    <CommandPalette
+      model={palette.model}
+      pending={sending}
+      pinnedIds={palette.pinnedIds}
+      onExecute={palette.execute}
+      onOpenApp={miniApps.enterMiniApp}
+      onTabComplete={(entry) => {
+        const alias = entry.slash ?? entry.aliases[0];
+        if (alias) {
+          setInput(`/${alias} `);
+        }
+        composerRef.current?.focus();
+      }}
+      onRowAction={(entry, action) => void palette.rowAction(entry, action)}
+      onClose={palette.close}
+    />
+  ) : null;
+
+  const transcriptNode = (
+    <TranscriptArea
+      variant="desktop"
+      transcriptRef={transcriptRef}
+      messages={messages}
+      autoScroll={config?.behavior?.autoScroll ?? false}
+      scopeKey={activeId}
+      liveView={liveView}
+      generating={live.live?.status === 'streaming'}
+      trace={trace}
+      traceDetails={config?.behavior?.traceDetails}
+      onEdit={editMessage}
+      onRegenerate={regenerateMessage}
+      onSelectVariant={selectVariant}
+      personaEnabled={personaEnabled}
+      personaCurrentId={personaCurrentId}
+      onOpenRunReport={(packId, runId) => {
+        void openRunReportWindow(packId, runId).then((opened) => {
+          if (!opened) {
+            setReportRunId(runId);
+          }
+        });
+      }}
+      speechState={speechState}
+      onSpeak={(text) => void speakText(text)}
+      emptyState={
+        showWelcome ? (
+          <DesktopWelcome subtitle={welcomeSubtitle} hasProvider={hasProvider} onOpenSetup={openSetup} />
+        ) : (
+          <div className="p-6 text-center text-sm text-[var(--as-muted-fg)]">
+            {TEXT.LAUNCHER_EMPTY_STATE}
+          </div>
+        )
+      }
+    />
   );
 
   return (
-    <DesktopShell
+    <ChatWorkspace
+      variant="desktop"
       sidebarVisible={sessionsVisible}
       sidebarCollapsed={sidebarCollapsed}
-      inspectorVisible={showInspector}
-      onCloseInspector={closeInspector}
-      dragOver={dragOver}
-      onDragOver={(e) => {
-        e.preventDefault();
-        setDragOver(true);
-      }}
-      onDragLeave={(e) => {
-        if (e.currentTarget === e.target) {
-          setDragOver(false);
-        }
-      }}
-      onDrop={onDrop}
-      onPointerDown={onHeaderPointerDown}
-      onDoubleClick={(event) => {
-        const target = event.target as HTMLElement;
-        if (!target.closest("[data-as='chat-panel-header']") || target.closest('button')) {
-          return;
-        }
-        void window.electronAPI.toggleMaximizeWindow();
-      }}
       sidebar={(
-        <DesktopSidebar
+        <ConversationSidebar
+          variant="desktop"
           collapsed={sidebarCollapsed}
           onCollapse={() => applySidebarCollapsed(true)}
           onExpand={() => applySidebarCollapsed(false)}
@@ -440,302 +445,57 @@ export function DesktopApp(): JSX.Element {
           onOpenMiniApps={() => void window.electronAPI.onSettingsOpen({ tab: 'apps' })}
           onOpenMemory={() => void window.electronAPI.onSettingsOpen({ tab: 'tools', section: 'memories' })}
           onOpenSetup={() => openSetupWizardLocal('welcome')}
-          footerDisabled={messages.length === 0}
-          onClear={() => setConfirmClear(true)}
-          onDuplicate={() => void duplicateConversation()}
+          onClear={(id) => requestClearConversation(id)}
+          onDuplicate={(id) => void duplicateConversation(id)}
           modelLabel={activeModelLabel}
           searchInputRef={searchInputRef}
         />
       )}
-      main={(
-        <ChatPanel
-          variant="page"
-          title={
-            <DesktopTopbar
-              title={activeTitle}
-              sessionsVisible={sessionsVisible}
-              onToggleSessions={() => applySessionsVisible(!sessionsVisible)}
-              inspectorVisible={showInspector}
-              onToggleInspector={() => applyInspectorVisible(!showInspector)}
-              onOpenSettings={() => void window.electronAPI.onSettingsOpen()}
-              onSelectView={(view) => {
-                if (view !== 'desktop') {
-                  void window.electronAPI.openLauncher(view, manager.getActiveConversation()?.id);
-                }
-              }}
-              fullScreen={fullScreen}
-              onToggleFullScreen={toggleFullScreen}
-              onMinimize={() => void window.electronAPI.minimizeWindow()}
-              onHide={() => void window.electronAPI.hideWindow()}
-            />
-          }
-          transcript={
-            <div data-no-drag className="contents">
-              <ChatTranscript
-                autoScroll={config?.behavior?.autoScroll ?? false}
-                labels={{ scrollToBottom: TEXT.TRANSCRIPT_SCROLL_LATEST }}
-                scrollThresholdPx={SCROLL_STICK_THRESHOLD_PX}
-                items={messages}
-                renderItem={(message, index) => {
-                  const runMeta = (message.meta as unknown as TurnMetadata | undefined)?.miniAppRun;
-                  return (
-                    <MessageBubble
-                      key={message.id ?? index}
-                      message={message}
-                      compact={false}
-                      content={
-                        runMeta ? (
-                          <MiniAppRunCard
-                            run={runMeta}
-                            onOpenDetails={(runId, packId) => {
-                              void openRunReportWindow(packId, runId).then((opened) => {
-                                if (!opened) {
-                                  setReportRunId(runId);
-                                }
-                              });
-                            }}
-                            className="mt-0.5"
-                          />
-                        ) : (
-                          <MarkdownSurface value={message.content} />
-                        )
-                      }
-                      attachments={message.attachments?.length ? <MessageAttachments attachments={message.attachments} /> : undefined}
-                      onEdit={editMessage}
-                      onRegenerate={regenerateMessage}
-                      onSelectVariant={selectVariant}
-                    >
-                      {message.role === 'assistant' ? (
-                        <>
-                          {personaEnabled && (
-                            <PersonaTurnChip
-                              attribution={(message.meta as unknown as TurnMetadata | undefined)?.persona}
-                              currentId={personaCurrentId}
-                              className="mt-1"
-                            />
-                          )}
-                          {config?.behavior?.traceDetails ? (
-                            <TraceTimeline meta={message.meta as unknown as TurnMetadata | undefined} className="mt-1" />
-                          ) : (
-                            <ExpandableTraceMeta meta={message.meta as unknown as TurnMetadata | undefined} className="mt-1" />
-                          )}
-                          {!runMeta && (
-                            <ArtifactChips
-                              artifacts={(message.meta as unknown as TurnMetadata | undefined)?.artifacts ?? []}
-                              className="mt-1"
-                            />
-                          )}
-                          {message.content && (
-                          <button
-                            type="button"
-                            className="mt-1 flex w-fit items-center gap-1 rounded px-1 py-0.5 text-[11px] text-[var(--as-muted-fg)] transition-colors hover:text-[var(--as-fg)] disabled:text-[var(--as-muted-fg)]"
-                            aria-label={TEXT.SPEECH_SPEAK_REPLY}
-                            disabled={speechState === 'loading'}
-                            onClick={() => void speakText(message.content)}
-                          >
-                            {speechState === 'loading' ? (
-                              <Loader2 className="h-3 w-3 animate-spin" aria-hidden />
-                            ) : (
-                              <Volume2 className="h-3 w-3" aria-hidden />
-                            )}
-                            {TEXT.SPEECH_SPEAK_REPLY}
-                          </button>
-                        )}
-                      </>
-                    ) : undefined}
-                  </MessageBubble>
-                  );
-                }}
-                live={
-                  liveView ? (
-                    <ChatMessage role="assistant" content={<StreamedContent value={liveView.content} streaming={true} />} status="streaming" compact={false}>
-                      {config?.behavior?.traceDetails ? (
-                        <TraceTimeline meta={{ outcome: 'ok', steps: trace.steps }} startedAt={trace.startedAt} className="mt-1" />
-                      ) : undefined}
-                      <ArtifactChips artifacts={trace.artifacts} className="mt-1" />
-                    </ChatMessage>
-                  ) : undefined
-                }
-                emptyState={
-                  showWelcome ? (
-                    <DesktopWelcome
-                      subtitle={welcomeSubtitle}
-                      hasProvider={hasProvider}
-                      onOpenSetup={openSetup}
-                    />
-                  ) : (
-                    <div className="p-6 text-center text-sm text-[var(--as-muted-fg)]">
-                      {TEXT.LAUNCHER_EMPTY_STATE}
-                    </div>
-                  )
-                }
-              />
-            </div>
-          }
-          composer={
-            <div data-no-drag className="da-desktop-composer-column flex flex-col gap-2">
-              <FlowCard
-                phase={trace.phase}
-                steps={trace.steps}
-                error={trace.error}
-                onCancel={sending ? () => void window.electronAPI.cancelTurn() : undefined}
-                className="da-rise mb-2"
-                detail={
-                  pendingApproval ? (
-                    <ApprovalCard
-                      variant="rich"
-                      requests={pendingApproval.requests}
-                      deadline={pendingApproval.deadline}
-                      onResolve={resolveApproval}
-                    />
-                  ) : activeDownload ? (
-                    <DownloadCard
-                      variant="rich"
-                      progress={activeDownload}
-                      onCancel={(id) => void window.electronAPI.cancelDownload(id)}
-                    />
-                  ) : undefined
-                }
-              />
-              {!hasFlowTimeline(trace.phase, trace.steps) && pendingApproval && (
-                <ApprovalCard
-                  variant="rich"
-                  requests={pendingApproval.requests}
-                  deadline={pendingApproval.deadline}
-                  onResolve={resolveApproval}
-                  className="mb-2"
-                />
-              )}
-              {!hasFlowTimeline(trace.phase, trace.steps) && !pendingApproval && activeDownload && (
-                <DownloadCard
-                  variant="rich"
-                  progress={activeDownload}
-                  onCancel={(id) => void window.electronAPI.cancelDownload(id)}
-                  className="mb-2"
-                />
-              )}
-              {palette.model && (
-                <CommandPalette
-                  model={palette.model}
-                  pending={session.sending}
-                  pinnedIds={palette.pinnedIds}
-                  onExecute={palette.execute}
-                  onOpenApp={miniApps.enterMiniApp}
-                  onTabComplete={(entry) => {
-                    const alias = entry.slash ?? entry.aliases[0];
-                    if (alias) {
-                      session.setInput(`/${alias} `);
-                    }
-                    session.composerRef.current?.focus();
-                  }}
-                  onRowAction={(entry, action) => void palette.rowAction(entry, action)}
-                  onClose={palette.close}
-                />
-              )}
-              {miniApps.surface}
-              <Composer
-                value={input}
-                onValueChange={setInput}
-                onSubmit={() => {
-                  if (miniApps.interceptSubmit(input)) {
-                    return;
-                  }
-                  void submit(input);
-                }}
-                sending={sending}
-                onStop={sending ? () => void window.electronAPI.cancelTurn() : undefined}
-                attachments={attachments}
-                onRemoveAttachment={(index) => setAttachments((prev) => prev.filter((_, i) => i !== index))}
-                onAttachFiles={(files) => void handleFiles(files)}
-      onCaptureChoice={(choice) => void captureChoice(choice)}
-                onOpenAttachment={(index) => void openAttachment(index)}
-                onCopyImage={(index) => void copyAttachmentImage(index)}
-                onReadText={(index) => void readAttachmentText(index)}
-      captureText={
-        captureText
-          ? {
-              state: captureText,
-              busy: captureTextBusy,
-              onAction: (action, text) => void runCaptureTextAction(action, text),
-              onClose: dismissCaptureText,
+      topbar={(
+        <WorkspaceTopbar
+          variant="desktop"
+          title={activeTitle}
+          sessionsVisible={sessionsVisible}
+          onToggleSessions={() => applySessionsVisible(!sessionsVisible)}
+          inspectorVisible={showInspector}
+          onToggleInspector={() => applyInspectorVisible(!showInspector)}
+          fullScreen={fullScreen}
+          onToggleFullScreen={toggleFullScreen}
+          onMinimize={() => void window.electronAPI.minimizeWindow()}
+          onOpenSettings={() => void window.electronAPI.onSettingsOpen()}
+          currentView="desktop"
+          onSelectView={(view) => {
+            if (view !== 'desktop') {
+              void window.electronAPI.openLauncher(view, manager.getActiveConversation()?.id);
             }
-          : null
-      }
-                onToggleRecording={() => void toggleRecording()}
-                onCancelRecording={cancelRecording}
-                onClearInterim={clearInterim}
-                voiceState={voiceState}
-                voiceLevel={voiceLevel}
-                voiceInterim={voiceInterim}
-                voiceAvailable={voiceAvailable}
-                speechState={speechState}
-                speechProgress={speechProgress}
-                onPauseSpeaking={toggleSpeechPause}
-                onStopSpeaking={stopSpeaking}
-                liveActive={liveActive}
-                liveState={liveSnapshot?.state}
-                liveFullDuplex={liveFullDuplex}
-                liveIgnoredHint={liveIgnoredHint}
-                voiceInterimSent={voiceInterimSent}
-                onToggleLive={() => (liveActive ? stopLive() : void startLive())}
-                onToggleDuplex={() => setLiveFullDuplex(!liveFullDuplex)}
-                onInsertSelection={insertSelection ?? undefined}
-                selection={selection}
-                onSpeakSelection={speakSelection}
-                suggestions={
-                  personaEnabled ? (
-                    <PersonaSwitchStrip
-                      pendingName={personaPending?.name ?? null}
-                      sending={sending}
-                      onStopAndSwitch={() => void stopAndSwitchPersona()}
-                      notice={personaBlockedReason ?? personaNotice}
-                      onDismissNotice={personaBlockedReason ? undefined : dismissPersonaNotice}
-                    />
-                  ) : undefined
-                }
-                textareaRef={composerRef}
-                toolbarEnd={
-                  <DesktopContextBar
-                  modelProviders={pickerProviders}
-                  activeModel={activeModel}
-                  activeModelLabel={activeModelLabel}
-                  hasProvider={hasProvider}
-                  staleModel={staleModel}
-                  onModelChange={(modelId) => void setConversationModel(modelId)}
-                  onOpenSetup={openSetup}
-                  personaControl={
-                    personaEnabled ? (
-                      <PersonaHeaderIdentity
-                        personas={personaRows}
-                        currentId={personaCurrentId}
-                        pendingId={personaPendingId}
-                        loading={personaLoading}
-                        error={personaError}
-                        onSelect={switchPersona}
-                        onSetDefault={(persona) => void setPersonaDefault(persona)}
-                        onManage={() => openPersonaSettings()}
-                        onRetry={retryPersonas}
-                        size="md"
-                        className="da-context-persona"
-                      />
-                    ) : undefined
-                  }
-                  speak={manager.getActiveConversation()?.metadata?.speakReplies}
-                  onSpeakChange={(speak) => void setConversationSpeak(speak)}
-                  />
-                }
-              />
-              {showWelcome && (
-                <>
-                  <DesktopSuggestions onSuggestion={insertSuggestion} />
-                  <p className="da-desktop-composer-hint">{TEXT.DESKTOP_COMPOSER_HINT}</p>
-                  <OnboardingCard />
-                </>
-              )}
-            </div>
-          }
+          }}
+          onHide={() => void window.electronAPI.hideWindow()}
         />
       )}
+      transcript={transcriptNode}
+      composer={
+        <ComposerStack
+          variant="desktop"
+          pendingApproval={pendingApproval}
+          resolveApproval={resolveApproval}
+          activeDownload={activeDownload}
+          trace={trace}
+          sending={sending}
+          paletteNode={paletteNode}
+          miniAppsSurface={miniApps.surface}
+          composer={composerNode}
+          belowComposer={
+            showWelcome ? (
+              <>
+                <DesktopSuggestions onSuggestion={insertSuggestion} />
+                <p className="da-desktop-composer-hint">{TEXT.DESKTOP_COMPOSER_HINT}</p>
+                <OnboardingCard />
+              </>
+            ) : undefined
+          }
+        />
+      }
+      inspectorVisible={showInspector}
       inspector={showInspector ? (
         <Inspector
           live={live.live}
@@ -744,9 +504,9 @@ export function DesktopApp(): JSX.Element {
           lastUserAttachments={lastUserAttachments}
           activeModel={activeModel}
           activeModelLabel={activeModelLabel}
-          savedModelId={metadata?.modelId ?? null}
+          savedModelId={activeMetadata?.modelId ?? null}
           modelProviders={pickerProviders}
-          onModelChange={(modelId) => void setConversationModel(modelId)}
+          onModelChange={(modelId) => void session.setConversationModel(modelId)}
           onClose={closeInspector}
           title={activeTitle}
           tab={inspectorTab}
@@ -765,58 +525,81 @@ export function DesktopApp(): JSX.Element {
           onOpenPersonaPicker={openPersonaPicker}
           onEditPersona={() => openPersonaSettings()}
           speak={manager.getActiveConversation()?.metadata?.speakReplies}
-          onSpeakChange={(speak) => void setConversationSpeak(speak)}
+          onSpeakChange={(speak) => void session.setConversationSpeak(speak)}
           onExport={(format) => void exportConversation(undefined, format)}
           catalog={catalog}
           branchTree={branchTree}
           onSelectBranch={(id) => void selectVariant(id)}
         />
       ) : null}
-    >
-      {personaEnabled && (
-        <PersonaPickerDialog
-          open={personaPickerOpen}
-          onOpenChange={(open) => (open ? openPersonaPicker() : closePersonaPicker())}
-          personas={personaRows}
-          currentId={personaCurrentId}
-          pendingId={personaPendingId}
-          loading={personaLoading}
-          error={personaError}
-          onSelect={switchPersona}
-          onSetDefault={(persona) => void setPersonaDefault(persona)}
-          onManage={() => openPersonaSettings()}
-          onRetry={retryPersonas}
-        />
+      dragOver={dragOver}
+      onDragOver={(e) => {
+        e.preventDefault();
+        setDragOver(true);
+      }}
+      onDragLeave={(e) => {
+        if (e.currentTarget === e.target) {
+          setDragOver(false);
+        }
+      }}
+      onDrop={onDrop}
+      selectionTranslationTarget={config?.translation?.defaultTarget ?? null}
+      onInsertSelectionText={insertSelectionText}
+      onDoubleClick={(event) => {
+        const target = event.target as HTMLElement;
+        if (!target.closest("[data-as='chat-panel-header']") || target.closest('button')) {
+          return;
+        }
+        void window.electronAPI.toggleMaximizeWindow();
+      }}
+      overlays={(
+        <>
+          {personaEnabled && (
+            <PersonaPickerDialog
+              open={personaPickerOpen}
+              onOpenChange={(open) => (open ? openPersonaPicker() : closePersonaPicker())}
+              personas={personaRows}
+              currentId={personaCurrentId}
+              pendingId={personaPendingId}
+              loading={personaLoading}
+              error={personaError}
+              onSelect={switchPersona}
+              onSetDefault={(persona) => void setPersonaDefault(persona)}
+              onManage={() => openPersonaSettings()}
+              onRetry={retryPersonas}
+            />
+          )}
+          <ConfirmationModal
+            open={clearTargetId !== null}
+            onOpenChange={(open) => { if (!open) dismissClearConversation(); }}
+            title={TEXT.CONFIRM_CLEAR_TITLE}
+            description={TEXT.CONFIRM_CLEAR_DESCRIPTION}
+            confirmLabel={TEXT.CLEAR_BUTTON}
+            destructive
+            onConfirm={() => void clearConversation()}
+          />
+          <ConfirmationModal
+            open={deletingSession !== null}
+            onOpenChange={(open) => { if (!open) { setDeletingSession(null); } }}
+            title={TEXT.CONFIRM_DELETE_TITLE}
+            description={TEXT.CONFIRM_DELETE_DESCRIPTION}
+            confirmLabel={TEXT.DELETE_BUTTON}
+            destructive
+            onConfirm={() => { if (deletingSession) { void deleteSession(deletingSession); } }}
+          />
+          {reportRunId && <RunReportModal runId={reportRunId} onClose={() => setReportRunId(null)} />}
+          <SetupWizardHost
+            config={config}
+            autoOpen
+            onDeepLink={(target) => void window.electronAPI.onSettingsOpen(target)}
+            onFinished={(outcome) => {
+              if (outcome === 'completed') {
+                window.setTimeout(() => composerRef.current?.focus(), 0);
+              }
+            }}
+          />
+        </>
       )}
-      <ConfirmationModal
-        open={confirmClear}
-        onOpenChange={setConfirmClear}
-        title={TEXT.CONFIRM_CLEAR_TITLE}
-        description={TEXT.CONFIRM_CLEAR_DESCRIPTION}
-        confirmLabel={TEXT.CLEAR_BUTTON}
-        destructive
-        onConfirm={() => void clearConversation()}
-      />
-      <ConfirmationModal
-        open={deletingSession !== null}
-        onOpenChange={(open) => { if (!open) { setDeletingSession(null); } }}
-        title={TEXT.CONFIRM_DELETE_TITLE}
-        description={TEXT.CONFIRM_DELETE_DESCRIPTION}
-        confirmLabel={TEXT.DELETE_BUTTON}
-        destructive
-        onConfirm={() => { if (deletingSession) { void deleteSession(deletingSession); } }}
-      />
-      {reportRunId && <RunReportModal runId={reportRunId} onClose={() => setReportRunId(null)} />}
-      <SetupWizardHost
-        config={config}
-        autoOpen
-        onDeepLink={(target) => void window.electronAPI.onSettingsOpen(target)}
-        onFinished={(outcome) => {
-          if (outcome === 'completed') {
-            window.setTimeout(() => composerRef.current?.focus(), 0);
-          }
-        }}
-      />
-    </DesktopShell>
+    />
   );
 }

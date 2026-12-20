@@ -11,6 +11,7 @@ import { UpdateService } from '@main/services/updates';
 import { SpeechCacheService } from '@main/services/SpeechCacheService';
 import { attachSpeechPowerEvents } from '@main/services/speechPower';
 import type { SpeechService } from '@main/services/SpeechService';
+import type { SpeechHudPosture } from '@shared/speech';
 import type { SpeechHudStyle } from '@shared/speechHud';
 import { registerSpeechCacheProtocol } from '@main/services/SpeechCacheProtocol';
 import { registerPersonaMediaProtocol } from '@main/services/PersonaMediaProtocol';
@@ -42,6 +43,7 @@ export class DesktopAssistant {
     this.trayManager = new TrayManager();
     this.databaseService = new DatabaseService();
     this.configService = MainConfigService.getInstance();
+    this.trayManager.setHudStatusProvider(() => this.windowManager.speechHudStatus());
     
   }
 
@@ -221,6 +223,7 @@ export class DesktopAssistant {
     this.trayManager.on('show-window', () => this.windowManager.showMainWindow());
     this.trayManager.on('hide-window', () => this.windowManager.hideMainWindow());
     this.trayManager.on('show-hud', () => this.windowManager.showSpeechHud());
+    this.trayManager.on('hide-hud', () => this.windowManager.hideSpeechHudForSession());
     this.trayManager.on('toggle-window', () => this.windowManager.toggleMainWindow());
     this.trayManager.on('open-desktop', () => void this.windowManager.showDesktopWindow());
     this.trayManager.on('open-settings', () => this.windowManager.showSettingsWindow());
@@ -240,7 +243,11 @@ export class DesktopAssistant {
     this.trayManager.on('set-hud-style', (style: SpeechHudStyle) => {
       this.setSpeechHudStyle(style);
     });
+    this.trayManager.on('set-hud-posture', (posture: SpeechHudPosture) => {
+      this.windowManager.setSpeechHudPosture(posture);
+    });
     this.windowManager.on('hud-style-changed', () => this.trayManager.refreshMenu());
+    this.windowManager.on('hud-status-changed', () => this.trayManager.refreshMenu());
     this.trayManager.on('start-live', () => this.hotkeyService.triggerStartLive());
     this.trayManager.on('end-live', () => this.hotkeyService.triggerEndLive());
     this.trayManager.on('quit-app', () => this.quit());

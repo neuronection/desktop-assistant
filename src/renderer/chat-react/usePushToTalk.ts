@@ -2,6 +2,10 @@ import { useLayoutEffect, useRef } from 'react';
 
 export const PUSH_TO_TALK_ARM_MS = 200;
 
+function isPushToTalkKey(event: { key: string }): boolean {
+  return event.key === 'Alt';
+}
+
 export interface UsePushToTalkOptions {
   enabled: boolean;
   onStart: () => Promise<unknown> | unknown;
@@ -20,7 +24,7 @@ export function usePushToTalk({
   onStartRef.current = onStart;
   onStopRef.current = onStop;
 
-  const ctrlHeldRef = useRef(false);
+  const altHeldRef = useRef(false);
   const activeRef = useRef(false);
   const armTimerRef = useRef<number | null>(null);
 
@@ -45,36 +49,36 @@ export function usePushToTalk({
     };
 
     const onKeyDown = (event: KeyboardEvent): void => {
-      if (event.key === 'Control') {
-        if (event.repeat || ctrlHeldRef.current) {
+      if (isPushToTalkKey(event)) {
+        if (event.repeat || altHeldRef.current) {
           return;
         }
-        ctrlHeldRef.current = true;
+        altHeldRef.current = true;
         clearArm();
         armTimerRef.current = window.setTimeout(() => {
           armTimerRef.current = null;
-          if (ctrlHeldRef.current && !activeRef.current) {
+          if (altHeldRef.current && !activeRef.current) {
             activeRef.current = true;
             void onStartRef.current();
           }
         }, armDelayMs);
         return;
       }
-      if (ctrlHeldRef.current) {
+      if (altHeldRef.current) {
         stop();
       }
     };
 
     const onKeyUp = (event: KeyboardEvent): void => {
-      if (event.key !== 'Control') {
+      if (!isPushToTalkKey(event)) {
         return;
       }
-      ctrlHeldRef.current = false;
+      altHeldRef.current = false;
       stop();
     };
 
     const onBlur = (): void => {
-      ctrlHeldRef.current = false;
+      altHeldRef.current = false;
       stop();
     };
 
@@ -87,7 +91,7 @@ export function usePushToTalk({
       window.removeEventListener('blur', onBlur);
       clearArm();
       stop();
-      ctrlHeldRef.current = false;
+      altHeldRef.current = false;
     };
   }, [enabled, armDelayMs]);
 }

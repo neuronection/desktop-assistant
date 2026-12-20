@@ -22,6 +22,40 @@
   gap: 12px;
 }
 
+/* Desktop is a normal managed window: the title strip (chat header + sidebar
+   brand row) is a native WM drag region, so the window manager handles
+   moving, edge snapping/tiling and double-click maximize; controls opt out.
+   The launcher/expanded overlay keeps the JS pointer drag instead. */
+.da-desktop-shell [data-as='chat-panel-header'],
+.da-desktop-shell .da-sidebar-header {
+  -webkit-app-region: drag;
+  cursor: default;
+  user-select: none;
+}
+
+.da-desktop-shell [data-as='chat-panel-header']:active,
+.da-desktop-shell .da-sidebar-header:active {
+  cursor: default;
+}
+
+.da-desktop-shell [data-as='chat-panel-header'] button,
+.da-desktop-shell [data-as='chat-panel-header'] a,
+.da-desktop-shell [data-as='chat-panel-header'] input,
+.da-desktop-shell [data-as='chat-panel-header'] select,
+.da-desktop-shell [data-as='chat-panel-header'] textarea,
+.da-desktop-shell [data-as='chat-panel-header'] [role='button'],
+.da-desktop-shell [data-as='chat-panel-header'] [data-no-drag],
+.da-desktop-shell [data-as='chat-panel-header'] [data-testid='view-switcher'],
+.da-desktop-shell .da-sidebar-header button,
+.da-desktop-shell .da-sidebar-header a,
+.da-desktop-shell .da-sidebar-header input,
+.da-desktop-shell .da-sidebar-header select,
+.da-desktop-shell .da-sidebar-header textarea,
+.da-desktop-shell .da-sidebar-header [role='button'],
+.da-desktop-shell .da-sidebar-header [data-no-drag] {
+  -webkit-app-region: no-drag;
+}
+
 .da-desktop-sidebar {
   width: var(--da-desktop-sidebar-w);
   min-height: 0;
@@ -303,14 +337,6 @@
   padding-top: 4px;
 }
 
-.da-sidebar-footer > div:first-child {
-  padding-top: 4px;
-}
-
-.da-sidebar-footer button {
-  height: 28px;
-  min-height: 28px;
-}
 
 .da-sidebar-status {
   padding-bottom: 0;

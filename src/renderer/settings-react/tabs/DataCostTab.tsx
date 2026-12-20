@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type JSX } from 'react';
 import { Button } from '@neuronection/assistant-ui/button';
+import { Combobox } from '@neuronection/assistant-ui/combobox';
 import { SegmentedTabs } from '@neuronection/assistant-ui/segmented-tabs';
 import type { AppConfig } from '@shared/config/AppConfig';
 import type { ModelPricing, UsageBudget, UsageReport, UsageTotals } from '@shared/usage';
@@ -372,15 +373,16 @@ export function DataCostTab({
                   value={row.model}
                   onChange={(event) => patch(index, { model: event.target.value })}
                 />
-                <select
-                  className="w-full rounded-md border border-[var(--as-border)] bg-transparent px-2 py-1 text-sm"
-                  aria-label={`${TEXT.DATA_COST_MATCH} ${index + 1}`}
+                <Combobox
+                  hideLabel
+                  label={`${TEXT.DATA_COST_MATCH} ${index + 1}`}
+                  options={[
+                    { value: 'exact', label: TEXT.DATA_COST_MATCH_EXACT },
+                    { value: 'prefix', label: TEXT.DATA_COST_MATCH_PREFIX },
+                  ]}
                   value={row.match ?? 'exact'}
-                  onChange={(event) => patch(index, { match: event.target.value === 'prefix' ? 'prefix' : 'exact' })}
-                >
-                  <option value="exact">{TEXT.DATA_COST_MATCH_EXACT}</option>
-                  <option value="prefix">{TEXT.DATA_COST_MATCH_PREFIX}</option>
-                </select>
+                  onChange={(value) => patch(index, { match: value === 'prefix' ? 'prefix' : 'exact' })}
+                />
                 <input
                   className="w-full rounded-md border border-[var(--as-border)] bg-transparent px-2 py-1 text-sm"
                   aria-label={`${TEXT.DATA_COST_INPUT_PRICE} ${index + 1}`}

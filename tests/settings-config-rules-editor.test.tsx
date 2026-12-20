@@ -6,6 +6,8 @@ import { PackConfigPage } from '@renderer/settings-react/apps/PackConfigPage';
 import { PackPolicyEditor } from '@renderer/settings-react/apps/PackPolicyEditor';
 import { QuarantineManager } from '@renderer/settings-react/apps/QuarantineManager';
 import type { MiniAppView } from '@shared/app-pack';
+import { TEXT } from '@shared/constants/text';
+import { chooseOption } from './combobox';
 
 afterEach(cleanup);
 
@@ -313,7 +315,7 @@ describe('Rule drafting (plan 51 S6.2)', () => {
     fireEvent.change(screen.getByRole('textbox', { name: 'Describe the files to match' }), { target: { value: 'affinity designer files' } });
     fireEvent.click(screen.getByTestId('rules-draft-go'));
     await waitFor(() => expect(screen.getByTestId('rules-draft-add-*.afdesign')).toBeTruthy());
-    fireEvent.change(screen.getByTestId('rules-draft-list'), { target: { value: 'candidate' } });
+    chooseOption(TEXT.MINIAPPS_RULES_DRAFT_LIST_ARIA, TEXT.MINIAPPS_RULES_DRAFT_LIST_JUNK);
     fireEvent.click(screen.getByTestId('rules-draft-add-*.afdesign'));
     expect(onValuesChange).toHaveBeenCalledWith({ junkRules: ['*.afdesign'] });
   });

@@ -165,22 +165,28 @@ spent waiting for the user.
   Goodbye."): `DESKTOP_ASSISTANT_DISABLE_GPU=1` or
   `./scripts/run-dev.sh --no-gpu` boots with software rendering
   (`app.disableHardwareAcceleration()` in `main.ts`).
-- Drag vs resize: `.chat-drag-root` uses the JS pointer drag
-  (`useWindowHeaderDrag` → `window:move-start`/`update`/`end` sends with
-  absolute screen deltas captured in main), not CSS
+- Drag vs resize: the launcher/expanded overlay `.chat-drag-root` uses the
+  JS pointer drag (`useWindowHeaderDrag` → `window:move-start`/`update`/
+  `end` sends with absolute screen deltas captured in main), not CSS
   `-webkit-app-region: drag`; only real controls/overlays
   (buttons/inputs/textarea, menus, dialogs, `[data-no-drag]`) opt out.
   The expanded panel header keeps its grab cursor (`[data-as=
   'chat-panel-header']`) and draggable background. Never force a drag
   frame through `invoke` or window-relative `clientX`/`clientY` — both
-  reintroduce stutter. The launcher window is `resizable: false` — no
-  OS resize grips; manual resize happens through the in-app bottom
-  corner handles (`ResizeHandle.tsx` → `window:resize-corner-*`, bounds
-  math in `computeCornerResizeBounds`) which suspend the auto-resize
-  until the next send/dismiss. X11 + `resizable: false`: `setSize` is a
-  no-op (use `setBounds`) and `getMaximumSize()` reports the current
-  size — never clamp resize targets against it. The desktop and settings
-  windows keep native OS resizing.
+  reintroduce stutter. The desktop window is a normal managed window:
+  its title strip (`.da-desktop-shell [data-as='chat-panel-header']` and
+  `.da-sidebar-header`) is a native `-webkit-app-region: drag` region
+  with every control opted out `no-drag`, and `DesktopApp` does not call
+  `useWindowHeaderDrag`; the WM handles moving, edge snapping/tiling,
+  double-click maximize and edge resizing. The launcher window is
+  `resizable: false` — no OS resize grips; manual resize happens through
+  the in-app bottom corner handles (`ResizeHandle.tsx` →
+  `window:resize-corner-*`, bounds math in `computeCornerResizeBounds`)
+  which suspend the auto-resize until the next send/dismiss. X11 +
+  `resizable: false`: `setSize` is a no-op (use `setBounds`) and
+  `getMaximumSize()` reports the current size — never clamp resize
+  targets against it. The desktop and settings windows keep native OS
+  resizing.
 - CSS box-shadows on full-window roots paint into the rounded-corner
   notches of a transparent frameless window (clipped haze) — the window
   edge is defined by the root `border`, not a shadow.
