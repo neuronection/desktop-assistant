@@ -8,13 +8,11 @@ function toRegion(element: Element | null): HudHitRegion | null {
   if (rect.width <= 0 || rect.height <= 0) {
     return null;
   }
-  const x = Math.floor(rect.left);
-  const y = Math.floor(rect.top);
   return {
-    x,
-    y,
-    width: Math.ceil(rect.left + rect.width) - x,
-    height: Math.ceil(rect.top + rect.height) - y,
+    x: Math.round(rect.left),
+    y: Math.round(rect.top),
+    width: Math.max(1, Math.round(rect.width)),
+    height: Math.max(1, Math.round(rect.height)),
   };
 }
 

@@ -33,6 +33,15 @@ describe('HUD hit regions', () => {
     expect(hudHitRegionsFromStage(stage)).toEqual([{ x: 200, y: 2, width: 220, height: 48 }]);
   });
 
+  it('rounds fractional layout boxes without inflating their size', () => {
+    const stage = document.createElement('div');
+    const knob = document.createElement('div');
+    knob.className = 'sh-knob';
+    withRect(knob, { left: 200.5, top: 10.5, width: 220.4, height: 48.4 });
+    stage.appendChild(knob);
+    expect(hudHitRegionsFromStage(stage)).toEqual([{ x: 201, y: 11, width: 220, height: 48 }]);
+  });
+
   it('expands the dot hit region to its hover strip only while it is shown', () => {
     const stage = document.createElement('div');
     const wrap = document.createElement('div');
