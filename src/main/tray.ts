@@ -21,6 +21,7 @@ export class TrayManager extends EventEmitter {
   private liveState: LiveSnapshot | null = null;
   private hudStatusProvider: (() => SpeechHudStatus) | null = null;
   private windowVisibleProvider: (() => boolean) | null = null;
+  private hudStyleIcons = new Map<SpeechHudStyle, Electron.NativeImage | null>();
   private speechMenuKey = '';
   private liveMenuKey = '';
 
@@ -172,6 +173,24 @@ export class TrayManager extends EventEmitter {
       default:
         return TEXT.VOICE_SPEECH_HUD_STYLE_CARD;
     }
+  }
+
+  private hudStyleIcon(style: SpeechHudStyle): Electron.NativeImage | undefined {
+    if (this.hudStyleIcons.has(style)) {
+      return this.hudStyleIcons.get(style) ?? undefined;
+    }
+    const dir = join(getAssetsPath(), 'icons');
+    const image = nativeImage.createFromPath(join(dir, `hud-style-${style}.png`));
+    if (image.isEmpty()) {
+      this.hudStyleIcons.set(style, null);
+      return undefined;
+    }
+    const hiDpi = nativeImage.createFromPath(join(dir, `hud-style-${style}@2x.png`));
+    if (!hiDpi.isEmpty()) {
+      image.addRepresentation({ scaleFactor: 2, buffer: hiDpi.toPNG() });
+    }
+    this.hudStyleIcons.set(style, image);
+    return image;
   }
 
   /** Rebuilds the menu after an out-of-band change (the style cycle). */
@@ -378,14 +397,18 @@ export class TrayManager extends EventEmitter {
       { type: 'separator' as const },
       {
         label: TEXT.VOICE_SPEECH_HUD_STYLE,
-        submenu: SPEECH_HUD_STYLES.map((style) => ({
-          label: this.speechHudStyleLabel(style),
-          type: 'radio' as const,
-          checked: style === hudStatus.style,
-          click: () => {
-            this.emit('set-hud-style', style);
-          },
-        })),
+        submenu: SPEECH_HUD_STYLES.map((style) => {
+          const icon = this.hudStyleIcon(style);
+          return {
+            label: this.speechHudStyleLabel(style),
+            ...(icon ? { icon } : {}),
+            type: 'radio' as const,
+            checked: style === hudStatus.style,
+            click: () => {
+              this.emit('set-hud-style', style);
+            },
+          };
+        }),
       },
       {
         label: TEXT.VOICE_SPEECH_HUD_POSTURE,

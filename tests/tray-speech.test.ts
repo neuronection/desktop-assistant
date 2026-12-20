@@ -18,7 +18,14 @@ vi.mock('electron', () => ({
   safeStorage: { isEncryptionAvailable: () => false },
   Tray: class {},
   Menu: { buildFromTemplate: (template: unknown) => buildFromTemplate(template as Entry[]) },
-  nativeImage: { createFromPath: vi.fn(() => ({ resize: () => ({}) })) },
+  nativeImage: {
+    createFromPath: vi.fn(() => ({
+      isEmpty: () => false,
+      addRepresentation: vi.fn(),
+      toPNG: () => Buffer.from(''),
+      resize: () => ({}),
+    })),
+  },
 }));
 
 const { TrayManager } = await import('@main/tray');
@@ -155,6 +162,7 @@ describe('tray speech items (plan 58 S3b)', () => {
       TEXT.VOICE_SPEECH_HUD_STYLE_DOT,
     ]);
     expect(styleItem?.submenu?.every((item) => item.type === 'radio')).toBe(true);
+    expect(styleItem?.submenu?.every((item) => item.icon !== undefined)).toBe(true);
     expect(styleItem?.submenu?.find((item) => item.checked)?.label).toBe(TEXT.VOICE_SPEECH_HUD_STYLE_CARD);
 
     const handler = vi.fn();

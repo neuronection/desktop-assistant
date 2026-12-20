@@ -194,6 +194,12 @@ const RUNTIME_FILES = [
   'tray-iconTemplate@2x.png',
   'tray-icon.png',
   'tray-icon.ico',
+  'hud-style-card.png',
+  'hud-style-card@2x.png',
+  'hud-style-edge.png',
+  'hud-style-edge@2x.png',
+  'hud-style-dot.png',
+  'hud-style-dot@2x.png',
 ];
 
 const SOURCE_FILES = [

@@ -19,6 +19,13 @@ describe('tray icon per platform', () => {
     expect(existsSync(trayIconPathFor(repoIcons, 'linux'))).toBe(true);
   });
 
+  it('ships the HUD style menu icons at 1x and 2x', () => {
+    for (const style of ['card', 'edge', 'dot']) {
+      expect(existsSync(join(repoIcons, `hud-style-${style}.png`))).toBe(true);
+      expect(existsSync(join(repoIcons, `hud-style-${style}@2x.png`))).toBe(true);
+    }
+  });
+
   it('falls back to the colour icon when a host has no template', () => {
     const dir = mkdtempSync(join(tmpdir(), 'tray-icon-'));
     writeFileSync(join(dir, 'tray-icon.png'), 'png');

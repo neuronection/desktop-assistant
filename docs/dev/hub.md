@@ -115,8 +115,10 @@ Everything executes in `HubService`:
   (`speechHudStatus` provider on `TrayManager`): the **HUD** submenu label is
   `HUD: {style} · {state}` (Visible/Ready/Off/Hidden (chat open)) and its
   children are the single dynamic **Hide the HUD** / **Show the HUD** toggle
-  plus **HUD style** and **When to show the HUD** radio submenus. Choosing a
-  posture calls `setSpeechHudPosture` and clears
+  plus **HUD style** and **When to show the HUD** radio submenus. The HUD
+  style radios carry `hud-style-{card,edge,dot}.png` + `@2x` icons from
+  `assets/icons`; `hudStyleIcon` caches the NativeImages and skips the
+  property when an asset is missing. Choosing a posture calls `setSpeechHudPosture` and clears
   `hubHidden`/`hubForceShow` through `resetSpeechHudOverrides` so the
   config posture drives visibility; `hud-status-changed` rebuilds the menu.
 - The tray is a short top level: one dynamic **Show/Hide Desktop Assistant**

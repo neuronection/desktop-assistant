@@ -161,8 +161,9 @@ your assigned speech model; the text itself is never persisted.
   for the card, dock side plus **Along the edge** for the knob, and
   a free-position hint with **Reset to bottom-right** for the dot — and the
   tray's **HUD** submenu carries **HUD style** and **When to show the
-  HUD** radio menus directly. Card, knob and dot can
-  be dragged (the knob slides along its edge and snaps, the card snaps to
+  HUD** radio menus directly, and each style option carries its matching
+  card / edge-knob / dot icon where the desktop renders menu icons. Card,
+  knob and dot can be dragged (the knob slides along its edge and snaps, the card snaps to
   the nearest corner, the dot stays where you drop it) and the position is
   remembered across restarts, and the display the HUD was last on is
   restored when it still exists (otherwise it clamps to an available
