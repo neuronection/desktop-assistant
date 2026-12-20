@@ -534,6 +534,7 @@ export class WindowManager extends EventEmitter {
         window.showInactive();
         window.setIgnoreMouseEvents(true);
         this.speechHudIgnoreMouse = true;
+        this.resizeSpeechHudToFace();
       }
       this.startSpeechHudHitPolling();
       this.updateSpeechHudMousePassthrough();
@@ -610,7 +611,7 @@ export class WindowManager extends EventEmitter {
 
   private resizeSpeechHudToFace(): void {
     const window = this.speechOverlay;
-    if (!window || window.isDestroyed() || !window.isVisible() || this.speechHudDrag) {
+    if (!window || window.isDestroyed() || this.speechHudDrag) {
       return;
     }
     if (this.currentSpeechHudStyle() !== 'edge' || !this.speechHudFaceSize) {
