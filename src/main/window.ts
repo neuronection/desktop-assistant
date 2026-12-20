@@ -47,6 +47,7 @@ import type { SetupWizardStepId } from '@shared/onboarding';
 import { buildSpeechHudMenuTemplate } from '@main/speechHudMenu';
 import { resizeTargetChanged } from '@main/windowResize';
 import { attachRenderCrashRecovery } from '@main/windowCrash';
+import { HudPointerTracker, type HudPointerPoint } from '@main/hudPointerTracker';
 
 const SETTINGS_WINDOW_SIZE = {
   WIDTH: 880,
@@ -151,6 +152,8 @@ export class WindowManager extends EventEmitter {
   private speechHudHitRegions: HudHitRegion[] = [];
   private speechHudHitTimer: ReturnType<typeof setInterval> | null = null;
   private speechHudIgnoreMouse: boolean | null = null;
+  private speechHudPointer = new HudPointerTracker();
+  private speechHudCursorPoint: HudPointerPoint | null = null;
   private hubPopover: BrowserWindow | null = null;
   private hubPopoverPending: Promise<BrowserWindow | null> | null = null;
   private transportPopover: BrowserWindow | null = null;
@@ -589,6 +592,10 @@ export class WindowManager extends EventEmitter {
     if (this.speechHudHitTimer) {
       return;
     }
+    this.speechHudPointer.start((point) => {
+      this.speechHudCursorPoint = point;
+      this.updateSpeechHudMousePassthrough();
+    });
     this.speechHudHitTimer = setInterval(() => this.updateSpeechHudMousePassthrough(), 20);
     this.speechHudHitTimer.unref?.();
   }
@@ -598,6 +605,8 @@ export class WindowManager extends EventEmitter {
       clearInterval(this.speechHudHitTimer);
       this.speechHudHitTimer = null;
     }
+    this.speechHudPointer.stop();
+    this.speechHudCursorPoint = null;
     this.speechHudIgnoreMouse = null;
   }
 
@@ -616,7 +625,7 @@ export class WindowManager extends EventEmitter {
       }
       return;
     }
-    const cursor = screen.getCursorScreenPoint();
+    const cursor = this.speechHudCursorPoint ?? screen.getCursorScreenPoint();
     const bounds = window.getBounds();
     const x = cursor.x - bounds.x;
     const y = cursor.y - bounds.y;

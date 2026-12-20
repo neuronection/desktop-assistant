@@ -65,12 +65,16 @@ copies the displayed dock text and is not the desktop-selection action.
 Transparent HUD pixels are click-through on every platform: the overlay
 reports the visible face rectangles over `speech:hud-hit-regions`
 (`setHudHitRegions`, window coordinates — card face, dock knob, dot, and
-the dot's hover strip only while it is shown), and `WindowManager` polls the
-cursor against those rectangles while the overlay is visible, calling
+the dot's hover strip only while it is shown), and `WindowManager` compares
+the cursor against those rectangles while the overlay is visible, calling
 `setIgnoreMouseEvents(true)` outside them and `false` inside. Polling is
 suspended while a HUD drag is active (the drag must keep pointer capture),
 and the glow padding/empty envelope never intercept clicks aimed at windows
-behind the HUD.
+behind the HUD. On Linux/X11 Electron's `screen.getCursorScreenPoint()`
+freezes once the overlay is input-ignored and no app window receives pointer
+events, so `HudPointerTracker` streams XInput2 root motion (`xinput
+test-xi2 --root`) plus a one-shot `xdotool getmouselocation` seed; other
+platforms keep the 20 ms `screen.getCursorScreenPoint()` poll.
 
 The HUD right-click menu is the native `buildSpeechHudMenuTemplate`:
 assistant, **HUD settings** (Hub tab), **Speech settings** (Voice tab),

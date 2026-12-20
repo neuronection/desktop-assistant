@@ -238,7 +238,8 @@ not a constructor flag.
   device (the browser fires nothing when Bluetooth drops mid-chunk).
 - Transparent HUD pixels are click-through: `speech-overlay-react/hudHitRegions.ts`
   measures the visible face rectangles and sends them over
-  `speech:hud-hit-regions`; main polls the cursor and toggles
+  `speech:hud-hit-regions`; main tracks the cursor (XInput2 root motion on
+  Linux/X11, `screen.getCursorScreenPoint()` elsewhere) and toggles
   `setIgnoreMouseEvents` against those rectangles (suspended during a drag)
   so glow/shadow padding and empty envelope let clicks reach the window
   behind.

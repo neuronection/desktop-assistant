@@ -10,8 +10,8 @@ stable aliases, `SHA256SUMS.txt`, `LICENSE`, `THIRD-PARTY-NOTICES.md` and
 was **v0.12.0** (v0.13.0 followed; see the checked upgrade path below).
 Plans 26–86 and 89 landed (47 W1+ gated on D-39; 48 is
 design-gated; 64 is proposed/gated; 87/88 continue in their own waves —
-88 W1–W5 closed, W6 open). The automated gate is green with **4,477 tests** across
-467 files (`npm run verify`: prisma generate, lint, typecheck, contract gates incl.
+88 W1–W5 closed, W6 open). The automated gate is green with **4,479 tests** across
+468 files (`npm run verify`: prisma generate, lint, typecheck, contract gates incl.
 `verify:capabilities`, `verify:schema`, **per-directory + per-file coverage
 floors**, vitest, `verify:extension-conformance`, build, workflow pinning,
 notices/license/SBOM packaging checks, preload sandbox) plus the strict

@@ -1,5 +1,6 @@
 ## [Unreleased]
 
+- **HUD click-through no longer needs the app activated first:** on Linux/X11 Electron's cursor API freezes while the overlay ignores mouse events and no app window is under the pointer, leaving the visible dock buttons unclickable. Main now streams XInput2 root motion (`xinput test-xi2 --root`, seeded by `xdotool getmouselocation`) while the HUD is visible, so moving the pointer onto the visible face re-enables input immediately; Windows/macOS keep the screen cursor poll.
 - **HUD transparent padding is click-through:** only the visible HUD face catches the pointer — the glow/shadow padding and unused transparent envelope of the floating HUD window now let clicks pass through to windows behind it. The overlay reports its visible hit rectangles to main, which polls the cursor and toggles `setIgnoreMouseEvents` (paused during a HUD drag so drag capture keeps working); the dot's hover strip stays click-through until it opens.
 ## [0.14.0-rc.3] - 2026-12-20
 

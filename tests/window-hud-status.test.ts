@@ -99,6 +99,12 @@ describe('WindowManager HUD status for the tray', () => {
     manager.speechHudDrag = { lastCursor: { x: 105, y: 220 } };
     manager.setSpeechHudHitRegions([{ x: 10, y: 10, width: 100, height: 50 }]);
     expect(overlay.setIgnoreMouseEvents).toHaveBeenLastCalledWith(false);
+
+    manager.speechHudDrag = null;
+    cursor.mockReturnValue({ x: 5, y: 5 });
+    manager.speechHudCursorPoint = { x: 150, y: 220 };
+    manager.setSpeechHudHitRegions([{ x: 10, y: 10, width: 100, height: 50 }]);
+    expect(overlay.setIgnoreMouseEvents).toHaveBeenLastCalledWith(false);
   });
 
   it('forces show when toggling on from the never posture', () => {
