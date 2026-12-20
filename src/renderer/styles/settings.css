@@ -17,6 +17,12 @@ body {
   background: transparent;
 }
 
+#notification-container.da-settings-notifications {
+  top: 64px;
+  right: 20px;
+  bottom: auto;
+}
+
 .da-settings-loading {
   background: linear-gradient(160deg, var(--bg-window-start, #2d3142), var(--bg-window-end, #1a1d29));
 }

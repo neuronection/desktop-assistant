@@ -582,7 +582,6 @@ export function SettingsApp({ onThemeChange }: SettingsAppProps): JSX.Element {
               action?.run();
             }}
           />
-          <div id="notification-container" className="notification-container" />
           <SetupWizardHost
             config={config}
             onReloadConfig={() => adoptMainConfig()}

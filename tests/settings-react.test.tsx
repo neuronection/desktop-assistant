@@ -291,6 +291,14 @@ describe('SettingsApp', () => {
     expect(css).toMatch(/\.da-settings-shell \.da-settings-topbar button[^{]*\{[^}]*-webkit-app-region:\s*no-drag/s);
   });
 
+  it('keeps settings notifications clear of the footer actions', () => {
+    const html = readFileSync(resolve(__dirname, '../src/renderer/settings.html'), 'utf8');
+    const css = readFileSync(resolve(__dirname, '../src/renderer/styles/settings.css'), 'utf8');
+    expect(html).toMatch(/id="notification-container"[^>]*da-settings-notifications/);
+    expect(css).toMatch(/#notification-container\.da-settings-notifications\s*\{[^}]*top:\s*64px[^}]*bottom:\s*auto/s);
+    expect(css).toMatch(/#notification-container\.da-settings-notifications\s*\{[^}]*right:\s*20px/s);
+  });
+
   it('renders the nav and switches sections', async () => {
     mockApi();
     render(<SettingsApp onThemeChange={vi.fn()} />);

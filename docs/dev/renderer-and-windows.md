@@ -295,7 +295,9 @@ hide-on-blur closes the window mid-dialog.
   `.da-settings-content-inner`) each own `overflow-y: auto`, while the root
   stays `overflow-hidden` and `SettingsApp` resets the content scroll on tab
   change. Never put the shell back under a page-level scroll container or
-  the rail scrolls away with the page.
+  the rail scrolls away with the page. Settings toasts use the window-level
+  container with `.da-settings-notifications` anchored top-right below the
+  header so confirmations never sit over the pinned Save/Close actions.
 
 Theme is applied through `theme.ts` re-mapping `--as-*` tokens from
 assistant-ui. Keep the presentational boundary — see the family
