@@ -62,6 +62,16 @@ its `transport` IPC scope) remain reserved for future mini-app action
 surfaces. The response text exposes a hover-only **Copy** chip; it
 copies the displayed dock text and is not the desktop-selection action.
 
+Transparent HUD pixels are click-through on every platform: the overlay
+reports the visible face rectangles over `speech:hud-hit-regions`
+(`setHudHitRegions`, window coordinates — card face, dock knob, dot, and
+the dot's hover strip only while it is shown), and `WindowManager` polls the
+cursor against those rectangles while the overlay is visible, calling
+`setIgnoreMouseEvents(true)` outside them and `false` inside. Polling is
+suspended while a HUD drag is active (the drag must keep pointer capture),
+and the glow padding/empty envelope never intercept clicks aimed at windows
+behind the HUD.
+
 The HUD right-click menu is the native `buildSpeechHudMenuTemplate`:
 assistant, **HUD settings** (Hub tab), **Speech settings** (Voice tab),
 Look, Size (Compact/Comfort/Large plus Custom → HUD settings), quick

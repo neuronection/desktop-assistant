@@ -236,6 +236,12 @@ not a constructor flag.
   events, a 10 s start guard, AbortError-on-pause treated as **paused**
   (never a chunk end), and a 5 s progress watchdog for a vanished output
   device (the browser fires nothing when Bluetooth drops mid-chunk).
+- Transparent HUD pixels are click-through: `speech-overlay-react/hudHitRegions.ts`
+  measures the visible face rectangles and sends them over
+  `speech:hud-hit-regions`; main polls the cursor and toggles
+  `setIgnoreMouseEvents` against those rectangles (suspended during a drag)
+  so glow/shadow padding and empty envelope let clicks reach the window
+  behind.
 - `SpeechHud.tsx` is the card: current chunk text as the primary line,
   `n of total` in the `role="status"` live region, a CSS waveform, and
   pause/resume + stop (always visible; disabled controls dim while idle).

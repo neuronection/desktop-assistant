@@ -1777,6 +1777,7 @@ export function setupIpcHandlers(
         }
       },
       busy: (active) => windowManager.setHudBusy(active),
+      hitRegions: (regions) => windowManager.setSpeechHudHitRegions(regions),
     },
   });
   const dictationService = new DictationService();

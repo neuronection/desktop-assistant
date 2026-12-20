@@ -23,6 +23,15 @@ export interface SpeechHudStatus {
   chatSurfaceVisible: boolean;
 }
 
+/** A visible/interactive HUD rectangle in window coordinates. Transparent
+ * glow/shadow pixels outside these regions let pointer events fall through. */
+export interface HudHitRegion {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
 export const SPEECH_HUD_SHAPES: Record<SpeechHudStyle, { width: number; height: number }> = {
   card: { width: 400, height: 72 },
   edge: { width: 30, height: 68 },

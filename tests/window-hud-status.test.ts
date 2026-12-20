@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { screen } from 'electron';
 
 vi.mock('electron', () => ({
   app: { isPackaged: false, getPath: () => '/tmp', on: vi.fn(), whenReady: () => Promise.resolve(), quit: vi.fn() },
@@ -9,7 +10,7 @@ vi.mock('electron', () => ({
   screen: {
     getPrimaryDisplay: () => ({ workArea: { x: 0, y: 0, width: 1920, height: 1080 } }),
     getAllDisplays: () => [{ id: 1, workArea: { x: 0, y: 0, width: 1920, height: 1080 } }],
-    getCursorScreenPoint: () => ({ x: 0, y: 0 }),
+    getCursorScreenPoint: vi.fn(() => ({ x: 0, y: 0 })),
     getDisplayNearestPoint: () => ({ id: 1, workArea: { x: 0, y: 0, width: 1920, height: 1080 } }),
     getDisplayMatching: () => ({ id: 1, workArea: { x: 0, y: 0, width: 1920, height: 1080 } }),
   },
@@ -75,6 +76,29 @@ describe('WindowManager HUD status for the tray', () => {
     manager.resetSpeechHudOverrides();
     expect(manager.speechHudStatus().hiddenByUser).toBe(false);
     expect(manager.speechHudStatus().forceShown).toBe(false);
+  });
+
+  it('lets transparent glow/shadow pixels fall through and keeps the visible HUD interactive', () => {
+    const manager = hudManager();
+    const overlay = {
+      isDestroyed: () => false,
+      isVisible: () => true,
+      getBounds: () => ({ x: 100, y: 200, width: 300, height: 100 }),
+      setIgnoreMouseEvents: vi.fn(),
+    };
+    manager.speechOverlay = overlay;
+    const cursor = vi.mocked(screen.getCursorScreenPoint);
+    cursor.mockReturnValue({ x: 150, y: 220 });
+    manager.setSpeechHudHitRegions([{ x: 10, y: 10, width: 100, height: 50 }]);
+    expect(overlay.setIgnoreMouseEvents).toHaveBeenLastCalledWith(false);
+
+    cursor.mockReturnValue({ x: 105, y: 220 });
+    manager.setSpeechHudHitRegions([{ x: 10, y: 10, width: 100, height: 50 }]);
+    expect(overlay.setIgnoreMouseEvents).toHaveBeenLastCalledWith(true);
+
+    manager.speechHudDrag = { lastCursor: { x: 105, y: 220 } };
+    manager.setSpeechHudHitRegions([{ x: 10, y: 10, width: 100, height: 50 }]);
+    expect(overlay.setIgnoreMouseEvents).toHaveBeenLastCalledWith(false);
   });
 
   it('forces show when toggling on from the never posture', () => {

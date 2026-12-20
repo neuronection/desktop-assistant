@@ -173,6 +173,10 @@ your assigned speech model; the text itself is never persisted.
   chosen); closing or minimizing the launcher brings it back while speech
   or a live session is active. The hidden HUD keeps playing audio, so the
   hand-off never interrupts what you are hearing.
+- **Click-through padding.** Only the visible card, dock tab or dot catches
+  the pointer; the transparent glow/shadow padding and the unused part of
+  the HUD window pass clicks through to whatever is behind it. The dot's
+  hover strip becomes clickable only while it is open.
 - **States you can read without colour.** Speaking is the accent blue,
   listening is teal, paused is amber, errors flash red and idle is a dim
   neutral — and each state also changes the shape or motion: the dot gains

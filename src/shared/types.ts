@@ -33,7 +33,7 @@ import type {
   SpeechSnapshot,
   SpeechSpeakOutcome,
 } from '@shared/speech';
-import type { HudCustomSize, HudSizeMode, SpeechHudEdgeSide, SpeechHudStyle } from '@shared/speechHud';
+import type { HudCustomSize, HudHitRegion, HudSizeMode, SpeechHudEdgeSide, SpeechHudStyle } from '@shared/speechHud';
 import type { DictationOrigin, DictationSnapshot } from './dictation';
 import type { CommandCatalogSnapshot, CommandOutcome } from './commands';
 import type { McpTestResult } from '@shared/mcp';
@@ -1106,6 +1106,7 @@ export interface ElectronAPI {
   startTurn: (request: TurnStartRequest) => Promise<import('./turns').TurnStartResult>;
   cancelTurn: () => Promise<boolean>;
   setHudBusy: (active: boolean) => void;
+  setHudHitRegions: (regions: HudHitRegion[]) => void;
   cancelDownload: (downloadId: string) => Promise<boolean>;
   resumeTurn: (resolution: ApprovalResolution) => Promise<boolean>;
   onTurnEvent: (callback: (event: TurnEvent) => void) => () => void;

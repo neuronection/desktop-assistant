@@ -38,6 +38,7 @@ import {
   isVerticalEdge,
   type SpeechHudDock,
   type SpeechHudEdgeSide,
+  type HudHitRegion,
   type SpeechHudStatus,
   type SpeechHudStyle,
 } from '@shared/speechHud';
@@ -147,6 +148,9 @@ export class WindowManager extends EventEmitter {
   private hubResultTimer: NodeJS.Timeout | null = null;
   private speechHudSyncSeq = 0;
   private hudStatusSignature = '';
+  private speechHudHitRegions: HudHitRegion[] = [];
+  private speechHudHitTimer: ReturnType<typeof setInterval> | null = null;
+  private speechHudIgnoreMouse: boolean | null = null;
   private hubPopover: BrowserWindow | null = null;
   private hubPopoverPending: Promise<BrowserWindow | null> | null = null;
   private transportPopover: BrowserWindow | null = null;
@@ -543,7 +547,11 @@ export class WindowManager extends EventEmitter {
       if (!window.isVisible()) {
         this.positionSpeechOverlay(window);
         window.showInactive();
+        window.setIgnoreMouseEvents(true);
+        this.speechHudIgnoreMouse = true;
       }
+      this.startSpeechHudHitPolling();
+      this.updateSpeechHudMousePassthrough();
       this.syncTransportPopover(window);
       this.notifyHudStatusChanged();
       return;
@@ -552,9 +560,12 @@ export class WindowManager extends EventEmitter {
     if (action === 'fade') {
       this.hideHubPopover();
       if (window.isVisible()) {
+        this.startSpeechHudHitPolling();
+        this.updateSpeechHudMousePassthrough();
         this.scheduleSpeechOverlayHide();
       } else {
         this.cancelSpeechOverlayHide();
+        this.stopSpeechHudHitPolling();
       }
       this.notifyHudStatusChanged();
       return;
@@ -563,9 +574,65 @@ export class WindowManager extends EventEmitter {
     if (window.isVisible()) {
       window.hide();
     }
+    this.stopSpeechHudHitPolling();
     this.hideHubPopover();
     this.hideTransportPopover();
     this.notifyHudStatusChanged();
+  }
+
+  public setSpeechHudHitRegions(regions: HudHitRegion[]): void {
+    this.speechHudHitRegions = regions;
+    this.updateSpeechHudMousePassthrough();
+  }
+
+  private startSpeechHudHitPolling(): void {
+    if (this.speechHudHitTimer) {
+      return;
+    }
+    this.speechHudHitTimer = setInterval(() => this.updateSpeechHudMousePassthrough(), 20);
+    this.speechHudHitTimer.unref?.();
+  }
+
+  private stopSpeechHudHitPolling(): void {
+    if (this.speechHudHitTimer) {
+      clearInterval(this.speechHudHitTimer);
+      this.speechHudHitTimer = null;
+    }
+    this.speechHudIgnoreMouse = null;
+  }
+
+  /** Transparent glow/shadow pixels must fall through to the window behind.
+   * X11 has no renderer-side hover detection for an ignored window, so main
+   * polls the cursor against the overlay's reported interactive rectangles. */
+  private updateSpeechHudMousePassthrough(): void {
+    const window = this.speechOverlay;
+    if (!window || window.isDestroyed() || !window.isVisible()) {
+      return;
+    }
+    if (this.speechHudDrag) {
+      if (this.speechHudIgnoreMouse !== false) {
+        window.setIgnoreMouseEvents(false);
+        this.speechHudIgnoreMouse = false;
+      }
+      return;
+    }
+    const cursor = screen.getCursorScreenPoint();
+    const bounds = window.getBounds();
+    const x = cursor.x - bounds.x;
+    const y = cursor.y - bounds.y;
+    const inside = this.speechHudHitRegions.some(
+      (region) =>
+        x >= region.x &&
+        x < region.x + region.width &&
+        y >= region.y &&
+        y < region.y + region.height
+    );
+    const ignore = !inside;
+    if (ignore === this.speechHudIgnoreMouse) {
+      return;
+    }
+    window.setIgnoreMouseEvents(ignore);
+    this.speechHudIgnoreMouse = ignore;
   }
 
   private scheduleSpeechOverlayHide(): void {
@@ -579,6 +646,7 @@ export class WindowManager extends EventEmitter {
       if (this.speechOverlay && !this.speechOverlay.isDestroyed()) {
         this.speechOverlay.hide();
       }
+      this.stopSpeechHudHitPolling();
       this.notifyHudStatusChanged();
     }, 1500);
   }
@@ -704,6 +772,10 @@ export class WindowManager extends EventEmitter {
     this.clearEdgeSwitchTimer();
     this.hideTransportPopover();
     this.sendEdgePreview(side);
+    if (this.speechHudIgnoreMouse !== false) {
+      this.speechOverlay.setIgnoreMouseEvents(false);
+      this.speechHudIgnoreMouse = false;
+    }
     this.speechHudDrag = {
       origin,
       startCursor: { x, y },
@@ -1127,6 +1199,7 @@ export class WindowManager extends EventEmitter {
     });
     window.on('closed', () => {
       if (this.speechOverlay === window) {
+        this.stopSpeechHudHitPolling();
         this.speechOverlay = null;
       }
     });
@@ -1537,6 +1610,8 @@ export class WindowManager extends EventEmitter {
 
   public destroySpeechOverlay(): void {
     this.cancelSpeechOverlayHide();
+    this.stopSpeechHudHitPolling();
+    this.speechHudHitRegions = [];
     this.hideHubPopover();
     this.hideTransportPopover();
     if (this.speechOverlay && !this.speechOverlay.isDestroyed()) {
@@ -2125,6 +2200,7 @@ export class WindowManager extends EventEmitter {
     if (this.speechOverlay && !this.speechOverlay.isDestroyed() && this.speechOverlay.isVisible()) {
       this.speechOverlay.hide();
     }
+    this.stopSpeechHudHitPolling();
     this.notifyHudStatusChanged();
   }
 
@@ -2143,6 +2219,10 @@ export class WindowManager extends EventEmitter {
       const hud = this.speechOverlay;
       if (hud && !hud.isDestroyed() && !hud.isVisible()) {
         hud.showInactive();
+        hud.setIgnoreMouseEvents(true);
+        this.speechHudIgnoreMouse = true;
+        this.startSpeechHudHitPolling();
+        this.updateSpeechHudMousePassthrough();
       }
     }
     // The popover is anchored to the HUD and never takes focus, so it only

@@ -1,5 +1,6 @@
 ## [Unreleased]
 
+- **HUD transparent padding is click-through:** only the visible HUD face catches the pointer — the glow/shadow padding and unused transparent envelope of the floating HUD window now let clicks pass through to windows behind it. The overlay reports its visible hit rectangles to main, which polls the cursor and toggles `setIgnoreMouseEvents` (paused during a HUD drag so drag capture keeps working); the dot's hover strip stays click-through until it opens.
 ## [0.14.0-rc.3] - 2026-12-20
 
 - **Tray shows HUD and live status with on/off controls:** the tray menu now has a disabled HUD status/mode line (`HUD: Card · Visible` / `Ready` / `Off` / `Hidden (chat open)`), a dynamic **Hide the HUD** / **Show the HUD** toggle, and **HUD style** + **When to show the HUD** radio submenus (posture changes clear the session hide/show override). Live conversation gets a persistent status/duplex line (`Live: Listening · full-duplex`, `Paused for approval`, `Live: error`, `Live: off`), active speech shows its progress line in the menu, and the tray tooltip combines live/speech activity with the unread suffix instead of letting them overwrite each other.

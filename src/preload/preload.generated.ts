@@ -153,6 +153,7 @@ const BRIDGE_ENTRIES: ReadonlyArray<readonly [channel: string, method: string, k
   ['launcher:open-with-text', 'onLauncherOpenWithText', 'on'],
   ['speech:current-chunk', 'getSpeechChunk', 'invoke'],
   ['speech:hud-busy', 'setHudBusy', 'send'],
+  ['speech:hud-hit-regions', 'setHudHitRegions', 'send'],
   ['speech:playback-fact', 'reportSpeechFact', 'send'],
   ['speech:state', 'onSpeechState', 'on'],
   ['speech:play', 'onSpeechPlay', 'on'],

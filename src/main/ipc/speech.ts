@@ -1,6 +1,7 @@
 import type { SpeechCacheService } from '@main/services/SpeechCacheService';
 import type { SpeechService } from '@main/services/SpeechService';
 import type { SpeechControl, SpeechPlaybackFact, SpeechPreviewRequest, SpeechRequest } from '@shared/speech';
+import type { HudHitRegion } from '@shared/speechHud';
 import { register } from './register';
 import { IPC } from '@shared/ipc/registry';
 
@@ -23,6 +24,7 @@ export interface SpeechIpcDeps {
     menu(): void;
     openAssistant(options?: { expanded?: boolean; conversationId?: string }): void;
     busy?(active: boolean): void;
+    hitRegions?(regions: HudHitRegion[]): void;
   };
 }
 
@@ -46,6 +48,7 @@ export function registerSpeechIpc(deps: SpeechIpcDeps): void {
   register(IPC['speech:live-interrupt'], async () => deps.live?.interruptReply());
   register(IPC['speech:live-end'], async () => deps.live?.end());
   register(IPC['speech:hud-busy'], (_event, active: boolean) => deps.hud?.busy?.(active));
+  register(IPC['speech:hud-hit-regions'], (_event, regions: HudHitRegion[]) => deps.hud?.hitRegions?.(regions));
   register(IPC['speech:hud-menu'], async () => deps.hud?.menu());
   register(IPC['speech:hud-open'], async (_event, options?: { expanded?: boolean; conversationId?: string }) =>
     deps.hud?.openAssistant(options ?? {})

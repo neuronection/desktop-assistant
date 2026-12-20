@@ -26,6 +26,7 @@ import { resolveHubControls } from '@shared/hubControls';
 import type { HudDictationState } from './useHudDictation';
 import { useHudFlash } from './hudFlash';
 import { useHudDrag } from './useHudDrag';
+import { reportHudHitRegions } from './hudHitRegions';
 
 export interface SpeechHudProps {
   snapshot: SpeechSnapshot;
@@ -840,6 +841,9 @@ export function SpeechHudEdge({
     const lines = Math.max(1, Math.min(3, Math.round(height / lineHeight)));
     setMeasuredContent(lines > 1 ? 'multi' : 'single');
   }, [dock?.text, dockText, textScale]);
+  useLayoutEffect(() => {
+    reportHudHitRegions();
+  });
   const dockContext = {
     surface: 'dock' as const,
     audio: snapshot.state !== 'idle' && !live,
@@ -1173,6 +1177,24 @@ export function SpeechHud(props: SpeechHudProps): React.ReactElement {
   const flash = useHudFlash(props.snapshot.lastError, props.snapshot.utteranceId);
   const size = props.size ?? HUD_SIZE_TOKENS.comfort;
   const box = speechHudBox(style, side, props.dock);
+  useLayoutEffect(() => {
+    reportHudHitRegions();
+  });
+  React.useEffect(() => {
+    const report = (): void => reportHudHitRegions();
+    window.addEventListener('pointerover', report, true);
+    window.addEventListener('pointerout', report, true);
+    window.addEventListener('focusin', report, true);
+    window.addEventListener('focusout', report, true);
+    window.addEventListener('resize', report);
+    return () => {
+      window.removeEventListener('pointerover', report, true);
+      window.removeEventListener('pointerout', report, true);
+      window.removeEventListener('focusin', report, true);
+      window.removeEventListener('focusout', report, true);
+      window.removeEventListener('resize', report);
+    };
+  }, []);
   const stage = (hud: React.ReactElement): React.ReactElement => (
     <div
       className="hud-stage"
