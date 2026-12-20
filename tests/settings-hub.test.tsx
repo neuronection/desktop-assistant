@@ -93,6 +93,10 @@ describe('Settings → Hub (plan 65/66)', () => {
     const { rerender } = render(
       <HubTab config={config({ speechHudStyle: 'edge' })} onChange={onChange} />
     );
+    expect(screen.getByText(TEXT.HUB_SIZE_PREVIEW)).toBeTruthy();
+    fireEvent.click(screen.getByLabelText(TEXT.HUB_SIZE));
+    expect(document.querySelectorAll('[data-as="combobox-option-preview"]')).toHaveLength(4);
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
     chooseOption(TEXT.HUB_SIZE, new RegExp(TEXT.HUB_SIZE_LARGE));
     expect(onChange.mock.calls.at(-1)?.[0].voice.hudSizePreset).toBe('large');
     chooseOption(TEXT.HUB_SIZE, new RegExp(TEXT.HUB_SIZE_COMPACT));

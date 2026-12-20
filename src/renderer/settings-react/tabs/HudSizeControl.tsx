@@ -1,5 +1,6 @@
 import { useEffect, useState, type CSSProperties, type JSX } from 'react';
 import { Button } from '@neuronection/assistant-ui/button';
+import { SlidersHorizontal } from 'lucide-react';
 import { TEXT, interpolate } from '@shared/constants/text';
 import { SelectField } from './fields';
 import type { AppConfig } from '@shared/config/AppConfig';
@@ -34,23 +35,37 @@ function metrics(size: { faceWidth: number; controlSize: number; textSize: numbe
 }
 
 function sizePreview(preset: HudSizePreset | 'custom'): JSX.Element {
-  const box =
-    preset === 'compact'
-      ? 'h-2.5 w-7'
-      : preset === 'large'
-        ? 'h-3.5 w-11'
-        : 'h-3 w-9';
-  const dot = preset === 'compact' ? 'size-1' : preset === 'large' ? 'size-2' : 'size-1.5';
+  if (preset === 'custom') {
+    return (
+      <span className="flex h-full w-full items-center justify-center">
+        <span className="flex h-[74%] w-[74%] items-center justify-center rounded-[var(--as-radius-sm)] border border-dashed border-[var(--as-primary)]/60 bg-[var(--as-surface)] text-[var(--as-primary)]">
+          <SlidersHorizontal className="h-1/2 w-1/2" aria-hidden="true" />
+        </span>
+      </span>
+    );
+  }
+  const tokens = hudSizeTokens(preset);
+  const width = preset === 'compact' ? '66%' : preset === 'large' ? '90%' : '78%';
+  const height = preset === 'compact' ? '50%' : preset === 'large' ? '72%' : '61%';
+  const controlGap = Math.max(1, tokens.gap);
   return (
-    <span className="flex h-full w-full items-center justify-center rounded-[var(--as-radius-sm)] bg-[var(--as-secondary)]">
+    <span className="flex h-full w-full items-center justify-center">
       <span
-        className={`flex items-center justify-center gap-0.5 rounded-[4px] border bg-[var(--as-primary)]/15 p-0.5 ${
-          preset === 'custom' ? 'border-dashed border-[var(--as-primary)]' : 'border-[var(--as-primary)]'
-        } ${box}`}
+        className="flex flex-col items-center justify-center rounded-[6px] border border-[var(--as-primary)]/55 bg-[var(--as-surface)] shadow-[var(--as-shadow-1)] px-1"
+        style={{ width, height, gap: Math.max(2, tokens.gap) }}
       >
-        <span className={`${dot} rounded-full bg-[var(--as-primary)]`} />
-        <span className={`${dot} rounded-full bg-[var(--as-primary)]`} />
-        <span className={`${dot} rounded-full bg-[var(--as-primary)]`} />
+        <span
+          className="w-[64%] rounded-full bg-[var(--as-muted-fg)]/50"
+          style={{ height: tokens.textSize >= 13 ? '15%' : '11%' }}
+        />
+        <span className="flex h-[42%] items-center justify-center" style={{ gap: controlGap }}>
+          {Array.from({ length: 5 }, (_, index) => (
+            <span
+              key={index}
+              className="aspect-square h-full rounded-full bg-[var(--as-primary)]/75"
+            />
+          ))}
+        </span>
       </span>
     </span>
   );
@@ -166,8 +181,11 @@ export function HudSizeControl({ voice, onChange }: HudSizeControlProps): JSX.El
         hideSearch
       />
 
+      <div className="flex flex-wrap items-center justify-between gap-1 text-xs">
+        <span className="font-medium opacity-80">{TEXT.HUB_SIZE_PREVIEW}</span>
+        <span className="tabular-nums opacity-60">{metrics(preview)}</span>
+      </div>
       <Preview size={preview} />
-      <p className="text-xs opacity-60">{metrics(preview)}</p>
 
       {selected === 'custom' && (
         <div className="space-y-3">

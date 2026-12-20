@@ -81,8 +81,9 @@ unused part of the window no longer covers windows behind it.
 
 Settings → Hub keeps HUD appearance compact: the style, position/dock-side,
 Look preset and HUD size fields are `Combobox` visual-grid popups carrying
-preview glyphs/swatches/size shapes, with the selected preview shown in the
-trigger.
+preview glyphs/swatches/size shapes (the HUD size silhouettes derive from
+`hudSizeTokens`, and Custom carries a sliders glyph), with the selected
+preview shown in the trigger.
 
 The HUD right-click menu is the native `buildSpeechHudMenuTemplate`:
 assistant, **HUD settings** (Hub tab), **Speech settings** (Voice tab),
