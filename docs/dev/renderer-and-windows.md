@@ -178,16 +178,27 @@ windows).
 
 ### Drag vs resize
 
-- `.chat-drag-root` is wired to `useWindowHeaderDrag` (a JS pointer drag,
-  not CSS `-webkit-app-region`; the two must not be mixed). Only real
-  controls and overlays opt out (buttons/inputs/textarea/labels/ARIA
-  roles for menus, listboxes, dialogs and `[data-no-drag]`). Never put
-  `data-no-drag` on a padded container — it kills the grabbable margins.
-  Pointer-down on the calling window starts a main-side drag session
-  (`window:move-start`/`update`/`end`, fire-and-forget sends); frames send
-  the absolute screen-coordinate delta from the drag origin so the
-  window follows the cursor without client-coordinate feedback or drift.
-  One drag session at a time; pointer cancel/blur/unmount ends it.
+- The launcher/expanded `.chat-drag-root` is wired to
+  `useWindowHeaderDrag` (a JS pointer drag, not CSS
+  `-webkit-app-region`; the two must not be mixed on the same window).
+  Only real controls and overlays opt out (buttons/inputs/textarea/labels/
+  ARIA roles for menus, listboxes, dialogs and `[data-no-drag]`). Never
+  put `data-no-drag` on a padded container — it kills the grabbable
+  margins. Pointer-down on the calling window starts a main-side drag
+  session (`window:move-start`/`update`/`end`, fire-and-forget sends);
+  frames send the absolute screen-coordinate delta from the drag origin
+  so the window follows the cursor without client-coordinate feedback or
+  drift. One drag session at a time; pointer cancel/blur/unmount ends it.
+- The desktop window does **not** use `useWindowHeaderDrag`: it behaves
+  like a normal managed desktop window. Its title strip
+  (`.da-desktop-shell [data-as='chat-panel-header']` and
+  `.da-sidebar-header`) is a native `-webkit-app-region: drag` region
+  with all controls opted out as `no-drag`, so the OS window manager
+  owns moving, edge snapping/tiling, double-click maximize and edge
+  resizing. The React double-click maximize handler stays as the
+  fallback for non-native test environments; draggable regions do not
+  deliver pointer events to the renderer in Electron, so it does not
+  double-toggle with the WM.
 - The launcher has no OS resize grips. Manual resize uses the in-app corner
   handles (`ResizeHandle.tsx`) streaming deltas over
   `window:resize-corner-*`; bounds math is `computeCornerResizeBounds`

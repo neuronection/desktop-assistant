@@ -5,7 +5,6 @@ import { useChatSession } from './useChatSession';
 import { useCommandPalette } from './useCommandPalette';
 import { CommandPalette } from './CommandPalette';
 import { useMiniApps } from './useMiniApps';
-import { useWindowHeaderDrag } from './useWindowHeaderDrag';
 import { Inspector } from './Inspector';
 import { PersonaPickerDialog } from './PersonaSwitcher';
 import { findActiveDownload } from './DownloadCard';
@@ -51,7 +50,6 @@ export function DesktopApp(): JSX.Element {
     allowedIds: miniApps.paletteAllowedIds,
     extraEntries: miniApps.miniExitEntries,
   });
-  const onHeaderPointerDown = useWindowHeaderDrag();
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const transcriptRef = useRef<HTMLDivElement | null>(null);
 
@@ -545,7 +543,6 @@ export function DesktopApp(): JSX.Element {
         }
       }}
       onDrop={onDrop}
-      onPointerDown={onHeaderPointerDown}
       selectionTranslationTarget={config?.translation?.defaultTarget ?? null}
       onInsertSelectionText={insertSelectionText}
       onDoubleClick={(event) => {

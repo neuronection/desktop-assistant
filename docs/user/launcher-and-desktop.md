@@ -210,9 +210,13 @@ full three-zone workspace.
   returns focus to the toggle. The panel defaults closed and docks beside
   the conversation only on wide windows.
 - **Drag and drop** — drop files anywhere to attach them.
-- **Full screen** — the header's full-screen button switches the window
-  in and out of full screen; double-clicking the empty top bar toggles
-  maximize.
+- **Normal desktop window** — drag the title strip (chat header or sidebar
+  brand row) to move the window: dropping on the top edge maximizes, the
+  left/right edges snap it to half the screen and corners tile it, exactly
+  like other windows on your desktop. Edge/corner resizing is native, and
+  window-manager shortcuts work. Double-clicking the title strip toggles
+  maximize; the header's maximize-style button switches in and out of
+  full screen.
 - **Remembered geometry** — window bounds and maximized state persist;
   the window **hides instead of closing**.
 

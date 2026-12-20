@@ -6,6 +6,8 @@ import { DesktopApp } from '@renderer/chat-react/DesktopApp';
 import { DEFAULT_CONFIG } from '@shared/config/AppConfig';
 import { TEXT } from '@shared/constants/text';
 import type { CommandCatalogSnapshot } from '@shared/turns';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 
 beforeAll(() => {
   if (!('ResizeObserver' in window)) {
@@ -95,6 +97,9 @@ function mockApi() {
     cancelTurn: vi.fn(async () => {}),
     resumeTurn: vi.fn(async () => true),
     resizeWindow: vi.fn(),
+    beginWindowMove: vi.fn(),
+    updateWindowMove: vi.fn(),
+    endWindowMove: vi.fn(),
     hideWindow: vi.fn(),
     minimizeWindow: vi.fn(async () => {}),
     toggleFullScreenWindow: vi.fn(async () => true),
@@ -319,6 +324,30 @@ describe('desktop mini apps', () => {
     expect(api.toggleMaximizeWindow).toHaveBeenCalledTimes(1);
     fireEvent.doubleClick(screen.getByRole('button', { name: TEXT.LAUNCHER_HISTORY_HIDE }));
     expect(api.toggleMaximizeWindow).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves desktop window dragging to the native title-bar drag region', async () => {
+    const api = mockApi();
+    const { container } = render(<DesktopApp />);
+    await screen.findByRole('textbox');
+    const header = container.querySelector("[data-as='chat-panel-header']") as HTMLElement;
+    fireEvent.pointerDown(header, { button: 0, screenX: 10, screenY: 10 });
+    fireEvent.pointerMove(window, { screenX: 40, screenY: 30 });
+    fireEvent.pointerUp(window);
+    expect(api.beginWindowMove).not.toHaveBeenCalled();
+    expect(api.updateWindowMove).not.toHaveBeenCalled();
+    expect(api.endWindowMove).not.toHaveBeenCalled();
+
+    const css = readFileSync(resolve(__dirname, '../src/renderer/styles/desktop.css'), 'utf8');
+    expect(css).toMatch(
+      /\.da-desktop-shell \[data-as='chat-panel-header'\],\s*\.da-desktop-shell \.da-sidebar-header\s*\{[^}]*-webkit-app-region:\s*drag/s
+    );
+    expect(css).toMatch(
+      /\.da-desktop-shell \[data-as='chat-panel-header'\] button,[\s\S]*?-webkit-app-region:\s*no-drag/s
+    );
+    expect(css).toMatch(
+      /\.da-desktop-shell \.da-sidebar-header button,[\s\S]*?-webkit-app-region:\s*no-drag/s
+    );
   });
 
   it('duplicates the conversation from its row action menu and opens the copy', async () => {

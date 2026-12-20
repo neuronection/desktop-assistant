@@ -12,7 +12,7 @@
       "proofs": [
         "Default hotkey Control+Space; the measured launcher grows without flicker and highlights Expand on overflow",
         "Ctrl+D hands a turn to desktop; expanded opens at latest reply and streaming replies anchor their first line at top with reserved space",
-        "Desktop workspace: compact sidebar with searchable history, context panel and re-runnable setup guide with searchable language pickers",
+        "Desktop workspace: searchable sidebar, context panel, setup guide and native drag/snap/maximize/resize window behavior",
         "Replies reveal in paced words with a gentle fade and the same wrapping they keep when finished",
         "Attachments take PDFs, images and captures; message ⋯ popup and selected-text click offer copy, translate, speak and regenerate"
       ],
