@@ -1493,10 +1493,12 @@ background, and composes labeled contact sheets under
 Surfaces are projections of `speech:state`: the HUD (`auto | pinned |
 never` via `voice.speechHudPosture`, corner via `voice.speechHudCorner`),
 the launcher SpeechBar (`liveActive ? liveLocal : busSnapshot`), the tray
-(disabled HUD status/mode line (`speechHudStatus`) + Hide/Show HUD toggle +
-HUD style/posture submenus · speech progress line + Speak clipboard ·
-Pause⇄Resume · Stop · Replay last · live state/duplex status line +
-Start/End live; tooltip mirrors live/speech activity with the unread suffix)
+(dynamic Show/Hide window + Voice submenu [status-labelled parent, single
+Start/End live item, Speak clipboard, Pause⇄Resume, Stop, Replay last] +
+HUD submenu [status-labelled parent, Hide/Show toggle, style/posture radios]
++ Setup & updates [dynamic Set up AI/Open setup guide, single Check
+updates/Update available, About] + Quit; tooltip mirrors live/speech
+activity with the unread suffix)
 and the global
 hotkeys (`SpeakSelection`, default `CommandOrControl+Shift+S`;
 `PauseSpeaking`, default unbound). Selection reads reuse

@@ -112,13 +112,22 @@ Everything executes in `HubService`:
 - **Hide hub** sets a transient `hubHidden` bit in `WindowManager`;
   **Show the HUD** in the tray clears it and force-shows the HUD. The tray
   mirrors the same state through `WindowManager.speechHudStatus()`
-  (`speechHudStatus` provider on `TrayManager`): a disabled status line
-  (`HUD: {style} · {state}` with Visible/Ready/Off/Hidden (chat open)), the
-  dynamic **Hide the HUD** / **Show the HUD** toggle, plus **HUD style** and
-  **When to show the HUD** radio submenus. Choosing a posture calls
-  `setSpeechHudPosture` and clears `hubHidden`/`hubForceShow` through
-  `resetSpeechHudOverrides` so the config posture drives visibility;
-  `hud-status-changed` rebuilds the menu.
+  (`speechHudStatus` provider on `TrayManager`): the **HUD** submenu label is
+  `HUD: {style} · {state}` (Visible/Ready/Off/Hidden (chat open)) and its
+  children are the single dynamic **Hide the HUD** / **Show the HUD** toggle
+  plus **HUD style** and **When to show the HUD** radio submenus. Choosing a
+  posture calls `setSpeechHudPosture` and clears
+  `hubHidden`/`hubForceShow` through `resetSpeechHudOverrides` so the
+  config posture drives visibility; `hud-status-changed` rebuilds the menu.
+- The tray is a short top level: one dynamic **Show/Hide Desktop Assistant**
+  item (from `setWindowVisibilityProvider` → `areChatWindowsVisible`),
+  **Open desktop mode**, **Settings**, the **Voice** and **HUD** submenus,
+  **Setup & updates** (dynamic **Set up AI…** / **Open setup guide…**,
+  single **Check for updates** / **Update available** item, About) and
+  **Quit**. The Voice parent label carries live or speech status and holds
+  one dynamic live **Start**/**End live conversation** item (state/mode
+  appended) plus the single Pause⇄Resume item, Stop, Speak clipboard and
+  Replay last speech.
 - Results are pushed as `hub:result` to the overlay (dock preview) and
   the popover (full result). `HubService` keeps the last readable result;
   clicking the dock line or the result's Open button runs

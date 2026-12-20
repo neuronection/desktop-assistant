@@ -160,8 +160,8 @@ your assigned speech model; the text itself is never persisted.
   Selection speech; the **Position** controls follow the style — corners
   for the card, dock side plus **Along the edge** for the knob, and
   a free-position hint with **Reset to bottom-right** for the dot — and the
-  tray's **HUD style** submenu picks one directly, and the tray's **When
-  to show the HUD** submenu mirrors the posture choices. Card, knob and dot can
+  tray's **HUD** submenu carries **HUD style** and **When to show the
+  HUD** radio menus directly. Card, knob and dot can
   be dragged (the knob slides along its edge and snaps, the card snaps to
   the nearest corner, the dot stays where you drop it) and the position is
   remembered across restarts, and the display the HUD was last on is
@@ -192,11 +192,12 @@ your assigned speech model; the text itself is never persisted.
 - **Getting back to the app.** Right-click the card, edge knob or dot
   for a short menu: **Open assistant**, **Speech settings…**, **HUD style**
   and **Keep on screen**. The card shows an **Open assistant** button next
-  to pause/stop. The tray carries the same commands plus a live **HUD:
-  {style} · {state}** status line and a **Hide the HUD** / **Show the HUD**
-  toggle, so the HUD never traps you on the desktop. While speech is
-  playing the tray menu also shows its progress line and the tray tooltip
-  carries the speaking/paused position alongside any unread count.
+  to pause/stop. The tray carries the same commands under **HUD** — the
+  submenu label shows **HUD: {style} · {state}** and holds one **Hide the
+  HUD** / **Show the HUD** toggle — so the HUD never traps you on the desktop.
+  The tray **Voice** submenu is labelled with the active speech progress,
+  and the tray tooltip carries the speaking/paused position alongside any
+  unread count.
 - **Cost guard.** A selection longer than **Maximum selection length**
   (default 8,000 characters) is refused with a notice that names the
   limit, instead of synthesizing minutes of audio. **Hide the HUD from
@@ -257,10 +258,12 @@ voice loop: it listens, sends what you say, speaks the reply, and keeps
 listening — no button presses between turns. You can also start it from
 anywhere with the global **Start Live Conversation** hotkey (default
 `Ctrl/Cmd+Alt+Space`, editable in **Settings → Hotkeys**) or the
-tray's **Start live conversation** item. The tray menu always shows the
-live conversation's current state and duplex mode (`Live: Listening ·
-full-duplex`, `Live: Speaking · half-duplex`, `Paused for approval`, or
-`Live: error`; `Live: off` when idle), and the tray tooltip mirrors the
+tray's **Voice → Start live conversation** item. The tray's **Voice**
+submenu is labelled with the live conversation's current state and duplex
+mode (`Voice — Live: Listening · full-duplex`, `Live: Speaking ·
+half-duplex`, `Paused for approval`, or `Live: error`; plain **Voice** when
+idle), and its single live item flips to **End live conversation** (with
+the state appended) while a session exists. The tray tooltip mirrors the
 active live phase. Live starts in the **HUD**: the launcher is not shown
 (or is hidden once listening starts), and the HUD shows the presence in
 your chosen style. The microphone and reply audio run

@@ -87,11 +87,11 @@ share the same custom drag seam as the knob and dot, with a corner snap on
 drop). The card and dot remain freely draggable.
 
 **Hide hub** empties the screen until you bring it back from the tray. The
-tray menu shows the HUD's current mode and state (`HUD: Card · Visible`,
-`Ready`, `Hidden (chat open)` or `Off`), toggles it with **Hide the HUD** /
-**Show the HUD**, and carries the same **HUD style** and **When to show
-the HUD** radio menus as Settings — choosing a posture clears the session
-hide/show override so the chosen mode takes over.
+tray's **HUD** submenu is labelled with the current mode and state
+(`HUD: Card · Visible`, `Ready`, `Hidden (chat open)` or `Off`) and holds
+one **Hide the HUD** / **Show the HUD** toggle plus the **HUD style** and
+**When to show the HUD** radio menus as Settings — choosing a posture
+clears the session hide/show override so the chosen mode takes over.
 
 ### Dot buttons
 

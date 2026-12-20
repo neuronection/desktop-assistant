@@ -45,6 +45,13 @@ const TEXT_EN = {
   TRAY_LIVE_STATUS_ERROR: 'Live: error',
   TRAY_LIVE_MODE_FULL: 'full-duplex',
   TRAY_LIVE_MODE_HALF: 'half-duplex',
+  TRAY_SHOW_WINDOW: 'Show Desktop Assistant',
+  TRAY_HIDE_WINDOW: 'Hide Desktop Assistant',
+  TRAY_VOICE: 'Voice',
+  TRAY_VOICE_STATUS: 'Voice — {status}',
+  TRAY_END_LIVE_STATE: 'End live conversation — {state} · {mode}',
+  TRAY_SETUP_UPDATES: 'Setup & updates',
+  TRAY_SETUP_GUIDE: 'Open setup guide…',
   TRAY_QUIT: 'Quit',
 
   // =============================================================================
