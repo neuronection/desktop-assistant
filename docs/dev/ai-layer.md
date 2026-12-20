@@ -101,6 +101,15 @@ tool-schema guard warns at bind time).
 **audit label only** for decision-model calls (never an assignment slot; the
 decision assignment surface is the `decision:<cap>` slots below).
 
+Desktop Assistant is identity class-L: the OS user owns **one local AI
+surface**, with no personal/system/admin scope split. Every assignable task
+declares `local_owner` in `TASK_SCOPE_POLICIES` (`src/shared/types.ts`) and
+resolves the same local `config.taskAssignments` map; config sanitization
+keeps only `ASSIGNABLE_AI_TASKS` plus the decision slots. `embed` and
+`plumbing` remain ordinary assignable local slots on that surface; `intent`
+is listed in `AUDIT_ONLY_AI_TASKS` and is never an assignment key (family
+AI scope policy; class-L single local AI surface exception).
+
 `taskAssignments` in config maps each task to a model **selection**, and
 the `decision:<capability>` slots (`decision:tool-dispatch`,
 `decision:boolean-gate`, `decision:choice`, `decision:score`;

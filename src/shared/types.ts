@@ -155,6 +155,35 @@ export enum AiTask {
 /** Tasks that own an assignment slot (everything except the INTENT audit label). */
 export type AssignableAiTask = Exclude<AiTask, AiTask.INTENT>;
 
+/**
+ * Desktop Assistant is identity class-L (the OS user is the identity): it
+ * has one local owner AI surface and no personal/system/admin scope split
+ * (family ADR-0069; plan 260 T5 exception). Every assignable task resolves
+ * the same local config.
+ */
+export type TaskScopePolicy = 'local_owner';
+
+export const TASK_SCOPE_POLICIES: Record<AssignableAiTask, TaskScopePolicy> = {
+  [AiTask.CHAT]: 'local_owner',
+  [AiTask.TITLES]: 'local_owner',
+  [AiTask.STT]: 'local_owner',
+  [AiTask.VOICE_ENDPOINT]: 'local_owner',
+  [AiTask.TTS]: 'local_owner',
+  [AiTask.TRANSLATE]: 'local_owner',
+  [AiTask.PERSONA_LOCALIZE]: 'local_owner',
+  [AiTask.PLUMBING]: 'local_owner',
+  [AiTask.EMBED]: 'local_owner',
+  [AiTask.VISION]: 'local_owner',
+  [AiTask.OCR]: 'local_owner',
+};
+
+export const ASSIGNABLE_AI_TASKS: readonly AssignableAiTask[] = Object.keys(
+  TASK_SCOPE_POLICIES
+) as AssignableAiTask[];
+
+/** Assignment-excluded task ids that appear only as audit labels. */
+export const AUDIT_ONLY_AI_TASKS: readonly AiTask[] = [AiTask.INTENT];
+
 /** The task-assignment mirror map: task ids plus `decision:<cap>` slots (plan 26 D3). */
 export type TaskAssignmentMap = Record<AssignableAiTask, string | null> &
   Partial<Record<string, string | null>>;
