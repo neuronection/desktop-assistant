@@ -21,6 +21,12 @@
               "description": "How to use Desktop Assistant — the guided tour and the full list of user guides."
             },
             {
+              "id": "features",
+              "file": "user/features.md",
+              "title": "Features",
+              "description": "Task-oriented index of what Desktop Assistant can do, linking the guide for each area."
+            },
+            {
               "id": "getting-started",
               "file": "user/getting-started.md",
               "title": "Getting started",
@@ -181,6 +187,12 @@
               "description": "Token usage, estimated model cost, the local audit and your price table."
             },
             {
+              "id": "data-and-updates",
+              "file": "user/data-and-updates.md",
+              "title": "Data and updates",
+              "description": "Where your data lives, backups and exports, pre-upgrade copies, updates, rollback and uninstall cleanup."
+            },
+            {
               "id": "translation",
               "file": "user/translation.md",
               "title": "Translation",
@@ -204,6 +216,18 @@
               "file": "user/troubleshooting.md",
               "title": "Troubleshooting",
               "description": "Common problems and fixes."
+            },
+            {
+              "id": "glossary",
+              "file": "user/glossary.md",
+              "title": "Glossary",
+              "description": "Plain-language definitions of the terms used across the user guide."
+            },
+            {
+              "id": "faq",
+              "file": "user/faq.md",
+              "title": "FAQ",
+              "description": "Short answers to common questions about accounts, data, updates, approvals, packs and cost."
             }
           ]
         }
@@ -222,8 +246,14 @@
             {
               "id": "overview",
               "file": "dev/README.md",
-              "title": "Developer guide overview",
+              "title": "Developer overview",
               "description": "Where to start as a contributor: the map of the codebase and the ground rules for changing it."
+            },
+            {
+              "id": "contributing",
+              "file": "dev/contributing.md",
+              "title": "Contributing",
+              "description": "How to contribute: ground rules, development setup, the verification gate and pull requests."
             },
             {
               "id": "development",
@@ -266,7 +296,19 @@
               "id": "architecture",
               "file": "dev/architecture.md",
               "title": "Architecture overview",
-              "description": "Process model, security model, persistence, AI access, agentic execution, windows, build system — the canonical deep dive."
+              "description": "Process model, layering, security model, persistence, notifications, interface language and build system."
+            },
+            {
+              "id": "ai-runtime",
+              "file": "dev/ai-runtime.md",
+              "title": "AI runtime",
+              "description": "AI access, agentic execution and approvals, prompt context and the decision fast path, node telemetry and research, desktop awareness, live conversation, speech bus and audio cache."
+            },
+            {
+              "id": "windows",
+              "file": "dev/windows.md",
+              "title": "Windows",
+              "description": "The renderer window model: live host, speaking HUD, chat overlay, desktop workspace, Settings and autostart."
             },
             {
               "id": "data-model",
@@ -291,18 +333,12 @@
               "file": "dev/stream-display.md",
               "title": "Stream display",
               "description": "How streamed replies reach the screen — paced word/phrase reveal, the fade, markdown block settle."
-            },
-            {
-              "id": "ipc-registry",
-              "file": "dev/ipc-registry.md",
-              "title": "IPC schema registry",
-              "description": "How the typed IPC channel registry is declared and validated."
             }
           ]
         },
         {
           "id": "systems",
-          "title": "Systems",
+          "title": "Backend systems",
           "icon": "Cpu",
           "items": [
             {

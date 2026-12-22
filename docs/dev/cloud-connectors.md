@@ -9,7 +9,7 @@ the user-facing behavior is
 
 ## The three layers
 
-```
+```text
 HOST (desktop)      domain mapping · chat tools · consent UI · secret custody
    ↓ normalized CalendarEvent
 PROTOCOL (code)     google-calendar · graph-calendar        ← closed adapter set
@@ -112,7 +112,7 @@ text or credential-shaped field may ever be added to that table.
 
 ## The conformance wall
 
-```
+```bash
 npx vitest run tests/cloud-connectors-conformance.test.ts
 ```
 

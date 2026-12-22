@@ -319,7 +319,7 @@ at **execution** time — a changed file drops to `ask` and is never moved.
 
 Shared grammar for classify rules, `compose`, `readContextWhen`:
 
-```
+```text
 condition = { all: [condition, ...] } | { any: [...] } | { not: condition }
           | { signal, op, value? | valueSignal? }
 ```

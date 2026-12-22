@@ -20,11 +20,11 @@ Eight renderer entries share one React 19 + Tailwind v4 +
   retained but dormant.
 
 The canonical window model is in
-[architecture.md](architecture.md#windows); this page is the working map.
+[windows.md](windows.md#windows); this page is the working map.
 
 ## Renderer layout
 
-```
+```text
 src/renderer/
 ├── index.html + chat-react/     launcher + desktop (mode via ?mode=desktop)
 ├── settings.html + settings-react/  settings (DesktopWindowFrame, grouped icon nav, tabs/, apps/, tools/)

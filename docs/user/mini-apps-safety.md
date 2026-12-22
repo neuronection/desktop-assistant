@@ -92,3 +92,10 @@ off, or when the app quits.
 Every recommendation a pack makes carries its **evidence**: which rule
 fired, or which questions were asked of the model and with what
 confidence. A recommendation without justification is treated as a bug.
+
+## See also
+
+- [Pack SDK overview](../dev/sdk/overview.md) — the full pack security
+  contract and trust tiers.
+- [Desktop Assistant extensions](https://neuronection.com/en/extensions/desktop/)
+  — the family extension catalog.

@@ -34,7 +34,7 @@ neutral fallback is `Desktop` (never `process.cwd()`).
 
 `src/main/ai/personas/compose.ts` builds **one** system message in this order:
 
-```
+```text
 BASE (clock + AGENT_GUIDANCE + tool surface + memory/recall guidance)
   ⊕ PROVIDER_PROMPT
   ⊕ APP_SKILL_AND_DIRECTIVES
@@ -519,8 +519,8 @@ rollback kill-switch. Existing “Custom (imported)” rows (provenance
 - `tests/persona-media.test.ts` — media hardening: caps, pre-decode length,
   magic/corrupt/animation/dimension/pixel/decompression, metadata strip and
   canonical re-encode
-- `tests/persona-media-upload.test.ts` / `persona-media-store.test.ts` — plan
-  253 upload downscale/PNG shrink + JPEG/WebP thumbnail seam/thumb validation/
+- `tests/persona-media-upload.test.ts` / `persona-media-store.test.ts` —
+  upload downscale/PNG shrink + JPEG/WebP thumbnail seam/thumb validation/
   5 MiB cap, content-addressed store, rate/in-flight/aggregate quota guards,
   create + boot/orphan cleanup, same-bytes kind thumbnail resolution, duplicate
   sharing, portable export, hardened bundle backup/restore, rollback flag

@@ -10,7 +10,7 @@ after touching anything here.
 
 ## Layout
 
-```
+```text
 src/main/ai/
 ├── chat-models.ts      the model factory — the ONLY @langchain/openai importer
 ├── gateway.ts          the ONLY invocation path; audits every call
