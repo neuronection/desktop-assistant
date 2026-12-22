@@ -118,7 +118,7 @@
     "@langchain/core": "^1.2.9",
     "@langchain/google": "^0.2.20",
     "@langchain/langgraph": "^1.7.5",
-    "@langchain/mcp-adapters": "^1.1.4",
+    "@langchain/mcp-adapters": "^2.0.3",
     "@langchain/openai": "^1.8.8",
     "@libsql/client": "^0.18.0",
     "@neuronection/assistant-ui": "^0.101.0",
