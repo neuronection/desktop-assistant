@@ -7,8 +7,8 @@ the package repository is linked for attribution. This inventory is generated
 from `package-lock.json` by `scripts/generate-third-party-notices.mjs` and is
 checked by `npm run verify:notices`.
 
-- Runtime dependencies: **690**
-- Development/tooling dependencies: **561**
+- Runtime dependencies: **689**
+- Development/tooling dependencies: **559**
 - Deterministic inventory ordered by package name and version (no timestamp).
 
 ## Runtime dependencies
@@ -372,7 +372,7 @@ checked by `npm run verify:notices`.
 - `empathic@2.0.0` — MIT — lukeed/empathic
 - `encodeurl@2.0.0` — MIT — pillarjs/encodeurl
 - `entities@4.5.0` — BSD-2-Clause — https://github.com/fb55/entities
-- `entities@6.0.1` — BSD-2-Clause — https://github.com/fb55/entities
+- `entities@9.0.0` — BSD-2-Clause — https://github.com/fb55/entities
 - `env-paths@3.0.0` — MIT — sindresorhus/env-paths
 - `es-define-property@1.0.1` — MIT — https://github.com/ljharb/es-define-property
 - `es-errors@1.3.0` — MIT — https://github.com/ljharb/es-errors
@@ -548,8 +548,7 @@ checked by `npm run verify:notices`.
 - `mime-types@3.0.2` — MIT — jshttp/mime-types
 - `ms@2.1.3` — MIT — vercel/ms
 - `mustache@4.2.0` — MIT — https://github.com/janl/mustache.js
-- `mysql2@3.24.4` — MIT — https://github.com/sidorares/node-mysql2
-- `named-placeholders@1.1.6` — MIT — https://github.com/mysqljs/named-placeholders
+- `mysql2@3.27.0` — MIT — https://github.com/sidorares/node-mysql2
 - `negotiator@1.1.0` — MIT — jshttp/negotiator
 - `node-domexception@1.0.0` — MIT — https://github.com/jimmywarting/node-domexception
 - `node-fetch@3.3.2` — MIT — https://github.com/node-fetch/node-fetch
@@ -568,7 +567,7 @@ checked by `npm run verify:notices`.
 - `p-timeout@7.0.2` — MIT — sindresorhus/p-timeout
 - `package-manager-detector@1.10.0` — MIT — https://github.com/made-in-common/package-manager-detector
 - `parse-entities@4.0.2` — MIT — wooorm/parse-entities
-- `parse5@7.3.0` — MIT — https://github.com/inikulin/parse5
+- `parse5@8.1.1` — MIT — https://github.com/inikulin/parse5
 - `parseurl@1.3.3` — MIT — pillarjs/parseurl
 - `path-data-parser@0.1.0` — MIT — https://github.com/pshihn/path-data-parser
 - `path-key@3.1.1` — MIT — sindresorhus/path-key
@@ -650,7 +649,7 @@ checked by `npm run verify:notices`.
 - `simple-icons@16.38.0` — CC0-1.0 — ssh://git@github.com/simple-icons/simple-icons
 - `source-map-js@1.2.4` — BSD-3-Clause — 7rulnik/source-map-js
 - `space-separated-tokens@2.0.2` — MIT — wooorm/space-separated-tokens
-- `sql-escaper@1.5.2` — MIT — https://github.com/mysqljs/sql-escaper
+- `sql-escaper@1.10.5` — MIT — https://github.com/mysqljs/sql-escaper
 - `standardwebhooks@1.1.1` — MIT — https://github.com/standard-webhooks/standard-webhooks
 - `statuses@2.0.2` — MIT — jshttp/statuses
 - `std-env@3.10.0` — MIT — unjs/std-env
@@ -950,7 +949,6 @@ checked by `npm run verify:notices`.
 - `emoji-regex@8.0.0` — MIT — https://github.com/mathiasbynens/emoji-regex
 - `end-of-stream@1.4.5` — MIT — https://github.com/mafintosh/end-of-stream
 - `enhanced-resolve@5.25.1` — MIT — https://github.com/webpack/enhanced-resolve
-- `entities@8.1.0` — BSD-2-Clause — https://github.com/fb55/entities
 - `env-paths@2.2.1` — MIT — sindresorhus/env-paths
 - `env-paths@2.2.1` — MIT — sindresorhus/env-paths
 - `err-code@2.0.3` — MIT — https://github.com/IndigoUnited/js-err-code
@@ -1133,7 +1131,6 @@ checked by `npm run verify:notices`.
 - `p-limit@3.1.0` — MIT — sindresorhus/p-limit
 - `p-locate@5.0.0` — MIT — sindresorhus/p-locate
 - `package-json-from-dist@1.0.1` — BlueOak-1.0.0 — https://github.com/isaacs/package-json-from-dist
-- `parse5@8.0.1` — MIT — https://github.com/inikulin/parse5
 - `patch-package@8.0.1` — MIT — github:ds300/patch-package
 - `path-exists@4.0.0` — MIT — sindresorhus/path-exists
 - `path-is-absolute@1.0.1` — MIT — sindresorhus/path-is-absolute
