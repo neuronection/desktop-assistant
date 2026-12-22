@@ -132,9 +132,13 @@ and the autostart entry that keeps the app resident.
   focus mode (only the pad's command + `/exit`).
 - **Settings**: frameless companion window opened from the tray,
   `CommandOrControl+,`, the ⚙ action in the expanded/desktop views, or
-  the launcher's ⋯ menu (which then hides the launcher, Spotlight-style). Behaves like a
-  classic window: normal z-order (never always-on-top), taskbar entry,
-  title-bar minimize/close buttons, no maximize. Auto-scroll is
+  the launcher's ⋯ menu (which then hides the launcher, Spotlight-style).
+  Behaves like a normal managed desktop window: normal z-order (never
+  always-on-top), taskbar entry, resizable and maximizable with native
+  minimize, maximize/restore and close controls in its title strip
+  (default 1440×960 clamped to the active monitor's work area, minimum
+  800×560), native drag regions on the top strip and sidebar brand row,
+  and edge snapping/tiling/resizing from the window manager. Auto-scroll is
   opt-in (`behavior.autoScroll`, off by default): when enabled,
   streaming responses stay pinned to the newest message; when off, the
   transcripts scroll manually only (the jump-to-latest pill remains).

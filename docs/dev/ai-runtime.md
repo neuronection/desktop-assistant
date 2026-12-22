@@ -1005,10 +1005,10 @@ turn flows (main)
   no persistence; the auto-send delay is the pack's `padDebounceMs`,
   default 1.5 s — the only home for that knob), multiline scrollable
   result panel with an engine/route footer, copy, speak (the family
-  speech bus) and retry; the mini app header is a drag region. The pad opens straight into typing (plan
-  68) — source Automatic, target = the direction last applied from the
-  pad's **Settings** button, else `translation.defaultTarget`, else
-  `en`; the launch pane only fronts packs that cannot open without
+  speech bus) and retry; the mini app header is a drag region. The pad
+  opens straight into typing — source Automatic, target = the direction
+  last applied from the pad's **Settings** button, else
+  `translation.defaultTarget`, else `en`; the launch pane only fronts packs that cannot open without
   input (a `run` capability or a required option), and the pad's
   Settings button reopens the same shared menu in Apply mode so the
   direction changes without losing typed text. That menu's language
