@@ -97,7 +97,7 @@
   "private": true,
   "overrides": {
     "deepmerge-ts": "^8.0.2",
-    "mysql2": "^3.24.4",
+    "mysql2": "^3.27.0",
     "markdown-it": "^14.3.4",
     "ws": "^8.23.4",
     "cross-spawn": "^7.1.2",
@@ -110,7 +110,8 @@
     "katex": "^0.19.1",
     "effect": "^3.22.6",
     "undici": "^8.14.1",
-    "@hono/node-server": "^2.1.13"
+    "@hono/node-server": "^2.1.13",
+    "parse5": "^8.1.1"
   },
   "dependencies": {
     "@langchain/anthropic": "^1.5.9",
