@@ -122,7 +122,7 @@ index sets, plus data survival. The schema drift wall separately compares
 the parsed `schema.sql` against runtime `PRAGMA` introspection; it accepts
 the partial-index `WHERE` predicates added by `scripts/generate-schema.mjs`.
 
-## SQLite runtime (D5)
+## SQLite runtime
 
 `openDatabase` applies the runtime contract once at open:
 
@@ -137,7 +137,7 @@ behaviour belongs to the open path.
 
 ## Conventions law
 
-### D1 — IDs and timestamps
+### IDs and timestamps
 
 - Every `id` is `String @id @default(cuid())` except join/identity tables
   whose natural key is the primary key (`AppInstanceStatus(appId, kind)`,
@@ -148,7 +148,7 @@ behaviour belongs to the open path.
   `datetime()` TEXT output in raw SQL — Prisma binds it as an epoch
   integer.
 
-### D2 — Closed vocabularies
+### Closed vocabularies
 
 Every new `status`/`kind` column is `String` plus a zod enum exported
 from `src/shared/schema/vocab.ts`. Never introduce a new Prisma enum
@@ -171,7 +171,7 @@ are.
 `Schedule.kind` (`prompt` / `mini-app`) is a legacy column; its
 vocabulary is owned by the schedule model in `src/shared/schedules.ts`.
 
-### D3 — JSON envelope registry
+### JSON envelope registry
 
 Every `Json` column has a zod schema in `src/shared/schema/<name>.ts`
 with a matching exported type (`src/shared/schema/index.ts` is the
@@ -213,7 +213,7 @@ envelope is additive-only without a version field. Writers validate
 (`validate*` / `validateX`), readers parse leniently
 (`parse*` / `parseX`, defaults on malformed rows).
 
-### D4 — Config versioning
+### Config versioning
 
 `config.json` carries `schemaVersion` (currently `4`,
 `src/shared/config/configVersion.ts`; v2 stores price rows as integer
@@ -227,7 +227,7 @@ shape strip) only; unknown keys never reach disk. Upgrade functions live
 in `CONFIG_UPGRADES` and are deleted at each flatten, exactly like the
 DB ladder.
 
-### D6 — Retention is explicit
+### Retention is explicit
 
 One boot prune pass owns every table that can grow:
 `runRetentionPrune` (`src/main/db/retention.ts`) reads
@@ -253,7 +253,7 @@ The drift wall (`tests/schema-drift.test.ts`) parses `schema.sql` and
 compares tables, columns/types and indexes against a booted database with
 `PRAGMA` introspection.
 
-### D7 — Indexes are query-backed
+### Indexes are query-backed
 
 Every index names the query it serves in the migration's `notes` (or the
 schema comment for legacy indexes). No speculative indexes.

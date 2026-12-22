@@ -110,7 +110,7 @@ proven by `tsc` + build with an unchanged IPC surface.
   on the app origin (`file://`, or the dev server in dev) is granted;
   camera-carrying media and every other permission are denied.
   `secrets.json` is written owner-only (`0600`).
-- **No admin surface (plan 88c):** desktop is identity class L — the OS user
+- **No admin surface:** desktop is identity class L — the OS user
   is the identity, so it has no accounts, user tables, tenant/system menus or
   admin routes. `contracts/admin-routes.json` is the committed empty manifest
   (`schema: 1`, `product: "desktop-assistant"`, `routes: []`), and
@@ -325,7 +325,7 @@ src/main/ai/
 │                   #   __none__ out + closed-set arg questions); key
 │                   #   from the provider row's keyring secret
 │                   #   (provider:<id>); probe.ts is the decision
-│                   #   probe (D13/D18) validating decision-only
+│                   #   probe validating decision-only
 │                   #   providers with one minimal typed question,
 │                   #   tool-surface.ts projects the executable tools
 │                   #   (native zod→JSON + app MCP params, capped at 40)
@@ -410,12 +410,12 @@ models": bind the default text model and the default vision model
 `provider:set-default-model`. Each step's action button is the save
 (setup persists immediately; close dismisses). Setup persists only
 the curated model ids per preset (`curatedModels` in
-`providerPresets.ts`, D17 — full-catalog fallback on zero matches);
+`providerPresets.ts` — full-catalog fallback on zero matches);
 provider rows backed by a preset gain an on-demand "Set up
 automatically" action that re-runs the orchestration with the stored
-keyring key (D18), and manual provider add/edit/delete persist
+keyring key, and manual provider add/edit/delete persist
 immediately through the provider IPC with the settings window
-adopting the main config after every write (D19). Model capabilities
+adopting the main config after every write. Model capabilities
 split transcription (`stt`) from speech (`tts`) — legacy `audio` caps
 migrate to both at config load — and setup gap-fills the STT task
 from the preset's curated transcription model (openai `whisper-1`);
@@ -456,7 +456,7 @@ reserved) and a `resolveCandidate` hook, so callers never switch on
 transport kind and `off` is a resolution result (unassigned slot)
 rather than an engine. `resolveDecision` walks the `decision:<cap>`
 slot's assignments — primary, then fallback — to the model row (must
-declare the `decision` capability, D2b) and its provider row, rejecting
+declare the `decision` capability) and its provider row, rejecting
 candidates whose transport does not serve the capability; the settings
 surface reads a per-slot readiness list (`DecisionSettingsState.slots`)
 and a source-guard test pins that the
@@ -464,7 +464,7 @@ turn layer contains no engine-kind branch; resolution is cached per
 config revision (the voice hot path must not hit the keyring per
 phrase). The
 funnel then runs a lexical candidate
-pass (`selectDecisionCandidates` — the D17 hard-filter pattern over a
+pass (`selectDecisionCandidates` — a hard-filter pattern over a
 curated dispatch vocabulary: tagged native tools + app keyword tags)
 ranks at most 8 tools for the model, and an empty candidate set skips
 the dispatch entirely; a single-call, non-refuse
@@ -479,7 +479,7 @@ opts in
 (apps via the card's checkboxes, built-ins via the include-natives
 switch; the card hints when the funnel is effectively idle); custom
 **route tools**
-(`config.decision.routeTools`, D9/D10) are appended as parameter-less
+(`config.decision.routeTools`) are appended as parameter-less
 priority entries — a picked route tool hands the input to a normal
 chat/agent turn pinned to the tool's `modelId` (a hand-off, never an
 execution; the turn runs agent or stream by the routed model's own
@@ -487,13 +487,13 @@ capability, "routed to …" lands in the trace and the routed-to model id
 in message metadata; an unconfigured or keyless route target falls
 through to the chat turn — unresolvable models are also skipped at
 surface-build time). The decision
-system prompt is assembled in one place (`ai/decide/prompt.ts`, D11):
+system prompt is assembled in one place (`ai/decide/prompt.ts`):
 default steer + user prompt (≤1000 chars) + route-tool few-shot lines
 from `examples` + a scope line — the transport consumes it through
 `DecisionRequest.systemPrompt`. The direct
 path executes both native tools and app/MCP tools
 (`ai/tools/mcp-direct.ts`: connected enabled apps, effective per-app
-risk, D18 entity-scope guard rejecting out-of-scope device ids before
+risk, an entity-scope guard rejecting out-of-scope device ids before
 execution — the same contract as the agent bridge). Settings surfaces
 the feature: decision setup (provider, model,
 the `decision:<cap>` slot assignments) lives in the ApiTab Task
@@ -693,7 +693,7 @@ uniform. The plain gateway stream is reserved for models without the
   reports bytes, `TurnManager` mirrors them onto the open
   `download_file` trace step (`TurnStepProgress` over the normal
   turn envelope), and the renderer's animated `DownloadCard` (both
-  windows, compact + rich variants riding the D7 motion tokens)
+  windows, compact + rich variants riding the motion tokens)
   shows percent/speed/destination with a cancel button that calls
   `tools:cancel-download` → tracker `abort()` → partial file
   removed. Turn-level cancel aborts all in-flight downloads too.
@@ -721,7 +721,7 @@ uniform. The plain gateway stream is reserved for models without the
   09:00 wall across DST. A single-timer wheel fires due schedules
   (overdue = fire once, never a catch-up burst), queues behind a busy
   TurnManager (2 s poll, capped), and results land as normal turns +
-  the standard completion notification. **D4:** the model can invoke
+  the standard completion notification. **Model invocation:** the model can invoke
   nothing here — schedules are user-authored in Settings → Automation
   and no schedule tools are registered (test-pinned).
 - **Command hotkeys** (the macro half): custom commands
@@ -748,7 +748,7 @@ uniform. The plain gateway stream is reserved for models without the
   `docs_search` tool converts natural-language queries into sanitized
   prefix-term MATCH queries (user input can never reach FTS5 query
   grammar) and returns bm25-ranked `path + snippet()` passages.
-  Embeddings remain deferred per D2 — FTS is the store, semantic is at
+  Embeddings remain deferred — FTS is the store, semantic is at
   most a future ranking signal.
 - **TTS replies** (`ai/tts.ts` + `services/TtsService.ts`):
   speaking is opt-in twice — Settings → Voice "Speak replies"
@@ -850,8 +850,8 @@ funnel may short-circuit the agent entirely. The layers:
     or system probes to resolve devices or items. Lifecycle: TTL cache
     per server (15 min), single-flight refresh, stale served **with an
     age note** when a refresh fails, digest-less when the app has no
-    provider or erred (D5/D13); entity-scope rules filter rows at
-    render time while the cache keeps raw rows (D10); output caps live
+    provider or erred; entity-scope rules filter rows at
+    render time while the cache keeps raw rows; output caps live
     solely in `renderAppDigest` (150 rows / 1 200 chars). Invalidation:
     state-changing MCP tool results (via the `McpManager.onToolResult`
     hook, including errored calls) and app saves.
@@ -861,12 +861,12 @@ funnel may short-circuit the agent entirely. The layers:
   turn (the decision prompt carries the decision-scope apps' digest,
   so the engine emits `entity_id` itself); confirm-band results
   raise the approval card; refuse/compound/any failure hands back to
-  the standard agent turn (D4 fail-open). A zero-call act outcome is
+  the standard agent turn (fail-open). A zero-call act outcome is
   reported honestly as "no actionable call".
 - **Route hand-offs**: a route tool pick dispatches
   a normal chat/agent turn pinned to the route's `modelId` (planned
   skill/allowlist extensions are on hold — see BELOW).
-- **Gating (D12 & transparency):** the kill switch — Settings →
+- **Gating & transparency:** the kill switch — Settings →
   General → "Let apps provide live context" (`behavior.appContext`,
   default on) — gates digests and the decision-prompt context; memory
   recall keeps its own separate toggle. The launcher status line and its
@@ -893,7 +893,7 @@ turn flows (main)
   TurnManager.tryDecisionDispatch     → eligible? engine.run → band
      ├─ single act call               → runToolOnlyTurn (direct exec, no agent)
      ├─ route pick (resolveRouteHandoff) → routed agent turn (seed/allowlist/skill pin)
-     └─ everything else               → standard runTurn (D4 fail-open)
+     └─ everything else               → standard runTurn (fail-open)
   agent path (graphs/assistant.ts model_request node)
      assembleTools → app selection (+ enable_app, sticky) → guidance =
        directives + promptNotes + skills + digests → createAgent system prompt
@@ -970,7 +970,7 @@ turn flows (main)
 ### Desktop awareness
 
 - **Window/process/media tools**: `window_list`, `active_window`,
-  `process_list`, `media_controls` follow the `power.ts` D3 pattern —
+  `process_list`, `media_controls` follow the `power.ts` pattern —
   pure per-OS invocation matrices + pure parsers, unit-tested with
   fixtures and PATH-shimmed fake binaries; a missing helper
   (`wmctrl`, `xdotool`, `playerctl`, …) degrades to a short "not
@@ -1169,15 +1169,15 @@ turn flows (main)
   agent graph curates app tools per turn: the app bridge
   (`ai/tools/apps.ts`) attributes every app tool; the selection
   middleware (`ai/tools/app-selection.ts`) binds apps by exposure —
-  `always` unconditionally, `relevance` via the deterministic D17
+  `always` unconditionally, `relevance` via the deterministic
   matcher (whole-token, NFKD-normalized; the app name is an implicit
-  tag) with a 2-turn D15 sticky window — and drops the rest, with a
+  tag) with a 2-turn sticky window — and drops the rest, with a
   budget guard (25-tool budget; `relevance` drops before sticky, spec
   order as tie-break, `always` never dropped). Dropped apps surface as
-  a D16 availability hint (config-sourced, capped, fenced) and a
+  an availability hint (config-sourced, capped, fenced) and a
   bind/drop trace step in the turn timeline; `wrapToolCall` rejects
   calls to unbound app tools and HITL `interruptOn` excludes them, so
-  a resumed approval can never hit the guard (D14). `deferred` apps
+  a resumed approval can never hit the guard. `deferred` apps
   bind behind provider-side tool search when the factory
   gate admits the model (Claude Sonnet/Opus 4+, Haiku 4.5+, gpt-5.4+
   on the stock OpenAI base) — budget-exempt flat context — and fall
@@ -1185,14 +1185,14 @@ turn flows (main)
   Assistant preset owns the authored layer: default risk
   map, `promptNotes` (fenced into the system prompt while bound — the
   only `promptNotes` source; renderer input is stripped) and per-tool
-  entity metadata that drives D18 `entityScope` enforcement —
+  entity metadata that drives `entityScope` enforcement —
   out-of-scope entity args skip the approval card and are rejected by
   the bridge, and discovery results are filtered before the model sees
   them (`ai/tools/app-selection.ts`). Enabled app tools surface in the
   command palette (source `mcp`, category `integrations`, turn-path
   dispatch; destructive/kill-switched excluded; server-down rows flagged
   disabled; integration-pack rows bound to an exposed app tool
-  are suppressed until the app disables — D12) and in the inspector
+  are suppressed until the app disables) and in the inspector
   tool catalog with `appName` + inline health. Each app can
   also carry user-authored **standing directives** — capped, fenced into
   every turn's system prompt while the app is enabled (bound or not),
@@ -1719,8 +1719,8 @@ maximize/restore and close as native window controls.
   builds its maps per menu, and pack views resolve through `packStrings()`.
 - `app.language` lives in `AppConfig` (validated against the shipped set) and
   persists through `ConfigService`. General → Appearance switches it; main
-  activates the dictionary, refreshes the tray, and reloads every renderer
-  (D3). `docs/STATUS.md` records which dictionaries are complete.
+  activates the dictionary, refreshes the tray, and reloads every renderer.
+  `docs/STATUS.md` records which dictionaries are complete.
 - First-run detection (UX-3): `resolveInitialLocale()` picks a valid stored
   choice first, otherwise the OS locale (`app.getLocale()` in main, or the
   renderer's `navigator.languages`) exact tag then base, and English last.

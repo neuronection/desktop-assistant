@@ -18,7 +18,7 @@ complete worked packs, see [Examples & Use Cases](examples-and-use-cases.md).
   "kind": "assessment",              // or "surface"
   "title": "…",                      // optional plain title (i18n `title` remains the label source)
   "description": "...",              // optional ≤400 chars (i18n key "description")
-  "author": "Neuronection",          // optional envelope-shared provenance ≤120 chars — rendered verbatim (D25)
+  "author": "Neuronection",          // optional envelope-shared provenance ≤120 chars — rendered verbatim
   "license": "Apache-2.0",           // optional envelope-shared provenance ≤120 chars — SPDX preferred
   "repository": "https://…",         // optional envelope-shared provenance — https-only git URL ≤512 chars
   "categories": ["files"],           // optional closed browse vocabulary (≤3, unique): files, data, search,
@@ -44,7 +44,7 @@ complete worked packs, see [Examples & Use Cases](examples-and-use-cases.md).
 Unknown **any** field anywhere self-disables the pack at install/boot with a
 path-precise reason — packs never half-run.
 
-### The envelope-shared fields (D25 metadata + the docs pointer)
+### The envelope-shared fields (shared metadata + the docs pointer)
 
 The five optional fields above are the family envelope's display
 metadata, adopted into the mini-app kind (append-only within
@@ -119,7 +119,7 @@ arbitrary configuration.
 
 **`x-secret` is not pack vocabulary.** The family envelope can express
 sealed secret slots; desktop's pack-config store deliberately cannot (it is
-not a secret store, D19). An imported envelope whose configSchema carries
+not a secret store). An imported envelope whose configSchema carries
 `x-secret` (or a `required` list) self-disables with the re-author reason
 — author defaults instead. Sandbox T2 packs declare secret *slots* on the
 manifest (`secrets: [{ id }]`) resolved from the keyring at call time (see

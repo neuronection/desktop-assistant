@@ -102,9 +102,9 @@ never code):
 | `packKind` | `kind` | assessment accepted; surface ⇒ self-disable (no desktop rendering host for imported surface envelopes) |
 | `capabilities` | `capabilities` | identity map for the charter desktop-profile honors set: `fs-read, fs-write-quarantine, decision, llm, run, report, propose, ui:window` |
 | `net` | — | the exfiltration-class rejection at T0 (never an unknown-capability reason) |
-| any other capability (`secrets`, `chat-tools`, `ui:page`, `ui:panel`, `ui:chat-card`, `ui:settings`, `notify`, `state`, `sync`, …) | — | unhonored ⇒ self-disable reason naming the id (the charter's D8/D17 law) |
+| any other capability (`secrets`, `chat-tools`, `ui:page`, `ui:panel`, `ui:chat-card`, `ui:settings`, `notify`, `state`, `sync`, …) | — | unhonored ⇒ self-disable reason naming the id (the charter's unhonored-capability law) |
 | `surfaces.{page,panel,window}` + `data` | — | no desktop rendering host for per-surface declarative schemas — the window surface renders the pack REPORT; declared surfaces/data self-disable with the degrade chain named |
-| `configSchema` | `configSchema` | pass-through; a `required` list (not expressible in the kind refinement) or any `x-secret` field (the pack-config store is not a secret store, D19) ⇒ self-disable with the re-author reason |
+| `configSchema` | `configSchema` | pass-through; a `required` list (not expressible in the kind refinement) or any `x-secret` field (the pack-config store is not a secret store) ⇒ self-disable with the re-author reason |
 | `description` | i18n `description` key | injected into every locale (same-key-set invariant preserved) |
 | `author` / `license` / `repository` / `categories` | pass-through | identical fields since 2026-10-19; the install/consent record keeps the same values for history |
 | `i18n` / `run` / `report` / `liveCard` / `privacy` / `icon` / `defaults` | identity | identical shapes; the shared validator stays normative |
