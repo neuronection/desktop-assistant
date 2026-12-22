@@ -1,6 +1,8 @@
 ## [Unreleased]
 
 - **Dependency security overrides updated:** `npm` overrides now pin `mysql2` `^3.27.0` and `parse5` `^8.1.1`, clearing the high-severity `npm audit` findings (SQL injection under `NO_BACKSLASH_ESCAPES` and low-surrogate parsing DoS) while keeping Prisma 7.10 and the jsdom/assistant-ui rendering stack intact.
+- **Docs provenance cleanup:** developer docs now describe the architecture, data model, IPC surface, personas, tool policy and SDK contracts in plain prose without internal decision/plan markers or private plan paths; the generated IPC summaries in `src/shared/ipc/registry.ts` and `docs/dev/ipc.md` were updated in step.
+
 ## [0.14.0-rc.4] - 2026-12-20
 
 - **Edge HUD no longer grows a pixel at fractional offsets:** `hudHitRegionsFromStage` now rounds each hit region's origin and size instead of `floor`/`ceil`-inflating it, so the fitted edge window envelope matches the face exactly (48 px face → 68 px envelope) when the knob is centered at a half-pixel offset; the edge dock's line-count measurement also re-runs on resize and after font load so late CSS/font application cannot pin the face to a stale single-line size; face-fitted bounds now apply even while the overlay is still hidden and are re-applied on show, so a multi-line face is never left at the single-line envelope.

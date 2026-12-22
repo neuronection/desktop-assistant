@@ -160,13 +160,13 @@ discipline as tools. Malformed payloads are dropped (blank identifiers)
 or rejected with a typed `McpContentError` over the MCP JSON-RPC
 taxonomy; oversized fields are capped and a resource read is bounded by
 the byte budget (`behavior.mcpResourceMaxBytes`, default 8 KB). No
-`subscribe` — polling only (D1).
+`subscribe` — polling only.
 
 - The `mcp_resource` native tool is **read-only**, category
   `integrations`, kill-switchable, and only reaches apps the user turned
   **Expose resources** on. Its output is labeled untrusted server
   content; it counts against the tool budget like any non-app tool (no
-  exemption, D4).
+  exemption).
 - Prompt templates are palette rows (`source: prompt`, category
   `integrations`, never agent-callable). Invoking one expands the
   template main-side into a normal turn and records a
@@ -174,7 +174,7 @@ the byte budget (`behavior.mcpResourceMaxBytes`, default 8 KB). No
   hashes/ids, never template content).
 - Resource/prompt text is UNTRUSTED (the family security trust boundary):
   it flows like a tool result and is never executed. A prompt cannot
-  smuggle an entity-scoped action past the D18 bridge — actions validate
+  smuggle an entity-scoped action past the entity-scope bridge — actions validate
   exactly as if typed.
 
 ## The direct-tool turn path

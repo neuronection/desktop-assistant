@@ -1,10 +1,10 @@
-# Personas (plan 87d)
+# Personas
 
 Desktop personas are local, versioned prompt overlays. They narrow tone,
 role and behavior and can narrow the native tool set; they never grant a
 tool, a model, a provider or a secret.
 
-## Runtime path (T2)
+## Runtime path
 
 `TurnManager` resolves a persona once per turn and freezes the snapshot:
 
@@ -77,8 +77,8 @@ at `ToolRegistry.buildTools`, `executeDirect` and the runner `toolFilter`.
 MCP/command tools are not persona-selectable in v1: they stay governed by
 Settings → Integrations → MCP apps and the existing command/app-layer policy. A persona never
 narrows or widens them — the persona matrix only covers native chat tools, and
-the always-on set is empty in v1 (Q2). This is a deliberate, recorded desktop
-cut (D4), not a silent hole: the resolver intersects only native candidates and
+the always-on set is empty in v1. This is a deliberate, recorded desktop
+cut, not a silent hole: the resolver intersects only native candidates and
 the three execution sites re-check the same frozen native bound set.
 
 ## Attribution
@@ -93,7 +93,7 @@ No prompt text is stored in either. Selection, denial and fallback emit a
 bounded `[personas]` log line with ids/reasons only; a missing native catalog
 emits a typed `catalog_unavailable` and binds the empty set (fail closed).
 
-## Settings IPC and the feature flag (T3)
+## Settings IPC and the feature flag
 
 `config.personas` is `{ enabled: boolean; defaultPersonaId: string | null;
 mediaUploadEnabled: boolean; localizeEnabled: boolean }` (plus derived
