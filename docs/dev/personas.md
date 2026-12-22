@@ -34,7 +34,7 @@ neutral fallback is `Desktop` (never `process.cwd()`).
 
 `src/main/ai/personas/compose.ts` builds **one** system message in this order:
 
-```
+```text
 BASE (clock + AGENT_GUIDANCE + tool surface + memory/recall guidance)
   ⊕ PROVIDER_PROMPT
   ⊕ APP_SKILL_AND_DIRECTIVES

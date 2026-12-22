@@ -149,3 +149,10 @@ Some features ship with a **Beta** tag — they work, but details and
 defaults may still change. The tag shows on the mini-app card, its
 settings page, and in the command palette. **Deletion review** is the
 first tagged pack.
+
+## See also
+
+- [Pack SDK overview](../dev/sdk/overview.md) — how packs are authored,
+  installed and secured.
+- [Desktop Assistant extensions](https://neuronection.com/en/extensions/desktop/)
+  — the family extension catalog.

@@ -302,7 +302,7 @@ decides what is offered.
 **Complete code** — there is none to run on your side beyond git; the
 recipe is the repository layout the pipeline discovers:
 
-```
+```text
 your-pack-repo/
 ├── manifest.json            pack A (repo root) — T0 family envelope,
 │                            or a desktop pack manifest / T2 dir with code/

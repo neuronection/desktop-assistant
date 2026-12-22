@@ -126,7 +126,7 @@ the partial-index `WHERE` predicates added by `scripts/generate-schema.mjs`.
 
 `openDatabase` applies the runtime contract once at open:
 
-```
+```sql
 PRAGMA journal_mode = WAL;
 PRAGMA foreign_keys = ON;
 PRAGMA busy_timeout = 5000;

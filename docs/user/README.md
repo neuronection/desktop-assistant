@@ -14,6 +14,7 @@ New here? Read **[Getting started](getting-started.md)** first.
 
 | Guide | What you will learn |
 |---|---|
+| [Features](features.md) | A task-oriented index of what the assistant can do, linking each guide |
 | [Getting started](getting-started.md) | Install, first run, connect an AI provider, summon the assistant |
 | [The launcher and desktop windows](launcher-and-desktop.md) | The two windows, the launcher state machine, handoff, shortcuts |
 | [Chat and attachments](chat-and-attachments.md) | Streaming replies, markdown, PDFs, images, screen capture, history, export |
@@ -36,8 +37,11 @@ New here? Read **[Getting started](getting-started.md)** first.
 | [Translation](translation.md) | `/tr`, the translate pad, service engines, custom languages |
 | [Automation](automation.md) | Scheduled prompts and command hotkeys |
 | [Settings reference](settings.md) | Every tab and option explained |
+| [Data and updates](data-and-updates.md) | Backups and exports, pre-upgrade copies, updates, rollback and uninstall cleanup |
 | [Privacy and security](privacy-and-security.md) | Where your data lives, how keys are stored, the trust boundary |
 | [Troubleshooting](troubleshooting.md) | Common problems and fixes |
+| [Glossary](glossary.md) | Plain-language definitions of the terms used in the guides |
+| [FAQ](faq.md) | Short answers to common questions |
 | [Visual tour](../SCREENSHOTS.md) | The storyboard tour — chapters from launcher to settings, generated from the demo instance |
 
 ## In one paragraph

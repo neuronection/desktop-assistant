@@ -61,3 +61,10 @@ plain files.
 **I deleted a pack — where did its runs go?** Runs and reports stay in
 history; removal removes the pack (its surfaces, commands, settings), not
 the record of what it did.
+
+## See also
+
+- [Pack SDK overview](../dev/sdk/overview.md) — pack authoring and
+  diagnostics.
+- [Desktop Assistant extensions](https://neuronection.com/en/extensions/desktop/)
+  — the family extension catalog.

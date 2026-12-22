@@ -1,5 +1,6 @@
 ## [Unreleased]
 
+- **Docs content quality pass:** added user guides for data and updates, a task-oriented features index, glossary and FAQ plus a developer contributing page; split the architecture overview into architecture, AI runtime and Windows companion pages; folded the IPC registry rules into the generated IPC page and removed the standalone registry page; tagged every unlabelled code fence; and renamed the Desktop taxonomy titles (`Backend systems`, `Developer overview`) without changing any page ids or slugs.
 - **Dependency security overrides updated:** `npm` overrides now pin `mysql2` `^3.27.0` and `parse5` `^8.1.1`, clearing the high-severity `npm audit` findings (SQL injection under `NO_BACKSLASH_ESCAPES` and low-surrogate parsing DoS) while keeping Prisma 7.10 and the jsdom/assistant-ui rendering stack intact.
 - **Docs provenance cleanup:** developer docs now describe the architecture, data model, IPC surface, personas, tool policy and SDK contracts in plain prose without internal decision/plan markers or private plan paths; the generated IPC summaries in `src/shared/ipc/registry.ts` and `docs/dev/ipc.md` were updated in step.
 

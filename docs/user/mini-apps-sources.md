@@ -107,3 +107,10 @@ Source installs land content-addressed under your app data folder
 consented to; when a sandbox backend ships, the sandbox re-checks that digest before the pack's code ever runs again. Code packs are blocked on every platform today. Pack cards show where each pack came from: *bundled*
 (shipped with the app), *imported* (with its pin + provenance), or
 *listed* (offered by a source, not installed).
+
+## See also
+
+- [Pack SDK overview](../dev/sdk/overview.md) — the manifest and sources
+  contract for pack authors.
+- [Desktop Assistant extensions](https://neuronection.com/en/extensions/desktop/)
+  — the family extension catalog.

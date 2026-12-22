@@ -1,4 +1,4 @@
-# Desktop Assistant — developer guide
+# Developer overview
 
 Desktop Assistant is an Electron application: a privileged Node **main**
 process, one or two sandboxed **renderer** windows, and a typed **preload**
@@ -10,8 +10,9 @@ then jump into the page you need.
 | If you are… | Read |
 |---|---|
 | New to the codebase | [architecture.md](architecture.md), then [development.md](development.md) |
+| Contributing a change | [contributing.md](contributing.md), then [testing.md](testing.md) |
 | Adding a renderer↔main operation | [ipc.md](ipc.md) and [adding-features.md](adding-features.md) |
-| Touching models, providers or prompts | [ai-layer.md](ai-layer.md) |
+| Touching models, providers or prompts | [ai-runtime.md](ai-runtime.md) and [ai-layer.md](ai-layer.md) |
 | Touching tools, approvals or policy | [tools-and-policy.md](tools-and-policy.md) |
 | Touching calendar connectors or the provider catalog | [cloud-connectors.md](cloud-connectors.md) |
 | Changing the database | [data-model.md](data-model.md) |
@@ -24,7 +25,10 @@ then jump into the page you need.
 
 | Page | Covers |
 |---|---|
-| [architecture.md](architecture.md) | Process model, security model, persistence, AI access, agentic execution, windows, build system — the canonical deep dive |
+| [architecture.md](architecture.md) | Process model, layering, security model, persistence, notifications, interface language, build system |
+| [ai-runtime.md](ai-runtime.md) | AI access, agentic execution and approvals, prompt context and the decision fast path, node telemetry and research, desktop awareness, live conversation, speech bus and audio cache |
+| [windows.md](windows.md) | The renderer window model: live host, speaking HUD, chat overlay, desktop workspace, Settings and autostart |
+| [contributing.md](contributing.md) | Ground rules, development setup, verification gate and pull requests |
 | [development.md](development.md) | Bootstrap, commands, verification gate, data locations, conventions, debugging |
 | [ipc.md](ipc.md) | The full renderer↔main channel registry and the rules for changing it |
 | [packaging.md](packaging.md) | electron-builder configs, tag-driven release workflow, data-dir conventions |

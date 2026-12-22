@@ -79,7 +79,7 @@ pack byte runs; drift is a loud failure, never an apply.
 
 ## How it connects
 
-```
+```text
 author ──► manifest (manifest.json)
               │
    ┌──────────┴────────────────────────────────┐
@@ -120,7 +120,7 @@ that are not installed.
 
 ## Where the code lives
 
-```
+```text
 src/shared/app-pack/     the SDK — pure TypeScript, no Electron/Node APIs
 ├── contract.generated.ts   GENERATED from contracts/mini-app-packs.json
 │                          (scripts/sync-app-pack-contract.mjs; drift gate)
